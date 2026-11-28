@@ -14,6 +14,13 @@ stdout '"dir": "skills/react-best-practices"'
 exec ctxtra source list --json
 stdout '"downloaded": true'
 
+# A valid map is never written again: a field only this one has stays.
+exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; sed "s/\"version\": 1/\"version\": 1, \"kept\": true/" $f > kept.json; cat kept.json > $f'
+exec ctxtra source update team --dry-run
+stdout 'up to date'
+exec ctxtra source download
+stdout 'is downloaded'
+
 # A new commit: a dry run and a rejected update don't store it.
 mkdir srv/team/skills/review
 cp v2/SKILL.md srv/team/skills/review/SKILL.md
@@ -25,6 +32,8 @@ stdin no.txt
 exec ctxtra-tty source update team
 stdout 'not accepted'
 ! exec sh -c 'ls -d .local/share/ctxtra/store/*/$(cat v2.txt)'
+exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
+stdout '"kept": true'
 
 # Accepted: the commit is stored with its map.
 stdin yes.txt

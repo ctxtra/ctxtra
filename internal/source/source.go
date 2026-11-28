@@ -163,20 +163,33 @@ func stored(dir string) bool {
 func HasFiles(url, subdir, commit string) bool { return stored(GenDir(url, subdir, commit)) }
 
 // WriteSkillMap writes the skill map of the generation of commit again from
-// its stored files, replacing the one there. The generation must have its
-// files.
+// its stored files, replacing the one there.
 func WriteSkillMap(url, subdir, commit string) error {
-	dir := GenDir(url, subdir, commit)
-	if err := Touch(dir, TouchWait); err != nil {
+	return repairSkillMap(GenDir(url, subdir, commit))
+}
+
+// repairSkillMap writes the skill map of the stored generation in dir from
+// its files. It holds the store lock as a session does, so Clean can't
+// delete the generation meanwhile; one that is gone is fs.ErrNotExist, and
+// nothing is written.
+func repairSkillMap(dir string) error {
+	unlock, err := storeLock(true, TouchWait)
+	if err != nil {
 		return err
 	}
+	defer unlock()
+	if !stored(dir) {
+		return fmt.Errorf("%s: %w", dir, fs.ErrNotExist)
+	}
+	now := time.Now()
+	_ = os.Chtimes(dir, now, now)
 	return writeSkillMap(dir)
 }
 
 // writeSkillMap searches the files of the generation in dir, which has no
 // symlinks, and writes its skill map.
 func writeSkillMap(dir string) error {
-	return skillmap.Write(dir, skillmap.Search(os.DirFS(dir), skillmap.Options{}))
+	return skillmap.Write(dir, skillmap.Search(skillmap.CaseExact(os.DirFS(dir)), skillmap.Options{}))
 }
 
 // Repo is the bare repository of one source.
@@ -721,12 +734,17 @@ func (r *Repo) MaterializeAs(ctx context.Context, commit, subdir, store string) 
 		if err := Touch(dst, TouchWait); err != nil { // a fresh time keeps Clean away until the config names it
 			return "", err
 		}
-		if _, err := skillmap.Read(dst); err != nil {
-			if err := writeSkillMap(dst); err != nil {
-				return "", err
-			}
+		_, err := skillmap.Read(dst)
+		if err != nil {
+			err = repairSkillMap(dst)
 		}
-		return dst, r.keep(ctx, commit)
+		switch {
+		case err == nil:
+			return dst, r.keep(ctx, commit)
+		case !errors.Is(err, fs.ErrNotExist):
+			return "", err
+		}
+		// Clean deleted it meanwhile: write it again.
 	}
 	if c, err := r.commit(ctx, commit); err != nil || c != commit {
 		return "", fmt.Errorf("commit %s is not in ctxtra's copy of %s", Short(commit), r.URL)

@@ -2,6 +2,8 @@ package skillmap
 
 import (
 	"fmt"
+	"io/fs"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -428,3 +430,78 @@ func TestClose(t *testing.T) {
 		t.Errorf("close to orca-legacy: %q", got)
 	}
 }
+
+func TestEdgeCases(t *testing.T) {
+	t.Run("an alias doesn't hide internal", func(t *testing.T) {
+		check(t, fstest.MapFS{
+			"SKILL.md":            file("---\nname: dev\ndescription: d\nflag: &hidden true\nmetadata: {internal: *hidden}\n---\n"),
+			"skills/foo/SKILL.md": skill("foo"),
+		}, "dev . internal", "foo skills/foo")
+	})
+	t.Run("a skills key that is there twice", func(t *testing.T) {
+		m := check(t, fstest.MapFS{
+			"ctxtra-source.yaml":    file("schema: ctxtra/source/v1\nskills: {}\nskills: {}\n"),
+			"skills/other/SKILL.md": skill("other"),
+		})
+		if !m.Declared || len(m.Errors) == 0 {
+			t.Errorf("declared %v, errors %q", m.Declared, m.Errors)
+		}
+	})
+	t.Run("errors of the skills key are kept", func(t *testing.T) {
+		for _, body := range []string{"skills: [skills/other]\n", "skills:\n  a: skills/other\n  a: skills/other\n"} {
+			m := check(t, fstest.MapFS{"ctxtra-source.yaml": file("schema: ctxtra/source/v1\n" + body), "skills/other/SKILL.md": skill("other")})
+			if len(m.Errors) == 0 {
+				t.Errorf("%q: no errors", body)
+			}
+		}
+	})
+	t.Run("a declared skill a session would refuse", func(t *testing.T) {
+		m := check(t, fstest.MapFS{
+			"ctxtra-source.yaml":     file("schema: ctxtra/source/v1\nskills:\n  deploy: skills/deploy\n"),
+			"skills/deploy/SKILL.md": file("---\nname: deploy\n---\n"),
+		}, "deploy skills/deploy invalid")
+		if m.Lookup("deploy") != nil || len(m.Errors) != 1 {
+			t.Errorf("lookup %v, errors %q", m.Lookup("deploy"), m.Errors)
+		}
+	})
+	t.Run("names count as written on a disk that ignores case", func(t *testing.T) {
+		fsys := foldFS{fstest.MapFS{"Skills/a/SKILL.md": skill("a"), "tools/b/SKILL.md": skill("b")}}
+		if got := summary(Search(fsys, Options{})); !slices.Equal(got, []string{"a skills/a"}) {
+			t.Fatalf("the fake disk doesn't ignore case: %q", got)
+		}
+		got := summary(Search(CaseExact(fsys), Options{}))
+		if want := []string{"a Skills/a", "b tools/b"}; !slices.Equal(got, want) {
+			t.Errorf("skills %q, want %q", got, want)
+		}
+	})
+}
+
+// foldFS is a disk that ignores case: a name opens the entry whose name is
+// the same but for case.
+type foldFS struct{ m fstest.MapFS }
+
+func (f foldFS) real(name string) string {
+	if name == "." {
+		return name
+	}
+	dir := "."
+	for part := range strings.SplitSeq(name, "/") {
+		entries, err := fs.ReadDir(f.m, dir)
+		if err != nil {
+			return name
+		}
+		next := ""
+		for _, e := range entries {
+			if strings.EqualFold(e.Name(), part) {
+				next = e.Name()
+			}
+		}
+		if next == "" {
+			return name
+		}
+		dir = path.Join(dir, next)
+	}
+	return dir
+}
+
+func (f foldFS) Open(name string) (fs.File, error) { return f.m.Open(f.real(name)) }

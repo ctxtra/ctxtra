@@ -1,9 +1,6 @@
 package skillmap
 
-import (
-	"strings"
-	"unicode"
-)
+import "strings"
 
 // MaxName is the longest name a found skill can take.
 const MaxName = 64
@@ -17,8 +14,7 @@ func Name(s string) string {
 	dash := false
 	for _, r := range strings.ToLower(s) {
 		switch {
-		// JavaScript's \s, which the skills CLI uses, also has U+FEFF.
-		case unicode.IsSpace(r) || r == 0xFEFF || r == '_' || r == '-':
+		case jsSpace(r) || r == '_' || r == '-':
 			dash = true
 		case 'a' <= r && r <= 'z' || '0' <= r && r <= '9':
 			if dash && b.Len() > 0 {
@@ -29,6 +25,17 @@ func Name(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// jsSpace reports whether r is white space for JavaScript's \s, which the
+// skills CLI uses: Unicode's space separators, U+FEFF and the ASCII and line
+// breaks, without U+0085.
+func jsSpace(r rune) bool {
+	switch r {
+	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
+		return true
+	}
+	return 0x2000 <= r && r <= 0x200A
 }
 
 // nameProblem says why name, as Name writes it, can't be a skill's name;

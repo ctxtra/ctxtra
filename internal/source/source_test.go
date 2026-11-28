@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -487,5 +488,26 @@ func TestMaterializeAs(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(gen, "a.md")); string(b) != "A\n" {
 		t.Errorf("a.md: %q", b)
+	}
+}
+
+// A skill map is written again only for a generation that is in the store:
+// one that Clean deleted is not made again with only its map.
+func TestWriteSkillMapOfDeletedCommit(t *testing.T) {
+	testenv.Home(t)
+	url, commit := "https://h/team", strings.Repeat("a", 40)
+	if err := WriteSkillMap(url, "", commit); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("error %v, want fs.ErrNotExist", err)
+	}
+	if HasFiles(url, "", commit) {
+		t.Fatal("the deleted generation is in the store again")
+	}
+	dir := GenDir(url, "", commit)
+	testenv.Write(t, filepath.Join(dir, "skills", "a", "SKILL.md"), "---\nname: a\ndescription: d\n---\n")
+	if Has(url, "", commit) {
+		t.Fatal("a generation without a map is downloaded")
+	}
+	if err := WriteSkillMap(url, "", commit); err != nil || !Has(url, "", commit) {
+		t.Fatalf("write: %v, has %v", err, Has(url, "", commit))
 	}
 }

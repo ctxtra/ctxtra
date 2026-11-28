@@ -39,3 +39,15 @@ func TestNameProblem(t *testing.T) {
 		t.Error("a 65-character name is allowed")
 	}
 }
+
+func TestNameSpaces(t *testing.T) {
+	// The white space of JavaScript's \s, which the skills CLI uses.
+	for _, r := range []rune{0xA0, 0x2003, 0x3000, 0xFEFF, 0x2028} {
+		if got := Name("a" + string(r) + "b"); got != "a-b" {
+			t.Errorf("U+%04X: %q", r, got)
+		}
+	}
+	if got := Name("a" + string(rune(0x85)) + "b"); got != "ab" {
+		t.Errorf("U+0085: %q", got)
+	}
+}

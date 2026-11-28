@@ -5,6 +5,8 @@
 package manifest
 
 import (
+	"go.yaml.in/yaml/v3"
+
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
@@ -50,6 +52,13 @@ func Parse(data []byte) *Manifest {
 			return m
 		}
 	}
+	for i := 0; i+1 < len(d.Root.Content); i += 2 {
+		// Even a skills key that is there twice, and so left out, declares
+		// the source's skills: none.
+		if k := d.Root.Content[i]; k.Kind == yaml.ScalarNode && k.Value == "skills" {
+			m.HasSkills = true
+		}
+	}
 	pairs, errs := d.Pairs(d.Root, func(key string) yamlx.Part { return yamlx.Part{Kind: "key", Name: key} })
 	m.Errors = errs
 	named := func(p yamlx.Pair, kind string) []yamlx.Pair {
@@ -67,7 +76,6 @@ func Parse(data []byte) *Manifest {
 				m.Errors = append(m.Errors, c.Errs...)
 			}
 		case "skills":
-			m.HasSkills = true
 			skills, errs := config.DecodeSkills(d, p, config.InManifest)
 			m.Skills = skills
 			m.Errors = append(m.Errors, errs...)

@@ -64,11 +64,12 @@ func ParseSkillMD(content string) (SkillMD, error) {
 // internal reports whether metadata, a YAML map, has internal set to true,
 // "true" or "1", as the skills CLI reads it.
 func internal(metadata *yaml.Node) bool {
+	metadata = unalias(metadata)
 	if metadata.Kind != yaml.MappingNode {
 		return false
 	}
 	for i := 0; i+1 < len(metadata.Content); i += 2 {
-		k, v := metadata.Content[i], metadata.Content[i+1]
+		k, v := unalias(metadata.Content[i]), unalias(metadata.Content[i+1])
 		if k.Value != "internal" || v.Kind != yaml.ScalarNode {
 			continue
 		}
@@ -82,6 +83,15 @@ func internal(metadata *yaml.Node) bool {
 		return false
 	}
 	return false
+}
+
+// unalias is the node that n, a YAML alias, stands for; n itself when it
+// isn't one.
+func unalias(n *yaml.Node) *yaml.Node {
+	for i := 0; n.Kind == yaml.AliasNode && n.Alias != nil && i < 100; i++ {
+		n = n.Alias
+	}
+	return n
 }
 
 // frontmatter splits s at the first line that is exactly "---" (trailing

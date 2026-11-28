@@ -757,6 +757,9 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 // isn't there, as source download does; its objects are in r's cache.
 func (s *sources) restore(r *source.Repo, e *lock.Entry) error {
 	stored, subdir := resolve.RemoteOf(&config.Source{Repo: e.Repo}), config.CleanSubdir(e.Subdir)
+	if source.Has(stored, subdir, e.Commit) {
+		return nil
+	}
 	if done, err := s.storedMap(e, stored, subdir); done || err != nil {
 		return err
 	}
@@ -767,14 +770,19 @@ func (s *sources) restore(r *source.Repo, e *lock.Entry) error {
 	return nil
 }
 
-// storedMap writes the skill map of lock entry e's commit when its files
-// are in the store without a valid map, from those files, and reports
-// whether it did.
+// storedMap writes the skill map of lock entry e's commit, which isn't
+// downloaded, when its files are in the store, from those files, and
+// reports whether it did.
 func (s *sources) storedMap(e *lock.Entry, stored, subdir string) (bool, error) {
 	if !source.HasFiles(stored, subdir, e.Commit) {
 		return false, nil
 	}
-	if err := source.WriteSkillMap(stored, subdir, e.Commit); err != nil {
+	err := source.WriteSkillMap(stored, subdir, e.Commit)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Cleaned meanwhile: it is downloaded again.
+		return false, nil
+	case err != nil:
 		return true, fmt.Errorf("can't write the skill map of %s: %w", source.Short(e.Commit), err)
 	}
 	fmt.Fprintf(s.Out, "%s: wrote the skill map of %s (the commit in %s)\n", e.Name, source.Short(e.Commit), lock.FileName)

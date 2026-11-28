@@ -11,6 +11,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/manifest"
+	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
 // Options are the limits of one search; zero is no limit. The search's own
@@ -349,6 +350,14 @@ func (s *searcher) declared() bool {
 		return false
 	}
 	s.m.Declared = true
+	for _, e := range mf.Errors {
+		// The errors of the skills key itself; a declared skill's own error
+		// comes with that skill.
+		if e.Part == (yamlx.Part{Kind: "key", Name: "skills"}) || e.Part.Kind == "skill" && !slices.ContainsFunc(mf.Skills,
+			func(d *config.DeclaredSkill) bool { return d.Err == e }) {
+			s.m.Errors = append(s.m.Errors, e.Error())
+		}
+	}
 	for _, d := range mf.Skills {
 		s.declare(d)
 	}
@@ -392,13 +401,17 @@ func (s *searcher) declare(d *config.DeclaredSkill) {
 		return
 	}
 	md, err := s.skillMD(sk.Dir, nil)
-	if err != nil {
-		s.m.Errors = append(s.m.Errors, fmt.Sprintf("skill %s: %s: %v", d.Name, path.Join(sk.Dir, "SKILL.md"), err))
-	}
 	if md.Name != "" && md.Name != sk.Name {
 		sk.Written = md.Name
 	}
 	sk.Description = md.Description
+	if err != nil {
+		// A session would refuse it, as a found skill.
+		sk.Reason, sk.Detail = Invalid, err.Error()
+		s.m.Errors = append(s.m.Errors, fmt.Sprintf("skill %s: %s: %v", d.Name, path.Join(sk.Dir, "SKILL.md"), err))
+		s.m.Skills = append(s.m.Skills, sk)
+		return
+	}
 	if _, dup := s.names[sk.Name]; !dup {
 		s.names[sk.Name] = len(s.m.Skills)
 	}
