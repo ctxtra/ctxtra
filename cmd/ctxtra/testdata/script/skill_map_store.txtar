@@ -1,0 +1,96 @@
+# Each commit in ctxtra's store keeps its skill map, written when the commit
+# is stored: by source add, an accepted update and source download. A dry
+# run and a rejected update store nothing. A stored commit without a valid
+# map isn't downloaded: source download writes its map from the stored
+# files, without fetching.
+
+gitrepo srv/team
+exec sh -c 'git -C srv/team rev-parse HEAD > v1.txt'
+exec ctxtra source add --repo $GITSRV/team --name team
+exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
+stdout '"version": 1'
+stdout '"name": "vercel-react-best-practices"'
+stdout '"dir": "skills/react-best-practices"'
+exec ctxtra source list --json
+stdout '"downloaded": true'
+
+# A new commit: a dry run and a rejected update don't store it.
+mkdir srv/team/skills/review
+cp v2/SKILL.md srv/team/skills/review/SKILL.md
+gitcommit srv/team
+exec sh -c 'git -C srv/team rev-parse HEAD > v2.txt'
+exec ctxtra source update team --dry-run
+! exec sh -c 'ls -d .local/share/ctxtra/store/*/$(cat v2.txt)'
+stdin no.txt
+exec ctxtra-tty source update team
+stdout 'not accepted'
+! exec sh -c 'ls -d .local/share/ctxtra/store/*/$(cat v2.txt)'
+
+# Accepted: the commit is stored with its map.
+stdin yes.txt
+exec ctxtra-tty source update team
+stdout 'accepted team'
+exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v2.txt)/.git/ctxtra-skills'
+stdout '"name": "review"'
+
+# A return to the earlier commit, which is in the store without a map:
+# accepting it writes its map.
+exec sh -c 'rm .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
+exec git -C srv/team reset -q --hard HEAD~1
+stdin yes.txt
+exec ctxtra-tty source update team
+stdout 'accepted team'
+exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
+stdout '"name": "vercel-react-best-practices"'
+! stdout '"name": "review"'
+
+# A commit stored without a map, as before ctxtra kept them: not
+# downloaded, and source download writes the map from the stored files,
+# with no cache to fetch from.
+exec sh -c 'rm .local/share/ctxtra/store/*/*/.git/ctxtra-skills'
+rm .cache/ctxtra
+exec ctxtra source list --json
+stdout '"downloaded": false'
+exec ctxtra source download
+stdout '^team: wrote the skill map of [0-9a-f]{7} \(the commit in ctxtra.lock\)$'
+exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
+stdout '"name": "vercel-react-best-practices"'
+exec ctxtra source download
+stdout '^team: [0-9a-f]{7} is downloaded$'
+
+# A damaged map, or one of another version, is written again.
+exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; echo "{" > $f'
+exec ctxtra source download
+stdout 'wrote the skill map'
+exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; echo "{\"version\": 99, \"skills\": []}" > $f'
+exec ctxtra source download
+stdout 'wrote the skill map'
+exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
+stdout '"version": 1'
+
+# A cleared store: source download restores the files and the map.
+rm .local/share/ctxtra
+exec ctxtra source download
+stdout '^team: downloaded [0-9a-f]{7}'
+exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
+stdout '"name": "vercel-react-best-practices"'
+
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+-- srv/team/skills/react-best-practices/SKILL.md --
+---
+name: vercel-react-best-practices
+description: React rules
+---
+-- srv/team/skills/notes.md --
+not a skill
+-- v2/SKILL.md --
+---
+name: review
+description: Reviews
+---
+-- yes.txt --
+y
+-- no.txt --
+n

@@ -164,3 +164,44 @@ func TestUnknownTopLevelKey(t *testing.T) {
 		t.Fatalf("errors %v", m.Errors)
 	}
 }
+
+func TestDeclaredSkills(t *testing.T) {
+	m := parse("skills:\n  deploy: tools/deploy\n  'odd': 'skills/[x]'\n  twice: a\n  twice: b\n" +
+		"  1bad: c\n  other: 'team:skills/x'\n  up: ../x\n  abs: /x\n  not: '!skills/x'\n  num: 3\n")
+	if !m.HasSkills || m.Unreadable {
+		t.Fatalf("has skills %v, unreadable %v", m.HasSkills, m.Unreadable)
+	}
+	var good []string
+	for _, s := range m.Skills {
+		if s.Err == nil {
+			good = append(good, s.Name+"="+s.Folder.Value)
+		}
+	}
+	if strings.Join(good, " ") != "deploy=tools/deploy odd=skills/[x]" {
+		t.Errorf("usable skills: %v", good)
+	}
+	var msgs []string
+	for _, e := range m.Errors {
+		if e.Out() > yamlx.OutPart {
+			t.Errorf("%v leaves out more than its part", e)
+		}
+		msgs = append(msgs, e.Error())
+	}
+	for _, want := range []string{"twice is there twice", "1bad", "without a source name", "leaves its source",
+		"relative to its top", "a declared skill is one folder", "quote it"} {
+		if !strings.Contains(strings.Join(msgs, "\n"), want) {
+			t.Errorf("no error with %q in:\n%s", want, strings.Join(msgs, "\n"))
+		}
+	}
+	for _, body := range []string{"skills: {}\n", "skills:\n", "skills: [a]\n"} {
+		if m := parse(body); !m.HasSkills || len(m.Skills) != 0 {
+			t.Errorf("%q: has skills %v, %d skills", body, m.HasSkills, len(m.Skills))
+		}
+	}
+	if m := parse("collections: {}\n"); m.HasSkills {
+		t.Error("a manifest without skills has them")
+	}
+	if m := Parse([]byte("schema: ctxtra/source/v1\nskills: [\n")); !m.Unreadable || m.HasSkills {
+		t.Error("a manifest that doesn't parse")
+	}
+}
