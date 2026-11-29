@@ -19,7 +19,7 @@ stdout 'MCP servers jira and iam-team:jira are both named jira; the session gets
 exec ctxtra doctor dev/app
 stdout 'NOTICE: MCP servers jira and iam-team:jira are both named jira; the session gets jira'
 
-# Two release skill-dirs: the session's list has both, and the session message
+# Two release skills: the session's list has both, and the session message
 # and doctor name both.
 runhook claude-code SessionStart dev/app
 stdout 'iam/skills/release/SKILL.md'

@@ -1,0 +1,99 @@
+# The update review follows skill names to their folders at both commits,
+# declared names in the config included: a moved skill shows its files at
+# both folders, and a renamed or removed one is a new error with every
+# binding it newly affects. ctxtra never edits the config.
+
+gitrepo srv/team
+exec ctxtra source add --repo $GITSRV/team --name team
+expand config.yaml .config/ctxtra/config.yaml
+cp .config/ctxtra/config.yaml before.yaml
+exec ctxtra context files notes
+! stderr .
+
+# A script behind a declared name, in a binding whose conditions don't
+# hold here: its change is shown in full.
+cp run-v2.sh srv/team/skills/deploy/run.sh
+gitcommit srv/team
+exec ctxtra source update --dry-run
+stdout '^\+\+\+ b/skills/deploy/run.sh$'
+stdout '^\+echo v2$'
+stdin yes.txt
+exec ctxtra-tty source update team
+stdout 'accepted team'
+
+# A moved skill keeps its name: the review shows the files at both
+# folders, and the binding works after the update.
+mkdir srv/team/skills/tools
+exec git -C srv/team mv skills/orca-cli skills/tools/orca-cli
+gitcommit srv/team
+exec ctxtra source update --dry-run
+stdout '^rename from skills/orca-cli/SKILL.md$'
+stdout '^rename to skills/tools/orca-cli/SKILL.md$'
+! stdout 'error:'
+stdin yes.txt
+exec ctxtra-tty source update team
+exec ctxtra context files notes
+stdout 'skills/tools/orca-cli/SKILL.md'
+
+# A rename: the name is newly unknown, an error with each binding that
+# uses it, before the user accepts. The config is unchanged.
+cp orca-renamed.md srv/team/skills/tools/orca-cli/SKILL.md
+gitcommit srv/team
+exec ctxtra source update --dry-run
+stdout '^  error: .*team:orca-cli: source team has no skill orca-cli; did you mean team:orca\? \(bindings notes and other\)$|^  error: .*binding notes: team:orca-cli: source team has no skill orca-cli'
+stdout 'binding other: team:orca-cli: source team has no skill orca-cli'
+stdin yes.txt
+exec ctxtra-tty source update team
+! exec ctxtra doctor notes
+stdout 'team:orca-cli: source team has no skill orca-cli; did you mean team:orca\?'
+cmp .config/ctxtra/config.yaml before.yaml
+
+# A removed skill: newly unknown for the binding that still had it.
+rm srv/team/skills/review
+gitcommit srv/team
+exec ctxtra source update --dry-run
+stdout 'binding notes: team:review: source team has no skill review'
+! stdout 'binding other: team:orca-cli'
+
+-- config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  team: {repo: $GITSRV/team, branch: main}
+skills:
+  ship: 'team:skills/deploy'
+bindings:
+  - name: notes
+    skills: ['team:orca-cli', 'team:review']
+  - name: other
+    skills: ['team:orca-cli']
+  - name: elsewhere
+    location: {dirs: [~/nowhere/**]}
+    skills: [ship]
+-- notes/.keep --
+-- yes.txt --
+y
+-- run-v2.sh --
+echo v2
+-- orca-renamed.md --
+---
+name: orca
+description: Orca, renamed
+---
+-- srv/team/skills/deploy/SKILL.md --
+---
+name: deploy
+description: Deploys
+---
+-- srv/team/skills/deploy/run.sh --
+echo v1
+-- srv/team/skills/orca-cli/SKILL.md --
+---
+name: orca-cli
+description: Orca
+---
+-- srv/team/skills/review/SKILL.md --
+---
+name: review
+description: Reviews
+---

@@ -171,7 +171,7 @@ func printSkill(w io.Writer, name string) error {
 }
 
 // skillInstall is skill install: it writes the skill name to
-// paths.SkillDir, and adds it to the skills of the binding skill.Binding,
+// paths.SkillDir, and adds it to the skill-dirs of the binding skill.Binding,
 // unless a binding has it already. It adds that binding, with a comment,
 // when the config has none, and otherwise keeps every byte of it but the
 // new entry. The change is checked first, with the skill's files staged in
@@ -228,7 +228,7 @@ func skillInstall(stdio IO, name string, dryRun bool) int {
 	if dryRun {
 		fmt.Fprintf(stdio.Out, "would write the %s skill to %s\n", name, dir)
 		if exists {
-			fmt.Fprintf(stdio.Out, "would add it to the skills of the binding %s\n", skill.Binding)
+			fmt.Fprintf(stdio.Out, "would add it to the skill-dirs of the binding %s\n", skill.Binding)
 		} else {
 			fmt.Fprintf(stdio.Out, "would add the binding %s, which adds it to every session\n", skill.Binding)
 		}
@@ -289,7 +289,7 @@ func planSkill(file string, ed *config.Editor, dir, staged string) error {
 	return nil
 }
 
-// putSkill adds dir to the skills of the binding skill.Binding in ed, and
+// putSkill adds dir to the skill-dirs of the binding skill.Binding in ed, and
 // adds that binding, with skill.Comment above it, when ed has none.
 func putSkill(ed *config.Editor, dir string) error {
 	old, err := ed.Entry(config.Bindings, skill.Binding)
@@ -306,51 +306,63 @@ func putSkill(ed *config.Editor, dir string) error {
 		return err
 	}
 	if _, err := ed.AppendTo(config.Bindings, skill.Binding, "skill-dirs", dir); err != nil {
-		return fmt.Errorf("can't add %s to the skills of the binding %s: %s; add it by hand; nothing changed",
+		return fmt.Errorf("can't add %s to the skill-dirs of the binding %s: %s; add it by hand; nothing changed",
 			dir, skill.Binding, strings.TrimSuffix(err.Error(), "; nothing changed"))
 	}
 	return nil
 }
 
-// moveSkillDir moves dir from the skills of the binding old, the entry of
-// skill.Binding in ed, to its skill-dirs, where an earlier version wrote
-// it: skills lists names now. It reports whether it found dir there.
+// moveSkillDir moves ctxtra's own skill folders, dir among them, from the
+// skills of the binding old, the entry of skill.Binding in ed, to its
+// skill-dirs, where an earlier version wrote them: skills lists names now.
+// It reports whether it found dir there.
 func moveSkillDir(ed *config.Editor, old *yaml.Node, dir string) (bool, error) {
 	if old.Kind != yaml.MappingNode {
 		return false, nil
 	}
 	n := cloneNode(old)
-	at := -1
+	n.HeadComment = "" // the comment above the entry stays where it is
+	own := func(v *yaml.Node) bool {
+		return v.Kind == yaml.ScalarNode && filepath.Dir(paths.Expand(v.Value)) == filepath.Dir(paths.SkillDir("x"))
+	}
+	var moved []*yaml.Node
+	found := false
 	for j := 0; j+1 < len(n.Content); j += 2 {
-		if n.Content[j].Value == "skills" && n.Content[j+1].Kind == yaml.SequenceNode {
-			at = j
+		if n.Content[j].Value != "skills" || n.Content[j+1].Kind != yaml.SequenceNode {
+			continue
 		}
+		list := n.Content[j+1]
+		list.Content = slices.DeleteFunc(list.Content, func(v *yaml.Node) bool {
+			if !own(v) {
+				return false
+			}
+			found = found || paths.Expand(v.Value) == paths.Expand(dir)
+			moved = append(moved, v)
+			return true
+		})
+		if len(list.Content) == 0 {
+			n.Content = slices.Delete(n.Content, j, j+2)
+		}
+		break
 	}
-	if at < 0 {
+	if !found {
 		return false, nil
-	}
-	list := n.Content[at+1]
-	i := slices.IndexFunc(list.Content, func(v *yaml.Node) bool {
-		return v.Kind == yaml.ScalarNode && paths.Expand(v.Value) == paths.Expand(dir)
-	})
-	if i < 0 {
-		return false, nil
-	}
-	list.Content = slices.Delete(list.Content, i, i+1)
-	if len(list.Content) == 0 {
-		n.Content = slices.Delete(n.Content, at, at+2)
 	}
 	dirs := -1
 	for j := 0; j+1 < len(n.Content); j += 2 {
-		if n.Content[j].Value == "skill-dirs" {
+		switch n.Content[j].Value {
+		case "skill-dirs":
 			dirs = j
+		case "name":
+			n.Content = slices.Delete(n.Content, j, j+2)
+			j -= 2
 		}
 	}
 	switch {
 	case dirs < 0:
-		n.Content = append(n.Content, yamlx.Text("skill-dirs"), textListNode([]string{dir}))
+		n.Content = append(n.Content, yamlx.Text("skill-dirs"), &yaml.Node{Kind: yaml.SequenceNode, Content: moved})
 	case n.Content[dirs+1].Kind == yaml.SequenceNode:
-		n.Content[dirs+1].Content = append(n.Content[dirs+1].Content, yamlx.Text(dir))
+		n.Content[dirs+1].Content = append(n.Content[dirs+1].Content, moved...)
 	default:
 		return false, fmt.Errorf("skill-dirs of the binding %s isn't a list; nothing changed", skill.Binding)
 	}

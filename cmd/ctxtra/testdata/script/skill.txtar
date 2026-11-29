@@ -24,7 +24,7 @@ stdout '^name: ctxtra$'
 stdout '^<!-- ctxtra skill file: references/tasks.md -->$'
 stdout '^## First setup$'
 
-# setup doesn't install skill-dirs: it names the commands that do.
+# setup doesn't install skills: it names the commands that do.
 exec ctxtra setup --agent claude-code
 stdout '^  ctxtra skill install ctxtra  '
 stdout '^  ctxtra skill install ctxtra-follow '
@@ -94,10 +94,10 @@ stdout 'instructions and skills for a folder your work moves to'
 grep '^name: ctxtra-follow$' .local/share/ctxtra/skills/ctxtra-follow/SKILL.md
 
 # A ctxtra-system binding of the user's own shape keeps it, comments and
-# conditions included; the skill is added to its skills.
+# conditions included; the skill is added to its skill-dirs.
 cp shaped.yaml .config/ctxtra/config.yaml
 exec ctxtra skill install ctxtra-follow --dry-run
-stdout '^would add it to the skills of the binding ctxtra-system$'
+stdout '^would add it to the skill-dirs of the binding ctxtra-system$'
 cmp .config/ctxtra/config.yaml shaped.yaml
 exec ctxtra skill install ctxtra-follow
 stdout '^Added to the binding ctxtra-system in ~/.config/ctxtra/config.yaml$'
@@ -122,7 +122,7 @@ cmp .config/ctxtra/config.yaml want-inner.yaml
 # A layout it can't change as text is refused, and nothing changes.
 cp multiline.yaml .config/ctxtra/config.yaml
 ! exec ctxtra skill install ctxtra-follow
-stderr 'can''t add ~/.local/share/ctxtra/skills/ctxtra-follow to the skills of the binding ctxtra-system: .*flow list over several lines; add it by hand; nothing changed'
+stderr 'can''t add ~/.local/share/ctxtra/skills/ctxtra-follow to the skill-dirs of the binding ctxtra-system: .*flow list over several lines; add it by hand; nothing changed'
 cmp .config/ctxtra/config.yaml multiline.yaml
 
 # A refused install writes no skill files: not for a skill that isn't
@@ -185,6 +185,17 @@ cmp .local/share/ctxtra/skills/ctxtra/SKILL.md old.md
 exists .local/share/ctxtra/skills/ctxtra/references/tasks.md
 exec sh -c 'ls -A .local/share/ctxtra/skills'
 cmp stdout skills-dir.txt
+
+
+# A ctxtra-system binding that an earlier version wrote, with the folder in
+# skills, which holds names now: install moves the folder to skill-dirs,
+# and the skill stays in sessions.
+rm .local/state/ctxtra/backups
+cp old-system.yaml .config/ctxtra/config.yaml
+exec ctxtra skill install ctxtra
+cmp .config/ctxtra/config.yaml want-old-system.yaml
+runhook claude-code SessionStart notes
+stdout '<name>ctxtra</name>'
 
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1
@@ -308,3 +319,18 @@ bindings:
     skill-dirs: ['~/.local/share/ctxtra/skills/*']
 -- skills-dir.txt --
 ctxtra
+-- old-system.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+bindings:
+  # Keep: it adds ctxtra's own skills.
+  - name: ctxtra-system
+    skills: [~/.local/share/ctxtra/skills/ctxtra]
+-- want-old-system.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+bindings:
+  # Keep: it adds ctxtra's own skills.
+  - name: ctxtra-system
+    skill-dirs:
+      - ~/.local/share/ctxtra/skills/ctxtra

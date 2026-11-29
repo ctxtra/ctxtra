@@ -1,0 +1,134 @@
+# The config and manifests declare skills by name, collections take names
+# and folders, and a ! name leaves out a folder that either key added. An
+# exclusion that can't be checked leaves out the skills it could remove,
+# and nothing else.
+
+exec ctxtra setup --agent claude-code
+gitrepo srv/team
+exec ctxtra source add --repo $GITSRV/team --name team
+
+# The config's own skills: a key that differs from the SKILL.md name, a
+# bare name the config doesn't declare, and a folder without a SKILL.md.
+expand declared.yaml .config/ctxtra/config.yaml
+runhook claude-code SessionStart notes
+stdout '<name>deploy</name>'
+stdout 'tools/deploy/SKILL.md'
+stdout 'NOTES_MD'
+! exec ctxtra context explain notes
+stdout 'name     ship \(ship\) -> ~/tools/deploy|name     ship -> ~/tools/deploy'
+stdout 'review: the config declares no skill review'
+stdout 'skill empty: ~/tools/empty has no SKILL.md, and no folder in it has one|empty: the config''s skill empty: .*tools/empty'
+exec ctxtra source skills team
+stdout '^  team:deploy  skills/deploy$'
+
+# A manifest's collection names the source's skills with bare names, and
+# a declared name in the config reaches into a source.
+expand collections.yaml .config/ctxtra/config.yaml
+runhook claude-code SessionStart notes
+stdout 'skills/deploy/SKILL.md'
+stdout 'skills/review/SKILL.md'
+stdout 'skills/notes/SKILL.md'
+
+# A ! name leaves out the folder that a collection added through
+# skill-dirs, and ! names need a positive entry in either key only.
+expand exclusions.yaml .config/ctxtra/config.yaml
+runhook claude-code SessionStart notes
+! stdout 'skills/deploy/SKILL.md'
+stdout 'skills/review/SKILL.md'
+stdout 'skills/notes/SKILL.md'
+exec ctxtra context explain notes
+stdout 'excluded team:skills/deploy \(by !team:deploy\)'
+exec ctxtra doctor notes
+
+# Without a skill map, the ! names can't be checked: the bindings and the
+# collection add no skills, with an error that names source download, and
+# their instructions still apply.
+exec sh -c 'rm .local/share/ctxtra/store/*/*/.git/ctxtra-skills'
+runhook claude-code SessionStart notes
+! stdout 'skills/[a-z]*/SKILL.md'
+stdout 'TEAM_DOC'
+! exec ctxtra context explain notes
+stdout '!team:deploy: source team: the accepted commit has no skill map yet; run `?ctxtra source download`?; it can''t be checked'
+exec ctxtra source download
+runhook claude-code SessionStart notes
+stdout 'skills/review/SKILL.md'
+
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+-- notes/.keep --
+-- notes/notes.md --
+NOTES_MD
+-- tools/deploy/SKILL.md --
+---
+name: deploy
+description: Deploys
+---
+-- tools/empty/notes.txt --
+not a skill
+-- declared.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  team: {repo: $GITSRV/team, branch: main}
+skills:
+  ship: ~/tools/deploy
+  empty: ~/tools/empty
+bindings:
+  - name: me
+    instructions: [~/notes/notes.md]
+    skills: [ship, review, empty]
+-- collections.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  team: {repo: $GITSRV/team, branch: main}
+skills:
+  jot: 'team:skills/notes'
+bindings:
+  - name: me
+    collections: ['team:essentials']
+    skills: [jot]
+-- exclusions.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  team: {repo: $GITSRV/team, branch: main}
+collections:
+  kit:
+    instructions: ['team:docs/x.md']
+    skill-dirs: ['team:skills']
+    skills: ['!team:deploy']
+bindings:
+  - name: me
+    collections: ['team:folders']
+    skills: ['!team:deploy']
+  - name: only-dirs
+    skill-dirs: ['team:skills/**']
+    skills: ['!team:deploy']
+  - name: kit
+    collections: [kit]
+-- srv/team/ctxtra-source.yaml --
+schema: ctxtra/source/v1
+collections:
+  essentials:
+    skills: [deploy, review]
+  folders:
+    skill-dirs: [skills/deploy, skills/review]
+-- srv/team/docs/x.md --
+TEAM_DOC
+-- srv/team/skills/deploy/SKILL.md --
+---
+name: deploy
+description: Deploys
+---
+-- srv/team/skills/review/SKILL.md --
+---
+name: review
+description: Reviews
+---
+-- srv/team/skills/notes/SKILL.md --
+---
+name: notes
+description: Notes
+---
