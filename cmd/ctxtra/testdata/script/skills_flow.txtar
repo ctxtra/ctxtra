@@ -13,12 +13,12 @@ rm .cache/ctxtra
 
 # Offline: the listing, binding by name, and a session.
 exec ctxtra source skills vercel
-stdout '^  vercel:vercel-react-best-practices  skills/react-best-practices$'
-stdout '^  vercel:web-design  \.agents/skills/web-design$'
-stdout '^  \.claude/skills/web-design: hidden behind \.agents/skills/web-design'
-stdout '^  skills/dev-tool: its SKILL.md marks it as internal'
+stdout '^  vercel-react-best-practices  skills/react-best-practices$'
+stdout '^  web-design                   \.agents/skills/web-design$'
+stderr '^notice: \.claude/skills/web-design: \.agents/skills/web-design has the name web-design$'
+stderr '^notice: skills/dev-tool: its SKILL.md marks it as internal'
 exec ctxtra source skills guides
-stdout '^  guides:research  tools/llm/research$'
+stdout '^  research  tools/llm/research$'
 exec ctxtra binding add react --skill vercel:vercel-react-best-practices --skill vercel:web-design --skill guides:research
 runhook claude-code SessionStart notes
 stdout 'skills/react-best-practices/SKILL.md'

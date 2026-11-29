@@ -48,13 +48,14 @@ const (
 // rules refuse; its errors are reported for the folder or skill they are
 // in.
 func Search(fsys fs.FS, opt Options) *Map {
-	s := &searcher{fsys: fsys, opt: opt, m: &Map{Version: Version, Skills: []Skill{}}, seen: map[string]bool{}, names: map[string]int{}}
+	s := &searcher{fsys: fsys, opt: opt, m: &Map{Version: Version, Skills: []Skill{}}, seen: map[string]bool{}, names: map[string]string{}}
 	if !s.declared() {
 		s.search()
 	}
 	if s.over != "" {
-		return &Map{Version: Version, Declared: s.m.Declared, Skills: []Skill{}, Failed: s.over}
+		return &Map{Version: Version, Declared: s.m.Declared, Skills: []Skill{}, Diagnostics: []Diagnostic{{Severity: Error, Message: s.over}}}
 	}
+	slices.SortStableFunc(s.m.Skills, func(a, b Skill) int { return strings.Compare(a.Name, b.Name) })
 	return s.m
 }
 
@@ -68,33 +69,29 @@ type searcher struct {
 	over           string
 	// seen are the folders whose SKILL.md was read.
 	seen map[string]bool
-	// names are the skills that take each name, by index in m.Skills.
-	names map[string]int
+	// names are the folders of the skills that take each name.
+	names map[string]string
 	// locked are the names that skills-lock.json lists.
 	locked map[string]bool
 }
 
-// known is a folder that the search visits.
+// known is a folder that the search visits, and how deep.
 type known struct {
-	dir    string
-	depth  int
-	found  string
-	plugin string
+	dir   string
+	depth int
 }
 
 func (s *searcher) search() {
 	s.readLock()
-	if ok, err := s.skillFile("."); ok {
-		if c := s.candidate(".", Top, "", "", err); c != nil && c.Named() {
-			return
-		}
+	if ok, err := s.skillFile("."); ok && s.candidate(".", err) {
+		return
 	}
-	dirs := []known{{".", shallowDepth, Folder, ""}}
+	dirs := []known{{".", shallowDepth}}
 	for _, d := range []string{"skills", "skills/.curated", "skills/.experimental", "skills/.system"} {
-		dirs = append(dirs, known{d, knownDepth, Folder, ""})
+		dirs = append(dirs, known{d, knownDepth})
 	}
 	for _, d := range AgentDirs {
-		dirs = append(dirs, known{d, knownDepth, Folder, ""})
+		dirs = append(dirs, known{d, knownDepth})
 	}
 	dirs = append(dirs, s.skillsShDirs()...)
 	dirs = append(dirs, s.pluginDirs()...)
@@ -121,11 +118,7 @@ func (s *searcher) walk(dir string, depth int, k known) {
 		}
 		child := path.Join(dir, e.Name())
 		if ok, err := s.skillFile(child); ok {
-			in := k.dir
-			if k.found != Folder && k.found != Plugin {
-				in = ""
-			}
-			s.candidate(child, k.found, in, k.plugin, err)
+			s.candidate(child, err)
 			continue
 		}
 		if depth >= k.depth || slices.Contains(skipDirs, e.Name()) {
@@ -145,21 +138,17 @@ func (s *searcher) fallback(dir string, depth int, beyond bool) {
 	}
 	if ok, err := s.skillFile(dir); ok {
 		if !beyond {
-			s.candidate(dir, Fallback, "", "", err)
+			s.candidate(dir, err)
 		} else if !s.seen[dir] {
 			s.seen[dir] = true
-			sk := Skill{Dir: dir, Found: Fallback, Reason: Beyond,
-				Detail: "only the search of the whole source finds it, which runs when the known folders have no skill"}
+			name := ""
 			if md, err := s.skillMD(dir, err); err == nil && md.Name != "" {
-				sk.Name, sk.Written = Name(md.Name), md.Name
-				if sk.Written == sk.Name {
-					sk.Written = ""
-				}
+				name = Name(md.Name)
 			} else if dir != "." {
-				sk.Name = Name(path.Base(dir))
+				name = Name(path.Base(dir))
 			}
 			if s.over == "" {
-				s.m.Skills = append(s.m.Skills, sk)
+				s.skip(Notice, name, dir, "only the search of the whole source finds it, which runs when the known folders have no skill")
 			}
 		}
 	}
@@ -171,51 +160,51 @@ func (s *searcher) fallback(dir string, depth int, beyond bool) {
 }
 
 // candidate adds the skill in dir, once, with the name it takes or why it
-// takes none; statErr is why its SKILL.md can't be read. It returns nil for
-// a folder seen before.
-func (s *searcher) candidate(dir, found, in, plugin string, statErr error) *Skill {
+// takes none; statErr is why its SKILL.md can't be read. It reports
+// whether the skill takes a name.
+func (s *searcher) candidate(dir string, statErr error) bool {
 	if s.seen[dir] {
-		return nil
+		return false
 	}
 	s.seen[dir] = true
-	sk := Skill{Dir: dir, Found: found, In: in, Plugin: plugin}
 	md, err := s.skillMD(dir, statErr)
 	raw := md.Name
 	if raw == "" && dir != "." {
 		raw = path.Base(dir)
 	}
-	sk.Name = Name(raw)
-	if md.Name != "" && md.Name != sk.Name {
-		sk.Written = md.Name
-	}
-	sk.Description = md.Description
+	name := Name(raw)
 	switch {
 	case s.over != "":
-		return nil
 	case err != nil && statErr != nil:
-		sk.Reason, sk.Detail = Unreadable, err.Error()
-		s.m.Errors = append(s.m.Errors, fmt.Sprintf("%s: %v", path.Join(dir, "SKILL.md"), err))
+		s.skip(Warning, name, dir, fmt.Sprintf("SKILL.md can't be read: %v", err))
 	case err != nil:
-		sk.Reason, sk.Detail = Invalid, err.Error()
+		s.skip(Warning, name, dir, fmt.Sprintf("a session would refuse its SKILL.md: %v", err))
 	case md.Name == "" && dir == ".":
-		sk.Reason = Nameless
-		sk.Detail = "a skill at the source's top needs a name in its SKILL.md: the folder's name isn't part of the source"
-	case nameProblem(sk.Name) != "":
-		sk.Reason, sk.Detail = BadName, nameProblem(sk.Name)
+		s.skip(Warning, name, dir, "a skill at the source's top needs a name in its SKILL.md: the folder's name isn't part of the source")
+	case nameProblem(name) != "":
+		s.skip(Warning, name, dir, nameProblem(name))
 	case md.Internal:
-		sk.Reason, sk.Detail = Internal, "its SKILL.md marks it as internal (metadata.internal)"
+		s.skip(Notice, name, dir, "its SKILL.md marks it as internal (metadata.internal)")
 	case s.installed(dir, raw):
-		sk.Reason, sk.Detail = Installed, "skills-lock.json lists it: a copy installed for an agent"
+		s.skip(Notice, name, dir, "skills-lock.json lists it: a copy installed for an agent")
+	case s.names[name] != "":
+		s.skip(Notice, name, dir, s.names[name]+" has the name "+name)
 	default:
-		if i, ok := s.names[sk.Name]; ok {
-			sk.Reason, sk.HiddenBy = Hidden, s.m.Skills[i].Dir
-			sk.Detail = "an earlier skill in the search order has the name"
-			break
-		}
-		s.names[sk.Name] = len(s.m.Skills)
+		s.names[name] = dir
+		s.m.Skills = append(s.m.Skills, Skill{Name: name, Dir: dir, Description: md.Description})
+		return true
 	}
-	s.m.Skills = append(s.m.Skills, sk)
-	return &s.m.Skills[len(s.m.Skills)-1]
+	return false
+}
+
+// skip adds the skill in dir, which takes no name, with why.
+func (s *searcher) skip(severity, name, dir, why string) {
+	s.m.Diagnostics = append(s.m.Diagnostics, Diagnostic{Severity: severity, Message: why, Name: name, Dir: dir})
+}
+
+// warn adds a problem of the source.
+func (s *searcher) warn(msg string) {
+	s.m.Diagnostics = append(s.m.Diagnostics, Diagnostic{Severity: Warning, Message: msg})
 }
 
 // skillFile reports whether dir has a SKILL.md file. One that is there but
@@ -287,7 +276,7 @@ func (s *searcher) skillsShDirs() []known {
 	var out []known
 	for _, p := range list {
 		if dir, ok := relPath(p); ok && dir != "." {
-			out = append(out, known{dir, knownDepth, SkillsSh, ""})
+			out = append(out, known{dir, knownDepth})
 		}
 	}
 	return out
@@ -299,14 +288,13 @@ func (s *searcher) skillsShDirs() []known {
 func (s *searcher) pluginDirs() []known {
 	var out []known
 	add := func(base string, plugin map[string]any) {
-		name, _ := plugin["name"].(string)
 		list, _ := plugin["skills"].([]any)
 		for _, p := range list {
 			if rel, ok := relPath(p); ok {
-				out = append(out, known{path.Dir(path.Join(base, rel)), shallowDepth, Plugin, name})
+				out = append(out, known{path.Dir(path.Join(base, rel)), shallowDepth})
 			}
 		}
-		out = append(out, known{path.Join(base, "skills"), shallowDepth, Plugin, name})
+		out = append(out, known{path.Join(base, "skills"), shallowDepth})
 	}
 	var market map[string]any
 	if s.readJSON(".claude-plugin/marketplace.json", &market) {
@@ -364,13 +352,13 @@ func (s *searcher) declared() bool {
 	case errors.Is(err, fs.ErrNotExist):
 		return false
 	case err != nil:
-		s.m.Declared, s.m.Failed = true, fmt.Sprintf("%s can't be read: %v", manifest.FileName, err)
+		s.m.Declared, s.over = true, fmt.Sprintf("%s can't be read: %v", manifest.FileName, err)
 		return true
 	}
 	mf := manifest.Parse(data)
 	switch {
 	case mf.Unreadable:
-		s.m.Declared, s.m.Failed = true, fmt.Sprintf("%s can't be read: %v", manifest.FileName, mf.Errors[0])
+		s.m.Declared, s.over = true, fmt.Sprintf("%s can't be read: %v", manifest.FileName, mf.Errors[0])
 		return true
 	case !mf.HasSkills:
 		return false
@@ -384,7 +372,7 @@ func (s *searcher) declared() bool {
 		// comes with that skill.
 		if e.Part == (yamlx.Part{Kind: "key", Name: "skills"}) || e.Part.Kind == "skill" && !slices.ContainsFunc(mf.Skills,
 			func(d *config.DeclaredSkill) bool { return d.Err == e }) {
-			s.m.Errors = append(s.m.Errors, e.Error())
+			s.warn(e.Error())
 		}
 	}
 	for _, d := range mf.Skills {
@@ -395,67 +383,55 @@ func (s *searcher) declared() bool {
 
 // declare adds the declared skill d. A broken one takes no name.
 func (s *searcher) declare(d *config.DeclaredSkill) {
-	sk := Skill{Name: d.Name, Dir: path.Clean(d.Folder.Value), Found: Declared}
-	fail := func(msg string) {
-		sk.Reason, sk.Detail = Broken, msg
-		if d.Err == nil {
-			s.m.Errors = append(s.m.Errors, fmt.Sprintf("skill %s: %s", d.Name, msg))
-		}
-		s.m.Skills = append(s.m.Skills, sk)
-	}
+	dir := path.Clean(d.Folder.Value)
+	fail := func(msg string) { s.skip(Warning, d.Name, dir, msg) }
 	if d.Err != nil {
-		sk.Dir = d.Folder.Value
+		dir = d.Folder.Value
 		fail(d.Err.Msg)
 		return
 	}
-	fi, err := fs.Stat(s.fsys, sk.Dir)
+	fi, err := fs.Stat(s.fsys, dir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		fail(sk.Dir + " is not in the source")
+		fail("not in the source")
 		return
 	case err != nil:
-		fail(fmt.Sprintf("%s can't be read: %v", sk.Dir, err))
+		fail(fmt.Sprintf("can't be read: %v", err))
 		return
 	case !fi.IsDir():
-		fail(sk.Dir + " is not a folder")
+		fail("not a folder")
 		return
 	}
-	ok, statErr := s.skillFile(sk.Dir)
+	ok, statErr := s.skillFile(dir)
 	switch {
 	case statErr != nil:
-		fail(fmt.Sprintf("%s can't be read: %v", path.Join(sk.Dir, "SKILL.md"), statErr))
+		fail(fmt.Sprintf("SKILL.md can't be read: %v", statErr))
 		return
 	case !ok:
-		fail(sk.Dir + " has no SKILL.md")
+		fail("no SKILL.md")
 		return
 	}
-	if s.opt.MaxBytes > 0 && s.bytes >= s.opt.MaxBytes {
-		// Past the bytes it may read, a declared skill keeps its name,
-		// without a description; a session still checks its SKILL.md.
-		s.names[sk.Name] = len(s.m.Skills)
-		s.m.Skills = append(s.m.Skills, sk)
+	sk := Skill{Name: d.Name, Dir: dir}
+	// Past the bytes it may read, a declared skill keeps its name, without
+	// a description; a session still checks its SKILL.md.
+	if s.opt.MaxBytes == 0 || s.bytes < s.opt.MaxBytes {
+		md, err := s.skillMD(dir, nil)
+		switch {
+		case s.over != "":
+			s.over = ""
+			s.bytes = s.opt.MaxBytes
+		case err != nil:
+			fail(fmt.Sprintf("a session would refuse its SKILL.md: %v", err))
+			return
+		default:
+			sk.Description = md.Description
+		}
+	}
+	if s.names[sk.Name] != "" {
+		s.skip(Notice, sk.Name, dir, s.names[sk.Name]+" has the name "+sk.Name)
 		return
 	}
-	md, err := s.skillMD(sk.Dir, nil)
-	if s.over != "" {
-		s.over = ""
-		s.bytes = s.opt.MaxBytes
-		md, err = SkillMD{}, nil
-	}
-	if md.Name != "" && md.Name != sk.Name {
-		sk.Written = md.Name
-	}
-	sk.Description = md.Description
-	if err != nil {
-		// A session would refuse it, as a found skill.
-		sk.Reason, sk.Detail = Invalid, err.Error()
-		s.m.Errors = append(s.m.Errors, fmt.Sprintf("skill %s: %s: %v", d.Name, path.Join(sk.Dir, "SKILL.md"), err))
-		s.m.Skills = append(s.m.Skills, sk)
-		return
-	}
-	if _, dup := s.names[sk.Name]; !dup {
-		s.names[sk.Name] = len(s.m.Skills)
-	}
+	s.names[sk.Name] = dir
 	s.m.Skills = append(s.m.Skills, sk)
 }
 
@@ -473,7 +449,7 @@ func (s *searcher) readDir(dir string) []fs.DirEntry {
 	}
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !isNotDir(s.fsys, dir) {
-			s.m.Errors = append(s.m.Errors, fmt.Sprintf("%s can't be read: %v", dir, err))
+			s.warn(fmt.Sprintf("%s can't be read: %v", dir, err))
 		}
 		return nil
 	}

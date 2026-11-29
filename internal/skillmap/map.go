@@ -20,7 +20,7 @@ import (
 )
 
 // Version is the format of the map file that this binary reads and writes.
-const Version = 1
+const Version = 2
 
 // File is where a stored commit keeps its map, under its top. No commit can
 // have a .git path, so nothing from the repository can replace it.
@@ -36,116 +36,85 @@ type Map struct {
 	// Declared: the source's manifest has a top-level skills key, which
 	// gives exactly its skills; the source is not searched.
 	Declared bool `json:"declared,omitempty"`
-	// Skills are every candidate, in search order: those that take a name,
-	// those hidden behind another with the same name, and those that take
-	// no name, with the reason.
+	// Skills are the skills that take a name, in name order.
 	Skills []Skill `json:"skills"`
-	// Failed says why the source offers no names, such as a search over its
-	// limits or a manifest that can't be read; "" when it does.
-	Failed string `json:"failed,omitempty"`
-	// Errors are problems of single skills, such as a declared folder
-	// without a SKILL.md or a link the trust rules refuse.
-	Errors []string `json:"errors,omitempty"`
+	// Diagnostics are the skills that take no name, in search order, and
+	// the problems of the source.
+	Diagnostics []Diagnostic `json:"diagnostics,omitempty"`
 }
 
-// Skill is a folder with a SKILL.md that the search found or the manifest
-// declares.
+// Skill is a folder with a SKILL.md that takes a name.
 type Skill struct {
-	// Name is the name it takes, or would take: the declared key, or its
-	// SKILL.md name, or its folder's, written as Name writes it. "" when it
-	// has none.
-	Name string `json:"name,omitempty"`
-	// Written is the SKILL.md name as written, when it isn't Name.
-	Written string `json:"written,omitempty"`
+	// Name is the declared key, or its SKILL.md name, or its folder's,
+	// written as Name writes it.
+	Name string `json:"name"`
 	// Dir is its folder, slash-separated, relative to the source's top:
 	// "." for the top.
-	Dir         string `json:"dir"`
-	Description string `json:"description,omitempty"`
-	// Found is how it was found: Top, Folder, SkillsSh, Plugin, Fallback or
-	// Declared.
-	Found string `json:"found"`
-	// In is the folder searched when it was found, "" for the top and the
-	// fallback.
-	In string `json:"in,omitempty"`
-	// Plugin is the plugin whose folders it was found in.
-	Plugin string `json:"plugin,omitempty"`
-	// Reason is why it takes no name, "" when it takes one; Detail says
-	// more. A Hidden skill's name is taken by the skill in HiddenBy.
-	Reason   string `json:"reason,omitempty"`
-	Detail   string `json:"detail,omitempty"`
-	HiddenBy string `json:"hiddenBy,omitempty"`
+	Dir string `json:"dir"`
+	// Description is its SKILL.md description, "" when it isn't read.
+	Description string `json:"description"`
 }
 
-// How a skill was found.
+// Severities of a diagnostic.
 const (
-	Top      = "top"
-	Folder   = "folder"
-	SkillsSh = "skills.sh.json"
-	Plugin   = "plugin"
-	Fallback = "fallback"
-	Declared = "declared"
+	// Error: the source offers no names.
+	Error = "error"
+	// Warning: a skill that something is wrong with, or a problem of the
+	// source that leaves out only part of it.
+	Warning = "warning"
+	// Notice: a skill that takes no name by design.
+	Notice = "notice"
 )
 
-// Why a skill takes no name.
-const (
-	// Hidden: an earlier skill in the search order has the name.
-	Hidden = "hidden"
-	// Invalid: a session would refuse its SKILL.md.
-	Invalid = "invalid"
-	// Unreadable: its SKILL.md can't be read, such as a link the trust
-	// rules refuse.
-	Unreadable = "unreadable"
-	// Internal: its metadata marks it as a tool for working on the source.
-	Internal = "internal"
-	// Installed: skills-lock.json lists it, under an agent folder: an
-	// installed copy.
-	Installed = "installed"
-	// Nameless: a skill at the source's top without a name; its folder's
-	// name isn't part of the source.
-	Nameless = "nameless"
-	// BadName: its name is empty or too long once written as a name.
-	BadName = "bad-name"
-	// Broken: a declared folder that can't be used.
-	Broken = "broken"
-	// Beyond: only the search of the whole source finds it, and that
-	// search doesn't count when the known folders have skills.
-	Beyond = "beyond"
-)
+// Diagnostic is a skill that takes no name, or a problem of the source.
+type Diagnostic struct {
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+	// Name is the name the skill would take, "" when it has none.
+	Name string `json:"name,omitempty"`
+	// Dir is the skill's folder, "" for a problem of the source.
+	Dir string `json:"dir,omitempty"`
+}
 
-// Named reports whether s takes its name.
-func (s *Skill) Named() bool { return s.Reason == "" }
+// String is d as one line: the skill's folder and why it takes no name,
+// or the problem.
+func (d Diagnostic) String() string {
+	if d.Dir == "" {
+		return d.Message
+	}
+	return d.Dir + ": " + d.Message
+}
+
+// Failed says why the source offers no names, such as a search over its
+// limits or a manifest that can't be read; "" when it does.
+func (m *Map) Failed() string {
+	for _, d := range m.Diagnostics {
+		if d.Severity == Error {
+			return d.Message
+		}
+	}
+	return ""
+}
 
 // Lookup is the skill that takes name, nil when none does.
 func (m *Map) Lookup(name string) *Skill {
 	for i := range m.Skills {
-		if s := &m.Skills[i]; s.Named() && s.Name == name {
-			return s
+		if m.Skills[i].Name == name {
+			return &m.Skills[i]
 		}
 	}
 	return nil
 }
 
-// Others are the skills with name that don't take it: hidden behind the
+// Others are the skills that would take name and don't: hidden behind the
 // one that does, or taking no name.
-func (m *Map) Others(name string) []*Skill {
-	var out []*Skill
-	for i := range m.Skills {
-		if s := &m.Skills[i]; !s.Named() && s.Name == name {
-			out = append(out, s)
+func (m *Map) Others(name string) []Diagnostic {
+	var out []Diagnostic
+	for _, d := range m.Diagnostics {
+		if d.Dir != "" && d.Name == name {
+			out = append(out, d)
 		}
 	}
-	return out
-}
-
-// Named are the skills that take a name, in name order.
-func (m *Map) Named() []*Skill {
-	var out []*Skill
-	for i := range m.Skills {
-		if s := &m.Skills[i]; s.Named() {
-			out = append(out, s)
-		}
-	}
-	slices.SortFunc(out, func(a, b *Skill) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -160,7 +129,7 @@ func (m *Map) Close(name string) []string {
 		d    int
 	}
 	var found []near
-	for _, s := range m.Named() {
+	for _, s := range m.Skills {
 		d := distance(name, s.Name)
 		if d <= 2 || strings.Contains(s.Name, name) || strings.Contains(name, s.Name) {
 			found = append(found, near{s.Name, d})

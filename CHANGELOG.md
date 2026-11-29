@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changes
+
+- `ctxtra source skills` lists each skill's name and folder; `--json` adds its description. A skill that takes
+  no name is a notice that says why, or a warning when something is wrong with it, in `diagnostics` with
+  `--json`. It exits 1 only when the source offers no names.
+- `source validate` reports a skill whose `SKILL.md` a session would refuse, or whose name can't be used, as an
+  error.
+- `context explain --json` gives the `path` of the skill each bound name resolves to, and its `ref` for a skill
+  in a source.
+- The skill maps of commits stored by v0.7.0-rc.2 are written again by `ctxtra source download`, offline. Until
+  then, names from those commits are errors that say so.
+
 ## v0.7.0
 
 ### Breaking changes

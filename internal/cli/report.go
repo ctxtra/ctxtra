@@ -364,12 +364,13 @@ type traceInfo struct {
 }
 
 // nameInfo is a skill name that a binding's skills entry resolved to, in
-// explain --json: its folder, and the skills with its name hidden behind
-// it.
+// explain --json: the skill that has it, and the refs of the others with
+// that name.
 type nameInfo struct {
 	Entry  string   `json:"entry"`
 	Name   string   `json:"name"`
-	Folder string   `json:"folder"`
+	Path   string   `json:"path"`
+	Ref    string   `json:"ref,omitempty"` // SOURCE:PATH of a skill in a source
 	Hidden []string `json:"hidden,omitempty"`
 }
 
@@ -378,9 +379,9 @@ func boundNames(t resolve.Trace) []nameInfo {
 	var out []nameInfo
 	for _, u := range t.Names {
 		for _, n := range u.Named {
-			i := nameInfo{Entry: u.Entry, Name: n.Name, Folder: n.Ref()}
-			if n.Source == "" {
-				i.Folder = paths.Tilde(n.Path)
+			i := nameInfo{Entry: u.Entry, Name: n.Name, Path: n.Path}
+			if n.Source != "" {
+				i.Ref = n.Ref()
 			}
 			for _, h := range n.Hidden {
 				i.Hidden = append(i.Hidden, h.Ref())
@@ -393,9 +394,13 @@ func boundNames(t resolve.Trace) []nameInfo {
 
 // nameLine is a resolved skill name, for text output.
 func nameLine(n nameInfo) string {
-	line := n.Entry + " -> " + n.Folder
+	to := n.Ref
+	if to == "" {
+		to = paths.Tilde(n.Path)
+	}
+	line := n.Entry + " -> " + to
 	if n.Entry != n.Name && !strings.HasSuffix(n.Entry, ":"+n.Name) && !strings.HasSuffix(n.Entry, ": "+n.Name) {
-		line = n.Entry + " (" + n.Name + ") -> " + n.Folder
+		line = n.Entry + " (" + n.Name + ") -> " + to
 	}
 	if len(n.Hidden) > 0 {
 		line += "; hidden behind it: " + strings.Join(n.Hidden, ", ")

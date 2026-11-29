@@ -277,7 +277,7 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 | `ctxtra source add --repo URL [--branch BRANCH \| --tag TAG \| --rev REV] [--subdir PATH]` | Fetch and accept a commit, and write the source and its lock entry. |
 | `ctxtra source add --dir DIR` | Add a live folder. |
 | `ctxtra source list`, `ctxtra source show NAME` | Show sources and their state. Both take `--json`. |
-| `ctxtra source skills NAME` | List a source's skills, offline: name, folder, description and the reference to bind; skills that take no name with the reason and their `skill-dirs` entry. Exits 1 when it reports errors. Takes `--json`. |
+| `ctxtra source skills NAME` | List a source's skills, offline: each name and folder, and in `--json` its description. A skill that takes no name is a notice that says why, or a warning when something is wrong with it. Exits 1 when the source offers no names. Takes `--json`. |
 | `ctxtra source update [NAME]...` | Review new commits and moved tags, and accept them in a terminal. |
 | `ctxtra source update --dry-run [NAME]...` | Review without accepting or dismissing; writes only to the cache. Takes `--json` and `--full`. |
 | `ctxtra source download [NAME]...` | Download exactly the lock's commits. |
@@ -854,7 +854,8 @@ bindings:
 **The config's and manifests' own skills.** A top-level `skills` map declares names: each key follows the
 name rule of bindings, and each value is one folder with a regular `SKILL.md`, written literally, without
 patterns. In the config it is a path on disk or `SOURCE:PATH`; in a manifest, a folder in the source. The key
-doesn't have to match the `SKILL.md` name, which the agent still sees. A broken entry leaves out only itself. A
+doesn't have to match the `SKILL.md` name, which the agent still sees. A broken entry leaves out only itself,
+and `source skills` lists it as a warning. A
 manifest with a `skills` key, also an empty or broken one, gives exactly those skills, and its source isn't
 searched. A manifest that can't be read gives no names; paths into the source still work.
 
@@ -877,15 +878,15 @@ searches a repository, so a name is the one skills.sh shows:
 A skill's name is its frontmatter `name`, or its folder's name, written as the skills CLI writes it: lower case,
 white space and `_` as `-`, other characters than `a-z`, `0-9` and `-` dropped, repeated `-` joined, no `-` at
 the ends. `My Skill` is `my-skill`. It doesn't have to match the folder: `vercel-react-best-practices` lives in
-`skills/react-best-practices`. Some skills take no name, and `source skills` lists them with the reason and
-their `skill-dirs` entry:
+`skills/react-best-practices`. Some skills take no name. `source skills` lists each one with why, as a notice,
+or as a warning when something is wrong with it (marked *warning* below); `skill-dirs` binds it by folder:
 
 - one hidden behind an earlier skill in the search order with the same name: the first takes it;
-- one whose `SKILL.md` a session would refuse;
+- one whose `SKILL.md` a session would refuse, or can't be read (*warning*);
 - one whose `metadata.internal` is `true`, `"true"` or `"1"`: its author marks it as a tool for working on
   that repository;
 - one under an agent folder that a committed `skills-lock.json` lists: an installed copy;
-- one at a source's top without a `name`, and one whose name is empty or longer than 64 characters;
+- one at a source's top without a `name`, and one whose name is empty or longer than 64 characters (*warning*);
 - one that only the search of the whole source finds, when the known folders have skills. A repo source's map
   lists them; the search of a live folder doesn't look for them, to keep within its limits.
 

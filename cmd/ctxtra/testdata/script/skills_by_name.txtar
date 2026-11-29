@@ -8,22 +8,16 @@ gitrepo srv/vercel
 exec ctxtra source add --repo $GITSRV/vercel --name vercel
 rm .cache/ctxtra
 
-# The listing: names, folders, and skills that take no name.
+# The listing: names and folders; skills that take no name are notices.
 exec ctxtra source skills vercel
-stdout '^source vercel: 2 skills, found by the search$'
-stdout '^  vercel:deploy  skills/deploy$'
-stdout '^  vercel:vercel-react-best-practices  skills/react-best-practices$'
-stdout '^      React rules$'
-stdout '^  \.claude/skills/deploy: hidden behind skills/deploy, which has the name deploy$'
-stdout '^      bind it by folder: skill-dirs: \[''vercel:\.claude/skills/deploy''\]$'
-stdout '^  \.agents/skills/dev-tool: its SKILL.md marks it as internal'
-stdout '^  tools/llm/research: only the search of the whole source finds it'
-stdout '^      bind it by folder: skill-dirs: \[''vercel:tools/llm/research''\]$'
+stdout '^source vercel: 2 skills$'
+stdout '^  deploy                       skills/deploy$'
+stdout '^  vercel-react-best-practices  skills/react-best-practices$'
+stderr '^notice: \.claude/skills/deploy: skills/deploy has the name deploy$'
+stderr '^notice: \.agents/skills/dev-tool: its SKILL.md marks it as internal'
+stderr '^notice: tools/llm/research: only the search of the whole source finds it'
 exec ctxtra source skills vercel --json
-stdout '"ref": "vercel:vercel-react-best-practices"'
-stdout '"folder": "skills/react-best-practices"'
-stdout '"reason": "hidden"'
-stdout '"skill_dir": "vercel:.agents/skills/dev-tool"'
+cmp stdout listing.json
 
 # Binding by name.
 exec ctxtra binding add me --skill vercel:vercel-react-best-practices
@@ -129,6 +123,39 @@ bindings:
   - name: me
     skills: ['vercel:deploy']
     skill-dirs: ['vercel:.claude/skills/deploy']
+-- listing.json --
+{
+  "schema_version": 1,
+  "data": {
+    "source": "vercel",
+    "skills": [
+      {
+        "name": "deploy",
+        "dir": "skills/deploy",
+        "description": "Deploys"
+      },
+      {
+        "name": "vercel-react-best-practices",
+        "dir": "skills/react-best-practices",
+        "description": "React rules"
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "notice",
+      "message": ".agents/skills/dev-tool: its SKILL.md marks it as internal (metadata.internal)"
+    },
+    {
+      "severity": "notice",
+      "message": ".claude/skills/deploy: skills/deploy has the name deploy"
+    },
+    {
+      "severity": "notice",
+      "message": "tools/llm/research: only the search of the whole source finds it, which runs when the known folders have no skill"
+    }
+  ]
+}
 -- notes/notes.md --
 NOTES_MD
 -- srv/vercel/skills/react-best-practices/SKILL.md --

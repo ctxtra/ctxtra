@@ -23,22 +23,56 @@ func skill(name string) *fstest.MapFile {
 
 func file(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text)} }
 
-// summary is each skill of m as "NAME DIR", with " REASON" or
-// " hidden-by:DIR" when it takes no name.
+// summary is each skill of m that takes a name as "NAME DIR", then each
+// that takes none, in search order, as "NAME DIR WHY": WHY is a short tag
+// for its message, or "hidden-by:DIR".
 func summary(m *Map) []string {
 	var out []string
 	for _, s := range m.Skills {
-		if s.Reason == Beyond {
+		out = append(out, s.Name+" "+s.Dir)
+	}
+	for _, d := range m.Diagnostics {
+		if d.Dir == "" {
+			continue
+		}
+		why := whyTag(d.Message)
+		if why == "outside" {
 			continue // checked by the tests of the fallback
 		}
-		line := s.Name + " " + s.Dir
-		switch {
-		case s.Reason == Hidden:
-			line += " hidden-by:" + s.HiddenBy
-		case s.Reason != "":
-			line += " " + s.Reason
+		out = append(out, d.Name+" "+d.Dir+" "+why)
+	}
+	return out
+}
+
+func whyTag(msg string) string {
+	switch {
+	case strings.Contains(msg, " has the name "):
+		return "hidden-by:" + msg[:strings.Index(msg, " has the name ")]
+	case strings.HasPrefix(msg, "a session would refuse"):
+		return "invalid"
+	case strings.HasPrefix(msg, "SKILL.md can't be read"):
+		return "unreadable"
+	case strings.HasPrefix(msg, "a skill at the source's top"):
+		return "nameless"
+	case strings.HasPrefix(msg, "the name is"):
+		return "bad-name"
+	case strings.Contains(msg, "metadata.internal"):
+		return "internal"
+	case strings.HasPrefix(msg, "skills-lock.json"):
+		return "installed"
+	case strings.HasPrefix(msg, "only the search of the whole source"):
+		return "outside"
+	}
+	return "broken"
+}
+
+// warnings are the problems of m's source, and of its skills, as lines.
+func warnings(m *Map) []string {
+	var out []string
+	for _, d := range m.Diagnostics {
+		if d.Severity == Warning {
+			out = append(out, d.String())
 		}
-		out = append(out, line)
 	}
 	return out
 }
@@ -49,8 +83,8 @@ func check(t *testing.T, fsys fstest.MapFS, want ...string) *Map {
 	if got := summary(m); !slices.Equal(got, want) {
 		t.Errorf("skills:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
-	if m.Failed != "" {
-		t.Errorf("failed: %s", m.Failed)
+	if m.Failed() != "" {
+		t.Errorf("failed: %s", m.Failed())
 	}
 	return m
 }
@@ -62,8 +96,8 @@ func TestDeclared(t *testing.T) {
 			"packages/app/agent/skills/deploy/SKILL.md": skill("deploy-tool"),
 			"skills/other/SKILL.md":                     skill("other"),
 		}, "deploy packages/app/agent/skills/deploy")
-		if !m.Declared || m.Skills[0].Written != "deploy-tool" || m.Skills[0].Found != Declared {
-			t.Errorf("declared skill: %+v", m.Skills[0])
+		if !m.Declared {
+			t.Error("not declared")
 		}
 	})
 	t.Run("a manifest without skills", func(t *testing.T) {
@@ -80,7 +114,7 @@ func TestDeclared(t *testing.T) {
 			"ctxtra-source.yaml":    file("schema: ctxtra/source/v1\nskills: [\n"),
 			"skills/other/SKILL.md": skill("other"),
 		}, Options{})
-		if !m.Declared || m.Failed == "" || len(m.Skills) != 0 {
+		if !m.Declared || m.Failed() == "" || len(m.Skills) != 0 {
 			t.Errorf("map: %+v", m)
 		}
 	})
@@ -118,9 +152,9 @@ func TestDeclared(t *testing.T) {
 			"notes.md":              file("x"),
 			"skills/[ok]/SKILL.md":  skill("ok"),
 			"skills/other/SKILL.md": skill("other"),
-		}, "none skills/none broken", "nomd skills/nomd broken", "file notes.md broken", "out ../x broken", "ok skills/[ok]")
-		if len(m.Errors) != 3 {
-			t.Errorf("errors: %q", m.Errors)
+		}, "ok skills/[ok]", "none skills/none broken", "nomd skills/nomd broken", "file notes.md broken", "out ../x broken")
+		if got := warnings(m); len(got) != 4 {
+			t.Errorf("warnings: %q", got)
 		}
 	})
 }
@@ -131,10 +165,7 @@ func TestNames(t *testing.T) {
 			"vercel-react-best-practices skills/react-best-practices")
 	})
 	t.Run("a name with capitals", func(t *testing.T) {
-		m := check(t, fstest.MapFS{"skills/mine/SKILL.md": skill("My Skill")}, "my-skill skills/mine")
-		if m.Skills[0].Written != "My Skill" {
-			t.Errorf("written: %q", m.Skills[0].Written)
-		}
+		check(t, fstest.MapFS{"skills/mine/SKILL.md": skill("My Skill")}, "my-skill skills/mine")
 	})
 	t.Run("the folder name", func(t *testing.T) {
 		check(t, fstest.MapFS{"skills/Deploy_Tool/SKILL.md": skill("")}, "deploy-tool skills/Deploy_Tool")
@@ -144,28 +175,25 @@ func TestNames(t *testing.T) {
 			"skills/a/SKILL.md": skill("'!!!'"),
 			"skills/b/SKILL.md": skill(strings.Repeat("x", 65)),
 			"skills/c/SKILL.md": skill("c"),
-		}, " skills/a bad-name", strings.Repeat("x", 65)+" skills/b bad-name", "c skills/c")
+		}, "c skills/c", " skills/a bad-name", strings.Repeat("x", 65)+" skills/b bad-name")
 	})
 }
 
 func TestTop(t *testing.T) {
 	t.Run("a one-skill repository", func(t *testing.T) {
-		m := check(t, fstest.MapFS{"SKILL.md": skill("herdr"), "skills/other/SKILL.md": skill("other")}, "herdr .")
-		if m.Skills[0].Found != Top {
-			t.Errorf("found: %s", m.Skills[0].Found)
-		}
+		check(t, fstest.MapFS{"SKILL.md": skill("herdr"), "skills/other/SKILL.md": skill("other")}, "herdr .")
 	})
 	t.Run("a nameless skill at the top", func(t *testing.T) {
-		check(t, fstest.MapFS{"SKILL.md": skill(""), "skills/foo/SKILL.md": skill("foo")}, " . nameless", "foo skills/foo")
+		check(t, fstest.MapFS{"SKILL.md": skill(""), "skills/foo/SKILL.md": skill("foo")}, "foo skills/foo", " . nameless")
 	})
 	t.Run("an internal skill at the top", func(t *testing.T) {
 		check(t, fstest.MapFS{
 			"SKILL.md":            file("---\nname: dev\ndescription: d\nmetadata:\n  internal: true\n---\n"),
 			"skills/foo/SKILL.md": skill("foo"),
-		}, "dev . internal", "foo skills/foo")
+		}, "foo skills/foo", "dev . internal")
 	})
 	t.Run("an invalid skill at the top", func(t *testing.T) {
-		check(t, fstest.MapFS{"SKILL.md": file("no frontmatter"), "skills/foo/SKILL.md": skill("foo")}, " . invalid", "foo skills/foo")
+		check(t, fstest.MapFS{"SKILL.md": file("no frontmatter"), "skills/foo/SKILL.md": skill("foo")}, "foo skills/foo", " . invalid")
 	})
 }
 
@@ -213,16 +241,13 @@ func TestKnownFolders(t *testing.T) {
 			"skills/.experimental/b/SKILL.md": skill("b"),
 			"skills/c/SKILL.md":               skill("c"),
 			"c/SKILL.md":                      skill("c"),
-		}, "c c", "a skills/.curated/a", "b skills/.experimental/b", "a skills/.system/a hidden-by:skills/.curated/a", "c skills/c hidden-by:c")
+		}, "a skills/.curated/a", "b skills/.experimental/b", "c c", "a skills/.system/a hidden-by:skills/.curated/a", "c skills/c hidden-by:c")
 	})
 	t.Run("a marketplace plugin's skill", func(t *testing.T) {
-		m := check(t, fstest.MapFS{
+		check(t, fstest.MapFS{
 			".claude-plugin/marketplace.json":        file(`{"plugins": [{"name": "deploy", "source": "./plugins/deploy"}]}`),
 			"plugins/deploy/skills/release/SKILL.md": skill("release"),
 		}, "release plugins/deploy/skills/release")
-		if s := m.Skills[0]; s.Found != Plugin || s.Plugin != "deploy" || s.In != "plugins/deploy/skills" {
-			t.Errorf("plugin skill: %+v", s)
-		}
 	})
 	t.Run("a plugin root and a plugin without a source", func(t *testing.T) {
 		check(t, fstest.MapFS{
@@ -232,7 +257,7 @@ func TestKnownFolders(t *testing.T) {
 		}, "one plugins/skills/one", "two plugins/b/skills/two")
 	})
 	t.Run("an explicit plugin skill path before the plugin's skills", func(t *testing.T) {
-		m := check(t, fstest.MapFS{
+		check(t, fstest.MapFS{
 			".claude-plugin/plugin.json": file(`{"name": "kit", "skills": ["./extra/tools/x"]}`),
 			"extra/tools/x/SKILL.md":     skill("x"),
 			"extra/tools/y/SKILL.md":     skill("y"),
@@ -240,10 +265,7 @@ func TestKnownFolders(t *testing.T) {
 			"extra/tools/deep/z/SKILL.md": skill("z"),
 			// skills/ is a known folder too, searched before plugins.
 			"skills/x/SKILL.md": skill("x"),
-		}, "x skills/x", "x extra/tools/x hidden-by:skills/x", "y extra/tools/y")
-		if m.Skills[2].Plugin != "kit" {
-			t.Errorf("plugin: %+v", m.Skills[2])
-		}
+		}, "x skills/x", "y extra/tools/y", "x extra/tools/x hidden-by:skills/x")
 	})
 	t.Run("plugin paths out of the source", func(t *testing.T) {
 		check(t, fstest.MapFS{
@@ -260,14 +282,11 @@ func TestKnownFolders(t *testing.T) {
 		}, "b skills/b")
 	})
 	t.Run("skills.sh.json", func(t *testing.T) {
-		m := check(t, fstest.MapFS{
+		check(t, fstest.MapFS{
 			"skills.sh.json":               file(`{"paths": ["../other", "./tools/agent", "./", "tools\\x"]}`),
 			"tools/agent/a/b/c/SKILL.md":   skill("c"),
 			"tools/agent/a/b/c/d/SKILL.md": skill("d"),
 		}, "c tools/agent/a/b/c")
-		if m.Skills[0].Found != SkillsSh {
-			t.Errorf("found: %s", m.Skills[0].Found)
-		}
 	})
 	t.Run("skills.sh.json before plugins", func(t *testing.T) {
 		check(t, fstest.MapFS{
@@ -276,7 +295,7 @@ func TestKnownFolders(t *testing.T) {
 			"pkg/x/SKILL.md":             skill("x"),
 			"skills/y/SKILL.md":          skill("y"),
 			".agents/skills/z/SKILL.md":  skill("z"),
-		}, "y skills/y", "z .agents/skills/z", "x pkg/x")
+		}, "x pkg/x", "y skills/y", "z .agents/skills/z")
 	})
 }
 
@@ -314,7 +333,7 @@ func TestCandidates(t *testing.T) {
 			check(t, fstest.MapFS{
 				"skills/dev/SKILL.md": file("---\nname: dev\ndescription: d\nmetadata: {internal: " + v + "}\n---\n"),
 				"skills/ok/SKILL.md":  skill("ok"),
-			}, "dev skills/dev internal", "ok skills/ok")
+			}, "ok skills/ok", "dev skills/dev internal")
 		}
 		for _, v := range []string{"false", "1", `"yes"`} {
 			check(t, fstest.MapFS{"skills/dev/SKILL.md": file("---\nname: dev\ndescription: d\nmetadata: {internal: " + v + "}\n---\n")},
@@ -340,13 +359,13 @@ func TestCandidates(t *testing.T) {
 			"skills-lock.json":          file(`{"version": 1, "skills": {"a": {}}}`),
 			".agents/skills/a/SKILL.md": skill("a"),
 			"tools/llm/b/SKILL.md":      skill("b"),
-		}, "a .agents/skills/a installed", "b tools/llm/b")
+		}, "b tools/llm/b", "a .agents/skills/a installed")
 	})
 	t.Run("an invalid duplicate", func(t *testing.T) {
 		m := check(t, fstest.MapFS{
 			"skills/review/SKILL.md":         file("---\nname: review\n---\n"),
 			".claude/skills/review/SKILL.md": skill("review"),
-		}, "review skills/review invalid", "review .claude/skills/review")
+		}, "review .claude/skills/review", "review skills/review invalid")
 		if m.Lookup("review").Dir != ".claude/skills/review" || len(m.Others("review")) != 1 {
 			t.Errorf("lookup: %+v", m.Lookup("review"))
 		}
@@ -370,32 +389,29 @@ func TestCandidates(t *testing.T) {
 	t.Run("a SKILL.md over the size limit", func(t *testing.T) {
 		big := strings.Repeat("x", config.MaxFileBytes)
 		check(t, fstest.MapFS{"skills/a/SKILL.md": file("---\nname: a\ndescription: d\n---\n" + big), "skills/b/SKILL.md": skill("b")},
-			"a skills/a invalid", "b skills/b")
+			"b skills/b", "a skills/a invalid")
 	})
 }
 
 func TestFallback(t *testing.T) {
 	t.Run("the fallback", func(t *testing.T) {
-		m := check(t, fstest.MapFS{
+		check(t, fstest.MapFS{
 			"tools/llm/research/SKILL.md":       skill("research"),
 			"tools/llm/research/inner/SKILL.md": skill("inner"),
 			"a/b/c/d/e/SKILL.md":                skill("five"),
 			"a/b/c/d/e/f/SKILL.md":              skill("six"),
 			"node_modules/x/SKILL.md":           skill("x"),
-		}, "five a/b/c/d/e", "research tools/llm/research", "inner tools/llm/research/inner")
-		if m.Skills[0].Found != Fallback {
-			t.Errorf("found: %s", m.Skills[0].Found)
-		}
+		}, "five a/b/c/d/e", "inner tools/llm/research/inner", "research tools/llm/research")
 	})
 	t.Run("no fallback when a known folder has a skill", func(t *testing.T) {
 		m := check(t, fstest.MapFS{"skills/a/SKILL.md": skill("a"), "tools/llm/research/SKILL.md": skill("Research")},
 			"a skills/a")
-		if m.Lookup("research") != nil || len(m.Others("research")) != 1 || m.Skills[1].Written != "Research" {
-			t.Errorf("beyond the search: %+v", m.Skills[1])
+		if m.Lookup("research") != nil || len(m.Others("research")) != 1 {
+			t.Errorf("beyond the search: %+v", m.Diagnostics)
 		}
 		limited := Search(fstest.MapFS{"skills/a/SKILL.md": skill("a"), "tools/llm/research/SKILL.md": skill("Research")}, Options{MaxEntries: 1000})
-		if len(limited.Skills) != 1 {
-			t.Errorf("a search with limits looks beyond it: %+v", limited.Skills)
+		if len(limited.Skills) != 1 || len(limited.Diagnostics) != 0 {
+			t.Errorf("a search with limits looks beyond it: %+v", limited)
 		}
 	})
 	t.Run("candidates seen before are not repeated", func(t *testing.T) {
@@ -408,7 +424,7 @@ func TestFallback(t *testing.T) {
 		check(t, fstest.MapFS{
 			"skills/internal/SKILL.md": file("---\nname: i\ndescription: d\nmetadata: {internal: true}\n---\n"),
 			"deep/x/y/z/SKILL.md":      skill("z"),
-		}, "i skills/internal internal", "z deep/x/y/z")
+		}, "z deep/x/y/z", "i skills/internal internal")
 	})
 }
 
@@ -417,14 +433,14 @@ func TestLimits(t *testing.T) {
 	for i := range 50 {
 		fsys[fmt.Sprintf("skills/s%02d/SKILL.md", i)] = skill(fmt.Sprintf("s%02d", i))
 	}
-	if m := Search(fsys, Options{MaxEntries: 40}); m.Failed == "" || len(m.Skills) != 0 {
-		t.Errorf("over the entries: %+v", m.Failed)
+	if m := Search(fsys, Options{MaxEntries: 40}); m.Failed() == "" || len(m.Skills) != 0 {
+		t.Errorf("over the entries: %+v", m.Failed())
 	}
-	if m := Search(fsys, Options{MaxBytes: 200}); m.Failed == "" || len(m.Skills) != 0 {
-		t.Errorf("over the bytes: %+v", m.Failed)
+	if m := Search(fsys, Options{MaxBytes: 200}); m.Failed() == "" || len(m.Skills) != 0 {
+		t.Errorf("over the bytes: %+v", m.Failed())
 	}
-	if m := Search(fsys, Options{MaxEntries: 1000, MaxBytes: 1 << 20}); m.Failed != "" || len(m.Skills) != 50 {
-		t.Errorf("within the limits: %s, %d skills", m.Failed, len(m.Skills))
+	if m := Search(fsys, Options{MaxEntries: 1000, MaxBytes: 1 << 20}); m.Failed() != "" || len(m.Skills) != 50 {
+		t.Errorf("within the limits: %s, %d skills", m.Failed(), len(m.Skills))
 	}
 }
 
@@ -432,7 +448,7 @@ func TestDeclaredSkillsHaveNoSearchLimits(t *testing.T) {
 	fsys := fstest.MapFS{"ctxtra-source.yaml": file("schema: ctxtra/source/v1\nskills:\n  big: big\n  small: small\n"),
 		"big/SKILL.md": file("---\nname: big\ndescription: d\n---\n" + strings.Repeat("x", 4000)), "small/SKILL.md": skill("small")}
 	m := Search(fsys, Options{MaxEntries: 1, MaxBytes: 1000})
-	if m.Failed != "" || m.Lookup("small") == nil || m.Lookup("big") == nil {
+	if m.Failed() != "" || m.Lookup("small") == nil || m.Lookup("big") == nil {
 		t.Errorf("declared skills over the search's limits: %+v", m)
 	}
 	if m.Lookup("small").Description != "" {
@@ -462,22 +478,22 @@ func TestEdgeCases(t *testing.T) {
 		check(t, fstest.MapFS{
 			"SKILL.md":            file("---\nname: dev\ndescription: d\nflag: &hidden true\nmetadata: {internal: *hidden}\n---\n"),
 			"skills/foo/SKILL.md": skill("foo"),
-		}, "dev . internal", "foo skills/foo")
+		}, "foo skills/foo", "dev . internal")
 	})
 	t.Run("a skills key that is there twice", func(t *testing.T) {
 		m := check(t, fstest.MapFS{
 			"ctxtra-source.yaml":    file("schema: ctxtra/source/v1\nskills: {}\nskills: {}\n"),
 			"skills/other/SKILL.md": skill("other"),
 		})
-		if !m.Declared || len(m.Errors) == 0 {
-			t.Errorf("declared %v, errors %q", m.Declared, m.Errors)
+		if !m.Declared || len(warnings(m)) == 0 {
+			t.Errorf("declared %v, warnings %q", m.Declared, warnings(m))
 		}
 	})
 	t.Run("errors of the skills key are kept", func(t *testing.T) {
 		for _, body := range []string{"skills: [skills/other]\n", "skills:\n  a: skills/other\n  a: skills/other\n"} {
 			m := check(t, fstest.MapFS{"ctxtra-source.yaml": file("schema: ctxtra/source/v1\n" + body), "skills/other/SKILL.md": skill("other")})
-			if len(m.Errors) == 0 {
-				t.Errorf("%q: no errors", body)
+			if len(warnings(m)) == 0 {
+				t.Errorf("%q: no warnings", body)
 			}
 		}
 	})
@@ -486,8 +502,8 @@ func TestEdgeCases(t *testing.T) {
 			"ctxtra-source.yaml":     file("schema: ctxtra/source/v1\nskills:\n  deploy: skills/deploy\n"),
 			"skills/deploy/SKILL.md": file("---\nname: deploy\n---\n"),
 		}, "deploy skills/deploy invalid")
-		if m.Lookup("deploy") != nil || len(m.Errors) != 1 {
-			t.Errorf("lookup %v, errors %q", m.Lookup("deploy"), m.Errors)
+		if m.Lookup("deploy") != nil || len(warnings(m)) != 1 {
+			t.Errorf("lookup %v, warnings %q", m.Lookup("deploy"), warnings(m))
 		}
 	})
 	t.Run("names count as written on a disk that ignores case", func(t *testing.T) {

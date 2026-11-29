@@ -14,6 +14,8 @@ import (
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
+	"github.com/ctxtra/ctxtra/internal/skillmap"
+	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
 // validateResult is the data of source validate --json.
@@ -71,15 +73,17 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 	}
 	skills := 0
 	if sm, err := cat.SkillMap(cat.Source(name)); sm != nil {
-		skills = len(sm.Named())
+		skills = len(sm.Skills)
 		// A manifest that can't be read has its own error.
-		unread := sm.Declared && len(merrs) > 0 && strings.Contains(sm.Failed, manifest.FileName+" can't be read")
+		unread := sm.Declared && len(merrs) > 0 && strings.Contains(sm.Failed(), manifest.FileName+" can't be read")
 		if err != nil && !unread {
 			errs = append(errs, err.Error())
 		}
-		for _, e := range sm.Errors {
-			if !slices.ContainsFunc(merrs, func(me *catalog.Error) bool { return me.Err.Error() == e }) {
-				errs = append(errs, e)
+		// What source skills warns about is an error here, where the source's
+		// author checks it. The manifest's own errors are reported once.
+		for _, d := range sm.Diagnostics {
+			if d.Severity == skillmap.Warning && !slices.ContainsFunc(merrs, func(me *catalog.Error) bool { return sameError(me.Err, d.Message) }) {
+				errs = append(errs, d.String())
 			}
 		}
 	}
@@ -120,4 +124,11 @@ func plural(n int, what string) string {
 		return "1 " + what
 	}
 	return fmt.Sprintf("%d %ss", n, what)
+}
+
+// sameError reports whether msg is the text of err, or of the yamlx error
+// it is, without its place.
+func sameError(err error, msg string) bool {
+	var ye *yamlx.Error
+	return err.Error() == msg || errors.As(err, &ye) && ye.Msg == msg
 }

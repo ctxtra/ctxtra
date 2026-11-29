@@ -347,7 +347,7 @@ func (s *sources) showOffer(env *resolve.Env, name string) {
 	var colls, sets, skills []string
 	if cs := env.Catalog.Source(name); cs != nil {
 		if sm, err := env.Catalog.SkillMap(cs); err == nil {
-			for _, sk := range sm.Named() {
+			for _, sk := range sm.Skills {
 				skills = append(skills, source.Sanitize(sk.Name))
 			}
 		}
