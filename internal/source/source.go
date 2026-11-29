@@ -183,6 +183,12 @@ func repairSkillMap(dir string) error {
 	}
 	now := time.Now()
 	_ = os.Chtimes(dir, now, now)
+	if _, err := skillmap.Read(dir); err == nil {
+		return nil // another command wrote it meanwhile
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, ".git")); err == nil && !fi.IsDir() {
+		return fmt.Errorf("%s/.git is not a folder; delete the commit's folder and run ctxtra source download", dir)
+	}
 	return writeSkillMap(dir)
 }
 

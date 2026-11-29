@@ -511,3 +511,24 @@ func TestWriteSkillMapOfDeletedCommit(t *testing.T) {
 		t.Fatalf("write: %v, has %v", err, Has(url, "", commit))
 	}
 }
+
+// A damaged generation whose .git is a symlink gets no map through it.
+func TestWriteSkillMapThroughSymlink(t *testing.T) {
+	h := testenv.Home(t)
+	url, commit := "https://h/team", strings.Repeat("b", 40)
+	dir := GenDir(url, "", commit)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "x")
+	elsewhere := filepath.Join(h, "elsewhere")
+	if err := os.MkdirAll(elsewhere, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteSkillMap(url, "", commit); err == nil {
+		t.Fatal("the map was written through a symlink")
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+		t.Fatalf("written outside the generation: %v", entries)
+	}
+}
