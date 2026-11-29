@@ -550,8 +550,9 @@ each agent you set up, and each error names its agents, such as `(codex)`. `ctxt
 
 If you maintain a source, `ctxtra source validate DIR` checks `DIR/ctxtra-source.yaml` without reading
 your config, trust records or credentials and without network access. It validates YAML, keys, names,
-MCP definitions and the files that collections name, as sessions would read them from a commit. It exits 1
-on errors and supports `--json`, so CI can run it.
+MCP definitions and the files that collections name, as sessions would read them from a commit. A skill the
+manifest declares that can't be used is an error; a skill the search finds that a session would refuse, or
+whose name can't be used, is a warning. It exits 1 on errors and supports `--json`, so CI can run it.
 Sources need no manifest when users bind files directly by path.
 
 

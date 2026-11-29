@@ -182,7 +182,11 @@ func (c *Catalog) unknownName(e config.Entry, s *Source, m *skillmap.Map) error 
 		ne.Msg = fmt.Sprintf("%s matches no skill of source %s", e.Text, s.Name)
 		return ne
 	}
-	if o := m.Unnamed(e.Value); o != nil {
+	switch o := m.Unnamed(e.Value); {
+	case o != nil && o.Dir == "":
+		ne.Hint = "its skill can't be used: " + o.Message
+		return ne
+	case o != nil:
 		ne.Hint = fmt.Sprintf("its skill in %s takes no name (%s); bind it by folder: skill-dirs: ['%s:%s']", o.Dir, o.Message, s.Name, o.Dir)
 		return ne
 	}

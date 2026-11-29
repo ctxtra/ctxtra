@@ -1664,7 +1664,7 @@ with its flags and examples. The commands that change the config are grouped by 
   `source skills`, `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
   `{severity, message}` with the severity `error`, `warning` or `notice`. New fields can be added; a field
   doesn't change its meaning within a `schema_version`. A command that fails prints the object too, with
-  `data` null and the error in `diagnostics`.
+  `data` null and the error in `diagnostics`; a usage error (exit 2) is text on stderr, as without `--json`.
 - `data` is the command's result: for a list command, the list itself. A problem of this run, or an item the
   result leaves out, is a diagnostic, not a field of `data`. `context explain` and `doctor` show in `data` what
   happened to each item they report on, such as a dropped file. A stored result of an earlier run, such as a

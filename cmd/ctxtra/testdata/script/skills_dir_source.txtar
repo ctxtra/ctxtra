@@ -54,7 +54,10 @@ exec ctxtra source skills listed
 stdout '^  ship  tools/ship$'
 ! stdout 'other'
 stderr '^notice: ctxtra-source.yaml lists the skills; the source isn''t searched$'
-stderr '^warning: tools/gone: not in the source$'
+stderr '^warning: skill gone: tools/gone is not in the source$'
+stderr '^warning: skill bad: '
+! exec ctxtra binding add x --skill listed:bad
+stderr 'source listed has no skill bad; its skill can''t be used: '
 
 # A skill at the top of a source, without a name: named after the source.
 exec ctxtra source skills tool
@@ -79,6 +82,7 @@ schema: ctxtra/source/v1
 skills:
   ship: tools/ship
   gone: tools/gone
+  bad: []
 -- listed/tools/ship/SKILL.md --
 ---
 name: ship

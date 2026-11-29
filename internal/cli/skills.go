@@ -17,8 +17,8 @@ func (a *app) sourceSkillsCmd() *cobra.Command {
 		Use:   "skills NAME",
 		Short: "List a source's skills and how to bind them",
 		Long: `List the skills of a source, offline: of its accepted commit for a repo
-source, as it is now for a dir source. Each skill has the name to write in
-a binding's skills, such as team:deploy, and its folder. A skill that takes
+source, as it is now for a dir source: each skill's name, which a binding's
+skills writes as SOURCE:NAME, such as team:deploy, and its folder. A skill that takes
 no name, such as one whose name an earlier skill has or an internal one, is
 a notice that says why; a skill that something is wrong with is a warning.
 Bind those by folder with skill-dirs.`,

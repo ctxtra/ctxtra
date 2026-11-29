@@ -122,7 +122,7 @@ func (a *app) global(cmd *cobra.Command, _ []string) error {
 		a.ran = cmd
 		asJSON := false
 		if f := cmd.Flags().Lookup("json"); f != nil {
-			asJSON = f.Changed
+			asJSON = f.Value.String() == "true"
 		}
 		return exitCode(failEnv(a.IO, strings.TrimPrefix(cmd.CommandPath(), "ctxtra "), asJSON, err))
 	}

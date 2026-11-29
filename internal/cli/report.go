@@ -111,7 +111,7 @@ type hookRunInfo struct {
 	Dropped      []string       `json:"dropped,omitempty"`
 	Errors       []string       `json:"errors,omitempty"`
 	Chars        int            `json:"chars_cnt"`
-	Source       string         `json:"source,omitempty"`
+	Start        string         `json:"start,omitempty"` // what started the session, such as resume
 	AgentType    string         `json:"agent_type,omitempty"`
 	Skipped      string         `json:"skipped,omitempty"`
 	Reused       string         `json:"reused,omitempty"`
@@ -123,13 +123,17 @@ func hookRunInfos(runs []hook.Entry) []hookRunInfo {
 	out := []hookRunInfo{}
 	for _, e := range runs {
 		i := hookRunInfo{Ts: e.Ts, Agent: e.Harness, Event: e.Event, Dir: e.Dir, Repo: e.Repo, Files: e.Files, Skills: e.Skills,
-			Dropped: e.Dropped, Errors: e.Errors, Chars: e.Chars, Source: e.Source, AgentType: e.AgentType, Skipped: e.Skipped,
+			Dropped: e.Dropped, Errors: e.Errors, Chars: e.Chars, Start: e.Source, AgentType: e.AgentType, Skipped: e.Skipped,
 			Reused: e.Reused, ProfilesKept: e.ProfilesKept}
 		if e.Error != "" {
 			i.Errors = append(i.Errors, e.Error)
 		}
-		if len(e.Profiles) > 0 {
-			i.Profiles = map[string]any{"names": e.Profiles, "from": e.ProfilesFrom}
+		if len(e.Profiles) > 0 || e.ProfilesFrom != "" {
+			names := e.Profiles
+			if names == nil {
+				names = []string{}
+			}
+			i.Profiles = map[string]any{"names": names, "from": e.ProfilesFrom}
 		}
 		out = append(out, i)
 	}
@@ -369,7 +373,13 @@ func (r report) repository(res *resolve.Result) {
 	}
 }
 
-// traceItem is a file, skill or server of a binding in explain --json.
+// serverTrace is an MCP server of a binding in explain --json.
+type serverTrace struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}
+
+// traceItem is a file or skill of a binding in explain --json.
 type traceItem struct {
 	Path   string `json:"path"`
 	Status string `json:"status"` // added, dropped
@@ -400,15 +410,15 @@ type traceInfo struct {
 	Conditions  []conditionInfo `json:"conditions"`
 	Files       []traceItem     `json:"files"`
 	Skills      []traceItem     `json:"skills"`
-	MCPServers  []traceItem     `json:"mcp_servers,omitempty"`
+	MCPServers  []serverTrace   `json:"mcp_servers,omitempty"`
 	Excluded    []exclusionInfo `json:"excluded,omitempty"`
 	Names       []nameInfo      `json:"names,omitempty"`
 	Unavailable []string        `json:"unavailable,omitempty"`
 }
 
 // nameInfo is a skill name that a binding's skills entry resolved to, in
-// explain --json: the skill that has it, and the refs of the others with
-// that name.
+// explain --json: the SKILL.md of the skill that has it, as skills are
+// shown elsewhere, and the refs of the others with that name.
 type nameInfo struct {
 	Entry  string   `json:"entry"`
 	Name   string   `json:"name"`
@@ -422,12 +432,12 @@ func boundNames(t resolve.Trace) []nameInfo {
 	var out []nameInfo
 	for _, u := range t.Names {
 		for _, n := range u.Named {
-			i := nameInfo{Entry: u.Entry, Name: n.Name, Path: n.Path}
+			i := nameInfo{Entry: u.Entry, Name: n.Name, Path: filepath.Join(n.Path, "SKILL.md")}
 			if n.Source != "" {
-				i.Ref = n.Ref()
+				i.Ref = n.Ref() + "/SKILL.md"
 			}
 			for _, h := range n.Hidden {
-				i.Hidden = append(i.Hidden, h.Ref())
+				i.Hidden = append(i.Hidden, h.Ref()+"/SKILL.md")
 			}
 			out = append(out, i)
 		}
@@ -437,16 +447,21 @@ func boundNames(t resolve.Trace) []nameInfo {
 
 // nameLine is a resolved skill name, for text output.
 func nameLine(n nameInfo) string {
-	to := n.Ref
+	// The text shows the folders.
+	to := strings.TrimSuffix(n.Ref, "/SKILL.md")
 	if to == "" {
-		to = paths.Tilde(n.Path)
+		to = paths.Tilde(filepath.Dir(n.Path))
 	}
 	line := n.Entry + " -> " + to
 	if n.Entry != n.Name && !strings.HasSuffix(n.Entry, ":"+n.Name) && !strings.HasSuffix(n.Entry, ": "+n.Name) {
 		line = n.Entry + " (" + n.Name + ") -> " + to
 	}
 	if len(n.Hidden) > 0 {
-		line += "; hidden behind it: " + strings.Join(n.Hidden, ", ")
+		var hidden []string
+		for _, h := range n.Hidden {
+			hidden = append(hidden, strings.TrimSuffix(h, "/SKILL.md"))
+		}
+		line += "; hidden behind it: " + strings.Join(hidden, ", ")
 	}
 	return line
 }
@@ -498,13 +513,13 @@ func traces(res *resolve.Result) []traceInfo {
 			i := slices.IndexFunc(res.MCPServers, func(m resolve.MCPServer) bool { return m.ID == id })
 			switch {
 			case i >= 0 && res.MCPServers[i].Unapproved != "":
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "not approved; run ctxtra mcp approve " + id})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "not approved; run ctxtra mcp approve " + id})
 			case i >= 0 && res.MCPServers[i].Origin == t.Origin:
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "added"})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "added"})
 			case i >= 0:
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "already added by an earlier binding"})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "already added by an earlier binding"})
 			default:
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "same name as an earlier server; see the notices"})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "same name as an earlier server; see the notices"})
 			}
 		}
 		for _, x := range t.Excluded {
@@ -636,9 +651,9 @@ func (r report) explain(dir string, asJSON bool) int {
 		}
 		for _, m := range t.MCPServers {
 			if m.Status == "added" {
-				fmt.Fprintf(r.Out, "    mcp      %s\n", m.Path)
+				fmt.Fprintf(r.Out, "    mcp      %s\n", m.ID)
 			} else {
-				fmt.Fprintf(r.Out, "    skip     mcp %s (%s)\n", m.Path, m.Status)
+				fmt.Fprintf(r.Out, "    skip     mcp %s (%s)\n", m.ID, m.Status)
 			}
 		}
 		for _, x := range t.Excluded {
@@ -860,7 +875,13 @@ func (r report) doctor(dir string, asJSON bool) int {
 		}) {
 			drops = append(drops, diagnostic{"error", d})
 		}
-		writeJSON(r.Out, out, slices.Concat(diagnostics("error", errs), drops, diagnostics("error", others), diagnostics("notice", notices), diagnostics("notice", notes)))
+		var setupErrs []string
+		for _, a := range agents {
+			if !a.OK {
+				setupErrs = append(setupErrs, fmt.Sprintf("%s: %s (%s)", a.Agent, a.State, paths.Tilde(a.Config)))
+			}
+		}
+		writeJSON(r.Out, out, slices.Concat(diagnostics("error", errs), diagnostics("error", setupErrs), drops, diagnostics("error", others), diagnostics("notice", notices), diagnostics("notice", notes)))
 		if ok {
 			return 0
 		}

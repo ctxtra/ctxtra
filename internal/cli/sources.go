@@ -599,18 +599,27 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 		fmt.Fprintln(s.Out, "no repo sources")
 	}
 	n := 0
+	// data has the sources that were checked; one skipped or failed is a
+	// diagnostic only.
 	for _, src := range todo {
+		if src.State == catalog.NotHere {
+			msg := source.Sanitize(src.Name + ": " + src.Why + "; skipped")
+			fmt.Fprintln(s.Out, msg)
+			s.diags = append(s.diags, diagnostic{"notice", msg})
+			continue
+		}
 		res := updateResult{Name: src.Name}
 		if e := env.Lock.Entry(src.Name); e != nil {
 			res.Accepted = e.Commit
 		}
 		latest, pending, err := s.sync(env, src, dryRun)
-		res.Latest, res.Pending = latest, pending
 		if err != nil {
 			fmt.Fprintf(s.Err, "%s: %v\n", src.Name, err)
 			s.diags = append(s.diags, diagnostic{"error", source.Sanitize(src.Name + ": " + err.Error())})
 			n = 1
+			continue
 		}
+		res.Latest, res.Pending = latest, pending
 		results = append(results, res)
 	}
 	// After a failure, the store stays as it was.
@@ -633,9 +642,6 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 	switch cs.State {
 	case catalog.Broken:
 		return "", false, errors.New("the source has errors; see ctxtra doctor")
-	case catalog.NotHere:
-		fmt.Fprintf(s.Out, "%s: %s; skipped\n", src.Name, cs.Why)
-		return "", false, nil
 	}
 	subdir := config.CleanSubdir(src.Subdir)
 	r := source.Open(resolve.RemoteOf(src))

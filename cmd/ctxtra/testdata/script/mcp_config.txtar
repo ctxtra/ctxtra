@@ -20,7 +20,7 @@ stdout 'total: 0 files, 0 skills, .*2 MCP servers$'
 stdout ', 2 MCP servers$'
 ! exec ctxtra context explain --json dev/api
 stdout '"mcp_servers": \['
-stdout '"path": "pg",\s+"status": "added"'
+stdout '"id": "pg",\s+"status": "added"'
 
 # A binding with only servers is valid.
 ! exec ctxtra context explain .

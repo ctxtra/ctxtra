@@ -80,6 +80,15 @@ bindings:
 	if code, out, errOut := run("source", "add", "--dir", filepath.Join(h, "team"), "--name", "team"); code != 0 {
 		t.Fatalf("source add: %d\n%s%s", code, out, errOut)
 	}
+	// A repo source with a new commit, for the repo fields and a pending
+	// update.
+	repo := testenv.Repo(t, filepath.Join(h, "srv", "remote"), "")
+	if code, out, errOut := run("source", "add", "--repo", testenv.GitServer(t, filepath.Join(h, "srv"))+"/remote"); code != 0 {
+		t.Fatalf("source add --repo: %d\n%s%s", code, out, errOut)
+	}
+	testenv.Write(t, filepath.Join(repo, "b.md"), "B")
+	testenv.Run(t, repo, "git", "add", ".")
+	testenv.Run(t, repo, "git", "commit", "-q", "-m", "b")
 	if code, out, errOut := run("binding", "add", "team", "--skill", "team:deploy"); code != 0 {
 		t.Fatalf("binding add: %d\n%s%s", code, out, errOut)
 	}
@@ -87,7 +96,7 @@ bindings:
 	var covered []string
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
-		if c.Flags().Lookup("json") != nil {
+		if c.Flags().Lookup("json") != nil || c.InheritedFlags().Lookup("json") != nil {
 			covered = append(covered, c.CommandPath())
 		}
 		for _, sub := range c.Commands() {
@@ -106,7 +115,7 @@ bindings:
 		for i, a := range args {
 			args[i] = strings.Replace(a, "HOME", h, 1)
 		}
-		_, out, _ := run(args...)
+		code, out, _ := run(args...)
 		var doc map[string]any
 		if err := json.Unmarshal([]byte(out), &doc); err != nil {
 			t.Errorf("%s: not one JSON object: %v\n%s", name, err, out)
@@ -134,6 +143,9 @@ bindings:
 			if jr.data != "null" {
 				t.Errorf("%s: data is null, want %s", name, jr.data)
 			}
+			if !hasError(doc["diagnostics"]) || code != 1 {
+				t.Errorf("%s: a failure exits %d, without an error diagnostic", name, code)
+			}
 		default:
 			t.Errorf("%s: data is %T", name, d)
 		}
@@ -141,6 +153,15 @@ bindings:
 			t.Errorf("%s: %s", name, p)
 		}
 	}
+}
+
+// hasError reports whether diagnostics v has an error.
+func hasError(v any) bool {
+	list, _ := v.([]any)
+	return slices.ContainsFunc(list, func(x any) bool {
+		d, _ := x.(map[string]any)
+		return d["severity"] == "error"
+	})
 }
 
 // diagnosticProblems are where v, the diagnostics, isn't a list of

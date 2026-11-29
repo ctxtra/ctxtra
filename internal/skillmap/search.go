@@ -387,34 +387,34 @@ func (s *searcher) declared() bool {
 	return true
 }
 
-// declare adds the declared skill d. A broken one takes no name.
+// declare adds the declared skill d. A broken one takes no name, and has
+// no folder to bind instead: its message names the folder.
 func (s *searcher) declare(d *config.DeclaredSkill) {
 	dir := path.Clean(d.Folder.Value)
-	fail := func(msg string) { s.skip(Warning, d.Name, dir, msg) }
+	fail := func(msg string) { s.skip(Warning, d.Name, "", msg) }
 	if d.Err != nil {
-		dir = d.Folder.Value
 		fail(d.Err.Msg)
 		return
 	}
 	fi, err := fs.Stat(s.fsys, dir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		fail("not in the source")
+		fail(dir + " is not in the source")
 		return
 	case err != nil:
-		fail(fmt.Sprintf("can't be read: %v", err))
+		fail(fmt.Sprintf("%s can't be read: %v", dir, err))
 		return
 	case !fi.IsDir():
-		fail("not a folder")
+		fail(dir + " is not a folder")
 		return
 	}
 	ok, statErr := s.skillFile(dir)
 	switch {
 	case statErr != nil:
-		fail(fmt.Sprintf("SKILL.md can't be read: %v", statErr))
+		fail(fmt.Sprintf("%s can't be read: %v", path.Join(dir, "SKILL.md"), statErr))
 		return
 	case !ok:
-		fail("no SKILL.md")
+		fail(dir + " has no SKILL.md")
 		return
 	}
 	sk := Skill{Name: d.Name, Dir: dir}
@@ -427,7 +427,7 @@ func (s *searcher) declare(d *config.DeclaredSkill) {
 			s.over = ""
 			s.bytes = s.opt.MaxBytes
 		case err != nil:
-			fail(fmt.Sprintf("a session would refuse its SKILL.md: %v", err))
+			fail(fmt.Sprintf("a session would refuse %s: %v", path.Join(dir, "SKILL.md"), err))
 			return
 		default:
 			sk.Description = md.Description

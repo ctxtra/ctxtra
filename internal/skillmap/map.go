@@ -72,20 +72,24 @@ type Diagnostic struct {
 	Message  string `json:"message"`
 	// Name is the name the skill would take, "" when it has none.
 	Name string `json:"name,omitempty"`
-	// Dir is the skill's folder, "" for a problem of the source.
+	// Dir is the skill's folder: "" for a problem of the source, and for a
+	// declared skill whose entry names no usable folder.
 	Dir string `json:"dir,omitempty"`
 	// HiddenBy is the folder of the skill that has the name, for a skill
 	// that takes no name only because an earlier one has it.
 	HiddenBy string `json:"hidden_by,omitempty"`
 }
 
-// String is d as one line: the skill's folder and why it takes no name,
-// or the problem.
+// String is d as one line: the skill's folder, or its name, and why it
+// takes no name, or the problem.
 func (d Diagnostic) String() string {
-	if d.Dir == "" {
-		return d.Message
+	switch {
+	case d.Dir != "":
+		return d.Dir + ": " + d.Message
+	case d.Name != "":
+		return "skill " + d.Name + ": " + d.Message
 	}
-	return d.Dir + ": " + d.Message
+	return d.Message
 }
 
 // Failed says why the source offers no names, such as a search over its
@@ -124,7 +128,7 @@ func (m *Map) Hidden(name string) []Diagnostic {
 // reason of its own, nil when there is none.
 func (m *Map) Unnamed(name string) *Diagnostic {
 	for i, d := range m.Diagnostics {
-		if d.Dir != "" && d.HiddenBy == "" && d.Name == name {
+		if d.Name != "" && d.HiddenBy == "" && d.Name == name {
 			return &m.Diagnostics[i]
 		}
 	}

@@ -32,8 +32,8 @@ func summary(m *Map) []string {
 		out = append(out, s.Name+" "+s.Dir)
 	}
 	for _, d := range m.Diagnostics {
-		if d.Dir == "" {
-			continue
+		if d.Dir == "" && d.Name == "" {
+			continue // a problem of the source
 		}
 		why := whyTag(d.Message)
 		if d.HiddenBy != "" {
@@ -153,7 +153,7 @@ func TestDeclared(t *testing.T) {
 			"notes.md":              file("x"),
 			"skills/[ok]/SKILL.md":  skill("ok"),
 			"skills/other/SKILL.md": skill("other"),
-		}, "ok skills/[ok]", "none skills/none broken", "nomd skills/nomd broken", "file notes.md broken", "out ../x broken")
+		}, "ok skills/[ok]", "none  broken", "nomd  broken", "file  broken", "out  broken")
 		if got := warnings(m); len(got) != 4 {
 			t.Errorf("warnings: %q", got)
 		}
@@ -502,7 +502,7 @@ func TestEdgeCases(t *testing.T) {
 		m := check(t, fstest.MapFS{
 			"ctxtra-source.yaml":     file("schema: ctxtra/source/v1\nskills:\n  deploy: skills/deploy\n"),
 			"skills/deploy/SKILL.md": file("---\nname: deploy\n---\n"),
-		}, "deploy skills/deploy invalid")
+		}, "deploy  invalid")
 		if m.Lookup("deploy") != nil || len(warnings(m)) != 1 {
 			t.Errorf("lookup %v, warnings %q", m.Lookup("deploy"), warnings(m))
 		}

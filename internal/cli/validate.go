@@ -74,11 +74,16 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 		if err != nil && !unread {
 			errs = append(errs, err.Error())
 		}
-		// What source skills warns about is an error here, where the source's
-		// author checks it. The manifest's own errors are reported once.
+		// A skill the manifest declares must work, and so must the source's
+		// folders; a skill the search finds is a warning. The manifest's own
+		// errors are reported once.
 		for _, d := range sm.Diagnostics {
-			if d.Severity == skillmap.Warning && !slices.ContainsFunc(merrs, func(me *catalog.Error) bool { return sameError(me.Err, d.Message) }) {
+			switch {
+			case d.Severity != skillmap.Warning || slices.ContainsFunc(merrs, func(me *catalog.Error) bool { return sameError(me.Err, d.Message) }):
+			case sm.Declared || d.Dir == "" && d.Name == "":
 				errs = append(errs, d.String())
+			default:
+				warns = append(warns, d.String())
 			}
 		}
 	}

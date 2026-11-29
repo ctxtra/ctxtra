@@ -67,8 +67,9 @@ stdout 'vercel:skills/deploy: a skill name has no /; use skill-dirs for a folder
 stdout 'vercel:react: source vercel has no skill react'
 stdout 'review: the config declares no skill review'
 stdout 'excluded vercel:skills/deploy \(by !vercel:deploy\)'
+# The skill counts once, in skills; its name entry has the same path.
 exec sh -c 'ctxtra context explain notes --json | grep -c "\"path\": .*react-best-practices/SKILL.md"'
-stdout '^1$'
+stdout '^2$'
 ! exec ctxtra doctor notes
 stdout 'ERROR: .*vercel:react: source vercel has no skill react'
 
