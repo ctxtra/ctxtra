@@ -674,6 +674,7 @@ func (r *session) add(b *config.Binding, t *Trace) {
 			t.Files = append(t.Files, real)
 		}
 	}
+	t.Names = append(t.Names, x.Names...)
 	for _, it := range r.skillItems(b, t, b.Content, x.Skills) {
 		md := it.Child("SKILL.md")
 		content, real, ok := r.read(b, t, md, r.skills)

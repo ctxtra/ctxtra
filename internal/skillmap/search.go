@@ -372,6 +372,9 @@ func (s *searcher) declared() bool {
 		return false
 	}
 	s.m.Declared = true
+	// The limits are the search's: declared skills are what a large source
+	// uses instead.
+	s.opt = Options{}
 	for _, e := range mf.Errors {
 		// The errors of the skills key itself; a declared skill's own error
 		// comes with that skill.

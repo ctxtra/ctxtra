@@ -17,6 +17,7 @@ stdout 'NOTES_MD'
 ! exec ctxtra context explain notes
 stdout 'name     ship \(ship\) -> ~/tools/deploy|name     ship -> ~/tools/deploy'
 stdout 'review: the config declares no skill review'
+stdout 'parent: the config''s skill parent: ~/tools is not a skill folder with a SKILL.md'
 stdout 'skill empty: ~/tools/empty has no SKILL.md, and no folder in it has one|empty: the config''s skill empty: .*tools/empty'
 exec ctxtra source skills team
 stdout '^  team:deploy  skills/deploy$'
@@ -28,6 +29,8 @@ runhook claude-code SessionStart notes
 stdout 'skills/deploy/SKILL.md'
 stdout 'skills/review/SKILL.md'
 stdout 'skills/notes/SKILL.md'
+exec ctxtra context explain notes
+stdout 'name     team:essentials: deploy -> team:skills/deploy'
 
 # A ! name leaves out the folder that a collection added through
 # skill-dirs, and ! names need a positive entry in either key only.
@@ -74,10 +77,11 @@ sources:
 skills:
   ship: ~/tools/deploy
   empty: ~/tools/empty
+  parent: ~/tools
 bindings:
   - name: me
     instructions: [~/notes/notes.md]
-    skills: [ship, review, empty]
+    skills: [ship, review, empty, parent]
 -- collections.yaml --
 schema: ctxtra/config/v1
 check-releases: false

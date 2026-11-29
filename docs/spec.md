@@ -752,7 +752,8 @@ Where a session's profiles can differ from what you expect:
   and on the command line, for example `instructions: ['agents/**/*.md']` or
   `ctxtra binding add mine --instruction '~/agent-context/**/*.md'`. Skill patterns select folders containing a regular `SKILL.md`, so `skills/**` can select skills
   recursively without selecting their parent folders. A `skill-dirs` folder without a `SKILL.md` is a parent: each
-  folder directly in it that holds a `SKILL.md` is a skill, and its other entries are ignored.
+  folder directly in it that holds a `SKILL.md` is a skill, and its other entries are ignored. A `!` folder leaves
+  out what it would add: itself when it holds a `SKILL.md`, else the skill folders in it.
 - Glob metacharacters in a path are interpreted as patterns; for literal braces use character classes,
   for example `agents/[{]draft[}].md` to select `agents/{draft}.md`. Metacharacters in a resolved parent
   folder (such as the home or config folder) remain literal.
@@ -884,7 +885,9 @@ their `skill-dirs` entry:
 - one whose `metadata.internal` is `true`, `"true"` or `"1"`: its author marks it as a tool for working on
   that repository;
 - one under an agent folder that a committed `skills-lock.json` lists: an installed copy;
-- one at a source's top without a `name`, and one whose name is empty or longer than 64 characters.
+- one at a source's top without a `name`, and one whose name is empty or longer than 64 characters;
+- one that only the search of the whole source finds, when the known folders have skills. A repo source's map
+  lists them; the search of a live folder doesn't look for them, to keep within its limits.
 
 **Where names come from.** A repo source's map is computed when ctxtra writes a commit to the store (`source add`,
 an accepted update, `source download`) and kept with it (see [Store](#store)). Sessions read it offline and

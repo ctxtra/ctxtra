@@ -21,6 +21,8 @@ import (
 type Expansion struct {
 	Files, Skills []Item
 	Servers       []Server
+	// Names are how the skills entries of the collections resolved.
+	Names []NameUse
 	// Entered are the sources' collections that the list or the config's
 	// own collections name, as SOURCE:NAME: where it enters each source.
 	Entered []string
@@ -39,6 +41,11 @@ type Expansion struct {
 func (x *Expansion) merge(o *Expansion) {
 	x.Files = addItems(x.Files, o.Files)
 	x.Skills = addItems(x.Skills, o.Skills)
+	for _, u := range o.Names {
+		if !slices.ContainsFunc(x.Names, func(n NameUse) bool { return n.Entry == u.Entry && slices.Equal(n.paths(), u.paths()) }) {
+			x.Names = append(x.Names, u)
+		}
+	}
 	ids := map[string]bool{}
 	for _, s := range x.Servers {
 		ids[s.ID] = true
@@ -460,11 +467,15 @@ func (c *Catalog) readOwn(k *coll) {
 		}
 	}
 	names, dirs := k.entries(k.def.Skills), k.entries(k.def.SkillDirs)
-	found, _, errs := c.SkillEntries(names, dirs)
+	found, uses, errs := c.SkillEntries(names, dirs)
 	for _, e := range errs {
 		k.entryFailed(e.Entry, e.Err)
 	}
 	k.own.Skills = addItems(k.own.Skills, found)
+	for i := range uses {
+		uses[i].Entry = k.ref() + ": " + uses[i].Entry
+	}
+	k.own.Names = append(k.own.Names, uses...)
 	not, errs, closed := c.SkillExclusions(names, dirs)
 	for _, e := range errs {
 		k.fail(e.Entry.Pos, yamlx.BrokenEntry, "%v", e.Err)

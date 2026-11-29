@@ -17,6 +17,8 @@ stdout '^      React rules$'
 stdout '^  \.claude/skills/deploy: hidden behind skills/deploy, which has the name deploy$'
 stdout '^      bind it by folder: skill-dirs: \[''vercel:\.claude/skills/deploy''\]$'
 stdout '^  \.agents/skills/dev-tool: its SKILL.md marks it as internal'
+stdout '^  tools/llm/research: only the search of the whole source finds it'
+stdout '^      bind it by folder: skill-dirs: \[''vercel:tools/llm/research''\]$'
 exec ctxtra source skills vercel --json
 stdout '"ref": "vercel:vercel-react-best-practices"'
 stdout '"folder": "skills/react-best-practices"'
@@ -45,6 +47,9 @@ stderr 'did you mean vercel:deploy\?'
 ! exec ctxtra binding add two --skill vercel:dev-tool
 stderr 'its skill in \.agents/skills/dev-tool takes no name \(its SKILL.md marks it as internal \(metadata.internal\)\); bind it by folder: skill-dirs: \[''vercel:\.agents/skills/dev-tool''\]'
 cmp .config/ctxtra/config.yaml before.yaml
+# So does a skill beyond the search.
+! exec ctxtra binding add two --skill vercel:research
+stderr 'its skill in tools/llm/research takes no name \(only the search of the whole source finds it, .*\); bind it by folder: skill-dirs: \[''vercel:tools/llm/research''\]'
 # With --source, a name of that source.
 exec ctxtra binding add two --skill deploy --source vercel
 stdout '^      - vercel:deploy$'
@@ -147,4 +152,9 @@ name: dev-tool
 description: For working on this repository
 metadata:
   internal: true
+---
+-- srv/vercel/tools/llm/research/SKILL.md --
+---
+name: research
+description: Research
 ---

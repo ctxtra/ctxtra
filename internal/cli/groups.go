@@ -127,7 +127,11 @@ func groupAdd(stdio IO, section config.Section, b newBinding, o addFlags) error 
 		}
 	}
 	changed, replaced := false, false
+	// w is what a session gets from the collection, for content warnings on
+	// what it newly adds, as binding add shows them.
+	var w written
 	err := s.editEntry(o.dryRun, func(ed *config.Editor) error {
+		w = written{before: ed.Bytes()}
 		n := entry
 		if n == nil {
 			value := b
@@ -185,6 +189,7 @@ func groupAdd(stdio IO, section config.Section, b newBinding, o addFlags) error 
 				problems = append(problems, fmt.Errorf("source %s: %s", u, env.Catalog.Source(u).Why))
 			}
 		}
+		w.env, w.res = env, res
 		return errors.Join(problems...)
 	})
 	if err != nil {
@@ -208,6 +213,9 @@ func groupAdd(stdio IO, section config.Section, b newBinding, o addFlags) error 
 		fmt.Fprintf(s.Out, "the %s %s is in %s already\n", section.Kind(), b.Name, paths.Tilde(s.file))
 	} else {
 		fmt.Fprintf(s.Out, "%s %s %s in %s\n", verb, section.Kind(), b.Name, paths.Tilde(s.file))
+	}
+	if changed && w.res != nil {
+		s.warnNewFiles(w)
 	}
 	if o.dryRun {
 		fmt.Fprintln(s.Out, "nothing changed (--dry-run)")

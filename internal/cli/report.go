@@ -394,7 +394,7 @@ func boundNames(t resolve.Trace) []nameInfo {
 // nameLine is a resolved skill name, for text output.
 func nameLine(n nameInfo) string {
 	line := n.Entry + " -> " + n.Folder
-	if n.Entry != n.Name && !strings.HasSuffix(n.Entry, ":"+n.Name) {
+	if n.Entry != n.Name && !strings.HasSuffix(n.Entry, ":"+n.Name) && !strings.HasSuffix(n.Entry, ": "+n.Name) {
 		line = n.Entry + " (" + n.Name + ") -> " + n.Folder
 	}
 	if len(n.Hidden) > 0 {

@@ -248,8 +248,12 @@ func (c *Catalog) Folder(f config.Entry) (Item, error) {
 		base, rest := c.diskBase(f.Value)
 		dir := filepath.Join(base, filepath.FromSlash(rest))
 		found, errs := c.glob(nil, filepath.Dir(dir), escapeMeta(filepath.Base(dir)), f.Value, Skills, true, nil)
-		if len(found) == 0 {
+		switch {
+		case len(found) == 0:
 			return Item{}, firstErr(errs, f.Value)
+		case len(found) != 1 || found[0] != filepath.Base(dir):
+			// The skill folders in it, not the folder itself.
+			return Item{}, firstErr(nil, f.Value)
 		}
 		return Item{Path: dir}, nil
 	}
@@ -392,6 +396,15 @@ type NameUse struct {
 	Named []Named
 }
 
+// paths are the folders that u resolved to.
+func (u NameUse) paths() []string {
+	var out []string
+	for _, n := range u.Named {
+		out = append(out, n.Path)
+	}
+	return out
+}
+
 // SkillEntries are the skill folders that the positive entries of a skills
 // list and then of a skill-dirs list add, as the config writes them, each
 // once, at its first position.
@@ -428,29 +441,19 @@ func (c *Catalog) SkillEntries(names, dirs []config.Entry) ([]Item, []NameUse, [
 }
 
 // SkillExclusion is a ! entry of a skills or skill-dirs list, as the config
-// writes it, resolved: a name to the folder that takes it, a folder by its
-// path as text, as a skill folder or as the parent of skill folders.
+// writes it, resolved: a name to the folder that takes it; a folder by its
+// path as text, and a folder without a SKILL.md also to the skill folders in
+// it, as the entry would add them.
 type SkillExclusion struct {
 	Entry config.Entry
-	// name: an entry of skills; paths are the folders its names have.
+	// name: an entry of skills. paths are the folders it resolves to.
 	name  bool
 	paths map[string]bool
 }
 
 // Excludes reports whether x leaves out skill folder it.
 func (x SkillExclusion) Excludes(c *Catalog, it Item) bool {
-	if x.name {
-		return x.paths[it.Path]
-	}
-	if c.Excludes(x.Entry, it) {
-		return true
-	}
-	if hasMeta(x.Entry.Value) {
-		return false
-	}
-	parent := it
-	parent.Path, parent.Rel = filepath.Dir(it.Path), path.Dir(it.Rel)
-	return (it.Source == "" || it.Rel != ".") && c.Excludes(x.Entry, parent)
+	return x.paths[it.Path] || !x.name && c.Excludes(x.Entry, it)
 }
 
 // SkillExclusions resolves the ! entries of a skills list and a skill-dirs
@@ -482,9 +485,19 @@ func (c *Catalog) SkillExclusions(names, dirs []config.Entry) (out []SkillExclus
 		out = append(out, x)
 	}
 	for _, e := range dirs {
-		if e.Err == nil && e.Not {
-			out = append(out, SkillExclusion{Entry: e})
+		if e.Err != nil || !e.Not {
+			continue
 		}
+		x := SkillExclusion{Entry: e, paths: map[string]bool{}}
+		if !hasMeta(e.Value) {
+			pos := e
+			pos.Not, pos.Text = false, strings.TrimPrefix(e.Text, "!")
+			found, _ := c.Paths(pos, Skills)
+			for _, it := range found {
+				x.paths[it.Path] = true
+			}
+		}
+		out = append(out, x)
 	}
 	return out, errs, closed
 }

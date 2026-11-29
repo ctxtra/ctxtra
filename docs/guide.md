@@ -361,8 +361,9 @@ bindings:
 - A `skill-dirs` folder with a `SKILL.md` is one skill. A folder without one adds each skill folder directly
   in it. A pattern such as `team:tools/**` finds skill folders at any depth.
 - Of two skills with one name, the first in the search order takes it; `source skills` lists the others as
-  hidden behind it, with the `skill-dirs` entry that binds them by folder. The same goes for internal skills
-  and installed copies, which take no name.
+  hidden behind it, with the `skill-dirs` entry that binds them by folder. The same goes for internal skills,
+  installed copies, and skills that the search finds only by looking through the whole repository: they take
+  no name.
 - A name that an update renames or removes is an error in the update's review, in `doctor` and in sessions,
   with close names. ctxtra never edits your config. A skill that moves and keeps its name keeps working.
 - A repo source's names come from a skill map stored with its accepted commit. After upgrading ctxtra, run

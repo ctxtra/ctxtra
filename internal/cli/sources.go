@@ -1016,7 +1016,7 @@ func (s *sources) removeSource(name string, dryRun bool) error {
 	}
 	fmt.Fprintf(s.Out, "%s source %s from %s\n", verb, name, paths.Tilde(s.file))
 	for _, b := range env.Config.Bindings {
-		for _, e := range slices.Concat(b.Instructions, b.Skills, b.MCPServers, b.Collections) {
+		for _, e := range slices.Concat(b.Instructions, b.Skills, b.SkillDirs, b.MCPServers, b.Collections) {
 			if e.InSource && e.Source == name {
 				fmt.Fprintf(s.Err, "warning: binding %s still uses %s; that entry is an error until you remove it\n", b.Name, e.Text)
 			}
