@@ -6,7 +6,7 @@ gitrepo srv/team-ctx
 gitrepo dev/billing https://github.com/acme/billing
 exec ctxtra setup --agent claude-code
 exec ctxtra source add --repo $GITSRV/team-ctx
-exec ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill team-ctx:skills/deploy
+exec ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill-dir team-ctx:skills/deploy
 stdout '^added binding billing to ~/.config/ctxtra/config.yaml:$'
 stdout '^it applies in sessions where its location matches$'
 
@@ -123,7 +123,7 @@ bindings:
   - name: billing
     instructions:
       - ../services-overview.md
-    skills:
+    skill-dirs:
       - ../skills/deploy
 -- v3/SKILL.md --
 ---

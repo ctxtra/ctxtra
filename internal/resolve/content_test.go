@@ -53,7 +53,7 @@ func TestContent(t *testing.T) {
 	t.Run("a glob that matches nothing", func(t *testing.T) {
 		h := newHome(t)
 		h.write("notes/me.md", "me")
-		env := h.load("bindings:\n  - {name: b, instructions: ['~/notes/*.txt', '~/notes/*.md'], skills: ['~/skills/*']}\n")
+		env := h.load("bindings:\n  - {name: b, instructions: ['~/notes/*.txt', '~/notes/*.md'], skill-dirs: ['~/skills/*']}\n")
 		res := start(env, h.dir, "")
 		eq(t, "files", bases(res.Files), "me.md")
 		if len(res.Errors) != 2 || !strings.Contains(res.Errors[0].Error(), "*.txt matches no file") || !strings.Contains(res.Errors[1].Error(), "matches no skill") {
@@ -73,7 +73,7 @@ func TestContent(t *testing.T) {
 	t.Run("an empty content list", func(t *testing.T) {
 		h := newHome(t)
 		h.skill("dotfiles/skills/review", "review")
-		env := h.load("sources: {dotfiles: {dir: ~/dotfiles}}\nbindings:\n  - {name: b, instructions: [], skills: ['dotfiles:skills/*']}\n")
+		env := h.load("sources: {dotfiles: {dir: ~/dotfiles}}\nbindings:\n  - {name: b, instructions: [], skill-dirs: ['dotfiles:skills/*']}\n")
 		res := start(env, h.dir, "")
 		noErrors(t, res)
 		eq(t, "skills", skillNames(res), "review")
@@ -98,7 +98,7 @@ func TestContent(t *testing.T) {
 		h := newHome(t)
 		h.skill("dotfiles/skills/a", "a")
 		h.skill("dotfiles/skills/old", "old")
-		env := h.load("sources: {dotfiles: {dir: ~/dotfiles}}\nbindings:\n  - {name: b, skills: ['dotfiles:skills/*', '!dotfiles:skills/old']}\n")
+		env := h.load("sources: {dotfiles: {dir: ~/dotfiles}}\nbindings:\n  - {name: b, skill-dirs: ['dotfiles:skills/*', '!dotfiles:skills/old']}\n")
 		eq(t, "skills", skillNames(start(env, h.dir, "")), "a")
 	})
 
@@ -160,7 +160,7 @@ func TestSameNames(t *testing.T) {
 		h := newHome(t)
 		h.skill("iam/skills/release", "release")
 		h.skill("obs/skills/release", "release")
-		env := h.load("sources: {iam-team: {dir: ~/iam}, obs-team: {dir: ~/obs}}\nbindings:\n  - {name: b, skills: ['iam-team:skills/*', 'obs-team:skills/*']}\n")
+		env := h.load("sources: {iam-team: {dir: ~/iam}, obs-team: {dir: ~/obs}}\nbindings:\n  - {name: b, skill-dirs: ['iam-team:skills/*', 'obs-team:skills/*']}\n")
 		res := start(env, h.dir, "")
 		noErrors(t, res)
 		eq(t, "skills", skillNames(res), "release", "release")

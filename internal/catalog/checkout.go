@@ -20,12 +20,13 @@ import (
 func Checkout(name, dir string) *Catalog {
 	src := &config.Source{Name: name, Repo: dir}
 	c := &Catalog{
-		conf:    &config.Config{Sources: []*config.Source{src}},
-		base:    dir,
-		sources: map[string]*Source{},
-		renamed: map[string]string{},
-		trust:   trust.New(nil),
-		store:   &storeUse{marked: map[string]error{}},
+		conf:     &config.Config{Sources: []*config.Source{src}},
+		base:     dir,
+		sources:  map[string]*Source{},
+		renamed:  map[string]string{},
+		trust:    trust.New(nil),
+		store:    &storeUse{marked: map[string]error{}},
+		searched: &searchUse{},
 	}
 	s := &Source{Source: src, State: Active, Top: dir, fsys: checkoutFS{dir}}
 	c.sources[name] = s

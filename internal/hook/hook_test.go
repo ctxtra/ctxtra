@@ -23,7 +23,7 @@ func TestOutputPerAgent(t *testing.T) {
 	r := testenv.Repo(t, filepath.Join(h, "svc"), "")
 	testenv.Write(t, filepath.Join(h, "a.md"), "Rule A <&>")
 	testenv.Skill(t, filepath.Join(h, "s", "deploy"), "description: Deploy it.")
-	bindingsYAML := "bindings:\n  - {name: a, instructions: [~/a.md], skills: [~/s/deploy]}\n"
+	bindingsYAML := "bindings:\n  - {name: a, instructions: [~/a.md], skill-dirs: [~/s/deploy]}\n"
 	good := "schema: ctxtra/config/v1\n" + bindingsYAML
 	testenv.Config(t, h, good)
 

@@ -7,7 +7,7 @@ gitrepo dev/team git@github.com:acme/team.git
 
 # Relative paths are relative to the current folder, and written from ~.
 cd notes
-exec ctxtra binding add work --dir '~/dev/work/**' --repo 'github.com/acme/**' --instruction work.md --skill ../skills/deploy
+exec ctxtra binding add work --dir '~/dev/work/**' --repo 'github.com/acme/**' --instruction work.md --skill-dir ../skills/deploy
 stdout '^added binding work to ~/.config/ctxtra/config.yaml:$'
 stdout '^  - name: work$'
 stdout '^      - ~/notes/work.md$'
@@ -36,8 +36,8 @@ stderr 'a binding named me already exists; nothing changed \(to change it in pla
 ! exec ctxtra binding add x --instruction notes/nope.md
 stderr 'nothing changed'
 stderr 'line 18: binding x: ~/notes/nope.md is not a file; the entry is left out$'
-! exec ctxtra binding add x --skill notes
-stderr '~/notes is not a skill folder with a SKILL.md'
+! exec ctxtra binding add x --skill-dir notes
+stderr '~/notes has no SKILL.md, and no folder in it has one'
 ! exec ctxtra binding add x --dir '/a/[' --instruction notes/me.md
 stderr '/a/\[ is not a valid pattern'
 stderr 'line \d+: binding x: /a/\['
@@ -108,7 +108,7 @@ cp original.yaml .config/ctxtra/config.yaml
 
 # Usage errors.
 ! exec ctxtra binding add x
-stderr 'add at least one --collection, --instruction, --skill or --mcp-server, or give the binding with --file'
+stderr 'add at least one --collection, --instruction, --skill, --skill-dir or --mcp-server, or give the binding with --file'
 ! exec ctxtra binding add 'a b' --instruction notes/me.md
 stderr 'names are 1 to 64 letters, digits, .'
 ! exec ctxtra binding add --instruction notes/me.md
@@ -136,7 +136,7 @@ bindings:           # mine
         - 'github.com/acme/**'
     instructions:
       - ~/notes/work.md
-    skills:
+    skill-dirs:
       - ~/skills/deploy
 
 max-ctx-chars: 40000  # enough

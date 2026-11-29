@@ -39,7 +39,7 @@ stderr 'unknown flag: --colection'
 cmp .config/ctxtra/config.yaml before.yaml
 
 # Binding for one agent.
-exec ctxtra binding add review --agent claude-code --skill 'iam-team:skills/*'
+exec ctxtra binding add review --agent claude-code --skill-dir 'iam-team:skills/*'
 stdout '^it applies in every session of claude-code$'
 ! stdout 'location'
 
@@ -104,7 +104,7 @@ schema: ctxtra/source/v1
 collections:
   essentials:
     instructions: [docs/*.md]
-    skills: [skills/*]
+    skill-dirs: [skills/*]
 repo-sets:
   services: [github.com/acme/iam-*]
 -- team/docs/conventions.md --

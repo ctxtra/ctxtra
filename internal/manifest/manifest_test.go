@@ -23,7 +23,7 @@ func TestDemoManifest(t *testing.T) {
 	}
 	ess := m.Collection("essentials")
 	if ess == nil || ess.Collections[0].Value != "base" || ess.Collections[0].Source != "" || !ess.Instructions[1].Not ||
-		ess.MCPServers[0].Value != "jira" || ess.Skills[0].Value != "skills/*" {
+		ess.MCPServers[0].Value != "jira" || ess.SkillDirs[0].Value != "skills/*" {
 		t.Errorf("essentials %+v", ess)
 	}
 	if s := m.MCPServer("jira"); s == nil || s.URL != "https://mcp.atlassian.com/v1/mcp" || s.Notes == "" {
@@ -38,7 +38,7 @@ func TestDemoManifest(t *testing.T) {
 
 func TestWholeManifest(t *testing.T) {
 	tests := []struct{ name, data, want string }{
-		{"bindings in a manifest", "schema: ctxtra/source/v1\ncollections: {a: {skills: [x]}}\nbindings:\n  - name: x\n    skills: [a]\n",
+		{"bindings in a manifest", "schema: ctxtra/source/v1\ncollections: {a: {skill-dirs: [x]}}\nbindings:\n  - name: x\n    skill-dirs: [a]\n",
 			"a manifest has no bindings: a source provides content, and the user's config binds it"},
 		{"sources in a manifest", "schema: ctxtra/source/v1\nsources: {a: {dir: ~/a}}\n", "a manifest has no sources"},
 		{"an alias in a manifest", "schema: ctxtra/source/v1\ncollections:\n  base: &b {instructions: [docs/*.md]}\n  essentials: *b\n",
@@ -46,7 +46,7 @@ func TestWholeManifest(t *testing.T) {
 		{"a config saved as a manifest", "schema: ctxtra/config/v1\n", "this is a config, not a source manifest"},
 		// YAML can't read this entry at all, so the whole manifest is left
 		// out, not only the collection.
-		{"unquoted in a flow list", "schema: ctxtra/source/v1\ncollections:\n  a: {skills: [x]}\n  essentials:\n    instructions: [docs/*.md, !docs/draft-*.md]\n",
+		{"unquoted in a flow list", "schema: ctxtra/source/v1\ncollections:\n  a: {skill-dirs: [x]}\n  essentials:\n    instructions: [docs/*.md, !docs/draft-*.md]\n",
 			"quote the entry that starts with !: '!docs/draft-*.md'"},
 	}
 	for _, tt := range tests {
@@ -75,8 +75,8 @@ func TestEntries(t *testing.T) {
 		{name: "another source's server", body: "{mcp-servers: ['org:jira']}", want: "only its own servers", out: yamlx.OutEntry},
 		{name: "an absolute path", body: "{instructions: [/etc/x.md, docs/a.md]}", want: "relative to the top of this source", out: yamlx.OutEntry},
 		{name: "a home path", body: "{instructions: [~/x.md, docs/a.md]}", want: "relative to the top of this source", out: yamlx.OutEntry},
-		{name: "a path that leaves the source", body: "{skills: [../x, skills/*]}", want: "the path leaves its source", out: yamlx.OutEntry},
-		{name: "a path that stays in the source", body: "{skills: [skills/../other/x]}"},
+		{name: "a path that leaves the source", body: "{skill-dirs: [../x, skills/*]}", want: "the path leaves its source", out: yamlx.OutEntry},
+		{name: "a path that stays in the source", body: "{skill-dirs: [skills/../other/x]}"},
 		{name: "an empty source name", body: "{instructions: [':x.md', docs/a.md]}", want: "a manifest references only files in its own source", out: yamlx.OutEntry},
 		{name: "a path that starts with ./", body: "{instructions: ['./draft:notes.md']}"},
 		{name: "unquoted on its own line", body: "\n    instructions:\n      - docs/*.md\n      - !docs/draft-*.md",
@@ -159,7 +159,7 @@ func TestServers(t *testing.T) {
 }
 
 func TestUnknownTopLevelKey(t *testing.T) {
-	m := parse("collections: {a: {skills: [x]}}\nsuggestions: [x]\n")
+	m := parse("collections: {a: {skill-dirs: [x]}}\nsuggestions: [x]\n")
 	if len(m.Errors) != 1 || m.Errors[0].Mistake != yamlx.UnknownTopKey || m.Collection("a") == nil {
 		t.Fatalf("errors %v", m.Errors)
 	}

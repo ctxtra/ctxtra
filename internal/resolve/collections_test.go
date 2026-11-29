@@ -177,7 +177,7 @@ func TestCollections(t *testing.T) {
 	t.Run("skills and servers of a collection", func(t *testing.T) {
 		h := newHome(t)
 		h.skill("iam/skills/release", "release")
-		h.iamManifest("collections:\n  essentials: {skills: ['skills/*'], mcp-servers: [jira]}\n" +
+		h.iamManifest("collections:\n  essentials: {skill-dirs: ['skills/*'], mcp-servers: [jira]}\n" +
 			"mcp-servers:\n  jira: {url: 'https://jira.example/mcp'}\n")
 		res := start(h.load(iamSource+"bindings:\n  - {name: iam, collections: ['iam-team:essentials']}\n"), h.dir, "")
 		noErrors(t, res)
@@ -271,10 +271,10 @@ func TestCollectionExclusions(t *testing.T) {
 		h := newHome(t)
 		h.skill("iam/skills/release", "release")
 		h.skill("iam/skills/old", "old")
-		h.iamManifest("collections:\n  essentials: {skills: ['skills/*'], mcp-servers: [jira, wiki]}\n" +
+		h.iamManifest("collections:\n  essentials: {skill-dirs: ['skills/*'], mcp-servers: [jira, wiki]}\n" +
 			"mcp-servers:\n  jira: {url: 'https://jira.example/mcp'}\n  wiki: {url: 'https://wiki.example/mcp'}\n")
 		res := start(h.load(iamSource+"bindings:\n  - name: iam\n    collections: ['iam-team:essentials']\n"+
-			"    skills: ['!iam-team:skills/old']\n    mcp-servers: ['!iam-team:wiki']\n"), h.dir, "")
+			"    skill-dirs: ['!iam-team:skills/old']\n    mcp-servers: ['!iam-team:wiki']\n"), h.dir, "")
 		noErrors(t, res)
 		eq(t, "skills", skillNames(res), "release")
 		eq(t, "servers", served(res), "jira")

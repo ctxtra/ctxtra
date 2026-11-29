@@ -240,19 +240,19 @@ func TestBindings(t *testing.T) {
 		// check checks the binding x.
 		check func(t *testing.T, b *Binding)
 	}{
-		{name: "profile only", body: "profiles: [iam]\n    skills: [a]", check: func(t *testing.T, b *Binding) {
+		{name: "profile only", body: "profiles: [iam]\n    skill-dirs: [a]", check: func(t *testing.T, b *Binding) {
 			if b.Location != nil || texts(b.Profiles)[0] != "iam" {
 				t.Errorf("%+v", b)
 			}
 		}},
-		{name: "a broken binding", body: "agents: [claude-cod]\n    skills: [a]", out: yamlx.OutPart,
+		{name: "a broken binding", body: "agents: [claude-cod]\n    skill-dirs: [a]", out: yamlx.OutPart,
 			want: []string{`unknown agent "claude-cod"`, "known: claude-code, codex"}},
-		{name: "unknown agent after !", body: "agents: ['!curser']\n    skills: [a]", out: yamlx.OutPart,
+		{name: "unknown agent after !", body: "agents: ['!curser']\n    skill-dirs: [a]", out: yamlx.OutPart,
 			want: []string{`unknown agent "curser"`, "known: claude-code"}},
-		{name: "agents compared without case", body: "agents: [Claude-Code, '!CURSOR']\n    skills: [a]"},
-		{name: "invalid name", body: "profiles: [iam, \"on call\"]\n    skills: [a]", out: yamlx.OutPart, want: []string{`profile "on call"`}},
-		{name: "case", body: "profiles: [IAM, iam]\n    skills: [a]"},
-		{name: "unquoted on its own line", body: "agents:\n      - !cursor\n      - codex\n    skills: [a]", out: yamlx.OutPart,
+		{name: "agents compared without case", body: "agents: [Claude-Code, '!CURSOR']\n    skill-dirs: [a]"},
+		{name: "invalid name", body: "profiles: [iam, \"on call\"]\n    skill-dirs: [a]", out: yamlx.OutPart, want: []string{`profile "on call"`}},
+		{name: "case", body: "profiles: [IAM, iam]\n    skill-dirs: [a]"},
+		{name: "unquoted on its own line", body: "agents:\n      - !cursor\n      - codex\n    skill-dirs: [a]", out: yamlx.OutPart,
 			want: []string{"'!cursor'"}},
 		{name: "a broken folder entry", body: "location: {dirs: ['work/**']}\n    mcp-servers: [jira]", out: yamlx.OutNothing,
 			want: []string{"work/** is a relative folder", "the entry matches nothing"}, check: func(t *testing.T, b *Binding) {
@@ -260,35 +260,35 @@ func TestBindings(t *testing.T) {
 					t.Error("the entry has no error, so it would match")
 				}
 			}},
-		{name: "a bad folder pattern", body: "location: {dirs: ['~/work/[x']}\n    skills: [a]", out: yamlx.OutNothing,
+		{name: "a bad folder pattern", body: "location: {dirs: ['~/work/[x']}\n    skill-dirs: [a]", out: yamlx.OutNothing,
 			want: []string{"not a valid pattern"}},
 		{name: "a broken folder exclusion", body: "location: {dirs: ['!clients/**']}\n    mcp-servers: [jira]", out: yamlx.OutPart,
 			want: []string{"clients/** is a relative folder"}},
 		{name: "the last repository removed by hand", body: "location: {repos: []}\n    mcp-servers: [jira]", out: yamlx.OutPart,
 			want: []string{"repos is empty; remove location to apply everywhere, or remove the binding"}},
-		{name: "an empty content list", body: "instructions: []\n    skills: ['dotfiles:skills/*']", check: func(t *testing.T, b *Binding) {
-			if b.Instructions != nil || len(b.Skills) != 1 {
+		{name: "an empty content list", body: "instructions: []\n    skill-dirs: ['dotfiles:skills/*']", check: func(t *testing.T, b *Binding) {
+			if b.Instructions != nil || len(b.SkillDirs) != 1 {
 				t.Errorf("%+v", b.Content)
 			}
 		}},
-		{name: "a null content list", body: "instructions:\n    skills: [a]"},
+		{name: "a null content list", body: "instructions:\n    skill-dirs: [a]"},
 		{name: "a binding that adds nothing", body: "profiles: [iam]\n    instructions: []", out: yamlx.OutPart, want: []string{"adds nothing"}},
-		{name: "! on the repo of an entry with subdirs", body: "location:\n      repos: [{repo: '!github.com/acme/mono', subdirs: [services/**]}]\n    skills: [a]",
+		{name: "! on the repo of an entry with subdirs", body: "location:\n      repos: [{repo: '!github.com/acme/mono', subdirs: [services/**]}]\n    skill-dirs: [a]",
 			out: yamlx.OutPart, want: []string{"put ! in subdirs", "write the repository alone"}},
-		{name: "two parts of a monorepo", body: "location:\n      repos: [{repo: github.com/acme/mono, subdirs: [services/iam/**, '!services/iam/old/**']}]\n    skills: [a]",
+		{name: "two parts of a monorepo", body: "location:\n      repos: [{repo: github.com/acme/mono, subdirs: [services/iam/**, '!services/iam/old/**']}]\n    skill-dirs: [a]",
 			check: func(t *testing.T, b *Binding) {
 				if s := b.Location.Repos[0].Subdirs; len(s) != 2 || s[0].Not || !s[1].Not || s[1].Value != "services/iam/old/**" {
 					t.Errorf("%+v", s)
 				}
 			}},
-		{name: "a subdir that leaves the repository", body: "location:\n      repos: [{repo: github.com/acme/mono, subdirs: [../x]}]\n    skills: [a]",
+		{name: "a subdir that leaves the repository", body: "location:\n      repos: [{repo: github.com/acme/mono, subdirs: [../x]}]\n    skill-dirs: [a]",
 			out: yamlx.OutNothing, want: []string{"leaves the repository"}, check: func(t *testing.T, b *Binding) {
 				if r := b.Location.Repos[0]; r.Err != nil || r.Subdirs[0].Err == nil {
 					t.Error("the subdirs entry would match, or the repository entry has its error")
 				}
 			}},
-		{name: "a folder in repos", body: "location: {repos: [~/work/**]}\n    skills: [a]", out: yamlx.OutNothing, want: []string{"folders go in dirs"}},
-		{name: "a repository address in repos", body: "location: {repos: ['git@github.com:acme/api.git', 'https://github.com/acme/*']}\n    skills: [a]"},
+		{name: "a folder in repos", body: "location: {repos: [~/work/**]}\n    skill-dirs: [a]", out: yamlx.OutNothing, want: []string{"folders go in dirs"}},
+		{name: "a repository address in repos", body: "location: {repos: ['git@github.com:acme/api.git', 'https://github.com/acme/*']}\n    skill-dirs: [a]"},
 		{name: "only ! in collections", body: "collections: ['!iam-team:team-legacy']", out: yamlx.OutPart,
 			want: []string{"collections has only ! entries"}},
 		{name: "only ! in instructions, without collections", body: "instructions: ['!a.md']", out: yamlx.OutPart,
@@ -312,13 +312,13 @@ func TestBindings(t *testing.T) {
 					t.Errorf("%+v", e)
 				}
 			}},
-		{name: "an empty source name in repo-sets", body: "location: {repo-sets: [':acme']}\n    skills: [a]", out: yamlx.OutNothing,
+		{name: "an empty source name in repo-sets", body: "location: {repo-sets: [':acme']}\n    skill-dirs: [a]", out: yamlx.OutNothing,
 			want: []string{"the source name before : is empty", "the entry matches nothing"}, check: func(t *testing.T, b *Binding) {
 				if e := b.Location.RepoSets[0]; !e.InSource || e.Value != "acme" || e.Err == nil {
 					t.Errorf("%+v", e)
 				}
 			}},
-		{name: "an empty source name in an excluded repo set", body: "location: {repo-sets: ['!:acme']}\n    skills: [a]", out: yamlx.OutPart,
+		{name: "an empty source name in an excluded repo set", body: "location: {repo-sets: ['!:acme']}\n    skill-dirs: [a]", out: yamlx.OutPart,
 			want: []string{"the source name before : is empty"}},
 		{name: "a raw file from a source", body: "instructions: ['iam-team:instructions/*.md']", check: func(t *testing.T, b *Binding) {
 			if e := b.Instructions[0]; e.Source != "iam-team" || e.Value != "instructions/*.md" {
@@ -336,21 +336,21 @@ func TestBindings(t *testing.T) {
 		{name: "a bad source name", body: "skills: ['1team:x', a]", out: yamlx.OutEntry, want: []string{"names no source"}},
 		{name: "a bad server name", body: "mcp-servers: [Jira]", out: yamlx.OutEntry, want: []string{`server name "Jira"`}},
 		{name: "servers by pattern", body: "mcp-servers: ['iam-team:*', '!iam-team:deploy']"},
-		{name: "a typo in a key", body: "locaton: {dirs: [~/work/**]}\n    skills: [a]", out: yamlx.OutPart, want: []string{`unknown key "locaton"`}},
-		{name: "match is not a key", body: "match: {global: true}\n    skills: [a]", out: yamlx.OutPart, want: []string{`unknown key "match"`}},
+		{name: "a typo in a key", body: "locaton: {dirs: [~/work/**]}\n    skill-dirs: [a]", out: yamlx.OutPart, want: []string{`unknown key "locaton"`}},
+		{name: "match is not a key", body: "match: {global: true}\n    skill-dirs: [a]", out: yamlx.OutPart, want: []string{`unknown key "match"`}},
 		{name: "a number in a content list", body: "instructions: [1.10]", out: yamlx.OutPart, want: []string{"quote it: '1.10'"}},
-		{name: "a repo set of a source and my own", body: "location: {repo-sets: ['iam-team:services', acme, '!corp:clients']}\n    skills: [a]",
+		{name: "a repo set of a source and my own", body: "location: {repo-sets: ['iam-team:services', acme, '!corp:clients']}\n    skill-dirs: [a]",
 			check: func(t *testing.T, b *Binding) {
 				if s := b.Location.RepoSets; s[0].Source != "iam-team" || s[1].Source != "" || !s[2].Not || s[2].Source != "corp" {
 					t.Errorf("%+v", s)
 				}
 			}},
-		{name: "a broken repo set entry", body: "location: {repo-sets: ['iam-team:a/b']}\n    skills: [a]", out: yamlx.OutNothing, want: []string{"iam-team:a/b"}},
-		{name: "a broken excluded repo set", body: "location: {repo-sets: ['!iam-team:a/b']}\n    skills: [a]", out: yamlx.OutPart, want: []string{"iam-team:a/b"}},
+		{name: "a broken repo set entry", body: "location: {repo-sets: ['iam-team:a/b']}\n    skill-dirs: [a]", out: yamlx.OutNothing, want: []string{"iam-team:a/b"}},
+		{name: "a broken excluded repo set", body: "location: {repo-sets: ['!iam-team:a/b']}\n    skill-dirs: [a]", out: yamlx.OutPart, want: []string{"iam-team:a/b"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := parse(t, "bindings:\n  - name: x\n    "+tt.body+"\n  - name: other\n    skills: [b]\n")
+			c := parse(t, "bindings:\n  - name: x\n    "+tt.body+"\n  - name: other\n    skill-dirs: [b]\n")
 			if o := c.Binding("other"); o == nil || o.Broken() {
 				t.Errorf("another binding is left out: %v", c.Errors)
 			}
@@ -378,14 +378,14 @@ func TestBindings(t *testing.T) {
 
 func TestBindingOrderAndNames(t *testing.T) {
 	t.Run("order of text", func(t *testing.T) {
-		c := parse(t, "bindings:\n  - name: me\n    skills: [a]\n  - name: iam\n    skills: [b]\n")
+		c := parse(t, "bindings:\n  - name: me\n    skill-dirs: [a]\n  - name: iam\n    skill-dirs: [b]\n")
 		noErrors(t, c)
 		if c.Bindings[0].Name != "me" || c.Bindings[1].Name != "iam" {
 			t.Errorf("bindings %v, %v", c.Bindings[0].Name, c.Bindings[1].Name)
 		}
 	})
 	t.Run("duplicate name", func(t *testing.T) {
-		c := parse(t, "bindings:\n  - name: iam\n    skills: [a]\n  - name: me\n    skills: [b]\n  - name: iam\n    skills: [c]\n")
+		c := parse(t, "bindings:\n  - name: iam\n    skill-dirs: [a]\n  - name: me\n    skill-dirs: [b]\n  - name: iam\n    skill-dirs: [c]\n")
 		if len(c.Errors) != 2 {
 			t.Fatalf("errors %v", c.Errors)
 		}
@@ -399,13 +399,13 @@ func TestBindingOrderAndNames(t *testing.T) {
 		}
 	})
 	t.Run("a binding without a name", func(t *testing.T) {
-		c := parse(t, "bindings:\n  - skills: [a]\n")
+		c := parse(t, "bindings:\n  - skill-dirs: [a]\n")
 		only(t, c, "binding #1: a binding needs a name")
 	})
 }
 
 func TestBindingsBelongToTheUser(t *testing.T) {
-	c := parse(t, "include: [bindings.yaml]\nbindings:\n  - name: me\n    skills: [a]\n")
+	c := parse(t, "include: [bindings.yaml]\nbindings:\n  - name: me\n    skill-dirs: [a]\n")
 	err := only(t, c, `unknown key "include"`)
 	if err.Mistake != yamlx.UnknownTopKey || err.Part != (yamlx.Part{Kind: "key", Name: "include"}) {
 		t.Errorf("error %v", err)
@@ -596,7 +596,7 @@ func TestCheckName(t *testing.T) {
 }
 
 func TestErrorsInFileOrder(t *testing.T) {
-	c := parse(t, "bindings:\n  - name: b\n    agents: [nope]\n    skills: [a]\nsources:\n  1x: {dir: ~/x}\nmax-ctx-chars: -1\n")
+	c := parse(t, "bindings:\n  - name: b\n    agents: [nope]\n    skill-dirs: [a]\nsources:\n  1x: {dir: ~/x}\nmax-ctx-chars: -1\n")
 	var lines []int
 	for _, e := range c.Errors {
 		lines = append(lines, e.Pos.Line)

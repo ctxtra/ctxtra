@@ -81,7 +81,7 @@ func TestUpdateDryRunWritesOnlyTheCache(t *testing.T) {
 	if code, out, errOut := run("source", "add", "--repo", url); code != 0 {
 		t.Fatalf("add: %s%s", out, errOut)
 	}
-	if code, out, errOut := run("binding", "add", "team", "--instruction", "team:a.md", "--skill", "team:skills/*"); code != 0 {
+	if code, out, errOut := run("binding", "add", "team", "--instruction", "team:a.md", "--skill-dir", "team:skills/*"); code != 0 {
 		t.Fatalf("binding add: %s%s", out, errOut)
 	}
 	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")

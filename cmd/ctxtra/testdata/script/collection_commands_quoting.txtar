@@ -1,5 +1,5 @@
 # Quoted exclusions and YAML-like text survive collection flags and --file.
-exec ctxtra collection add yes --instruction notes/*.md --instruction !notes/draft.md --skill skills/* --skill !skills/old --mcp-server null --mcp-server !off --collection on --collection no --collection !no
+exec ctxtra collection add yes --instruction notes/*.md --instruction !notes/draft.md --skill-dir skills/* --skill-dir !skills/old --mcp-server null --mcp-server !off --collection on --collection no --collection !no
 exec ctxtra collection list --json
 stdout '"name": "yes"'
 stdout '!~/notes/draft.md'
@@ -16,7 +16,7 @@ exec ctxtra context files
 stdout 'notes/a.md'
 ! stdout 'draft.md'
 ! stdout 'old/SKILL.md'
-exec ctxtra collection add yes --instruction notes/*.md --instruction !notes/draft.md --skill skills/* --skill !skills/old --mcp-server null --mcp-server !off --collection on --collection no --collection !no
+exec ctxtra collection add yes --instruction notes/*.md --instruction !notes/draft.md --skill-dir skills/* --skill-dir !skills/old --mcp-server null --mcp-server !off --collection on --collection no --collection !no
 stdout 'already'
 cp replacement.yaml '!entry: #1.yaml'
 exec ctxtra collection add yes --replace --file '!entry: #1.yaml'

@@ -21,10 +21,10 @@ func TestSkills(t *testing.T) {
 bindings:
   - name: svc
     location: {repos: [github.com/acme/svc]}
-    skills: [~/skills/deploy]
+    skill-dirs: [~/skills/deploy]
   - name: other
     location: {repos: [github.com/acme/other]}
-    skills: [~/skills/other]
+    skill-dirs: [~/skills/other]
 `)
 		s.Setup()
 		path := filepath.Join(deploy, "SKILL.md")

@@ -19,6 +19,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/lock"
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/paths"
+	"github.com/ctxtra/ctxtra/internal/skillmap"
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/trust"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
@@ -46,6 +47,9 @@ type Catalog struct {
 	// past it.
 	expansions int
 	tooMany    *Error
+	// searched is what searches of dir sources spent, shared by copies of
+	// the catalog.
+	searched *searchUse
 	// over is a folder on disk that is read from from instead; see
 	// WithOverlay.
 	over struct{ dir, real, from string }
@@ -158,6 +162,11 @@ type Source struct {
 	symlinks     []string
 	symlinksErr  error
 	linkTree     *symlinkTree
+
+	skills      *skillmap.Map
+	skillsErr   error
+	skillsRead  bool
+	givenSkills *skillmap.Map
 }
 
 // Live reports whether the source is a folder read as it is on disk.
@@ -191,12 +200,13 @@ func (u *Unavailable) Error() string { return "source " + u.Source.Name + ": " +
 // else.
 func New(c *config.Config, l *lock.Lock, configFile string) *Catalog {
 	cat := &Catalog{
-		conf:    c,
-		file:    configFile,
-		base:    filepath.Dir(paths.Real(configFile)),
-		sources: map[string]*Source{},
-		renamed: map[string]string{},
-		store:   &storeUse{marked: map[string]error{}, waitLeft: source.TouchWait},
+		conf:     c,
+		file:     configFile,
+		base:     filepath.Dir(paths.Real(configFile)),
+		sources:  map[string]*Source{},
+		renamed:  map[string]string{},
+		store:    &storeUse{marked: map[string]error{}, waitLeft: source.TouchWait},
+		searched: &searchUse{},
 	}
 	for _, s := range c.Sources {
 		src := cat.source(s, l)

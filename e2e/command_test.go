@@ -17,10 +17,10 @@ sources:
 bindings:
   - name: svc
     location: {repos: [github.com/acme/svc]}
-    skills: [~/skills/deploy, ~/skills/review, 'iam-team:skills/*', 'obs-team:skills/*']
+    skill-dirs: [~/skills/deploy, ~/skills/review, 'iam-team:skills/*', 'obs-team:skills/*']
   - name: other
     location: {repos: [github.com/acme/other]}
-    skills: [~/skills/other]
+    skill-dirs: [~/skills/other]
 `
 
 // In claude -p, ctxtra adds no commands: a command that is the whole prompt

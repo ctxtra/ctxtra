@@ -30,6 +30,7 @@ type newBinding struct {
 	Name                                             string
 	Dirs, Repos, Subdirs, RepoSets, Profiles, Agents []string
 	Collections, Instructions, Skills, MCPServers    []string
+	SkillDirs                                        []string
 }
 
 // node is the binding's entry in the config, without its name: location
@@ -56,6 +57,7 @@ func (b newBinding) node() *yaml.Node {
 	add(n, "collections", b.Collections)
 	add(n, "instructions", b.Instructions)
 	add(n, "skills", b.Skills)
+	add(n, "skill-dirs", b.SkillDirs)
 	add(n, "mcp-servers", b.MCPServers)
 	return n
 }
@@ -81,14 +83,14 @@ func (b newBinding) reposNode() *yaml.Node {
 // entryFlags reports whether b has any flag that writes an entry.
 func (b newBinding) entryFlags() bool {
 	return len(slices.Concat(b.Dirs, b.Repos, b.Subdirs, b.RepoSets, b.Profiles, b.Agents,
-		b.Collections, b.Instructions, b.Skills, b.MCPServers)) > 0
+		b.Collections, b.Instructions, b.Skills, b.SkillDirs, b.MCPServers)) > 0
 }
 
 // inSource makes the values that --source applies to names or paths in
 // source name, after any !. A value that names a source already is an
 // error.
 func (b *newBinding) inSource(name string) error {
-	for _, l := range []*[]string{&b.Collections, &b.RepoSets, &b.MCPServers, &b.Instructions, &b.Skills} {
+	for _, l := range []*[]string{&b.Collections, &b.RepoSets, &b.MCPServers, &b.Instructions, &b.Skills, &b.SkillDirs} {
 		for i, v := range *l {
 			rest, not := strings.CutPrefix(v, "!")
 			if namesSource(rest) {
@@ -199,9 +201,10 @@ func (o *addFlags) flags(f *pflag.FlagSet, kind string) {
 func (b *newBinding) contentFlags(f *pflag.FlagSet, o *addFlags) {
 	f.StringArrayVar(&b.Collections, "collection", nil, "add the collection `NAME`: the config's, or SOURCE:COLLECTION")
 	f.StringArrayVar(&b.Instructions, "instruction", nil, "add the instruction file `FILE`; !FILE leaves files out")
-	f.StringArrayVar(&b.Skills, "skill", nil, "add the skill folder `DIR`, with a SKILL.md; !DIR leaves skills out")
+	f.StringArrayVar(&b.Skills, "skill", nil, "add the skill `NAME`: SOURCE:SKILL, or one the config declares; !NAME leaves it out")
+	f.StringArrayVar(&b.SkillDirs, "skill-dir", nil, "add the skill folder `DIR`, with a SKILL.md, or the skill folders in it; !DIR leaves skills out")
 	f.StringArrayVar(&b.MCPServers, "mcp-server", nil, "add the MCP server `NAME`: the config's, or SOURCE:SERVER")
-	f.StringVar(&o.source, "source", "", "make collection, repo set, server, file and skill values names or paths in `SOURCE`, a name or a repository address")
+	f.StringVar(&o.source, "source", "", "make collection, repo set, server, file, skill and skill folder values names or paths in `SOURCE`, a name or a repository address")
 }
 
 func (b *newBinding) repoFlags(f *pflag.FlagSet) {
@@ -241,12 +244,17 @@ func bindingAdd(stdio IO, b newBinding, o addFlags) error {
 	switch {
 	case o.file != "" && (b.entryFlags() || o.source != ""):
 		return errors.New("--file gives the whole binding; leave out the flags of its entries")
-	case o.file == "" && len(slices.Concat(b.Collections, b.Instructions, b.Skills, b.MCPServers)) == 0:
-		return errors.New("add at least one --collection, --instruction, --skill or --mcp-server, or give the binding with --file")
+	case o.file == "" && len(slices.Concat(b.Collections, b.Instructions, b.Skills, b.SkillDirs, b.MCPServers)) == 0:
+		return errors.New("add at least one --collection, --instruction, --skill, --skill-dir or --mcp-server, or give the binding with --file")
 	case o.at.Before != "" && o.at.After != "":
 		return errors.New("a binding goes either --before or --after another, not both")
 	}
 	s := newSources(stdio)
+	for _, v := range b.Skills {
+		if msg := config.SkillEntryProblem(v); msg != "" {
+			return exitCode(s.fail("binding add", fmt.Errorf("--skill %s: %s; nothing changed", v, strings.ReplaceAll(msg, "skill-dirs", "--skill-dir"))))
+		}
+	}
 	if len(b.Subdirs) > 0 && len(b.Repos) != 1 {
 		return exitCode(s.fail("binding add", errors.New("--subdir needs exactly one --repo, whose subdirs it writes; for other shapes, give the binding with --file; nothing changed")))
 	}
@@ -260,7 +268,7 @@ func bindingAdd(stdio IO, b newBinding, o addFlags) error {
 		// With --source, files and skills are paths in the source.
 		lists := [][]string{b.Dirs}
 		if o.source == "" {
-			lists = append(lists, b.Instructions, b.Skills)
+			lists = append(lists, b.Instructions, b.SkillDirs)
 		}
 		wd, _ := os.Getwd()
 		for _, l := range lists {
@@ -558,6 +566,7 @@ type bindingInfo struct {
 	Collections  []string `json:"collections"`
 	Instructions []string `json:"instructions"`
 	Skills       []string `json:"skills"`
+	SkillDirs    []string `json:"skill_dirs"`
 	MCPServers   []string `json:"mcp_servers"`
 }
 
@@ -571,7 +580,7 @@ func entryTexts(list []config.Entry) []string {
 
 func bindingOf(b *config.Binding) bindingInfo {
 	i := bindingInfo{Name: b.Name, Line: b.Pos.Line, Collections: entryTexts(b.Collections), Instructions: entryTexts(b.Instructions),
-		Skills: entryTexts(b.Skills), MCPServers: entryTexts(b.MCPServers)}
+		Skills: entryTexts(b.Skills), SkillDirs: entryTexts(b.SkillDirs), MCPServers: entryTexts(b.MCPServers)}
 	if b.Profiles != nil {
 		i.Profiles = entryTexts(b.Profiles)
 	}
@@ -633,6 +642,9 @@ func bindingList(stdio IO, asJSON bool) int {
 			}
 			for _, e := range b.Skills {
 				fmt.Fprintf(stdio.Out, "  skill        %s\n", e)
+			}
+			for _, e := range b.SkillDirs {
+				fmt.Fprintf(stdio.Out, "  skill-dir    %s\n", e)
 			}
 			for _, e := range b.MCPServers {
 				fmt.Fprintf(stdio.Out, "  mcp-server   %s\n", e)

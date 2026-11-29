@@ -24,7 +24,10 @@ type Config struct {
 	Sources     []*Source
 	MCPServers  []*Server
 	Collections []*Collection
-	RepoSets    []*RepoSet
+	// Skills are the skills of the top-level skills map: names for skill
+	// folders, in file order.
+	Skills   []*DeclaredSkill
+	RepoSets []*RepoSet
 	// Bindings are in list order: the order of their text in a session.
 	Bindings []*Binding
 	// MaxCtxChars is the most text added at session start; nil when unset.
@@ -44,7 +47,7 @@ type SessionMessage struct {
 	MaxInstructions *int
 }
 
-var topKeys = []string{"schema", "sources", "mcp-servers", "collections", "repo-sets", "bindings", "max-ctx-chars", "check-releases", "session-message"}
+var topKeys = []string{"schema", "sources", "mcp-servers", "collections", "skills", "repo-sets", "bindings", "max-ctx-chars", "check-releases", "session-message"}
 
 // Parse reads a config file. It always returns a config: parts with errors
 // are left out as the errors say, and the rest is there.
@@ -77,6 +80,10 @@ func Parse(data []byte, opts Options) *Config {
 			for _, e := range named(p, "collection") {
 				c.Collections = append(c.Collections, DecodeCollection(d, e, InConfig))
 			}
+		case "skills":
+			skills, errs := DecodeSkills(d, p, InConfig)
+			c.Skills = skills
+			c.Errors = append(c.Errors, errs...)
 		case "repo-sets":
 			for _, e := range named(p, "repo set") {
 				c.RepoSets = append(c.RepoSets, DecodeRepoSet(d, e))

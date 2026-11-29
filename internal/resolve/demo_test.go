@@ -120,11 +120,11 @@ mcp-servers:
 bindings:
   - name: me
     instructions: [~/agent-context/me.md, 'dotfiles:agents/*.md', '!dotfiles:agents/draft-*.md']
-    skills: ['dotfiles:skills/*']
+    skill-dirs: ['dotfiles:skills/*']
   - name: iam
     profiles: [iam]
     instructions: ['iam-team:docs/conventions/*.md', 'iam-team:docs/*.md', '!iam-team:docs/draft-*.md', '!iam-team:docs/testing.md']
-    skills: ['iam-team:skills/*']
+    skill-dirs: ['iam-team:skills/*']
     mcp-servers: ['iam-team:jira']
   - name: iam-repos
     location:
@@ -137,23 +137,23 @@ bindings:
   - name: billing
     location: {repos: [{repo: github.com/acme/mono, subdirs: [services/billing/**]}]}
     instructions: ['iam-team:services/billing.md']
-    skills: ['billing-ctx:skills/*']
+    skill-dirs: ['billing-ctx:skills/*']
   - name: security
     location: {dirs: [~/work/**, '!~/work/clients/**'], repos: [github.com/acme/**]}
     instructions: ['security:guidelines/*.md']
   - name: review
     agents: [claude-code, codex]
-    skills: ['dotfiles:skills/review/*']
+    skill-dirs: ['dotfiles:skills/review/*']
   - name: go
     location: {dirs: [~/dev/**]}
     profiles: [go-deep]
     agents: [claude-code]
     instructions: [go-notes.md, 'go-style:go/*.md']
-    skills: ['dotfiles:skills/go-*']
+    skill-dirs: ['dotfiles:skills/go-*']
   - name: go-work
     location: {repos: [github.com/acme/**]}
     instructions: [go-notes.md, 'go-style:go/*.md']
-    skills: ['dotfiles:skills/go-*']
+    skill-dirs: ['dotfiles:skills/go-*']
   - name: tracker
     location: {dirs: [~/work/**]}
     profiles: ['!oncall']

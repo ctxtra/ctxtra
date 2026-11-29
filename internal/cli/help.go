@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/ctxtra/ctxtra"
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/config"
@@ -19,6 +21,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/skill"
 	"github.com/ctxtra/ctxtra/internal/term"
+	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
 // topic is a docs page that ctxtra help shows: a file, or one section of it.
@@ -294,16 +297,76 @@ func putSkill(ed *config.Editor, dir string) error {
 		return err
 	}
 	if old == nil {
-		n := newBinding{Skills: []string{dir}}.node()
+		n := newBinding{SkillDirs: []string{dir}}.node()
 		n.HeadComment = skill.Comment
 		_, err := ed.Add(config.Bindings, skill.Binding, n, config.Place{})
 		return err
 	}
-	if _, err := ed.AppendTo(config.Bindings, skill.Binding, "skills", dir); err != nil {
+	if moved, err := moveSkillDir(ed, old, dir); moved || err != nil {
+		return err
+	}
+	if _, err := ed.AppendTo(config.Bindings, skill.Binding, "skill-dirs", dir); err != nil {
 		return fmt.Errorf("can't add %s to the skills of the binding %s: %s; add it by hand; nothing changed",
 			dir, skill.Binding, strings.TrimSuffix(err.Error(), "; nothing changed"))
 	}
 	return nil
+}
+
+// moveSkillDir moves dir from the skills of the binding old, the entry of
+// skill.Binding in ed, to its skill-dirs, where an earlier version wrote
+// it: skills lists names now. It reports whether it found dir there.
+func moveSkillDir(ed *config.Editor, old *yaml.Node, dir string) (bool, error) {
+	if old.Kind != yaml.MappingNode {
+		return false, nil
+	}
+	n := cloneNode(old)
+	at := -1
+	for j := 0; j+1 < len(n.Content); j += 2 {
+		if n.Content[j].Value == "skills" && n.Content[j+1].Kind == yaml.SequenceNode {
+			at = j
+		}
+	}
+	if at < 0 {
+		return false, nil
+	}
+	list := n.Content[at+1]
+	i := slices.IndexFunc(list.Content, func(v *yaml.Node) bool {
+		return v.Kind == yaml.ScalarNode && paths.Expand(v.Value) == paths.Expand(dir)
+	})
+	if i < 0 {
+		return false, nil
+	}
+	list.Content = slices.Delete(list.Content, i, i+1)
+	if len(list.Content) == 0 {
+		n.Content = slices.Delete(n.Content, at, at+2)
+	}
+	dirs := -1
+	for j := 0; j+1 < len(n.Content); j += 2 {
+		if n.Content[j].Value == "skill-dirs" {
+			dirs = j
+		}
+	}
+	switch {
+	case dirs < 0:
+		n.Content = append(n.Content, yamlx.Text("skill-dirs"), textListNode([]string{dir}))
+	case n.Content[dirs+1].Kind == yaml.SequenceNode:
+		n.Content[dirs+1].Content = append(n.Content[dirs+1].Content, yamlx.Text(dir))
+	default:
+		return false, fmt.Errorf("skill-dirs of the binding %s isn't a list; nothing changed", skill.Binding)
+	}
+	if err := ed.Replace(config.Bindings, skill.Binding, n); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func cloneNode(n *yaml.Node) *yaml.Node {
+	c := *n
+	c.Content = make([]*yaml.Node, len(n.Content))
+	for i, x := range n.Content {
+		c.Content[i] = cloneNode(x)
+	}
+	return &c
 }
 
 // skillBound is the name of the first usable binding of the config that
@@ -315,7 +378,7 @@ func skillBound(name string) string {
 		if b.Broken() {
 			continue
 		}
-		for _, e := range b.Skills {
+		for _, e := range b.SkillDirs {
 			if e.Err == nil && !e.Not && !e.InSource && paths.Real(paths.Expand(e.Value)) == dir {
 				return b.Name
 			}

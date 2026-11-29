@@ -1,5 +1,5 @@
 # binding add --source makes the values of --collection, --repo-set,
-# --mcp-server, --instruction and --skill names or paths in one source,
+# --mcp-server, --instruction and --skill-dir names or paths in one source,
 # written with the config's name for it. A team's README then works
 # whatever the user named the source.
 gitrepo srv/iam-ctx
@@ -36,7 +36,7 @@ stdout '^  file        agent-context-obs:obs.md$'
 stderr 'the sources agent-context-iam, agent-context-obs all have .*/agent-context; give --source one of their names'
 
 # A catalog without a manifest, and an exclusion with --source.
-exec ctxtra binding add review --source cat --skill 'skills/*' --skill '!skills/old'
+exec ctxtra binding add review --source cat --skill-dir 'skills/*' --skill-dir '!skills/old'
 stdout '^  skill       review \(cat:skills/review/SKILL.md\)$'
 ! stdout 'skills/old/SKILL.md'
 
@@ -49,7 +49,7 @@ stderr 'add it first: ctxtra source add --repo https://example.com/acme/nope.git
 stderr 'the config has no source nope'
 
 # A value that already names a source.
-! exec ctxtra binding add x --source cat --skill 'cat:skills/review'
+! exec ctxtra binding add x --source cat --skill-dir 'cat:skills/review'
 stderr 'cat:skills/review names a source already; with --source, give only the name or path in the source'
 ! exec ctxtra binding add x --source cat --collection '!acme-iam:essentials'
 stderr '!acme-iam:essentials names a source already'
@@ -123,7 +123,7 @@ bindings:
     collections:
       - agent-context-obs:essentials
   - name: review
-    skills:
+    skill-dirs:
       - 'cat:skills/*'
       - '!cat:skills/old'
   - name: local

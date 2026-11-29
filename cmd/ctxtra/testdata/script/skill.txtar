@@ -24,7 +24,7 @@ stdout '^name: ctxtra$'
 stdout '^<!-- ctxtra skill file: references/tasks.md -->$'
 stdout '^## First setup$'
 
-# setup doesn't install skills: it names the commands that do.
+# setup doesn't install skill-dirs: it names the commands that do.
 exec ctxtra setup --agent claude-code
 stdout '^  ctxtra skill install ctxtra  '
 stdout '^  ctxtra skill install ctxtra-follow '
@@ -200,7 +200,7 @@ bindings:
       - ~/ctx/me.md
   # ctxtra's own skills (ctxtra skill install). Agents use them to work with ctxtra; keep this binding.
   - name: ctxtra-system
-    skills:
+    skill-dirs:
       - ~/.local/share/ctxtra/skills/ctxtra
 -- want-follow.yaml --
 schema: ctxtra/config/v1
@@ -210,7 +210,7 @@ bindings:
       - ~/ctx/me.md
   # ctxtra's own skills (ctxtra skill install). Agents use them to work with ctxtra; keep this binding.
   - name: ctxtra-system
-    skills:
+    skill-dirs:
       - ~/.local/share/ctxtra/skills/ctxtra
       - ~/.local/share/ctxtra/skills/ctxtra-follow
 -- shaped.yaml --
@@ -219,7 +219,7 @@ bindings:
   # mine, for codex only
   - name: ctxtra-system # here
     agents: [codex]
-    skills: [~/.local/share/ctxtra/skills/ctxtra]
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra]
   # after
   - name: me
     instructions: [~/ctx/me.md]
@@ -229,7 +229,7 @@ bindings:
   # mine, for codex only
   - name: ctxtra-system # here
     agents: [codex]
-    skills: [~/.local/share/ctxtra/skills/ctxtra, ~/.local/share/ctxtra/skills/ctxtra-follow]
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra, ~/.local/share/ctxtra/skills/ctxtra-follow]
   # after
   - name: me
     instructions: [~/ctx/me.md]
@@ -243,13 +243,13 @@ schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
     instructions: [~/ctx/me.md]
-    skills:
+    skill-dirs:
       - ~/.local/share/ctxtra/skills/ctxtra
 -- broken.yaml --
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: [~/.local/share/ctxtra/skills/ctxtra]
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra]
     nope: 1
 -- inner.yaml --
 schema: ctxtra/config/v1
@@ -258,7 +258,7 @@ bindings:
     # above agents
     agents:   [codex]  # keep this limit
     instructions: ["~/ctx/me.md"]
-    skills:      # mine
+    skill-dirs:      # mine
       -   ~/.local/share/ctxtra/skills/ctxtra   # why this is needed
 
       # after the entries
@@ -271,7 +271,7 @@ bindings:
     # above agents
     agents:   [codex]  # keep this limit
     instructions: ["~/ctx/me.md"]
-    skills:      # mine
+    skill-dirs:      # mine
       -   ~/.local/share/ctxtra/skills/ctxtra   # why this is needed
       - ~/.local/share/ctxtra/skills/ctxtra-follow
 
@@ -282,18 +282,18 @@ bindings:
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: [~/.local/share/ctxtra/skills/ctxtra,
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra,
       ~/ctx/other]
 -- missing.yaml --
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: [~/skills/gone]
+    skill-dirs: [~/skills/gone]
 -- excludes.yaml --
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: ['~/.local/share/ctxtra/skills/*', '!~/.local/share/ctxtra/skills/ctxtra-follow']
+    skill-dirs: ['~/.local/share/ctxtra/skills/*', '!~/.local/share/ctxtra/skills/ctxtra-follow']
 -- old.md --
 ---
 description: An older ctxtra skill.
@@ -305,6 +305,6 @@ CTXMARK-ME
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: ['~/.local/share/ctxtra/skills/*']
+    skill-dirs: ['~/.local/share/ctxtra/skills/*']
 -- skills-dir.txt --
 ctxtra

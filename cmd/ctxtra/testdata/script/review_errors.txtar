@@ -40,7 +40,7 @@ bindings:
   - name: notes
     instructions: ['team:*.md', '!team:*.md', '!team:a.md', 'team:keep/k.md']
   - name: skills
-    skills: ['team:skills/*']
+    skill-dirs: ['team:skills/*']
 -- notes/.keep --
 -- bad.md --
 ---

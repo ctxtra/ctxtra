@@ -166,7 +166,7 @@ func TestSummarySources(t *testing.T) {
   ai: {dir: ~/dots/ai}
 bindings:
   - {name: all, instructions: [~/ctx/style.md, 'a:**/style.md', 'b:style.md', 'ai:me.md'],
-     skills: ['b:skills/deploy', 'dots:skills/review']}
+     skill-dirs: ['b:skills/deploy', 'dots:skills/review']}
 `, `sources:
   a: {repo: 'https://h/a', branch: main, commit: '`+commit+`'}
   b: {repo: 'https://h/b', branch: main, commit: '`+commit+`'}
@@ -300,7 +300,7 @@ func TestSummaryMessageConfig(t *testing.T) {
 	const bindings = `sources:
   ctx: {dir: ~/ctx}
 bindings:
-  - {name: all, instructions: ['ctx:*.md'], skills: ['ctx:skills/deploy']}
+  - {name: all, instructions: ['ctx:*.md'], skill-dirs: ['ctx:skills/deploy']}
 `
 	res := session(t, h, bindings, "")
 	if got := agent.Summary(res); !strings.Contains(got, "  - f29.md\n  - +1 more\nSkills:\n  ctx\n  - deploy\nFull list") || strings.Contains(got, "f30.md") {

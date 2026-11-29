@@ -103,6 +103,11 @@ func groupAdd(stdio IO, section config.Section, b newBinding, o addFlags) error 
 	if o.file == "" && !b.entryFlags() {
 		return fmt.Errorf("give at least one entry flag, or --file FILE")
 	}
+	for _, v := range b.Skills {
+		if msg := config.SkillEntryProblem(v); msg != "" {
+			return fail(fmt.Errorf("--skill %s: %s; nothing changed", v, strings.ReplaceAll(msg, "skill-dirs", "--skill-dir")))
+		}
+	}
 	if len(b.Subdirs) > 0 && len(b.Repos) != 1 {
 		return fail(errors.New("--subdir needs exactly one --repo; for other shapes use --file; nothing changed"))
 	}
@@ -115,7 +120,7 @@ func groupAdd(stdio IO, section config.Section, b newBinding, o addFlags) error 
 		}
 	} else if o.source == "" {
 		wd, _ := os.Getwd()
-		for _, list := range [][]string{b.Instructions, b.Skills} {
+		for _, list := range [][]string{b.Instructions, b.SkillDirs} {
 			for i, p := range list {
 				list[i] = diskPath(wd, p)
 			}
@@ -130,6 +135,7 @@ func groupAdd(stdio IO, section config.Section, b newBinding, o addFlags) error 
 			// second evaluation of the same command.
 			value.Collections, value.MCPServers = slices.Clone(b.Collections), slices.Clone(b.MCPServers)
 			value.Instructions, value.Skills = slices.Clone(b.Instructions), slices.Clone(b.Skills)
+			value.SkillDirs = slices.Clone(b.SkillDirs)
 			if o.source != "" {
 				name, err := findSource(config.Parse(ed.Bytes(), config.Options{Agents: registry.Names()}), o.source)
 				if err != nil {
@@ -164,7 +170,7 @@ func groupAdd(stdio IO, section config.Section, b newBinding, o addFlags) error 
 			return nil
 		}
 		coll := cfg.Collection(b.Name)
-		if coll == nil || len(slices.Concat(coll.Collections, coll.Instructions, coll.Skills, coll.MCPServers)) == 0 {
+		if coll == nil || len(slices.Concat(coll.Collections, coll.Instructions, coll.Skills, coll.SkillDirs, coll.MCPServers)) == 0 {
 			return errors.New("a collection needs at least one entry; nothing changed")
 		}
 		env := resolve.LoadData(s.file, ed.Bytes(), registry.Names())
@@ -252,7 +258,8 @@ func groupList(stdio IO, section config.Section, asJSON bool) int {
 				for _, list := range []struct {
 					key     string
 					entries []string
-				}{{"collection", c.Collections}, {"instruction", c.Instructions}, {"skill", c.Skills}, {"mcp-server", c.MCPServers}} {
+				}{{"collection", c.Collections}, {"instruction", c.Instructions}, {"skill", c.Skills}, {"skill-dir", c.SkillDirs},
+					{"mcp-server", c.MCPServers}} {
 					for _, v := range list.entries {
 						fmt.Fprintf(stdio.Out, "  %s  %s\n", list.key, v)
 					}

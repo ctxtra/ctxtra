@@ -3,7 +3,7 @@
 # config parses, and each entry reads back as given and means what it says.
 env CTXTRA_PROFILES=yes,True
 
-exec ctxtra binding add every --dir '!~/dev/clients/**' --dir '~/My Notes/**' --dir '~/dev/#tmp: x/**' --repo-set no --repo-set '!on' --profile yes --profile '!null' --profile True --agent '!cursor' --collection on --collection 'n*' --collection '!no' --instruction 'notes/*.md' --instruction '!notes/draft *.md' --instruction 'notes/''q'' "dq".md' --skill 'skills/*' --skill '!skills/old #1' --mcp-server null --mcp-server '!off'
+exec ctxtra binding add every --dir '!~/dev/clients/**' --dir '~/My Notes/**' --dir '~/dev/#tmp: x/**' --repo-set no --repo-set '!on' --profile yes --profile '!null' --profile True --agent '!cursor' --collection on --collection 'n*' --collection '!no' --instruction 'notes/*.md' --instruction '!notes/draft *.md' --instruction 'notes/''q'' "dq".md' --skill-dir 'skills/*' --skill-dir '!skills/old #1' --mcp-server null --mcp-server '!off'
 exec ctxtra binding add part --repo 'github.com/acme/1.10' --subdir '!web/#legacy/**' --subdir yes --instruction 'notes/a: b.md'
 exec ctxtra binding add repos --repo 'github.com/acme/*' --repo '!github.com/acme/on' --instruction '~/notes/@at.md'
 
@@ -111,7 +111,8 @@ description: Old.
         "!~/notes/draft *.md",
         "~/notes/'q' \"dq\".md"
       ],
-      "skills": [
+      "skills": [],
+      "skill_dirs": [
         "~/skills/*",
         "!~/skills/old #1"
       ],
@@ -131,6 +132,7 @@ description: Old.
         "~/notes/a: b.md"
       ],
       "skills": [],
+      "skill_dirs": [],
       "mcp_servers": []
     },
     {
@@ -145,6 +147,7 @@ description: Old.
         "~/notes/@at.md"
       ],
       "skills": [],
+      "skill_dirs": [],
       "mcp_servers": []
     }
   ],

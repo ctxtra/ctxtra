@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/manifest"
@@ -19,6 +20,7 @@ import (
 type validateResult struct {
 	Dir         string `json:"dir"`
 	Collections int    `json:"collections"`
+	Skills      int    `json:"skills"`
 	MCPServers  int    `json:"mcp_servers"`
 	RepoSets    int    `json:"repo_sets"`
 	Errors      int    `json:"errors"`
@@ -65,17 +67,31 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 	for _, e := range resolve.CheckCollections(cat, name) {
 		errs = append(errs, e.Err.Error())
 	}
+	skills := 0
+	if sm, err := cat.SkillMap(cat.Source(name)); sm != nil {
+		skills = len(sm.Named())
+		// A manifest that can't be read has its own error.
+		unread := sm.Declared && len(merrs) > 0 && strings.Contains(sm.Failed, manifest.FileName+" can't be read")
+		if err != nil && !unread {
+			errs = append(errs, err.Error())
+		}
+		for _, e := range sm.Errors {
+			if !slices.ContainsFunc(merrs, func(me *catalog.Error) bool { return me.Err.Error() == e }) {
+				errs = append(errs, e)
+			}
+		}
+	}
 	for _, s := range m.MCPServers {
 		if !s.Broken() {
 			warns = append(warns, secretNotes(s.Name, upstream.Server{Headers: s.Headers, Env: s.Env}, "manifest")...)
 		}
 	}
 	if asJSON {
-		writeJSON(stdio.Out, validateResult{dir, len(m.Collections), len(m.MCPServers), len(m.RepoSets), len(errs), len(warns)},
+		writeJSON(stdio.Out, validateResult{dir, len(m.Collections), skills, len(m.MCPServers), len(m.RepoSets), len(errs), len(warns)},
 			slices.Concat(diagnostics("error", errs), diagnostics("warning", warns)))
 	} else {
-		fmt.Fprintf(stdio.Out, "validated %s: %s, %s, %s\n", paths.Tilde(file), plural(len(m.Collections), "collection"),
-			plural(len(m.MCPServers), "MCP server"), plural(len(m.RepoSets), "repo set"))
+		fmt.Fprintf(stdio.Out, "validated %s: %s, %s, %s, %s\n", paths.Tilde(file), plural(len(m.Collections), "collection"),
+			plural(skills, "skill"), plural(len(m.MCPServers), "MCP server"), plural(len(m.RepoSets), "repo set"))
 		for _, e := range errs {
 			fmt.Fprintf(stdio.Out, "error: %s\n", e)
 		}

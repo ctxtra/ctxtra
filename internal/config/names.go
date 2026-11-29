@@ -75,9 +75,10 @@ const (
 type listKind int
 
 const (
-	pathList   listKind = iota // instructions, skills: files and skill folders
+	pathList   listKind = iota // instructions, skill-dirs: files and skill folders
 	nameList                   // collections: names or patterns over names
 	serverList                 // mcp-servers: server names or patterns over them
+	skillList                  // skills: skill names or patterns over them
 )
 
 // splitEntry reads the ! flag and the SOURCE: prefix of text. An entry that
@@ -112,9 +113,15 @@ func checkSource(e Entry) string {
 func contentEntry(text string, kind listKind, owner Owner) (Entry, string) {
 	e := splitEntry(text)
 	value := e.Value
+	if kind == skillList {
+		if msg := checkSkillEntry(e); msg != "" {
+			return e, msg
+		}
+	}
 	if e.InSource {
 		if owner == InManifest {
-			what := map[listKind]string{pathList: "files in its own source", nameList: "its own collections", serverList: "its own servers"}[kind]
+			what := map[listKind]string{pathList: "files in its own source", nameList: "its own collections",
+				serverList: "its own servers", skillList: "its own skills"}[kind]
 			return e, fmt.Sprintf("%s: a manifest references only %s, without a source name", text, what)
 		}
 		if msg := checkSource(e); msg != "" {
@@ -129,9 +136,39 @@ func contentEntry(text string, kind listKind, owner Owner) (Entry, string) {
 		return e, checkPath(e, owner)
 	case nameList:
 		return e, checkNamePattern(value, CheckName)
+	case skillList:
+		return e, ""
 	default:
 		return e, checkNamePattern(value, CheckServerName)
 	}
+}
+
+// SkillEntryProblem says what keeps text from being an entry of skills,
+// after any SOURCE:, such as a path; "" when nothing does.
+func SkillEntryProblem(text string) string {
+	e := splitEntry(text)
+	msg := checkSkillEntry(e)
+	return strings.TrimPrefix(msg, e.Text+": ")
+}
+
+// checkSkillEntry checks an entry of skills: a name, or a pattern over
+// names, never a path. A / stays free for a later namespace, such as
+// SOURCE:plugin/skill.
+func checkSkillEntry(e Entry) string {
+	v := e.Value
+	switch {
+	case !e.InSource && (strings.HasPrefix(v, "~") || strings.HasPrefix(v, "/") || strings.HasPrefix(v, "./")),
+		strings.Contains(v, "/"), v == ".", v == "..":
+		return fmt.Sprintf("%s: a skill name has no /; use skill-dirs for a folder", e.Text)
+	case strings.Contains(v, "**") || strings.ContainsAny(v, "{}"):
+		return fmt.Sprintf("%s: a pattern over skill names has no ** and no {...}", e.Text)
+	case v == "":
+		return ""
+	}
+	if _, err := path.Match(v, ""); err != nil {
+		return fmt.Sprintf("%s is not a valid pattern over names", e.Text)
+	}
+	return ""
 }
 
 // checkPath checks a path entry: inside its source, or on disk in the

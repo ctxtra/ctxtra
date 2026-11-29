@@ -56,7 +56,7 @@ func (env *Env) Referenced(b *config.Binding, name string) Reference {
 	}
 	ref := Reference{
 		Files:  r.items(b, t, of(b.Instructions), catalog.Files, inSource(x.Files)),
-		Skills: r.items(b, t, of(b.Skills), catalog.Skills, inSource(x.Skills)),
+		Skills: inSource(r.skillItems(b, t, config.Content{Skills: env.namesIn(b.Skills, name), SkillDirs: of(b.SkillDirs)}, inSource(x.Skills))),
 		Named:  ofSource(x.Entered, name),
 		Used:   ofSource(x.Used, name),
 	}
@@ -76,6 +76,24 @@ func (env *Env) Referenced(b *config.Binding, name string) Reference {
 	}
 	ref.Errors = t.Errors
 	return ref
+}
+
+// namesIn are the entries of a skills list that can name a skill of
+// source name: that source's, and the config's own names whose declared
+// folder is in it.
+func (env *Env) namesIn(list []config.Entry, name string) []config.Entry {
+	var out []config.Entry
+	for _, e := range list {
+		switch {
+		case e.InSource && e.Source == name:
+			out = append(out, e)
+		case !e.InSource && slices.ContainsFunc(env.Config.Skills, func(d *config.DeclaredSkill) bool {
+			return d.Folder.InSource && d.Folder.Source == name && catalog.NameMatch(e.Value, d.Name)
+		}):
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // ofSource are the names of the collections of source name in refs, which

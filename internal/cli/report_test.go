@@ -32,11 +32,11 @@ bindings:
   - name: svc
     location: {repos: [github.com/acme/svc]}
     instructions: [~/ctx/shared.md, ~/ctx/svc.md]
-    skills: [~/skills/deploy]
+    skill-dirs: [~/skills/deploy]
   - name: other
     location: {repos: [github.com/acme/other]}
     instructions: [~/ctx/shared.md, ~/ctx/other.md]
-    skills: [~/skills/deploy, ~/skills/lint]
+    skill-dirs: [~/skills/deploy, ~/skills/lint]
   - name: third
     location: {repos: [github.com/acme/third]}
     instructions: [~/ctx/shared.md, ~/ctx/other.md, ~/ctx/svc.md, ~/ctx/third.md]

@@ -100,7 +100,7 @@ cmp elsewhere/hooks.json other.json
 schema: ctxtra/config/v1
 bindings:
   - name: everywhere
-    skills: [~/skills/deploy]
+    skill-dirs: [~/skills/deploy]
 -- skills/deploy/SKILL.md --
 ---
 name: deploy

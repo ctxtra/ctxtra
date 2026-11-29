@@ -284,7 +284,17 @@ func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bo
 		if len(t.skipped) > 0 {
 			return nil, t.skipped
 		}
-		return nil, []error{fmt.Errorf("%s is not a %s", paths.Tilde(filepath.Join(root, filepath.FromSlash(pattern))), what)}
+		full := paths.Tilde(filepath.Join(root, filepath.FromSlash(pattern)))
+		if kind == Skills && t.isDir(pattern) {
+			// A folder without a SKILL.md is the parent of the skill
+			// folders in it.
+			found, errs := c.glob(fsys, root, path.Join(escapeMeta(pattern), "*"), ref, kind, live, links)
+			if len(found) == 0 && len(errs) == 1 && strings.Contains(errs[0].Error(), " matches no ") {
+				errs = []error{fmt.Errorf("%s has no SKILL.md, and no folder in it has one", full)}
+			}
+			return found, errs
+		}
+		return nil, []error{fmt.Errorf("%s is not a %s", full, what)}
 	}
 	opts := []doublestar.GlobOption{doublestar.WithFailOnIOErrors()}
 	if !live {
@@ -420,6 +430,20 @@ func (t *tree) match(p string, kind Kind) bool {
 		return false
 	}
 	return skill.Mode().IsRegular()
+}
+
+// isDir reports whether p, relative to the tree's root, is a folder.
+func (t *tree) isDir(p string) bool {
+	full := filepath.Join(t.root, filepath.FromSlash(p))
+	stat := t.statStored
+	switch {
+	case t.virtual:
+		stat = t.statFS
+	case t.live:
+		stat = t.statLive
+	}
+	fi, err := stat(full)
+	return err == nil && fi.IsDir()
 }
 
 // statFS stats full, a path under root, in the tree's FS.

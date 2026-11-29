@@ -33,7 +33,7 @@ func TestFollowingWorkIntoAnotherFolder(t *testing.T) {
 			}
 			testenv.Config(t, h, `schema: ctxtra/config/v1
 bindings:
-  - {name: follow, skills: [~/follow]}
+  - {name: follow, skill-dirs: [~/follow]}
   - {name: iam, location: {dirs: [~/other]}, profiles: [iam], instructions: [~/IAM.md]}
   - {name: obs, location: {dirs: [~/other]}, profiles: [observability], instructions: [~/OBS.md]}
   - {name: agent, location: {dirs: [~/other]}, agents: [claude-code], instructions: [~/CLAUDE.md]}
