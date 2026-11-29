@@ -20,7 +20,7 @@ import (
 )
 
 // Version is the format of the map file that this binary reads and writes.
-const Version = 2
+const Version = 1
 
 // File is where a stored commit keeps its map, under its top. No commit can
 // have a .git path, so nothing from the repository can replace it.

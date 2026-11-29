@@ -9,8 +9,6 @@
   can't read the source's names, such as a search over its limits.
 - `source validate` fails on a skill the manifest declares that can't be used. A skill the search finds whose
   `SKILL.md` a session would refuse, or whose name can't be used, is a warning.
-- The skill maps of commits stored by v0.7.0-rc.2 are written again by `ctxtra source download`, offline. Until
-  then, names from those commits are errors that say so.
 
 ### JSON output
 

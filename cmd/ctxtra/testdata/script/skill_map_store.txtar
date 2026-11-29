@@ -8,14 +8,14 @@ gitrepo srv/team
 exec sh -c 'git -C srv/team rev-parse HEAD > v1.txt'
 exec ctxtra source add --repo $GITSRV/team --name team
 exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
-stdout '"version": 2'
+stdout '"version": 1'
 stdout '"name": "vercel-react-best-practices"'
 stdout '"dir": "skills/react-best-practices"'
 exec ctxtra source list --json
 stdout '"downloaded": true'
 
 # A valid map is never written again: a field only this one has stays.
-exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; sed "s/\"version\": 2/\"version\": 2, \"kept\": true/" $f > kept.json; cat kept.json > $f'
+exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; sed "s/\"version\": 1/\"version\": 1, \"kept\": true/" $f > kept.json; cat kept.json > $f'
 exec ctxtra source update team --dry-run
 stdout 'up to date'
 exec ctxtra source download
@@ -67,16 +67,15 @@ stdout '"name": "vercel-react-best-practices"'
 exec ctxtra source download
 stdout '^team: [0-9a-f]{7} is downloaded$'
 
-# A damaged map, or one of another version, such as v0.7.0-rc.2's version
-# 1, is written again.
+# A damaged map, or one of another version, is written again.
 exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; echo "{" > $f'
 exec ctxtra source download
 stdout 'wrote the skill map'
-exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; echo "{\"version\": 1, \"skills\": []}" > $f'
+exec sh -c 'f=$(ls .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills); chmod 600 $f; echo "{\"version\": 99, \"skills\": []}" > $f'
 exec ctxtra source download
 stdout 'wrote the skill map'
 exec sh -c 'cat .local/share/ctxtra/store/*/$(cat v1.txt)/.git/ctxtra-skills'
-stdout '"version": 2'
+stdout '"version": 1'
 
 # A cleared store: source download restores the files and the map.
 rm .local/share/ctxtra
