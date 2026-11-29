@@ -2,36 +2,6 @@
 
 ## Unreleased
 
-### Changes
-
-- `ctxtra source skills` lists each skill's name and folder; `--json` adds its description. A skill that takes
-  no name is a notice that says why, or a warning when something is wrong with it. It exits 1 only when it
-  can't read the source's names, such as a search over its limits.
-- `source validate` fails on a skill the manifest declares that can't be used. A skill the search finds whose
-  `SKILL.md` a session would refuse, or whose name can't be used, is a warning.
-
-### JSON output
-
-`--json` output follows one set of rules (docs/spec.md, CLI conventions). The log file is unchanged.
-
-- A command that fails with `--json` prints the JSON object, with `data` null and the error.
-- Counts end in `_cnt`: `source validate`'s `collections_cnt`, `skills_cnt`, `mcp_servers_cnt` and
-  `repo_sets_cnt`; `bindings_cnt` in `config`; explain's `total` (`files_cnt`, `skills_cnt`, `chars_cnt`,
-  `tokens_cnt`); each file's `chars_cnt`.
-- `source skills` and `profile list`: `data` is the list. `profile list` gives the active selection as a
-  notice.
-- `source update --dry-run`: a source that fails is an `error` diagnostic, and one that is skipped a notice;
-  neither is in `data`.
-- `source validate` drops its `errors` and `warnings` counts.
-- `profiles` is `{names, from}` (was `active`).
-- `context explain`: a binding's `reason` is `why`, its `errors` are only in `diagnostics`, and its
-  `mcp_servers` have `id` (was `path`). `config` is `{file, exists, bindings_cnt}`, as in `doctor`. Each
-  bound name has the `path` of its skill's `SKILL.md`, and its `ref` for a skill in a source.
-- `doctor`: `folders` has `config_dir`, `data_dir`, `state_dir` and `cache_dir`; each of `hooks` has `file`
-  for its agent's config, and a hook that isn't set up right is an `error` diagnostic. Each of
-  `last_hook_runs` has `agent`, `start`, `chars_cnt`, `profiles` as `{names, from}`, and the run's `error`
-  among its `errors`.
-
 ## v0.7.0
 
 ### Breaking changes
@@ -85,6 +55,12 @@ What changed:
   folders of the `ctxtra-system` binding to `skill-dirs` by itself.
 
 ### Changes
+
+- `ctxtra source skills` lists each skill's name and folder; `--json` adds its description. A skill that takes
+  no name is a notice that says why, or a warning when something is wrong with it. It exits 1 only when it
+  can't read the source's names, such as a search over its limits.
+- `source validate` fails on a skill the manifest declares that can't be used. A skill the search finds whose
+  `SKILL.md` a session would refuse, or whose name can't be used, is a warning.
 
 - **Profiles.** `CTXTRA_PROFILES=iam,oncall` sets the active profiles for one launch; otherwise the selection
   that `ctxtra profile set NAME...` stores applies (`profile clear` empties it, `profile list` shows every
@@ -147,7 +123,7 @@ What changed:
 
 - Bind a third-party skill by the name skills.sh shows, without knowing where it lives: `ctxtra binding add
   react --skill vercel:vercel-react-best-practices`. `ctxtra source skills NAME` lists a source's skills
-  offline, with the reference to bind and, for skills that take no name, their `skill-dirs` entry.
+  offline, by name and folder.
 - An update's review follows bound names to their folders at both commits, and reports a name that a commit
   renames or removes. `doctor` and sessions report unknown names with close names; `context explain` shows
   the folder each name resolves to.
@@ -158,6 +134,28 @@ What changed:
   version have no map: run `ctxtra source download` once to write the maps, without fetching.
 - A source's `ctxtra-source.yaml` can declare its skills, with a top-level `skills` map from name to folder.
   The source then isn't searched for others.
+
+### JSON output
+
+`--json` output follows one set of rules (docs/spec.md, CLI conventions). The log file is unchanged.
+
+- A command that fails with `--json` prints the JSON object, with `data` null and the error.
+- Counts end in `_cnt`: `source validate`'s `collections_cnt`, `skills_cnt`, `mcp_servers_cnt` and
+  `repo_sets_cnt`; `bindings_cnt` in `config`; explain's `total` (`files_cnt`, `skills_cnt`, `chars_cnt`,
+  `tokens_cnt`); each file's `chars_cnt`.
+- `source skills` and `profile list`: `data` is the list. `profile list` gives the active selection as a
+  notice.
+- `source update --dry-run`: a source that fails is an `error` diagnostic, and one that is skipped a notice;
+  neither is in `data`.
+- `source validate` drops its `errors` and `warnings` counts.
+- `profiles` is `{names, from}` (was `active`).
+- `context explain`: a binding's `reason` is `why`, its `errors` are only in `diagnostics`, and its
+  `mcp_servers` have `id` (was `path`). `config` is `{file, exists, bindings_cnt}`, as in `doctor`. Each
+  bound name has the `path` of its skill's `SKILL.md`, and its `ref` for a skill in a source.
+- `doctor`: `folders` has `config_dir`, `data_dir`, `state_dir` and `cache_dir`; each of `hooks` has `file`
+  for its agent's config, and a hook that isn't set up right is an `error` diagnostic. Each of
+  `last_hook_runs` has `agent`, `start`, `chars_cnt`, `profiles` as `{names, from}`, and the run's `error`
+  among its `errors`.
 
 ## v0.6.0
 
