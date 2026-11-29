@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changes
+
+- Each commit in ctxtra's store keeps a skill map: the name and folder of each skill in it. ctxtra finds the
+  skills as `npx skills add` does, so a skill's name is the one skills.sh shows. Commits stored by an earlier
+  version have no map: run `ctxtra source download` once to write the maps, without fetching.
+- A source's `ctxtra-source.yaml` can declare its skills, with a top-level `skills` map from name to folder.
+  The source then isn't searched for others.
+
 ## v0.7.0
 
 ### Breaking changes

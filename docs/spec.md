@@ -263,7 +263,7 @@ invalidate the lock.
 
 Sessions read only downloaded locked commits. When one is missing, they name the source and say to run
 `ctxtra source download`. This downloads exactly the locked commits, asks nothing and leaves the lock
-unchanged. Sources not on this machine are skipped. Deleting the cache does not remove accepted content.
+unchanged. A commit whose files are in the store without a valid skill map gets its map, from those files. Sources not on this machine are skipped. Deleting the cache does not remove accepted content.
 
 Adding a source writes the lock before the config. Unused lock entries are removed on the next write.
 Update fetches and reviews outside the write lock. Before accepting it checks that the source and its
@@ -300,7 +300,11 @@ mcp-servers:
     notes: Choose the work account
 ```
 
-A manifest can declare `mcp-servers`, `collections` and `repo-sets`. It cannot declare sources or bindings.
+A manifest can declare `mcp-servers`, `collections`, `repo-sets` and `skills`. It cannot declare sources or
+bindings. `skills` maps names to skill folders of the source, such as `deploy: tools/deploy`. With this key,
+also when it is empty or has errors, the source's skills are exactly these, and ctxtra doesn't search the
+source for others. A folder is literal, without patterns, and needs a `SKILL.md`. A broken entry, or a key
+that is there twice, leaves out only that skill.
 Manifest paths refer only to files under that source; they cannot name another source or the user's disk.
 A bare name in a collection's `collections` or `mcp-servers` is a collection or server of the same manifest.
 See [Collections](#collections) and [Repo sets](#repo-sets).
@@ -443,6 +447,10 @@ Accepting it is still your choice.
   read only these, and only through `SOURCE:PATH`: plain paths into the store are errors. A missing commit is reported
   (`ctxtra source download`), and the references to it are skipped; the rest of the binding still
   applies.
+- `<commit>/.git/ctxtra-skills`: the commit's skill map, each skill's name and folder, which ctxtra computes when it writes the commit to the
+  store (`source add`, an accepted update, `source download`). A commit can't have a `.git` path, so nothing
+  from the repository replaces it. A stored commit without a valid map, such as one stored by an earlier ctxtra,
+  is not downloaded: `source download` writes its map again from the stored files, without fetching.
 - `<id>` comes from the URL and `subdir`: a source whose URL changes doesn't use the old data, and two
   folders of one commit have their own.
 - A commit is deleted from the store 30 days after the last session that used it started (`source update`

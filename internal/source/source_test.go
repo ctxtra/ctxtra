@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -487,5 +488,47 @@ func TestMaterializeAs(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(gen, "a.md")); string(b) != "A\n" {
 		t.Errorf("a.md: %q", b)
+	}
+}
+
+// A skill map is written again only for a generation that is in the store:
+// one that Clean deleted is not made again with only its map.
+func TestWriteSkillMapOfDeletedCommit(t *testing.T) {
+	testenv.Home(t)
+	url, commit := "https://h/team", strings.Repeat("a", 40)
+	if err := WriteSkillMap(url, "", commit); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("error %v, want fs.ErrNotExist", err)
+	}
+	if HasFiles(url, "", commit) {
+		t.Fatal("the deleted generation is in the store again")
+	}
+	dir := GenDir(url, "", commit)
+	testenv.Write(t, filepath.Join(dir, "skills", "a", "SKILL.md"), "---\nname: a\ndescription: d\n---\n")
+	if Has(url, "", commit) {
+		t.Fatal("a generation without a map is downloaded")
+	}
+	if err := WriteSkillMap(url, "", commit); err != nil || !Has(url, "", commit) {
+		t.Fatalf("write: %v, has %v", err, Has(url, "", commit))
+	}
+}
+
+// A damaged generation whose .git is a symlink gets no map through it.
+func TestWriteSkillMapThroughSymlink(t *testing.T) {
+	h := testenv.Home(t)
+	url, commit := "https://h/team", strings.Repeat("b", 40)
+	dir := GenDir(url, "", commit)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "x")
+	elsewhere := filepath.Join(h, "elsewhere")
+	if err := os.MkdirAll(elsewhere, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteSkillMap(url, "", commit); err == nil {
+		t.Fatal("the map was written through a symlink")
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+		t.Fatalf("written outside the generation: %v", entries)
 	}
 }

@@ -37,6 +37,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/gitrepo"
 	"github.com/ctxtra/ctxtra/internal/paths"
+	"github.com/ctxtra/ctxtra/internal/skillmap"
 	"github.com/ctxtra/ctxtra/internal/term"
 )
 
@@ -141,11 +142,60 @@ func GenDir(url, subdir, commit string) string {
 	return filepath.Join(StoreDir(), storeID(url, subdir), commit)
 }
 
-// Has reports whether the generation of commit is in the store. A generation
-// is published by renaming a complete folder, so one that exists is complete.
+// Has reports whether the generation of commit is in the store with a
+// valid skill map. A generation is published by renaming a complete folder,
+// so one that exists has all its files; one stored before ctxtra kept skill
+// maps, or whose map can't be read, needs its map written again.
 func Has(url, subdir, commit string) bool {
-	st, err := os.Stat(GenDir(url, subdir, commit))
+	dir := GenDir(url, subdir, commit)
+	_, err := skillmap.Read(dir)
+	return stored(dir) && err == nil
+}
+
+// stored reports whether the generation in dir has its files.
+func stored(dir string) bool {
+	st, err := os.Stat(dir)
 	return err == nil && st.IsDir()
+}
+
+// HasFiles reports whether the generation of commit has its files in the
+// store, with or without a valid skill map.
+func HasFiles(url, subdir, commit string) bool { return stored(GenDir(url, subdir, commit)) }
+
+// WriteSkillMap writes the skill map of the generation of commit again from
+// its stored files, replacing the one there.
+func WriteSkillMap(url, subdir, commit string) error {
+	return repairSkillMap(GenDir(url, subdir, commit))
+}
+
+// repairSkillMap writes the skill map of the stored generation in dir from
+// its files. It holds the store lock as a session does, so Clean can't
+// delete the generation meanwhile; one that is gone is fs.ErrNotExist, and
+// nothing is written.
+func repairSkillMap(dir string) error {
+	unlock, err := storeLock(true, TouchWait)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if !stored(dir) {
+		return fmt.Errorf("%s: %w", dir, fs.ErrNotExist)
+	}
+	now := time.Now()
+	_ = os.Chtimes(dir, now, now)
+	if _, err := skillmap.Read(dir); err == nil {
+		return nil // another command wrote it meanwhile
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, ".git")); err == nil && !fi.IsDir() {
+		return fmt.Errorf("%s/.git is not a folder; delete the commit's folder and run ctxtra source download", dir)
+	}
+	return writeSkillMap(dir)
+}
+
+// writeSkillMap searches the files of the generation in dir, which has no
+// symlinks, and writes its skill map.
+func writeSkillMap(dir string) error {
+	return skillmap.Write(dir, skillmap.Search(skillmap.CaseExact(os.DirFS(dir)), skillmap.Options{}))
 }
 
 // Repo is the bare repository of one source.
@@ -686,11 +736,21 @@ func (r *Repo) Materialize(ctx context.Context, commit, subdir string) (string, 
 // equivalent spelling of the repository: where the lock's address has it.
 func (r *Repo) MaterializeAs(ctx context.Context, commit, subdir, store string) (string, error) {
 	dst := GenDir(store, subdir, commit)
-	if Has(store, subdir, commit) {
+	if stored(dst) {
 		if err := Touch(dst, TouchWait); err != nil { // a fresh time keeps Clean away until the config names it
 			return "", err
 		}
-		return dst, r.keep(ctx, commit)
+		_, err := skillmap.Read(dst)
+		if err != nil {
+			err = repairSkillMap(dst)
+		}
+		switch {
+		case err == nil:
+			return dst, r.keep(ctx, commit)
+		case !errors.Is(err, fs.ErrNotExist):
+			return "", err
+		}
+		// Clean deleted it meanwhile: write it again.
 	}
 	if c, err := r.commit(ctx, commit); err != nil || c != commit {
 		return "", fmt.Errorf("commit %s is not in ctxtra's copy of %s", Short(commit), r.URL)
@@ -711,6 +771,9 @@ func (r *Repo) MaterializeAs(ctx context.Context, commit, subdir, store string) 
 		return "", fmt.Errorf("%s at %s: %w", r.URL, Short(commit), err)
 	}
 	if err := writeSymlinks(tmp, skipped); err != nil {
+		return "", err
+	}
+	if err := writeSkillMap(tmp); err != nil {
 		return "", err
 	}
 	if err := os.Rename(tmp, dst); err != nil && !Has(store, subdir, commit) {

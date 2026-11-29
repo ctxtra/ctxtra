@@ -760,11 +760,33 @@ func (s *sources) restore(r *source.Repo, e *lock.Entry) error {
 	if source.Has(stored, subdir, e.Commit) {
 		return nil
 	}
+	if done, err := s.storedMap(e, stored, subdir); done || err != nil {
+		return err
+	}
 	if _, err := r.MaterializeAs(s.ctx, e.Commit, subdir, stored); err != nil {
 		return err
 	}
 	fmt.Fprintf(s.Out, "%s: downloaded %s (the commit in %s)\n", e.Name, source.Short(e.Commit), lock.FileName)
 	return nil
+}
+
+// storedMap writes the skill map of lock entry e's commit, which isn't
+// downloaded, when its files are in the store, from those files, and
+// reports whether it did.
+func (s *sources) storedMap(e *lock.Entry, stored, subdir string) (bool, error) {
+	if !source.HasFiles(stored, subdir, e.Commit) {
+		return false, nil
+	}
+	err := source.WriteSkillMap(stored, subdir, e.Commit)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Cleaned meanwhile: it is downloaded again.
+		return false, nil
+	case err != nil:
+		return true, fmt.Errorf("can't write the skill map of %s: %w", source.Short(e.Commit), err)
+	}
+	fmt.Fprintf(s.Out, "%s: wrote the skill map of %s (the commit in %s)\n", e.Name, source.Short(e.Commit), lock.FileName)
+	return true, nil
 }
 
 // fetchRef fetches the commit that ref names into the cache.
@@ -891,6 +913,13 @@ func (s *sources) download(names []string) int {
 		stored, subdir := resolve.RemoteOf(&config.Source{Repo: e.Repo}), config.CleanSubdir(e.Subdir)
 		if source.Has(stored, subdir, e.Commit) {
 			fmt.Fprintf(s.Out, "%s: %s is downloaded\n", cs.Name, source.Short(e.Commit))
+			continue
+		}
+		if done, err := s.storedMap(e, stored, subdir); done || err != nil {
+			if err != nil {
+				fmt.Fprintf(s.Err, "%s: %v\n", cs.Name, err)
+				n = 1
+			}
 			continue
 		}
 		r := source.Open(resolve.RemoteOf(cs.Source))

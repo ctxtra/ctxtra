@@ -1,10 +1,12 @@
 // Package manifest is the model of a source's manifest, ctxtra-source.yaml:
-// the collections, MCP servers and repo sets that the source offers. A
+// the collections, skills, MCP servers and repo sets that the source offers. A
 // manifest has no bindings and no sources: the user's config binds what a
 // source offers.
 package manifest
 
 import (
+	"go.yaml.in/yaml/v3"
+
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
@@ -17,12 +19,20 @@ type Manifest struct {
 	Collections []*config.Collection
 	MCPServers  []*config.Server
 	RepoSets    []*config.RepoSet
+	// Skills are the skills that the top-level skills map declares, in file
+	// order. HasSkills is true when the manifest has that key, also when it
+	// is empty or broken: the source then offers exactly these skills and
+	// isn't searched.
+	Skills    []*config.DeclaredSkill
+	HasSkills bool
+	// Unreadable: the file can't be read at all, and has nothing else.
+	Unreadable bool
 	// Errors are every error in the file, in file order. A manifest that
 	// can't be read has one error and nothing else.
 	Errors []*yamlx.Error
 }
 
-var topKeys = []string{"schema", "collections", "mcp-servers", "repo-sets"}
+var topKeys = []string{"schema", "collections", "skills", "mcp-servers", "repo-sets"}
 
 // Parse reads a manifest. It always returns a manifest: parts with errors
 // are left out as the errors say, and the rest is there.
@@ -30,7 +40,7 @@ func Parse(data []byte) *Manifest {
 	m := &Manifest{}
 	d, err := yamlx.Parse(data, yamlx.ManifestKind)
 	if err != nil {
-		m.Errors = []*yamlx.Error{err}
+		m.Errors, m.Unreadable = []*yamlx.Error{err}, true
 		return m
 	}
 	for i := 0; i+1 < len(d.Root.Content); i += 2 {
@@ -38,7 +48,15 @@ func Parse(data []byte) *Manifest {
 		if k.Value == "bindings" || k.Value == "sources" {
 			m.Errors = []*yamlx.Error{yamlx.Errorf(k, yamlx.Unreadable, yamlx.Part{},
 				"a manifest has no %s: a source provides content, and the user's config binds it", k.Value)}
+			m.Unreadable = true
 			return m
+		}
+	}
+	for i := 0; i+1 < len(d.Root.Content); i += 2 {
+		// Even a skills key that is there twice, and so left out, declares
+		// the source's skills: none.
+		if k := d.Root.Content[i]; k.Kind == yaml.ScalarNode && k.Value == "skills" {
+			m.HasSkills = true
 		}
 	}
 	pairs, errs := d.Pairs(d.Root, func(key string) yamlx.Part { return yamlx.Part{Kind: "key", Name: key} })
@@ -57,6 +75,10 @@ func Parse(data []byte) *Manifest {
 				m.Collections = append(m.Collections, c)
 				m.Errors = append(m.Errors, c.Errs...)
 			}
+		case "skills":
+			skills, errs := config.DecodeSkills(d, p, config.InManifest)
+			m.Skills = skills
+			m.Errors = append(m.Errors, errs...)
 		case "mcp-servers":
 			for _, e := range named(p, "MCP server") {
 				s := config.DecodeServer(d, e, config.InManifest)

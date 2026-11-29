@@ -27,7 +27,7 @@ func TestCleanStoreKeepsAcceptedCommits(t *testing.T) {
 	s := newSources(IO{Out: &out, Err: &out})
 	s.cleanStore()
 	for commit, want := range map[string]bool{a: true, b: false, c: false} {
-		if source.Has(url, "", commit) != want {
+		if source.HasFiles(url, "", commit) != want {
 			t.Errorf("%s in the store: %v, want %v (%s)", commit[:1], !want, want, out.String())
 		}
 	}
@@ -37,7 +37,7 @@ func TestCleanStoreKeepsAcceptedCommits(t *testing.T) {
 	os.WriteFile(mine, []byte("kind: ["), 0o600)
 	out.Reset()
 	s.cleanStore()
-	if !source.Has(url, "", b) || !strings.Contains(out.String(), "the store is not cleaned") {
+	if !source.HasFiles(url, "", b) || !strings.Contains(out.String(), "the store is not cleaned") {
 		t.Errorf("unreadable config: %s", out.String())
 	}
 }
