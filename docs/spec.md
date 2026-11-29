@@ -277,7 +277,7 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 | `ctxtra source add --repo URL [--branch BRANCH \| --tag TAG \| --rev REV] [--subdir PATH]` | Fetch and accept a commit, and write the source and its lock entry. |
 | `ctxtra source add --dir DIR` | Add a live folder. |
 | `ctxtra source list`, `ctxtra source show NAME` | Show sources and their state. Both take `--json`. |
-| `ctxtra source skills NAME` | List a source's skills, offline: name, folder, description and the reference to bind; skills that take no name with the reason and their `skill-dirs` entry. Exits 1 when it reports errors. Takes `--json`. |
+| `ctxtra source skills NAME` | List a source's skills, offline: each name and folder, and in `--json` its description. A skill that takes no name is a notice that says why, or a warning when something is wrong with it. Exits 1 when it can't read the source's names, such as a search over its limits. Takes `--json`. |
 | `ctxtra source update [NAME]...` | Review new commits and moved tags, and accept them in a terminal. |
 | `ctxtra source update --dry-run [NAME]...` | Review without accepting or dismissing; writes only to the cache. Takes `--json` and `--full`. |
 | `ctxtra source download [NAME]...` | Download exactly the lock's commits. |
@@ -674,7 +674,8 @@ still apply.
 uses, lists the names the config uses, and changes nothing on failure. A `!` entry counts as a use.
 `ctxtra profile clear` empties the selection. Both refuse to overwrite a selection file they can't read,
 and name it. Neither changes the config. `ctxtra profile list` lists every name the bindings use, whether
-it is active now, the active selection's origin and the bindings that use each name. It takes `--json`.
+it is active now, the active selection's origin and the bindings that use each name. It takes `--json`, where
+the selection's origin is a notice.
 
 `context files`, `context show`, `context explain`, `doctor`, `mcp status` and the MCP proxy use the profiles a
 new session would get. The `context` commands take `--profile NAME`, repeatable, to show a session with only
@@ -731,7 +732,7 @@ The session message names the active profiles and their origin when a profile is
 lists the profile errors. The log records `profiles`, `profiles_from` and, when they come from the session's
 record, `profiles_kept` for every hook event. `context explain`, `doctor` and `mcp status` print `profiles:` at
 the top; `context files` and `context show` print it on stderr when a profile is active or has an error. Their
-`--json` output has `profiles` with `active` and `from`.
+`--json` output has `profiles` with `names` and `from`.
 
 Where a session's profiles can differ from what you expect:
 
@@ -854,7 +855,8 @@ bindings:
 **The config's and manifests' own skills.** A top-level `skills` map declares names: each key follows the
 name rule of bindings, and each value is one folder with a regular `SKILL.md`, written literally, without
 patterns. In the config it is a path on disk or `SOURCE:PATH`; in a manifest, a folder in the source. The key
-doesn't have to match the `SKILL.md` name, which the agent still sees. A broken entry leaves out only itself. A
+doesn't have to match the `SKILL.md` name, which the agent still sees. A broken entry leaves out only itself,
+and `source skills` lists it as a warning. A
 manifest with a `skills` key, also an empty or broken one, gives exactly those skills, and its source isn't
 searched. A manifest that can't be read gives no names; paths into the source still work.
 
@@ -877,15 +879,15 @@ searches a repository, so a name is the one skills.sh shows:
 A skill's name is its frontmatter `name`, or its folder's name, written as the skills CLI writes it: lower case,
 white space and `_` as `-`, other characters than `a-z`, `0-9` and `-` dropped, repeated `-` joined, no `-` at
 the ends. `My Skill` is `my-skill`. It doesn't have to match the folder: `vercel-react-best-practices` lives in
-`skills/react-best-practices`. Some skills take no name, and `source skills` lists them with the reason and
-their `skill-dirs` entry:
+`skills/react-best-practices`. Some skills take no name. `source skills` lists each one with why, as a notice,
+or as a warning when something is wrong with it (marked *warning* below); `skill-dirs` binds it by folder:
 
 - one hidden behind an earlier skill in the search order with the same name: the first takes it;
-- one whose `SKILL.md` a session would refuse;
+- one whose `SKILL.md` a session would refuse, or can't be read (*warning*);
 - one whose `metadata.internal` is `true`, `"true"` or `"1"`: its author marks it as a tool for working on
   that repository;
 - one under an agent folder that a committed `skills-lock.json` lists: an installed copy;
-- one at a source's top without a `name`, and one whose name is empty or longer than 64 characters;
+- one at a source's top without a `name`, and one whose name is empty or longer than 64 characters (*warning*);
 - one that only the search of the whole source finds, when the known folders have skills. A repo source's map
   lists them; the search of a live folder doesn't look for them, to keep within its limits.
 
@@ -1659,9 +1661,15 @@ with its flags and examples. The commands that change the config are grouped by 
   `context explain`, the review of `source update`, `source validate`), its errors and warnings are part of the result, on
   stdout.
 - `--json` (on `doctor`, `context files`, `context explain`, the `list` commands, `source show`,
-  `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
+  `source skills`, `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
   `{severity, message}` with the severity `error`, `warning` or `notice`. New fields can be added; a field
-  doesn't change its meaning within a `schema_version`.
+  doesn't change its meaning within a `schema_version`. A command that fails prints the object too, with
+  `data` null and the error in `diagnostics`; a usage error (exit 2) is text on stderr, as without `--json`.
+- `data` is the command's result: for a list command, the list itself. A problem of this run, or an item the
+  result leaves out, is a diagnostic, not a field of `data`. `context explain` and `doctor` show in `data` what
+  happened to each item they report on, such as a dropped file. A stored result of an earlier run, such as a
+  source's `check_error`, is data. Keys are snake_case, and a count ends in `_cnt`, such as `skills_cnt`. A key
+  means one thing, with one type, in every command, and a fact is in one place.
 - ctxtra asks a question only when stdin and stdout are a terminal. `--no-input` turns every question off:
   a step that needs an answer then fails. No option answers a question for you.
 - `--dry-run` on the commands that change the config, the agents' setup or the installed skills checks the

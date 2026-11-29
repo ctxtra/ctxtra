@@ -25,7 +25,7 @@ stdout 'OBS-RULES'
 ! stdout 'IAM-RULES'
 stderr '^profiles: observability \(from --profile\)$'
 exec ctxtra context explain --json dev/app --profile observability
-stdout '"profiles": \{\s+"active": \[\s+"observability"\s+\],\s+"from": "--profile"\s+\}'
+stdout '"profiles": \{\s+"from": "--profile",\s+"names": \[\s+"observability"\s+\]\s+\}'
 ! exec ctxtra context explain dev/app --profile 'on call'
 stderr '^ctxtra context explain: --profile "on call": '
 

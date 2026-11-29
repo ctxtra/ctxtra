@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
+	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
 )
 
@@ -16,10 +17,11 @@ func (a *app) sourceSkillsCmd() *cobra.Command {
 		Use:   "skills NAME",
 		Short: "List a source's skills and how to bind them",
 		Long: `List the skills of a source, offline: of its accepted commit for a repo
-source, as it is now for a dir source. Each skill has the reference to write
-in a binding's skills, such as team:deploy. Skills that take no name, such as
-one hidden behind an earlier skill with the same name or an internal one,
-are listed with the reason and the skill-dirs entry that binds them by folder.`,
+source, as it is now for a dir source: each skill's name, which a binding's
+skills writes as SOURCE:NAME, such as team:deploy, and its folder. A skill that takes
+no name, such as one whose name an earlier skill has or an internal one, is
+a notice that says why; a skill that something is wrong with is a warning.
+Bind those by folder with skill-dirs.`,
 		Example: `  ctxtra source skills vercel
   ctxtra source skills vercel --json`,
 		Args: exactly("NAME"),
@@ -33,22 +35,9 @@ are listed with the reason and the skill-dirs entry that binds them by folder.`,
 
 // sourceSkill is a skill in source skills --json.
 type sourceSkill struct {
-	Name string `json:"name,omitempty"`
-	// Written is the SKILL.md name when it isn't Name.
-	Written     string `json:"written,omitempty"`
-	Folder      string `json:"folder"`
-	Description string `json:"description,omitempty"`
-	// Origin is found or declared.
-	Origin string `json:"origin"`
-	Found  string `json:"found"`
-	Plugin string `json:"plugin,omitempty"`
-	// Ref is what a binding's skills holds for it; SkillDir what its
-	// skill-dirs holds for one that takes no name.
-	Ref      string `json:"ref,omitempty"`
-	Reason   string `json:"reason,omitempty"`
-	Detail   string `json:"detail,omitempty"`
-	HiddenBy string `json:"hidden_by,omitempty"`
-	SkillDir string `json:"skill_dir,omitempty"`
+	Name        string `json:"name"`
+	Dir         string `json:"dir"`
+	Description string `json:"description"`
 }
 
 // skills is source skills: the skill map of source name.
@@ -60,78 +49,40 @@ func (s *sources) skills(name string, asJSON bool) int {
 	}
 	cs := env.Catalog.Source(name)
 	if cs == nil {
-		return s.fail(cmd, errors.New("no source named "+name))
+		return failEnv(s.IO, cmd, asJSON, errors.New("no source named "+name))
 	}
 	if cs.State != catalog.Active {
-		return s.fail(cmd, fmt.Errorf("source %s: %s", name, cs.Why))
+		return failEnv(s.IO, cmd, asJSON, fmt.Errorf("source %s: %s", name, cs.Why))
 	}
 	m, err := env.Catalog.SkillMap(cs)
-	if m == nil {
-		return s.fail(cmd, err)
-	}
-	var named, other []sourceSkill
-	for _, sk := range m.Skills {
-		i := sourceSkill{Name: sk.Name, Written: sk.Written, Folder: sk.Dir, Description: sk.Description, Origin: "found",
-			Found: sk.Found, Plugin: sk.Plugin, Reason: sk.Reason, Detail: sk.Detail, HiddenBy: sk.HiddenBy}
-		if sk.Found == skillmap.Declared {
-			i.Origin = "declared"
-		}
-		if sk.Named() && err == nil {
-			i.Ref = name + ":" + sk.Name
-			named = append(named, i)
-			continue
-		}
-		if sk.Reason != skillmap.Broken {
-			i.SkillDir = name + ":" + sk.Dir
-		}
-		other = append(other, i)
-	}
-	var problems []string
 	if err != nil {
-		problems = append(problems, err.Error())
+		return failEnv(s.IO, cmd, asJSON, err)
 	}
-	problems = append(problems, m.Errors...)
-	if asJSON {
-		if named == nil {
-			named = []sourceSkill{}
-		}
-		if other == nil {
-			other = []sourceSkill{}
-		}
-		writeJSON(s.Out, map[string]any{"source": name, "declared": m.Declared, "skills": named, "other": other},
-			diagnostics("error", problems))
-		return min(len(problems), 1)
-	}
-	how := "found by the search"
+	var diags []diagnostic
 	if m.Declared {
-		how = "declared in its manifest"
+		diags = append(diags, diagnostic{skillmap.Notice, manifest.FileName + " lists the skills; the source isn't searched"})
 	}
-	fmt.Fprintf(s.Out, "source %s: %s, %s\n", name, plural(len(named), "skill"), how)
-	for _, i := range named {
-		line := "  " + i.Ref + "  " + i.Folder
-		if i.Written != "" {
-			line += "  (SKILL.md name: " + i.Written + ")"
-		}
-		fmt.Fprintln(s.Out, line)
-		if i.Description != "" {
-			fmt.Fprintf(s.Out, "      %s\n", cut(i.Description, 100))
-		}
+	for _, d := range m.Diagnostics {
+		diags = append(diags, diagnostic{d.Severity, d.String()})
 	}
-	if len(other) > 0 {
-		fmt.Fprintln(s.Out, "skills that take no name:")
+	skills := []sourceSkill{}
+	for _, sk := range m.Skills {
+		skills = append(skills, sourceSkill{sk.Name, sk.Dir, sk.Description})
 	}
-	for _, i := range other {
-		why := i.Detail
-		if i.Reason == skillmap.Hidden {
-			why = "hidden behind " + i.HiddenBy + ", which has the name " + i.Name
-		}
-		fmt.Fprintf(s.Out, "  %s: %s\n", i.Folder, why)
-		if i.SkillDir != "" {
-			fmt.Fprintf(s.Out, "      bind it by folder: skill-dirs: ['%s']\n", i.SkillDir)
-		}
+	if asJSON {
+		writeJSON(s.Out, skills, diags)
+		return 0
 	}
-	for _, p := range problems {
-		fmt.Fprintf(s.Out, "error: %s\n", p)
+	fmt.Fprintf(s.Out, "source %s: %s\n", name, plural(len(skills), "skill"))
+	width := 0
+	for _, sk := range skills {
+		width = max(width, len(sk.Name))
 	}
-	return min(len(problems), 1)
+	for _, sk := range skills {
+		fmt.Fprintf(s.Out, "  %-*s  %s\n", width, sk.Name, sk.Dir)
+	}
+	for _, d := range diags {
+		fmt.Fprintf(s.Err, "%s: %s\n", d.Severity, d.Message)
+	}
+	return 0
 }

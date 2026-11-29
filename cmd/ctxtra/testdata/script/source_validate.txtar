@@ -52,10 +52,10 @@ exec ctxtra source validate team-ctx
 cmp .local/state/ctxtra/setup.json setup.json
 ! exists .local/state/ctxtra/setup.lock
 exec ctxtra source validate team-ctx --json
-stdout '"collections": 2'
-stdout '"mcp_servers": 0'
-stdout '"repo_sets": 0'
-stdout '"errors": 0'
+stdout '"collections_cnt": 2'
+stdout '"mcp_servers_cnt": 0'
+stdout '"repo_sets_cnt": 0'
+stdout '"diagnostics": \[\]'
 ! stdout 'not checked'
 
 # A manifest over the sessions' limit is an error, as sessions read it.
@@ -86,8 +86,19 @@ stdout '^validated ~/skills-only: no ctxtra-source.yaml; 1 skill found by the se
 stderr 'is not a folder'
 ! exec ctxtra source validate nope
 stderr '^ctxtra source validate: ~/nope does not exist$'
+! exec ctxtra source validate nope --json
+stdout '"message": "~/nope does not exist"'
+! stderr .
 ! exec ctxtra source validate
 stderr 'expected DIR'
+
+# A skill the search finds that a session would refuse is a warning; a
+# declared one is an error.
+exec ctxtra source validate found
+stdout '^warning: skills/bad: a session would refuse its SKILL.md: '
+stdout '^0 errors, 1 warning$'
+! exec ctxtra source validate declared
+stdout '^error: skill bad: a session would refuse skills/bad/SKILL.md: '
 ! exec ctxtra source validate team-ctx ../x.yaml
 stderr 'Usage: ctxtra source validate DIR'
 
@@ -141,6 +152,19 @@ rm outside/x.md
 ! exec ctxtra source validate team-ctx
 stdout 'symlink'
 
+-- found/skills/good/SKILL.md --
+---
+name: good
+description: Good
+---
+-- found/skills/bad/SKILL.md --
+no frontmatter
+-- declared/ctxtra-source.yaml --
+schema: ctxtra/source/v1
+skills:
+  bad: skills/bad
+-- declared/skills/bad/SKILL.md --
+no frontmatter
 -- large.yaml --
 schema: ctxtra/source/v1
 collections:

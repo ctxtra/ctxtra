@@ -11,7 +11,7 @@ stdout '^Observability \(active\): obs$'
 stdout '^iam \(active\): iam, more$'
 stdout '^oncall \(inactive\): excluded$'
 exec ctxtra profile list --json
-stdout '"active": \[\s+"iam",\s+"Observability"'
+stdout '"message": "profiles: iam, Observability \(from stored selection\)"'
 stdout '"name": "oncall",\s+"active": false,\s+"bindings": \[\s+"excluded"'
 
 # Unknown and invalid names refuse the entire change.

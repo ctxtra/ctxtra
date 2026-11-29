@@ -59,6 +59,9 @@ exec git -C srv/obs tag -d v1.4.0
 ! exec ctxtra source update obs --dry-run
 stderr '^obs: can''t fetch the tag v1.4.0 of https://'
 cmp .config/ctxtra/ctxtra.lock saved.lock
+! exec ctxtra source update obs --dry-run --json
+stdout '"severity": "error",\s+"message": "obs: can''t fetch the tag v1.4.0 of https://'
+! stdout '"error":'
 exec git -C srv/obs tag v1.4.0
 
 # Rev: source add takes any revision and writes the full ID.

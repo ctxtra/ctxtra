@@ -95,7 +95,55 @@ func profilesInfo(a profile.Active) map[string]any {
 	if names == nil {
 		names = []string{}
 	}
-	return map[string]any{"active": names, "from": string(a.Origin)}
+	return map[string]any{"names": names, "from": string(a.Origin)}
+}
+
+// hookRunInfo is a hook run of the log, in doctor --json: the log's record
+// under the names of the rest of the output.
+type hookRunInfo struct {
+	Ts           string         `json:"ts"`
+	Agent        string         `json:"agent"`
+	Event        string         `json:"event"`
+	Dir          string         `json:"dir,omitempty"`
+	Repo         string         `json:"repo,omitempty"`
+	Files        []string       `json:"files,omitempty"`
+	Skills       []string       `json:"skills,omitempty"`
+	Dropped      []string       `json:"dropped,omitempty"`
+	Errors       []string       `json:"errors,omitempty"`
+	Chars        int            `json:"chars_cnt"`
+	Start        string         `json:"start,omitempty"` // what started the session, such as resume
+	AgentType    string         `json:"agent_type,omitempty"`
+	Skipped      string         `json:"skipped,omitempty"`
+	Reused       string         `json:"reused,omitempty"`
+	Profiles     map[string]any `json:"profiles,omitempty"`
+	ProfilesKept bool           `json:"profiles_kept,omitempty"`
+}
+
+func hookRunInfos(runs []hook.Entry) []hookRunInfo {
+	out := []hookRunInfo{}
+	for _, e := range runs {
+		i := hookRunInfo{Ts: e.Ts, Agent: e.Harness, Event: e.Event, Dir: e.Dir, Repo: e.Repo, Files: e.Files, Skills: e.Skills,
+			Dropped: e.Dropped, Errors: e.Errors, Chars: e.Chars, Start: e.Source, AgentType: e.AgentType, Skipped: e.Skipped,
+			Reused: e.Reused, ProfilesKept: e.ProfilesKept}
+		if e.Error != "" {
+			i.Errors = append(i.Errors, e.Error)
+		}
+		if len(e.Profiles) > 0 || e.ProfilesFrom != "" {
+			names := e.Profiles
+			if names == nil {
+				names = []string{}
+			}
+			i.Profiles = map[string]any{"names": names, "from": e.ProfilesFrom}
+		}
+		out = append(out, i)
+	}
+	return out
+}
+
+// configInfo is the config file, in --json output.
+func configInfo(env *resolve.Env) map[string]any {
+	_, err := os.Stat(env.Path)
+	return map[string]any{"file": env.Path, "exists": err == nil, "bindings_cnt": len(env.Config.Bindings)}
 }
 
 // status is the exit code of a command that shows res: 1 when a session
@@ -131,7 +179,7 @@ type hitInfo struct {
 	Ref     string `json:"ref,omitempty"`  // SOURCE:PATH of a file in a source
 	Name    string `json:"name,omitempty"` // skills
 	Binding string `json:"binding"`
-	Chars   int    `json:"chars,omitempty"` // files
+	Chars   int    `json:"chars_cnt,omitempty"` // files
 }
 
 func hits(hs []resolve.Hit, skills bool) []hitInfo {
@@ -325,11 +373,17 @@ func (r report) repository(res *resolve.Result) {
 	}
 }
 
-// traceItem is a file, skill or server of a binding in explain --json.
+// serverTrace is an MCP server of a binding in explain --json.
+type serverTrace struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}
+
+// traceItem is a file or skill of a binding in explain --json.
 type traceItem struct {
 	Path   string `json:"path"`
 	Status string `json:"status"` // added, dropped
-	Chars  int    `json:"chars,omitempty"`
+	Chars  int    `json:"chars_cnt,omitempty"`
 	Name   string `json:"name,omitempty"` // skills
 	Over   string `json:"over,omitempty"` // dropped files: the limit
 }
@@ -352,24 +406,24 @@ type exclusionInfo struct {
 type traceInfo struct {
 	Binding     string          `json:"binding"`
 	Matched     bool            `json:"matched"`
-	Reason      string          `json:"reason"`
+	Why         string          `json:"why"`
 	Conditions  []conditionInfo `json:"conditions"`
 	Files       []traceItem     `json:"files"`
 	Skills      []traceItem     `json:"skills"`
-	MCPServers  []traceItem     `json:"mcp_servers,omitempty"`
+	MCPServers  []serverTrace   `json:"mcp_servers,omitempty"`
 	Excluded    []exclusionInfo `json:"excluded,omitempty"`
 	Names       []nameInfo      `json:"names,omitempty"`
 	Unavailable []string        `json:"unavailable,omitempty"`
-	Errors      []string        `json:"errors,omitempty"`
 }
 
 // nameInfo is a skill name that a binding's skills entry resolved to, in
-// explain --json: its folder, and the skills with its name hidden behind
-// it.
+// explain --json: the SKILL.md of the skill that has it, as skills are
+// shown elsewhere, and the refs of the others with that name.
 type nameInfo struct {
 	Entry  string   `json:"entry"`
 	Name   string   `json:"name"`
-	Folder string   `json:"folder"`
+	Path   string   `json:"path"`
+	Ref    string   `json:"ref,omitempty"` // SOURCE:PATH of a skill in a source
 	Hidden []string `json:"hidden,omitempty"`
 }
 
@@ -378,12 +432,12 @@ func boundNames(t resolve.Trace) []nameInfo {
 	var out []nameInfo
 	for _, u := range t.Names {
 		for _, n := range u.Named {
-			i := nameInfo{Entry: u.Entry, Name: n.Name, Folder: n.Ref()}
-			if n.Source == "" {
-				i.Folder = paths.Tilde(n.Path)
+			i := nameInfo{Entry: u.Entry, Name: n.Name, Path: filepath.Join(n.Path, "SKILL.md")}
+			if n.Source != "" {
+				i.Ref = n.Ref() + "/SKILL.md"
 			}
 			for _, h := range n.Hidden {
-				i.Hidden = append(i.Hidden, h.Ref())
+				i.Hidden = append(i.Hidden, h.Ref()+"/SKILL.md")
 			}
 			out = append(out, i)
 		}
@@ -393,12 +447,21 @@ func boundNames(t resolve.Trace) []nameInfo {
 
 // nameLine is a resolved skill name, for text output.
 func nameLine(n nameInfo) string {
-	line := n.Entry + " -> " + n.Folder
+	// The text shows the folders.
+	to := strings.TrimSuffix(n.Ref, "/SKILL.md")
+	if to == "" {
+		to = paths.Tilde(filepath.Dir(n.Path))
+	}
+	line := n.Entry + " -> " + to
 	if n.Entry != n.Name && !strings.HasSuffix(n.Entry, ":"+n.Name) && !strings.HasSuffix(n.Entry, ": "+n.Name) {
-		line = n.Entry + " (" + n.Name + ") -> " + n.Folder
+		line = n.Entry + " (" + n.Name + ") -> " + to
 	}
 	if len(n.Hidden) > 0 {
-		line += "; hidden behind it: " + strings.Join(n.Hidden, ", ")
+		var hidden []string
+		for _, h := range n.Hidden {
+			hidden = append(hidden, strings.TrimSuffix(h, "/SKILL.md"))
+		}
+		line += "; hidden behind it: " + strings.Join(hidden, ", ")
 	}
 	return line
 }
@@ -431,8 +494,8 @@ func traces(res *resolve.Result) []traceInfo {
 	}
 	out := []traceInfo{}
 	for _, t := range res.Trace {
-		ti := traceInfo{Binding: t.Origin, Matched: t.Matched, Reason: t.Reason, Conditions: []conditionInfo{},
-			Files: []traceItem{}, Skills: []traceItem{}, Unavailable: t.Unavailable, Errors: errorTexts(t.Errors)}
+		ti := traceInfo{Binding: t.Origin, Matched: t.Matched, Why: t.Reason, Conditions: []conditionInfo{},
+			Files: []traceItem{}, Skills: []traceItem{}, Unavailable: t.Unavailable}
 		for _, c := range t.Conditions {
 			ti.Conditions = append(ti.Conditions, conditionInfo{c.Key, c.Held, c.Why, c.Not})
 		}
@@ -450,13 +513,13 @@ func traces(res *resolve.Result) []traceInfo {
 			i := slices.IndexFunc(res.MCPServers, func(m resolve.MCPServer) bool { return m.ID == id })
 			switch {
 			case i >= 0 && res.MCPServers[i].Unapproved != "":
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "not approved; run ctxtra mcp approve " + id})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "not approved; run ctxtra mcp approve " + id})
 			case i >= 0 && res.MCPServers[i].Origin == t.Origin:
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "added"})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "added"})
 			case i >= 0:
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "already added by an earlier binding"})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "already added by an earlier binding"})
 			default:
-				ti.MCPServers = append(ti.MCPServers, traceItem{Path: id, Status: "same name as an earlier server; see the notices"})
+				ti.MCPServers = append(ti.MCPServers, serverTrace{id, "same name as an earlier server; see the notices"})
 			}
 		}
 		for _, x := range t.Excluded {
@@ -549,8 +612,8 @@ func (r report) explain(dir string, asJSON bool) int {
 	total := resolve.Chars(res.Render())
 	if asJSON {
 		writeJSON(r.Out, map[string]any{
-			"config": env.Path, "profiles": profilesInfo(r.profiles), "session": r.sessionInfo(res), "bindings": traces(res),
-			"total":         map[string]int{"files": len(res.Files), "skills": len(res.Skills), "chars": total, "tokens": total / 4},
+			"config": configInfo(env), "profiles": profilesInfo(r.profiles), "session": r.sessionInfo(res), "bindings": traces(res),
+			"total":         map[string]int{"files_cnt": len(res.Files), "skills_cnt": len(res.Skills), "chars_cnt": total, "tokens_cnt": total / 4},
 			"max_ctx_chars": res.MaxChars, "agents_over": r.agentDrops(res),
 		}, slices.Concat(sessionDiagnostics(res), diagnostics("error", r.capacityErrors(res))))
 		return max(status(res), r.overCapacity(res))
@@ -562,12 +625,12 @@ func (r report) explain(dir string, asJSON bool) int {
 	if len(res.Trace) == 0 {
 		fmt.Fprintln(r.Out, "no bindings")
 	}
-	for _, t := range traces(res) {
+	for i, t := range traces(res) {
 		mark := "-"
 		if t.Matched {
 			mark = "+"
 		}
-		fmt.Fprintf(r.Out, "%s %s: %s\n", mark, t.Binding, t.Reason)
+		fmt.Fprintf(r.Out, "%s %s: %s\n", mark, t.Binding, t.Why)
 		for _, c := range t.Conditions {
 			if c.Not != "" {
 				fmt.Fprintf(r.Out, "    %s: left out by %s\n", c.Key, c.Not)
@@ -588,9 +651,9 @@ func (r report) explain(dir string, asJSON bool) int {
 		}
 		for _, m := range t.MCPServers {
 			if m.Status == "added" {
-				fmt.Fprintf(r.Out, "    mcp      %s\n", m.Path)
+				fmt.Fprintf(r.Out, "    mcp      %s\n", m.ID)
 			} else {
-				fmt.Fprintf(r.Out, "    skip     mcp %s (%s)\n", m.Path, m.Status)
+				fmt.Fprintf(r.Out, "    skip     mcp %s (%s)\n", m.ID, m.Status)
 			}
 		}
 		for _, x := range t.Excluded {
@@ -599,7 +662,7 @@ func (r report) explain(dir string, asJSON bool) int {
 		for _, u := range t.Unavailable {
 			fmt.Fprintf(r.Out, "    unavailable source %s: %s\n", u, env.Catalog.Source(u).Why)
 		}
-		for _, e := range t.Errors {
+		for _, e := range errorTexts(res.Trace[i].Errors) {
 			fmt.Fprintf(r.Out, "    error    %s\n", e)
 		}
 	}
@@ -640,7 +703,7 @@ type hookInfo struct {
 	Agent   string   `json:"agent"`
 	State   string   `json:"state"`
 	OK      bool     `json:"ok"`
-	Config  string   `json:"config"`
+	Config  string   `json:"file"`
 	Details []string `json:"details"`
 }
 
@@ -784,9 +847,6 @@ func (r report) doctor(dir string, asJSON bool) int {
 		for _, cs := range env.Catalog.Sources() {
 			sources = append(sources, info(env, cs))
 		}
-		if hookRuns == nil {
-			hookRuns = []hook.Entry{}
-		}
 		sessions := []map[string]any{}
 		over := []agentDrop{}
 		for _, run := range runs {
@@ -795,12 +855,12 @@ func (r report) doctor(dir string, asJSON bool) int {
 			over = append(over, rr.agentDrops(run.res)...)
 		}
 		out := map[string]any{
-			"folders":  map[string]string{"config": paths.ConfigDir(), "data": paths.DataDir(), "state": paths.StateDir(), "cache": paths.CacheDir()},
+			"folders":  map[string]string{"config_dir": paths.ConfigDir(), "data_dir": paths.DataDir(), "state_dir": paths.StateDir(), "cache_dir": paths.CacheDir()},
 			"ctxtra":   releaseInfo(checks, state.Load(), r.version),
-			"config":   map[string]any{"file": env.Path, "exists": statErr == nil, "bindings": len(env.Config.Bindings)},
+			"config":   configInfo(env),
 			"profiles": profilesInfo(r.profiles),
 			"sources":  sources, "session": r.sessionInfo(res), "sessions": sessions, "agents_over": over,
-			"hooks": agents, "last_hook_runs": hookRuns,
+			"hooks": agents, "last_hook_runs": hookRunInfos(hookRuns),
 		}
 		if len(servers) > 0 {
 			out["mcp"] = map[string]any{"key": keyLocation(), "servers": mcpInfos(servers)}
@@ -815,7 +875,13 @@ func (r report) doctor(dir string, asJSON bool) int {
 		}) {
 			drops = append(drops, diagnostic{"error", d})
 		}
-		writeJSON(r.Out, out, slices.Concat(diagnostics("error", errs), drops, diagnostics("error", others), diagnostics("notice", notices), diagnostics("notice", notes)))
+		var setupErrs []string
+		for _, a := range agents {
+			if !a.OK {
+				setupErrs = append(setupErrs, fmt.Sprintf("%s: %s (%s)", a.Agent, a.State, paths.Tilde(a.Config)))
+			}
+		}
+		writeJSON(r.Out, out, slices.Concat(diagnostics("error", errs), diagnostics("error", setupErrs), drops, diagnostics("error", others), diagnostics("notice", notices), diagnostics("notice", notes)))
 		if ok {
 			return 0
 		}

@@ -344,7 +344,7 @@ skills.sh shows. Vercel's `vercel-react-best-practices` lives in `skills/react-b
 
 ```bash
 ctxtra source add --repo https://github.com/vercel-labs/agent-skills.git --name vercel
-ctxtra source skills vercel          # names, folders and the reference to bind, offline
+ctxtra source skills vercel          # names and folders, offline
 ctxtra binding add react --skill vercel:vercel-react-best-practices
 ```
 
@@ -360,10 +360,10 @@ bindings:
   what both keys add, and what the binding's collections add.
 - A `skill-dirs` folder with a `SKILL.md` is one skill. A folder without one adds each skill folder directly
   in it. A pattern such as `team:tools/**` finds skill folders at any depth.
-- Of two skills with one name, the first in the search order takes it; `source skills` lists the others as
-  hidden behind it, with the `skill-dirs` entry that binds them by folder. The same goes for internal skills,
-  installed copies, and skills that the search finds only by looking through the whole repository: they take
-  no name.
+- Of two skills with one name, the first in the search order takes it. Internal skills, installed copies, and
+  skills that the search finds only by looking through the whole repository take no name. `source skills`
+  lists each skill that takes no name as a notice that says why, or as a warning when something is wrong with
+  it. Bind those by folder with `skill-dirs`.
 - A name that an update renames or removes is an error in the update's review, in `doctor` and in sessions,
   with close names. ctxtra never edits your config. A skill that moves and keeps its name keeps working.
 - A repo source's names come from a skill map stored with its accepted commit. After upgrading ctxtra, run
@@ -550,8 +550,9 @@ each agent you set up, and each error names its agents, such as `(codex)`. `ctxt
 
 If you maintain a source, `ctxtra source validate DIR` checks `DIR/ctxtra-source.yaml` without reading
 your config, trust records or credentials and without network access. It validates YAML, keys, names,
-MCP definitions and the files that collections name, as sessions would read them from a commit. It exits 1
-on errors and supports `--json`, so CI can run it.
+MCP definitions and the files that collections name, as sessions would read them from a commit. A skill the
+manifest declares that can't be used is an error; a skill the search finds that a session would refuse, or
+whose name can't be used, is a warning. It exits 1 on errors and supports `--json`, so CI can run it.
 Sources need no manifest when users bind files directly by path.
 
 

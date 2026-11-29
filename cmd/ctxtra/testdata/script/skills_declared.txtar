@@ -20,7 +20,7 @@ stdout 'review: the config declares no skill review'
 stdout 'parent: the config''s skill parent: ~/tools is not a skill folder with a SKILL.md'
 stdout 'skill empty: ~/tools/empty has no SKILL.md, and no folder in it has one|empty: the config''s skill empty: .*tools/empty'
 exec ctxtra source skills team
-stdout '^  team:deploy  skills/deploy$'
+stdout '^  deploy  skills/deploy$'
 
 # A manifest's collection names the source's skills with bare names, and
 # a declared name in the config reaches into a source.

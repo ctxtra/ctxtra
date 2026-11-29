@@ -69,7 +69,7 @@ func TestTraceUsesRealPaths(t *testing.T) {
 				Bindings []struct {
 					Files []struct {
 						Path, Status string
-						Chars        int
+						Chars        int `json:"chars_cnt"`
 					}
 				}
 			}

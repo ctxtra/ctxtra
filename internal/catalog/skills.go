@@ -59,7 +59,7 @@ func (c *Catalog) readSkillMap(s *Source) (*skillmap.Map, error) {
 		lf := &liveFS{c: c, top: s.Top, cap: min(maxSearchEntries, left)}
 		m = skillmap.Search(lf, skillmap.Options{MaxEntries: min(maxSearchEntries, left), MaxBytes: maxSearchBytes})
 		c.searched.entries += lf.listed
-		if m.Failed != "" && !m.Declared && left < maxSearchEntries {
+		if m.Failed() != "" && !m.Declared && left < maxSearchEntries {
 			return m, fmt.Errorf("source %s offers no skill names: the session's searches list more than %d folder entries together; "+
 				"declare its skills in its %s, or bind them by folder with skill-dirs", s.Name, maxSearchTotal, manifest.FileName)
 		}
@@ -72,12 +72,12 @@ func (c *Catalog) readSkillMap(s *Source) (*skillmap.Map, error) {
 			return nil, fmt.Errorf("source %s: its skill map can't be read: %v", s.Name, err)
 		}
 	}
-	if m.Failed != "" {
+	if m.Failed() != "" {
 		hint := ""
 		if !m.Declared {
 			hint = fmt.Sprintf("; declare its skills in its %s, or bind them by folder with skill-dirs", manifest.FileName)
 		}
-		return m, fmt.Errorf("source %s offers no skill names: %s%s", s.Name, m.Failed, hint)
+		return m, fmt.Errorf("source %s offers no skill names: %s%s", s.Name, m.Failed(), hint)
 	}
 	return m, nil
 }
@@ -152,7 +152,8 @@ func (c *Catalog) named(e config.Entry) ([]Named, []error) {
 	}
 	var out []Named
 	var errs []error
-	for _, sk := range m.Named() {
+	for i := range m.Skills {
+		sk := &m.Skills[i]
 		if !nameMatch(e.Value, sk.Name) {
 			continue
 		}
@@ -162,10 +163,8 @@ func (c *Catalog) named(e config.Entry) ([]Named, []error) {
 			continue
 		}
 		n := Named{Item: it, Name: sk.Name}
-		for _, o := range m.Others(sk.Name) {
-			if o.Reason == skillmap.Hidden {
-				n.Hidden = append(n.Hidden, c.sourceItem(s, o.Dir))
-			}
+		for _, o := range m.Hidden(sk.Name) {
+			n.Hidden = append(n.Hidden, c.sourceItem(s, o.Dir))
 		}
 		out = append(out, n)
 	}
@@ -183,15 +182,12 @@ func (c *Catalog) unknownName(e config.Entry, s *Source, m *skillmap.Map) error 
 		ne.Msg = fmt.Sprintf("%s matches no skill of source %s", e.Text, s.Name)
 		return ne
 	}
-	for _, o := range m.Others(e.Value) {
-		if o.Reason == skillmap.Hidden {
-			continue
-		}
-		why := o.Detail
-		if why == "" {
-			why = o.Reason
-		}
-		ne.Hint = fmt.Sprintf("its skill in %s takes no name (%s); bind it by folder: skill-dirs: ['%s:%s']", o.Dir, why, s.Name, o.Dir)
+	switch o := m.Unnamed(e.Value); {
+	case o != nil && o.Dir == "":
+		ne.Hint = "its skill can't be used: " + o.Message
+		return ne
+	case o != nil:
+		ne.Hint = fmt.Sprintf("its skill in %s takes no name (%s); bind it by folder: skill-dirs: ['%s:%s']", o.Dir, o.Message, s.Name, o.Dir)
 		return ne
 	}
 	if close := m.Close(e.Value); len(close) > 0 {

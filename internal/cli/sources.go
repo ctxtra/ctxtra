@@ -65,6 +65,8 @@ func failEnv(stdio IO, cmd string, asJSON bool, err error) int {
 	switch {
 	case asJSON && errors.As(err, &fe):
 		writeJSON(stdio.Out, nil, diagnostics("error", fe.Msgs))
+	case asJSON:
+		writeJSON(stdio.Out, nil, diagnostics("error", []string{err.Error()}))
 	case errors.As(err, &fe):
 		for _, m := range fe.Msgs {
 			fmt.Fprintf(term.Writer{W: stdio.Err}, "ctxtra %s: %s; fix it first\n", cmd, m)
@@ -347,7 +349,7 @@ func (s *sources) showOffer(env *resolve.Env, name string) {
 	var colls, sets, skills []string
 	if cs := env.Catalog.Source(name); cs != nil {
 		if sm, err := env.Catalog.SkillMap(cs); err == nil {
-			for _, sk := range sm.Named() {
+			for _, sk := range sm.Skills {
 				skills = append(skills, source.Sanitize(sk.Name))
 			}
 		}
@@ -548,7 +550,6 @@ type updateResult struct {
 	Accepted string `json:"accepted,omitempty"`
 	Latest   string `json:"latest,omitempty"`
 	Pending  bool   `json:"pending"`
-	Error    string `json:"error,omitempty"`
 }
 
 // repoSources are the repo sources names, or all of them; cmd names the
@@ -580,11 +581,11 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 	const cmd = "source update"
 	env, err := s.load()
 	if err != nil {
-		return s.fail(cmd, err)
+		return failEnv(s.IO, cmd, asJSON, err)
 	}
 	todo, err := repoSources(env, names)
 	if err != nil {
-		return s.fail(cmd, err)
+		return failEnv(s.IO, cmd, asJSON, err)
 	}
 	if !dryRun && len(todo) > 0 && !s.prompt {
 		return s.fail(cmd, errors.New("accepting a new commit needs a terminal (or leave out --no-input); to only look for new commits: ctxtra source update --dry-run"))
@@ -598,18 +599,27 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 		fmt.Fprintln(s.Out, "no repo sources")
 	}
 	n := 0
+	// data has the sources that were checked; one skipped or failed is a
+	// diagnostic only.
 	for _, src := range todo {
+		if src.State == catalog.NotHere {
+			msg := source.Sanitize(src.Name + ": " + src.Why + "; skipped")
+			fmt.Fprintln(s.Out, msg)
+			s.diags = append(s.diags, diagnostic{"notice", msg})
+			continue
+		}
 		res := updateResult{Name: src.Name}
 		if e := env.Lock.Entry(src.Name); e != nil {
 			res.Accepted = e.Commit
 		}
 		latest, pending, err := s.sync(env, src, dryRun)
-		res.Latest, res.Pending = latest, pending
 		if err != nil {
 			fmt.Fprintf(s.Err, "%s: %v\n", src.Name, err)
-			res.Error = err.Error()
+			s.diags = append(s.diags, diagnostic{"error", source.Sanitize(src.Name + ": " + err.Error())})
 			n = 1
+			continue
 		}
+		res.Latest, res.Pending = latest, pending
 		results = append(results, res)
 	}
 	// After a failure, the store stays as it was.
@@ -632,9 +642,6 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 	switch cs.State {
 	case catalog.Broken:
 		return "", false, errors.New("the source has errors; see ctxtra doctor")
-	case catalog.NotHere:
-		fmt.Fprintf(s.Out, "%s: %s; skipped\n", src.Name, cs.Why)
-		return "", false, nil
 	}
 	subdir := config.CleanSubdir(src.Subdir)
 	r := source.Open(resolve.RemoteOf(src))
@@ -1172,7 +1179,7 @@ func (s *sources) show(name string, asJSON bool) int {
 	}
 	cs := env.Catalog.Source(name)
 	if cs == nil {
-		return s.fail("source show", errors.New("no source named "+name))
+		return failEnv(s.IO, "source show", asJSON, errors.New("no source named "+name))
 	}
 	if asJSON {
 		writeJSON(s.Out, info(env, cs), nil)

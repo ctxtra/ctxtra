@@ -14,17 +14,17 @@ import (
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
+	"github.com/ctxtra/ctxtra/internal/skillmap"
+	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
 // validateResult is the data of source validate --json.
 type validateResult struct {
 	Dir         string `json:"dir"`
-	Collections int    `json:"collections"`
-	Skills      int    `json:"skills"`
-	MCPServers  int    `json:"mcp_servers"`
-	RepoSets    int    `json:"repo_sets"`
-	Errors      int    `json:"errors"`
-	Warnings    int    `json:"warnings"`
+	Collections int    `json:"collections_cnt"`
+	Skills      int    `json:"skills_cnt"`
+	MCPServers  int    `json:"mcp_servers_cnt"`
+	RepoSets    int    `json:"repo_sets_cnt"`
 }
 
 // validateSource is source validate: it reads the manifest of the folder
@@ -32,10 +32,7 @@ type validateResult struct {
 // them from an accepted commit, and reports their mistakes. It reads no
 // config and runs and fetches nothing. 1 when it finds an error.
 func validateSource(stdio IO, dir string, asJSON bool) int {
-	fail := func(err error) int {
-		fmt.Fprintf(stdio.Err, "ctxtra source validate: %v\n", err)
-		return 1
-	}
+	fail := func(err error) int { return failEnv(stdio, "source validate", asJSON, err) }
 	if info, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 		return fail(fmt.Errorf("%s does not exist", paths.Tilde(dir)))
 	} else if err != nil {
@@ -71,15 +68,22 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 	}
 	skills := 0
 	if sm, err := cat.SkillMap(cat.Source(name)); sm != nil {
-		skills = len(sm.Named())
+		skills = len(sm.Skills)
 		// A manifest that can't be read has its own error.
-		unread := sm.Declared && len(merrs) > 0 && strings.Contains(sm.Failed, manifest.FileName+" can't be read")
+		unread := sm.Declared && len(merrs) > 0 && strings.Contains(sm.Failed(), manifest.FileName+" can't be read")
 		if err != nil && !unread {
 			errs = append(errs, err.Error())
 		}
-		for _, e := range sm.Errors {
-			if !slices.ContainsFunc(merrs, func(me *catalog.Error) bool { return me.Err.Error() == e }) {
-				errs = append(errs, e)
+		// A skill the manifest declares must work, and so must the source's
+		// folders; a skill the search finds is a warning. The manifest's own
+		// errors are reported once.
+		for _, d := range sm.Diagnostics {
+			switch {
+			case d.Severity != skillmap.Warning || slices.ContainsFunc(merrs, func(me *catalog.Error) bool { return sameError(me.Err, d.Message) }):
+			case sm.Declared || d.Dir == "" && d.Name == "":
+				errs = append(errs, d.String())
+			default:
+				warns = append(warns, d.String())
 			}
 		}
 	}
@@ -92,7 +96,7 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 		}
 	}
 	if asJSON {
-		writeJSON(stdio.Out, validateResult{dir, len(m.Collections), skills, len(m.MCPServers), len(m.RepoSets), len(errs), len(warns)},
+		writeJSON(stdio.Out, validateResult{dir, len(m.Collections), skills, len(m.MCPServers), len(m.RepoSets)},
 			slices.Concat(diagnostics("error", errs), diagnostics("warning", warns)))
 	} else {
 		if noManifest {
@@ -120,4 +124,11 @@ func plural(n int, what string) string {
 		return "1 " + what
 	}
 	return fmt.Sprintf("%d %ss", n, what)
+}
+
+// sameError reports whether msg is the text of err, or of the yamlx error
+// it is, without its place.
+func sameError(err error, msg string) bool {
+	var ye *yamlx.Error
+	return err.Error() == msg || errors.As(err, &ye) && ye.Msg == msg
 }

@@ -21,7 +21,9 @@ stdout 'big:x: source big offers no skill names: the search lists more than 1000
 # A ! folder that can't be listed leaves out the binding's skills.
 stdout '!big:\.: .*; it can''t be checked, so the skills it could leave out are left out too'
 ! exec ctxtra source skills big
-stdout 'error: source big offers no skill names'
+stderr '^ctxtra source skills: source big offers no skill names'
+! exec ctxtra source skills big --json
+stdout '"data": null'
 
 # An edit applies to the next session.
 cp notes-v2.md dotfiles/skills/notes/SKILL.md
@@ -36,18 +38,30 @@ gitrepo outside https://github.com/acme/outside
 symlink dotfiles/skills/linked -> ../../outside/linked
 mkdir dotfiles/skills/half
 symlink dotfiles/skills/half/SKILL.md -> ../../../outside/linked/SKILL.md
-! exec ctxtra source skills dotfiles
-stdout '^  dotfiles:notes  skills/notes$'
-! stdout 'dotfiles:linked'
-! stdout 'dotfiles:half'
-stdout 'skills/half: .*'
+exec ctxtra source skills dotfiles
+stdout '^  notes  skills/notes$'
+! stdout 'linked'
+! stdout 'half'
+stderr '^warning: skills/half: SKILL.md can''t be read: '
+stderr '^warning: skills/linked: SKILL.md can''t be read: '
 runhook claude-code SessionStart notes
 stdout 'dotfiles/skills/notes/SKILL.md'
 
+# A manifest that lists the skills: the source isn't searched, and a listed
+# folder that isn't there is a warning.
+exec ctxtra source add --dir listed
+exec ctxtra source skills listed
+stdout '^  ship  tools/ship$'
+! stdout 'other'
+stderr '^notice: ctxtra-source.yaml lists the skills; the source isn''t searched$'
+stderr '^warning: skill gone: tools/gone is not in the source$'
+stderr '^warning: skill bad: '
+! exec ctxtra binding add x --skill listed:bad
+stderr 'source listed has no skill bad; its skill can''t be used: '
+
 # A skill at the top of a source, without a name: named after the source.
 exec ctxtra source skills tool
-stdout '^  \.: a skill at the source''s top needs a name'
-stdout 'skill-dirs: \[''tool:\.''\]'
+stderr '^warning: \.: a skill at the source''s top needs a name'
 runhook claude-code SessionStart notes
 stdout '<name>tool</name>'
 
@@ -63,6 +77,22 @@ bindings:
   - name: guarded
     skills: ['other:kept']
     skill-dirs: ['!big:.']
+-- listed/ctxtra-source.yaml --
+schema: ctxtra/source/v1
+skills:
+  ship: tools/ship
+  gone: tools/gone
+  bad: []
+-- listed/tools/ship/SKILL.md --
+---
+name: ship
+description: Ships
+---
+-- listed/skills/other/SKILL.md --
+---
+name: other
+description: Not listed
+---
 -- notes/.keep --
 -- notes-v2.md --
 ---
