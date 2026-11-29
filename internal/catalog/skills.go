@@ -163,7 +163,7 @@ func (c *Catalog) named(e config.Entry) ([]Named, []error) {
 			continue
 		}
 		n := Named{Item: it, Name: sk.Name}
-		for _, o := range m.Others(sk.Name) {
+		for _, o := range m.Hidden(sk.Name) {
 			n.Hidden = append(n.Hidden, c.sourceItem(s, o.Dir))
 		}
 		out = append(out, n)
@@ -182,8 +182,7 @@ func (c *Catalog) unknownName(e config.Entry, s *Source, m *skillmap.Map) error 
 		ne.Msg = fmt.Sprintf("%s matches no skill of source %s", e.Text, s.Name)
 		return ne
 	}
-	if others := m.Others(e.Value); len(others) > 0 {
-		o := others[0]
+	if o := m.Unnamed(e.Value); o != nil {
 		ne.Hint = fmt.Sprintf("its skill in %s takes no name (%s); bind it by folder: skill-dirs: ['%s:%s']", o.Dir, o.Message, s.Name, o.Dir)
 		return ne
 	}

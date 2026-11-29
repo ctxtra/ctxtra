@@ -185,9 +185,10 @@ func diagnostics(severity string, msgs []string) []diagnostic {
 // around term.Writer: JSON escapes control characters itself.
 //
 // data is the command's result, the list itself for a list command. A
-// problem, or an item the result leaves out, goes in diags, not in data.
-// Keys are snake_case, and a key means one thing, with one type, in every
-// command (docs/spec.md, CLI conventions).
+// problem of this run, or an item the result leaves out, goes in diags,
+// not in data. Keys are snake_case, a count ends in _cnt, and a key means
+// one thing, with one type, in every command (docs/spec.md, CLI
+// conventions).
 func writeJSON(w io.Writer, data any, diags []diagnostic) {
 	if t, ok := w.(term.Writer); ok {
 		w = t.W

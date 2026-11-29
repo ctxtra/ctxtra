@@ -24,8 +24,8 @@ func skill(name string) *fstest.MapFile {
 func file(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text)} }
 
 // summary is each skill of m that takes a name as "NAME DIR", then each
-// that takes none, in search order, as "NAME DIR WHY": WHY is a short tag
-// for its message, or "hidden-by:DIR".
+// that takes none, in search order, as "NAME DIR WHY": WHY is
+// "hidden-by:DIR", or a short tag for its message.
 func summary(m *Map) []string {
 	var out []string
 	for _, s := range m.Skills {
@@ -36,6 +36,9 @@ func summary(m *Map) []string {
 			continue
 		}
 		why := whyTag(d.Message)
+		if d.HiddenBy != "" {
+			why = "hidden-by:" + d.HiddenBy
+		}
 		if why == "outside" {
 			continue // checked by the tests of the fallback
 		}
@@ -46,8 +49,6 @@ func summary(m *Map) []string {
 
 func whyTag(msg string) string {
 	switch {
-	case strings.Contains(msg, " has the name "):
-		return "hidden-by:" + msg[:strings.Index(msg, " has the name ")]
 	case strings.HasPrefix(msg, "a session would refuse"):
 		return "invalid"
 	case strings.HasPrefix(msg, "SKILL.md can't be read"):
@@ -366,7 +367,7 @@ func TestCandidates(t *testing.T) {
 			"skills/review/SKILL.md":         file("---\nname: review\n---\n"),
 			".claude/skills/review/SKILL.md": skill("review"),
 		}, "review .claude/skills/review", "review skills/review invalid")
-		if m.Lookup("review").Dir != ".claude/skills/review" || len(m.Others("review")) != 1 {
+		if m.Lookup("review").Dir != ".claude/skills/review" || m.Unnamed("review") == nil || len(m.Hidden("review")) != 0 {
 			t.Errorf("lookup: %+v", m.Lookup("review"))
 		}
 	})
@@ -406,7 +407,7 @@ func TestFallback(t *testing.T) {
 	t.Run("no fallback when a known folder has a skill", func(t *testing.T) {
 		m := check(t, fstest.MapFS{"skills/a/SKILL.md": skill("a"), "tools/llm/research/SKILL.md": skill("Research")},
 			"a skills/a")
-		if m.Lookup("research") != nil || len(m.Others("research")) != 1 {
+		if m.Lookup("research") != nil || m.Unnamed("research") == nil {
 			t.Errorf("beyond the search: %+v", m.Diagnostics)
 		}
 		limited := Search(fstest.MapFS{"skills/a/SKILL.md": skill("a"), "tools/llm/research/SKILL.md": skill("Research")}, Options{MaxEntries: 1000})

@@ -83,6 +83,11 @@ stdout 'NOTES_MD'
 # download, and skill-dirs paths still work.
 expand both.yaml .config/ctxtra/config.yaml
 exec sh -c 'rm .local/share/ctxtra/store/*/*/.git/ctxtra-skills'
+! exec ctxtra source skills vercel --json
+stdout '"data": null'
+stdout '"severity": "error",\s+"message": "source vercel: the accepted commit has no skill map yet'
+! exec ctxtra source skills nope --json
+stdout '"message": "no source named nope"'
 runhook claude-code SessionStart notes
 stdout 'vercel:deploy: source vercel: the accepted commit has no skill map yet; run `?ctxtra source download`?'
 stdout '\.claude/skills/deploy/SKILL.md'

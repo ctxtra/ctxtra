@@ -188,7 +188,7 @@ func (s *searcher) candidate(dir string, statErr error) bool {
 	case s.installed(dir, raw):
 		s.skip(Notice, name, dir, "skills-lock.json lists it: a copy installed for an agent")
 	case s.names[name] != "":
-		s.skip(Notice, name, dir, s.names[name]+" has the name "+name)
+		s.hide(name, dir)
 	default:
 		s.names[name] = dir
 		s.m.Skills = append(s.m.Skills, Skill{Name: name, Dir: dir, Description: md.Description})
@@ -200,6 +200,12 @@ func (s *searcher) candidate(dir string, statErr error) bool {
 // skip adds the skill in dir, which takes no name, with why.
 func (s *searcher) skip(severity, name, dir, why string) {
 	s.m.Diagnostics = append(s.m.Diagnostics, Diagnostic{Severity: severity, Message: why, Name: name, Dir: dir})
+}
+
+// hide adds the skill in dir, which an earlier skill with name hides.
+func (s *searcher) hide(name, dir string) {
+	by := s.names[name]
+	s.m.Diagnostics = append(s.m.Diagnostics, Diagnostic{Severity: Notice, Message: by + " has the name " + name, Name: name, Dir: dir, HiddenBy: by})
 }
 
 // warn adds a problem of the source.
@@ -428,7 +434,7 @@ func (s *searcher) declare(d *config.DeclaredSkill) {
 		}
 	}
 	if s.names[sk.Name] != "" {
-		s.skip(Notice, sk.Name, dir, s.names[sk.Name]+" has the name "+sk.Name)
+		s.hide(sk.Name, dir)
 		return
 	}
 	s.names[sk.Name] = dir

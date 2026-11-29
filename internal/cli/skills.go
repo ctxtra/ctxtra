@@ -49,14 +49,14 @@ func (s *sources) skills(name string, asJSON bool) int {
 	}
 	cs := env.Catalog.Source(name)
 	if cs == nil {
-		return s.fail(cmd, errors.New("no source named "+name))
+		return failEnv(s.IO, cmd, asJSON, errors.New("no source named "+name))
 	}
 	if cs.State != catalog.Active {
-		return s.fail(cmd, fmt.Errorf("source %s: %s", name, cs.Why))
+		return failEnv(s.IO, cmd, asJSON, fmt.Errorf("source %s: %s", name, cs.Why))
 	}
 	m, err := env.Catalog.SkillMap(cs)
 	if m == nil {
-		return s.fail(cmd, err)
+		return failEnv(s.IO, cmd, asJSON, err)
 	}
 	var diags []diagnostic
 	if err != nil {

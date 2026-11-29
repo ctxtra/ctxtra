@@ -65,6 +65,8 @@ func failEnv(stdio IO, cmd string, asJSON bool, err error) int {
 	switch {
 	case asJSON && errors.As(err, &fe):
 		writeJSON(stdio.Out, nil, diagnostics("error", fe.Msgs))
+	case asJSON:
+		writeJSON(stdio.Out, nil, diagnostics("error", []string{err.Error()}))
 	case errors.As(err, &fe):
 		for _, m := range fe.Msgs {
 			fmt.Fprintf(term.Writer{W: stdio.Err}, "ctxtra %s: %s; fix it first\n", cmd, m)
@@ -579,11 +581,11 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 	const cmd = "source update"
 	env, err := s.load()
 	if err != nil {
-		return s.fail(cmd, err)
+		return failEnv(s.IO, cmd, asJSON, err)
 	}
 	todo, err := repoSources(env, names)
 	if err != nil {
-		return s.fail(cmd, err)
+		return failEnv(s.IO, cmd, asJSON, err)
 	}
 	if !dryRun && len(todo) > 0 && !s.prompt {
 		return s.fail(cmd, errors.New("accepting a new commit needs a terminal (or leave out --no-input); to only look for new commits: ctxtra source update --dry-run"))
@@ -1171,7 +1173,7 @@ func (s *sources) show(name string, asJSON bool) int {
 	}
 	cs := env.Catalog.Source(name)
 	if cs == nil {
-		return s.fail("source show", errors.New("no source named "+name))
+		return failEnv(s.IO, "source show", asJSON, errors.New("no source named "+name))
 	}
 	if asJSON {
 		writeJSON(s.Out, info(env, cs), nil)

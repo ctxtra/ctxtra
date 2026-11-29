@@ -21,10 +21,10 @@ import (
 // validateResult is the data of source validate --json.
 type validateResult struct {
 	Dir         string `json:"dir"`
-	Collections int    `json:"collections"`
-	Skills      int    `json:"skills"`
-	MCPServers  int    `json:"mcp_servers"`
-	RepoSets    int    `json:"repo_sets"`
+	Collections int    `json:"collections_cnt"`
+	Skills      int    `json:"skills_cnt"`
+	MCPServers  int    `json:"mcp_servers_cnt"`
+	RepoSets    int    `json:"repo_sets_cnt"`
 }
 
 // validateSource is source validate: it reads the manifest of the folder
@@ -32,10 +32,7 @@ type validateResult struct {
 // them from an accepted commit, and reports their mistakes. It reads no
 // config and runs and fetches nothing. 1 when it finds an error.
 func validateSource(stdio IO, dir string, asJSON bool) int {
-	fail := func(err error) int {
-		fmt.Fprintf(stdio.Err, "ctxtra source validate: %v\n", err)
-		return 1
-	}
+	fail := func(err error) int { return failEnv(stdio, "source validate", asJSON, err) }
 	if info, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 		return fail(fmt.Errorf("%s does not exist", paths.Tilde(dir)))
 	} else if err != nil {

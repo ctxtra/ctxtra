@@ -74,6 +74,9 @@ type Diagnostic struct {
 	Name string `json:"name,omitempty"`
 	// Dir is the skill's folder, "" for a problem of the source.
 	Dir string `json:"dir,omitempty"`
+	// HiddenBy is the folder of the skill that has the name, for a skill
+	// that takes no name only because an earlier one has it.
+	HiddenBy string `json:"hidden_by,omitempty"`
 }
 
 // String is d as one line: the skill's folder and why it takes no name,
@@ -106,16 +109,26 @@ func (m *Map) Lookup(name string) *Skill {
 	return nil
 }
 
-// Others are the skills that would take name and don't: hidden behind the
-// one that does, or taking no name.
-func (m *Map) Others(name string) []Diagnostic {
+// Hidden are the skills hidden behind the one that takes name.
+func (m *Map) Hidden(name string) []Diagnostic {
 	var out []Diagnostic
 	for _, d := range m.Diagnostics {
-		if d.Dir != "" && d.Name == name {
+		if d.HiddenBy != "" && d.Name == name {
 			out = append(out, d)
 		}
 	}
 	return out
+}
+
+// Unnamed is the first skill that would take name and takes none for a
+// reason of its own, nil when there is none.
+func (m *Map) Unnamed(name string) *Diagnostic {
+	for i, d := range m.Diagnostics {
+		if d.Dir != "" && d.HiddenBy == "" && d.Name == name {
+			return &m.Diagnostics[i]
+		}
+	}
+	return nil
 }
 
 // Close are the names that take a name and are close to name: a typo, or

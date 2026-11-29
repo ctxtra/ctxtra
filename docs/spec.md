@@ -277,7 +277,7 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 | `ctxtra source add --repo URL [--branch BRANCH \| --tag TAG \| --rev REV] [--subdir PATH]` | Fetch and accept a commit, and write the source and its lock entry. |
 | `ctxtra source add --dir DIR` | Add a live folder. |
 | `ctxtra source list`, `ctxtra source show NAME` | Show sources and their state. Both take `--json`. |
-| `ctxtra source skills NAME` | List a source's skills, offline: each name and folder, and in `--json` its description. A skill that takes no name is a notice that says why, or a warning when something is wrong with it. Exits 1 when the source offers no names. Takes `--json`. |
+| `ctxtra source skills NAME` | List a source's skills, offline: each name and folder, and in `--json` its description. A skill that takes no name is a notice that says why, or a warning when something is wrong with it. Exits 1 when it can't read the source's names, such as a search over its limits. Takes `--json`. |
 | `ctxtra source update [NAME]...` | Review new commits and moved tags, and accept them in a terminal. |
 | `ctxtra source update --dry-run [NAME]...` | Review without accepting or dismissing; writes only to the cache. Takes `--json` and `--full`. |
 | `ctxtra source download [NAME]...` | Download exactly the lock's commits. |
@@ -1663,10 +1663,13 @@ with its flags and examples. The commands that change the config are grouped by 
 - `--json` (on `doctor`, `context files`, `context explain`, the `list` commands, `source show`,
   `source skills`, `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
   `{severity, message}` with the severity `error`, `warning` or `notice`. New fields can be added; a field
-  doesn't change its meaning within a `schema_version`.
-- `data` is the command's result: for a list command, the list itself. A problem, or an item the result
-  leaves out, is a diagnostic, not a field of `data`. Keys are snake_case. A key means one thing, with one
-  type, in every command, and a fact is in one place.
+  doesn't change its meaning within a `schema_version`. A command that fails prints the object too, with
+  `data` null and the error in `diagnostics`.
+- `data` is the command's result: for a list command, the list itself. A problem of this run, or an item the
+  result leaves out, is a diagnostic, not a field of `data`. `context explain` and `doctor` show in `data` what
+  happened to each item they report on, such as a dropped file. A stored result of an earlier run, such as a
+  source's `check_error`, is data. Keys are snake_case, and a count ends in `_cnt`, such as `skills_cnt`. A key
+  means one thing, with one type, in every command, and a fact is in one place.
 - ctxtra asks a question only when stdin and stdout are a terminal. `--no-input` turns every question off:
   a step that needs an answer then fails. No option answers a question for you.
 - `--dry-run` on the commands that change the config, the agents' setup or the installed skills checks the

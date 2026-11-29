@@ -52,9 +52,9 @@ exec ctxtra source validate team-ctx
 cmp .local/state/ctxtra/setup.json setup.json
 ! exists .local/state/ctxtra/setup.lock
 exec ctxtra source validate team-ctx --json
-stdout '"collections": 2'
-stdout '"mcp_servers": 0'
-stdout '"repo_sets": 0'
+stdout '"collections_cnt": 2'
+stdout '"mcp_servers_cnt": 0'
+stdout '"repo_sets_cnt": 0'
 stdout '"diagnostics": \[\]'
 ! stdout 'not checked'
 
@@ -86,6 +86,9 @@ stdout '^validated ~/skills-only: no ctxtra-source.yaml; 1 skill found by the se
 stderr 'is not a folder'
 ! exec ctxtra source validate nope
 stderr '^ctxtra source validate: ~/nope does not exist$'
+! exec ctxtra source validate nope --json
+stdout '"message": "~/nope does not exist"'
+! stderr .
 ! exec ctxtra source validate
 stderr 'expected DIR'
 ! exec ctxtra source validate team-ctx ../x.yaml

@@ -6,7 +6,7 @@
 
 - `ctxtra source skills` lists each skill's name and folder; `--json` adds its description. A skill that takes
   no name is a notice that says why, or a warning when something is wrong with it, in `diagnostics` with
-  `--json`. It exits 1 only when the source offers no names.
+  `--json`. It exits 1 only when it can't read the source's names, such as a search over its limits.
 - `source validate` reports a skill whose `SKILL.md` a session would refuse, or whose name can't be used, as an
   error.
 - `context explain --json` gives the `path` of the skill each bound name resolves to, and its `ref` for a skill
@@ -14,8 +14,12 @@
 - `--json` output follows one set of rules. In `source skills` and `profile list`, `data` is the list;
   `profile list` gives the active selection as a notice. When `source update --dry-run` can't update a source,
   that is an `error` diagnostic, not an `error` field. `source validate` drops its `errors` and `warnings`
-  counts. In `context explain`, a binding's `reason` is `why`, and `config` is an object,
-  `{file, exists, bindings}`, as in `doctor`.
+  counts. In `context explain`, a binding's `reason` is `why`, its `errors` are only in `diagnostics`, and
+  `config` is an object, `{file, exists, bindings}`, as in `doctor`. A command that fails with `--json`, such
+  as `source skills` for a source without a skill map, prints the JSON object with the error. Counts end in
+  `_cnt`: `source validate`'s `collections_cnt`, `skills_cnt`, `mcp_servers_cnt` and `repo_sets_cnt`, the
+  config's `bindings_cnt` in `context explain` and `doctor`, explain's `total` (`files_cnt`, `skills_cnt`,
+  `chars_cnt`, `tokens_cnt`), and each file's `chars_cnt`.
 - The skill maps of commits stored by v0.7.0-rc.2 are written again by `ctxtra source download`, offline. Until
   then, names from those commits are errors that say so.
 

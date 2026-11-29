@@ -101,7 +101,7 @@ func profilesInfo(a profile.Active) map[string]any {
 // configInfo is the config file, in --json output.
 func configInfo(env *resolve.Env) map[string]any {
 	_, err := os.Stat(env.Path)
-	return map[string]any{"file": env.Path, "exists": err == nil, "bindings": len(env.Config.Bindings)}
+	return map[string]any{"file": env.Path, "exists": err == nil, "bindings_cnt": len(env.Config.Bindings)}
 }
 
 // status is the exit code of a command that shows res: 1 when a session
@@ -137,7 +137,7 @@ type hitInfo struct {
 	Ref     string `json:"ref,omitempty"`  // SOURCE:PATH of a file in a source
 	Name    string `json:"name,omitempty"` // skills
 	Binding string `json:"binding"`
-	Chars   int    `json:"chars,omitempty"` // files
+	Chars   int    `json:"chars_cnt,omitempty"` // files
 }
 
 func hits(hs []resolve.Hit, skills bool) []hitInfo {
@@ -335,7 +335,7 @@ func (r report) repository(res *resolve.Result) {
 type traceItem struct {
 	Path   string `json:"path"`
 	Status string `json:"status"` // added, dropped
-	Chars  int    `json:"chars,omitempty"`
+	Chars  int    `json:"chars_cnt,omitempty"`
 	Name   string `json:"name,omitempty"` // skills
 	Over   string `json:"over,omitempty"` // dropped files: the limit
 }
@@ -366,7 +366,6 @@ type traceInfo struct {
 	Excluded    []exclusionInfo `json:"excluded,omitempty"`
 	Names       []nameInfo      `json:"names,omitempty"`
 	Unavailable []string        `json:"unavailable,omitempty"`
-	Errors      []string        `json:"errors,omitempty"`
 }
 
 // nameInfo is a skill name that a binding's skills entry resolved to, in
@@ -443,7 +442,7 @@ func traces(res *resolve.Result) []traceInfo {
 	out := []traceInfo{}
 	for _, t := range res.Trace {
 		ti := traceInfo{Binding: t.Origin, Matched: t.Matched, Why: t.Reason, Conditions: []conditionInfo{},
-			Files: []traceItem{}, Skills: []traceItem{}, Unavailable: t.Unavailable, Errors: errorTexts(t.Errors)}
+			Files: []traceItem{}, Skills: []traceItem{}, Unavailable: t.Unavailable}
 		for _, c := range t.Conditions {
 			ti.Conditions = append(ti.Conditions, conditionInfo{c.Key, c.Held, c.Why, c.Not})
 		}
@@ -561,7 +560,7 @@ func (r report) explain(dir string, asJSON bool) int {
 	if asJSON {
 		writeJSON(r.Out, map[string]any{
 			"config": configInfo(env), "profiles": profilesInfo(r.profiles), "session": r.sessionInfo(res), "bindings": traces(res),
-			"total":         map[string]int{"files": len(res.Files), "skills": len(res.Skills), "chars": total, "tokens": total / 4},
+			"total":         map[string]int{"files_cnt": len(res.Files), "skills_cnt": len(res.Skills), "chars_cnt": total, "tokens_cnt": total / 4},
 			"max_ctx_chars": res.MaxChars, "agents_over": r.agentDrops(res),
 		}, slices.Concat(sessionDiagnostics(res), diagnostics("error", r.capacityErrors(res))))
 		return max(status(res), r.overCapacity(res))
@@ -573,7 +572,7 @@ func (r report) explain(dir string, asJSON bool) int {
 	if len(res.Trace) == 0 {
 		fmt.Fprintln(r.Out, "no bindings")
 	}
-	for _, t := range traces(res) {
+	for i, t := range traces(res) {
 		mark := "-"
 		if t.Matched {
 			mark = "+"
@@ -610,7 +609,7 @@ func (r report) explain(dir string, asJSON bool) int {
 		for _, u := range t.Unavailable {
 			fmt.Fprintf(r.Out, "    unavailable source %s: %s\n", u, env.Catalog.Source(u).Why)
 		}
-		for _, e := range t.Errors {
+		for _, e := range errorTexts(res.Trace[i].Errors) {
 			fmt.Fprintf(r.Out, "    error    %s\n", e)
 		}
 	}
