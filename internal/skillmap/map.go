@@ -107,6 +107,9 @@ const (
 	BadName = "bad-name"
 	// Broken: a declared folder that can't be used.
 	Broken = "broken"
+	// Beyond: only the search of the whole source finds it, and that
+	// search doesn't count when the known folders have skills.
+	Beyond = "beyond"
 )
 
 // Named reports whether s takes its name.
