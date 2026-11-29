@@ -95,7 +95,7 @@ func profilesInfo(a profile.Active) map[string]any {
 	if names == nil {
 		names = []string{}
 	}
-	return map[string]any{"active": names, "from": string(a.Origin)}
+	return map[string]any{"names": names, "from": string(a.Origin)}
 }
 
 // configInfo is the config file, in --json output.
@@ -650,7 +650,7 @@ type hookInfo struct {
 	Agent   string   `json:"agent"`
 	State   string   `json:"state"`
 	OK      bool     `json:"ok"`
-	Config  string   `json:"config"`
+	Config  string   `json:"file"`
 	Details []string `json:"details"`
 }
 
@@ -805,7 +805,7 @@ func (r report) doctor(dir string, asJSON bool) int {
 			over = append(over, rr.agentDrops(run.res)...)
 		}
 		out := map[string]any{
-			"folders":  map[string]string{"config": paths.ConfigDir(), "data": paths.DataDir(), "state": paths.StateDir(), "cache": paths.CacheDir()},
+			"folders":  map[string]string{"config_dir": paths.ConfigDir(), "data_dir": paths.DataDir(), "state_dir": paths.StateDir(), "cache_dir": paths.CacheDir()},
 			"ctxtra":   releaseInfo(checks, state.Load(), r.version),
 			"config":   configInfo(env),
 			"profiles": profilesInfo(r.profiles),

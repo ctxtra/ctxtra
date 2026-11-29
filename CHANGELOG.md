@@ -19,7 +19,9 @@
   as `source skills` for a source without a skill map, prints the JSON object with the error. Counts end in
   `_cnt`: `source validate`'s `collections_cnt`, `skills_cnt`, `mcp_servers_cnt` and `repo_sets_cnt`, the
   config's `bindings_cnt` in `context explain` and `doctor`, explain's `total` (`files_cnt`, `skills_cnt`,
-  `chars_cnt`, `tokens_cnt`), and each file's `chars_cnt`.
+  `chars_cnt`, `tokens_cnt`), and each file's `chars_cnt`. `profiles` is `{names, from}` (was `active`). In
+  `doctor`, `folders` has `config_dir`, `data_dir`, `state_dir` and `cache_dir`, and each of `hooks` names its
+  agent's config `file`.
 - The skill maps of commits stored by v0.7.0-rc.2 are written again by `ctxtra source download`, offline. Until
   then, names from those commits are errors that say so.
 

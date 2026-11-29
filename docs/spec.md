@@ -732,7 +732,7 @@ The session message names the active profiles and their origin when a profile is
 lists the profile errors. The log records `profiles`, `profiles_from` and, when they come from the session's
 record, `profiles_kept` for every hook event. `context explain`, `doctor` and `mcp status` print `profiles:` at
 the top; `context files` and `context show` print it on stderr when a profile is active or has an error. Their
-`--json` output has `profiles` with `active` and `from`.
+`--json` output has `profiles` with `names` and `from`.
 
 Where a session's profiles can differ from what you expect:
 
