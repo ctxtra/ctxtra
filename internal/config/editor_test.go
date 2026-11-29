@@ -71,7 +71,7 @@ func onlyAdded(t *testing.T, before, after, added string) {
 
 func TestEditorBindings(t *testing.T) {
 	t.Run("before another binding", func(t *testing.T) {
-		e := editor(t, NewFile+"bindings:\n  - name: me\n    skills: [a]\n  - name: go\n    skills: [b]\n")
+		e := editor(t, NewFile+"bindings:\n  - name: me\n    skill-dirs: [a]\n  - name: go\n    skill-dirs: [b]\n")
 		before := string(e.Bytes())
 		if _, err := e.Add(Bindings, "iam", node(t, "{profiles: [iam], collections: ['iam-team:essentials']}"), Place{Before: "go"}); err != nil {
 			t.Fatal(err)
@@ -93,27 +93,27 @@ func TestEditorBindings(t *testing.T) {
 	})
 	t.Run("last by default, apart by a blank line as the others", func(t *testing.T) {
 		e, before := demoEditor(t)
-		if _, err := e.Add(Bindings, "new", node(t, "{skills: ['dotfiles:skills/x']}"), Place{}); err != nil {
+		if _, err := e.Add(Bindings, "new", node(t, "{skill-dirs: ['dotfiles:skills/x']}"), Place{}); err != nil {
 			t.Fatal(err)
 		}
 		if got := bindingNames(t, e); got[len(got)-1] != "new" {
 			t.Errorf("bindings %v", got)
 		}
-		onlyAdded(t, before, string(e.Bytes()), "\n  - name: new\n    skills: ['dotfiles:skills/x']\n")
+		onlyAdded(t, before, string(e.Bytes()), "\n  - name: new\n    skill-dirs: ['dotfiles:skills/x']\n")
 	})
 	t.Run("changing a binding in place", func(t *testing.T) {
-		e := editor(t, NewFile+"bindings:\n  - name: me\n    skills: [a]\n  # observability\n  - name: obs\n    skills: [b] # old\n  - name: go\n    skills: [c]\n")
-		if err := e.Replace(Bindings, "obs", node(t, "{profiles: [oncall], skills: [d]}")); err != nil {
+		e := editor(t, NewFile+"bindings:\n  - name: me\n    skill-dirs: [a]\n  # observability\n  - name: obs\n    skill-dirs: [b] # old\n  - name: go\n    skill-dirs: [c]\n")
+		if err := e.Replace(Bindings, "obs", node(t, "{profiles: [oncall], skill-dirs: [d]}")); err != nil {
 			t.Fatal(err)
 		}
-		want := NewFile + "bindings:\n  - name: me\n    skills: [a]\n  # observability\n  - name: obs\n    profiles: [oncall]\n    skills: [d]\n  - name: go\n    skills: [c]\n"
+		want := NewFile + "bindings:\n  - name: me\n    skill-dirs: [a]\n  # observability\n  - name: obs\n    profiles: [oncall]\n    skill-dirs: [d]\n  - name: go\n    skill-dirs: [c]\n"
 		if got := string(e.Bytes()); got != want {
 			t.Errorf("got\n%s\nwant\n%s", got, want)
 		}
 	})
 	t.Run("replace adds a binding that isn't there, where the place says", func(t *testing.T) {
-		e := editor(t, NewFile+"bindings:\n  - name: me\n    skills: [a]\n  - name: go\n    skills: [c]\n")
-		changed, replaced, err := e.Put(Bindings, "obs", node(t, "{skills: [d]}"), Place{Before: "go"})
+		e := editor(t, NewFile+"bindings:\n  - name: me\n    skill-dirs: [a]\n  - name: go\n    skill-dirs: [c]\n")
+		changed, replaced, err := e.Put(Bindings, "obs", node(t, "{skill-dirs: [d]}"), Place{Before: "go"})
 		if err != nil || !changed || replaced {
 			t.Fatalf("Put: %v %v %v", changed, replaced, err)
 		}
@@ -122,20 +122,20 @@ func TestEditorBindings(t *testing.T) {
 		}
 	})
 	t.Run("replace keeps the place of a binding that is there", func(t *testing.T) {
-		e := editor(t, NewFile+"bindings:\n  - name: me\n    skills: [a]\n  - name: obs\n    skills: [b]\n  - name: go\n    skills: [c]\n")
-		changed, replaced, err := e.Put(Bindings, "obs", node(t, "{skills: [d]}"), Place{})
+		e := editor(t, NewFile+"bindings:\n  - name: me\n    skill-dirs: [a]\n  - name: obs\n    skill-dirs: [b]\n  - name: go\n    skill-dirs: [c]\n")
+		changed, replaced, err := e.Put(Bindings, "obs", node(t, "{skill-dirs: [d]}"), Place{})
 		if err != nil || !changed || !replaced {
 			t.Fatalf("Put: %v %v %v", changed, replaced, err)
 		}
 		if got := bindingNames(t, e); !slices.Equal(got, []string{"me", "obs", "go"}) {
 			t.Errorf("bindings %v", got)
 		}
-		if changed, _, err := e.Put(Bindings, "obs", node(t, "{skills: [d]}"), Place{}); err != nil || changed {
+		if changed, _, err := e.Put(Bindings, "obs", node(t, "{skill-dirs: [d]}"), Place{}); err != nil || changed {
 			t.Errorf("the same entry again: changed %v, %v", changed, err)
 		}
 		before := string(e.Bytes())
 		var place *PlaceError
-		if _, _, err := e.Put(Bindings, "obs", node(t, "{skills: [x]}"), Place{After: "go"}); !errors.As(err, &place) {
+		if _, _, err := e.Put(Bindings, "obs", node(t, "{skill-dirs: [x]}"), Place{After: "go"}); !errors.As(err, &place) {
 			t.Errorf("a place for a replaced binding: %v", err)
 		}
 		if string(e.Bytes()) != before {
@@ -173,7 +173,7 @@ func TestEditorBindings(t *testing.T) {
 	})
 	t.Run("a place that isn't there", func(t *testing.T) {
 		e, _ := demoEditor(t)
-		_, err := e.Add(Bindings, "x", node(t, "{skills: [a]}"), Place{After: "nothing"})
+		_, err := e.Add(Bindings, "x", node(t, "{skill-dirs: [a]}"), Place{After: "nothing"})
 		var nf *NotFoundError
 		if !errors.As(err, &nf) || err.Error() != "no binding named nothing in the config" {
 			t.Errorf("err %v", err)
@@ -181,7 +181,7 @@ func TestEditorBindings(t *testing.T) {
 	})
 	t.Run("a binding with a name key", func(t *testing.T) {
 		e, _ := demoEditor(t)
-		if _, err := e.Add(Bindings, "x", node(t, "{name: x, skills: [a]}"), Place{}); err == nil {
+		if _, err := e.Add(Bindings, "x", node(t, "{name: x, skill-dirs: [a]}"), Place{}); err == nil {
 			t.Error("no error")
 		}
 	})
@@ -207,7 +207,7 @@ func TestEditorBindings(t *testing.T) {
 		onlyAdded(t, string(e.Bytes()), before, removed)
 	})
 	t.Run("removing the last binding removes the key", func(t *testing.T) {
-		e := editor(t, NewFile+"bindings:\n  - name: me\n    skills: [a]\nmax-ctx-chars: 100\n")
+		e := editor(t, NewFile+"bindings:\n  - name: me\n    skill-dirs: [a]\nmax-ctx-chars: 100\n")
 		if err := e.Remove(Bindings, "me"); err != nil {
 			t.Fatal(err)
 		}
@@ -262,11 +262,11 @@ func TestEditorMaps(t *testing.T) {
 		}
 	})
 	t.Run("a new key goes in the config's order", func(t *testing.T) {
-		e := editor(t, "# my config\nschema: ctxtra/config/v1\n\nsources:\n  a: {dir: ~/a}\n\nbindings:\n  - {name: me, skills: ['a:x']}\n")
-		if _, err := e.Add(Collections, "kit", node(t, "{skills: ['a:y']}"), Place{}); err != nil {
+		e := editor(t, "# my config\nschema: ctxtra/config/v1\n\nsources:\n  a: {dir: ~/a}\n\nbindings:\n  - {name: me, skill-dirs: ['a:x']}\n")
+		if _, err := e.Add(Collections, "kit", node(t, "{skill-dirs: ['a:y']}"), Place{}); err != nil {
 			t.Fatal(err)
 		}
-		want := "# my config\nschema: ctxtra/config/v1\n\nsources:\n  a: {dir: ~/a}\n\ncollections:\n  kit:\n    skills: ['a:y']\n\nbindings:\n  - {name: me, skills: ['a:x']}\n"
+		want := "# my config\nschema: ctxtra/config/v1\n\nsources:\n  a: {dir: ~/a}\n\ncollections:\n  kit:\n    skill-dirs: ['a:y']\n\nbindings:\n  - {name: me, skill-dirs: ['a:x']}\n"
 		if got := string(e.Bytes()); got != want {
 			t.Errorf("got\n%s\nwant\n%s", got, want)
 		}
@@ -322,11 +322,11 @@ func TestEditorMaps(t *testing.T) {
 func TestEditorEmptySections(t *testing.T) {
 	tests := []struct{ name, data, want string }{
 		{"empty flow map and list", NewFile + "sources: {} # none yet\nbindings: []\n",
-			NewFile + "sources: # none yet\n  b:\n    dir: ~/b\nbindings:\n  - name: me\n    skills: ['b:x']\n"},
+			NewFile + "sources: # none yet\n  b:\n    dir: ~/b\nbindings:\n  - name: me\n    skill-dirs: ['b:x']\n"},
 		{"null", NewFile + "sources:\nbindings: ~\nmax-ctx-chars: 1\n",
-			NewFile + "sources:\n  b:\n    dir: ~/b\nbindings:\n  - name: me\n    skills: ['b:x']\nmax-ctx-chars: 1\n"},
+			NewFile + "sources:\n  b:\n    dir: ~/b\nbindings:\n  - name: me\n    skill-dirs: ['b:x']\nmax-ctx-chars: 1\n"},
 		{"no section yet", "# mine\nschema: ctxtra/config/v1\nmax-ctx-chars: 1\n",
-			"# mine\nschema: ctxtra/config/v1\nsources:\n  b:\n    dir: ~/b\nbindings:\n  - name: me\n    skills: ['b:x']\nmax-ctx-chars: 1\n"},
+			"# mine\nschema: ctxtra/config/v1\nsources:\n  b:\n    dir: ~/b\nbindings:\n  - name: me\n    skill-dirs: ['b:x']\nmax-ctx-chars: 1\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -334,7 +334,7 @@ func TestEditorEmptySections(t *testing.T) {
 			if _, err := e.Add(Sources, "b", node(t, "{dir: ~/b}"), Place{}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := e.Add(Bindings, "me", node(t, "{skills: ['b:x']}"), Place{}); err != nil {
+			if _, err := e.Add(Bindings, "me", node(t, "{skill-dirs: ['b:x']}"), Place{}); err != nil {
 				t.Fatal(err)
 			}
 			if got := string(e.Bytes()); got != tt.want {
@@ -354,12 +354,12 @@ func TestEditorRefusesLayouts(t *testing.T) {
 		want       string
 	}{
 		{"a flow section", NewFile + "sources: {a: {dir: ~/a}}\n", Sources, "write sources in block style"},
-		{"a flow section over lines", NewFile + "bindings: [\n  {name: me, skills: ['a:x']},\n]\n", Bindings, "write bindings in block style"},
+		{"a flow section over lines", NewFile + "bindings: [\n  {name: me, skill-dirs: ['a:x']},\n]\n", Bindings, "write bindings in block style"},
 		{"an empty section over lines", NewFile + "sources: {\n}\n", Sources, "write sources in block style"},
 		{"a flow config", "{schema: ctxtra/config/v1, sources: {a: {dir: ~/a}}}\n", Sources, "top-level keys in block style"},
 		{"a flow config over lines", "{\n  schema: ctxtra/config/v1,\n  bindings: []\n}\n", Bindings, "top-level keys in block style"},
-		{"a dash on its own line", NewFile + "bindings:\n  -\n    name: me\n    skills: ['a:x']\n", Bindings, "start each entry on a line of its own (- name: ...)"},
-		{"a block scalar that keeps its last line break", NewFile + "bindings:\n  - name: me\n    skills:\n      - |+\n        a:x\n\n", Bindings, "make the change by hand"},
+		{"a dash on its own line", NewFile + "bindings:\n  -\n    name: me\n    skill-dirs: ['a:x']\n", Bindings, "start each entry on a line of its own (- name: ...)"},
+		{"a block scalar that keeps its last line break", NewFile + "bindings:\n  - name: me\n    skill-dirs:\n      - |+\n        a:x\n\n", Bindings, "make the change by hand"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -367,7 +367,7 @@ func TestEditorRefusesLayouts(t *testing.T) {
 			before := string(e.Bytes())
 			entry := "{dir: ~/b}"
 			if tt.s == Bindings {
-				entry = "{skills: ['b:y']}"
+				entry = "{skill-dirs: ['b:y']}"
 			}
 			_, err := e.Add(tt.s, "b", node(t, entry), Place{})
 			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "nothing changed") {
@@ -416,7 +416,7 @@ func TestEditorKeepsBytes(t *testing.T) {
 		"\n" +
 		"bindings:\n" +
 		"- name: me          # mine\n" +
-		"  skills: [ 'b:x' ]\n" +
+		"  skill-dirs: [ 'b:x' ]\n" +
 		"\n" +
 		"- name: go\n" +
 		"  instructions:\n" +
@@ -433,10 +433,10 @@ func TestEditorKeepsBytes(t *testing.T) {
 		if got := string(e.Bytes()); got != want {
 			t.Errorf("got\n%s\nwant\n%s", got, want)
 		}
-		if err := e.Replace(Bindings, "me", node(t, "{skills: ['b:y']}")); err != nil {
+		if err := e.Replace(Bindings, "me", node(t, "{skill-dirs: ['b:y']}")); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(e.Bytes()), "- name: me # mine\n  skills: ['b:y']\n") {
+		if !strings.Contains(string(e.Bytes()), "- name: me # mine\n  skill-dirs: ['b:y']\n") {
 			t.Errorf("got\n%s", e.Bytes())
 		}
 	})
@@ -445,14 +445,14 @@ func TestEditorKeepsBytes(t *testing.T) {
 		if _, err := e.Add(Sources, "c", node(t, "{dir: ~/c}"), Place{}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.Add(Bindings, "mid", node(t, "{skills: ['c:x']}"), Place{After: "me"}); err != nil {
+		if _, err := e.Add(Bindings, "mid", node(t, "{skill-dirs: ['c:x']}"), Place{After: "me"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := e.Add(RepoSets, "acme", node(t, "['github.com/acme/**']"), Place{}); err != nil {
 			t.Fatal(err)
 		}
 		want := strings.Replace(data, "    dir: ~/b\n", "    dir: ~/b\n  c:\n    dir: ~/c\n", 1)
-		want = strings.Replace(want, "  skills: [ 'b:x' ]\n\n", "  skills: [ 'b:x' ]\n\n- name: mid\n  skills: ['c:x']\n\n", 1)
+		want = strings.Replace(want, "  skill-dirs: [ 'b:x' ]\n\n", "  skill-dirs: [ 'b:x' ]\n\n- name: mid\n  skill-dirs: ['c:x']\n\n", 1)
 		want = strings.Replace(want, "\nbindings:", "\nrepo-sets:\n  acme:\n    - 'github.com/acme/**'\n\nbindings:", 1)
 		if got := string(e.Bytes()); got != want {
 			t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -473,7 +473,7 @@ func TestEditorKeepsBytes(t *testing.T) {
 
 func TestEditorRefuses(t *testing.T) {
 	t.Run("a config YAML can't read", func(t *testing.T) {
-		_, err := NewEditor([]byte(NewFile + "bindings:\n  - name: me\n   skills: [a]\n"))
+		_, err := NewEditor([]byte(NewFile + "bindings:\n  - name: me\n   skill-dirs: [a]\n"))
 		if err == nil || !strings.Contains(err.Error(), "fix it first") {
 			t.Errorf("err %v", err)
 		}
@@ -497,7 +497,7 @@ func TestEditorRefuses(t *testing.T) {
 		}
 	})
 	t.Run("a name twice", func(t *testing.T) {
-		e := editor(t, NewFile+"bindings:\n  - {name: a, skills: [x]}\n  - {name: a, skills: [y]}\n")
+		e := editor(t, NewFile+"bindings:\n  - {name: a, skill-dirs: [x]}\n  - {name: a, skill-dirs: [y]}\n")
 		if err := e.Remove(Bindings, "a"); err == nil || !strings.Contains(err.Error(), "binding a twice") {
 			t.Errorf("err %v", err)
 		}
@@ -518,11 +518,11 @@ func TestEditorRefuses(t *testing.T) {
 }
 
 func TestEditorCheck(t *testing.T) {
-	e := editor(t, NewFile+"bindings:\n  - name: old\n    agents: [nobody]\n    skills: [a]\n")
+	e := editor(t, NewFile+"bindings:\n  - name: old\n    agents: [nobody]\n    skill-dirs: [a]\n")
 	if err := e.Check(Options{Agents: agents}); err != nil {
 		t.Errorf("an error the editor didn't write: %v", err)
 	}
-	if _, err := e.Add(Bindings, "new", node(t, "{agents: [nobody], skills: [a]}"), Place{}); err != nil {
+	if _, err := e.Add(Bindings, "new", node(t, "{agents: [nobody], skill-dirs: [a]}"), Place{}); err != nil {
 		t.Fatal(err)
 	}
 	err := e.Check(Options{Agents: agents})
@@ -547,7 +547,7 @@ func TestEditorQuotes(t *testing.T) {
 		" lead", "trail ", "'q'", `"dq"`, "x\ty", "x\ny", "@x", "%x", "?x", "- x", "[x]", "{x}", "a,b", "2001-01-01", "0x1F",
 		"iam-team:essentials", "!iam-team:legacy",
 	}
-	keys := []string{"instructions", "skills", "collections", "mcp-servers", "profiles", "agents"}
+	keys := []string{"instructions", "skill-dirs", "collections", "mcp-servers", "profiles", "agents"}
 	for _, v := range values {
 		for _, flow := range []bool{false, true} {
 			e, before := demoEditor(t)
@@ -598,17 +598,17 @@ func TestEditorQuotes(t *testing.T) {
 func TestEditorEntryFromOtherText(t *testing.T) {
 	data := "# Note: ! entries need quotes\nschema: ctxtra/config/v1\n"
 	e := editor(t, data)
-	n := node(t, "skills: [x]")
+	n := node(t, "skill-dirs: [x]")
 	if n.Line != 1 || n.Column != 1 {
 		t.Fatalf("the parsed entry is at %d:%d; this test needs line 1", n.Line, n.Column)
 	}
 	if _, err := e.Add(Bindings, "me", n, Place{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Replace(Bindings, "me", node(t, "skills: [z]")); err != nil {
+	if err := e.Replace(Bindings, "me", node(t, "skill-dirs: [z]")); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(e.Bytes()), data+"bindings:\n  - name: me\n    skills: [z]\n"; got != want {
+	if got, want := string(e.Bytes()), data+"bindings:\n  - name: me\n    skill-dirs: [z]\n"; got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
@@ -643,12 +643,12 @@ func TestEditorLastLineWithoutBreak(t *testing.T) {
 	if got, want := string(e.Bytes()), NewFile+"sources:\n  a:\n    dir: ~/a\nmax-ctx-chars: 1"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
-	data = NewFile + "bindings:\n  - name: a\n    skills: [x]"
+	data = NewFile + "bindings:\n  - name: a\n    skill-dirs: [x]"
 	e = editor(t, data)
-	if _, err := e.Add(Bindings, "b", node(t, "{skills: [z]}"), Place{}); err != nil {
+	if _, err := e.Add(Bindings, "b", node(t, "{skill-dirs: [z]}"), Place{}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(e.Bytes()), data+"\n  - name: b\n    skills: [z]\n"; got != want {
+	if got, want := string(e.Bytes()), data+"\n  - name: b\n    skill-dirs: [z]\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	if err := e.Remove(Bindings, "b"); err != nil {
@@ -669,7 +669,7 @@ func TestEditorAppendTo(t *testing.T) {
 			"    # above agents\n" +
 			"    agents:   [codex]  # keep this limit\n" +
 			"    instructions: [\"~/notes/me.md\",   'x.md']\n" +
-			"    skills:     # on the key\n" +
+			"    skill-dirs:     # on the key\n" +
 			"      - ~/a    # why\n" +
 			"\n" +
 			"      - '~/b'\n" +
@@ -678,31 +678,31 @@ func TestEditorAppendTo(t *testing.T) {
 				"    # above agents\n" +
 				"    agents:   [codex]  # keep this limit\n" +
 				"    instructions: [\"~/notes/me.md\",   'x.md']\n" +
-				"    skills:     # on the key\n" +
+				"    skill-dirs:     # on the key\n" +
 				"      - ~/a    # why\n" +
 				"\n" +
 				"      - '~/b'\n" +
 				"      - ~/new\n" +
 				"      # after the entries\n"},
 		{"block list before another key", "" +
-			"    skills:\n" +
+			"    skill-dirs:\n" +
 			"    - ~/a\n" +
 			"    # above agents\n" +
 			"    agents: [codex]\n",
 			"" +
-				"    skills:\n" +
+				"    skill-dirs:\n" +
 				"    - ~/a\n" +
 				"    - ~/new\n" +
 				"    # above agents\n" +
 				"    agents: [codex]\n"},
 		{"flow list", "" +
-			"    skills: [ ~/a ,  \"~/b\" ]   # why\n" +
+			"    skill-dirs: [ ~/a ,  \"~/b\" ]   # why\n" +
 			"    agents: [codex]\n",
 			"" +
-				"    skills: [ ~/a ,  \"~/b\", ~/new ]   # why\n" +
+				"    skill-dirs: [ ~/a ,  \"~/b\", ~/new ]   # why\n" +
 				"    agents: [codex]\n"},
-		{"empty flow list", "    instructions: [~/me.md]\n    skills: []\n",
-			"    instructions: [~/me.md]\n    skills: [~/new]\n"},
+		{"empty flow list", "    instructions: [~/me.md]\n    skill-dirs: []\n",
+			"    instructions: [~/me.md]\n    skill-dirs: [~/new]\n"},
 		{"no list", "" +
 			"    agents: [codex]  # keep\n" +
 			"    instructions: ['~/me.md']\n" +
@@ -710,33 +710,33 @@ func TestEditorAppendTo(t *testing.T) {
 			"" +
 				"    agents: [codex]  # keep\n" +
 				"    instructions: ['~/me.md']\n" +
-				"    skills:\n" +
+				"    skill-dirs:\n" +
 				"      - ~/new\n" +
 				"    # last\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := editor(t, head+c.entry+tail)
-			if changed, err := e.AppendTo(Bindings, "sys", "skills", "~/new"); err != nil || !changed {
+			if changed, err := e.AppendTo(Bindings, "sys", "skill-dirs", "~/new"); err != nil || !changed {
 				t.Fatalf("%v %v", changed, err)
 			}
 			if got := string(e.Bytes()); got != head+c.want+tail {
 				t.Errorf("got:\n%s\nwant:\n%s", got, head+c.want+tail)
 			}
 			check(t, e)
-			if changed, err := e.AppendTo(Bindings, "sys", "skills", "~/new"); err != nil || changed {
+			if changed, err := e.AppendTo(Bindings, "sys", "skill-dirs", "~/new"); err != nil || changed {
 				t.Errorf("again: %v %v", changed, err)
 			}
 		})
 	}
 	for _, c := range []struct{ name, data, want string }{
-		{"flow map", "  - {name: sys, skills: [~/a]}\n", "isn't written as a block map"},
-		{"flow list over lines", "  - name: sys\n    skills: [~/a,\n      ~/b]\n", "flow list over several lines"},
-		{"not a list", "  - name: sys\n    skills: ~/a\n", "skills of the binding sys isn't a list"},
+		{"flow map", "  - {name: sys, skill-dirs: [~/a]}\n", "isn't written as a block map"},
+		{"flow list over lines", "  - name: sys\n    skill-dirs: [~/a,\n      ~/b]\n", "flow list over several lines"},
+		{"not a list", "  - name: sys\n    skill-dirs: ~/a\n", "skill-dirs of the binding sys isn't a list"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			data := "schema: ctxtra/config/v1\nbindings:\n" + c.data
 			e := editor(t, data)
-			if _, err := e.AppendTo(Bindings, "sys", "skills", "~/new"); err == nil || !strings.Contains(err.Error(), c.want) {
+			if _, err := e.AppendTo(Bindings, "sys", "skill-dirs", "~/new"); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("%v", err)
 			}
 			if string(e.Bytes()) != data {

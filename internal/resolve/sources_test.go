@@ -77,7 +77,7 @@ func TestSources(t *testing.T) {
 			"teams/iam/skills/login/SKILL.md":   "---\nname: login\ndescription: Log in.\n---\nbody",
 		})
 		env := h.load("sources:\n  billing-ctx: {repo: 'git@github.com:acme/agent-context.git', branch: main, subdir: teams/billing}\n"+
-			"bindings:\n  - {name: b, skills: ['billing-ctx:skills/*']}\n", entry)
+			"bindings:\n  - {name: b, skill-dirs: ['billing-ctx:skills/*']}\n", entry)
 		res := start(env, h.dir, "")
 		noErrors(t, res)
 		eq(t, "skills", skillNames(res), "pay")
@@ -131,7 +131,7 @@ func TestSources(t *testing.T) {
 	t.Run("subdir changed", func(t *testing.T) {
 		h := newHome(t)
 		entry := h.accept("billing-ctx", "git@github.com:acme/agent-context.git", "branch: main", "teams/billing", commit("a"), nil)
-		env := h.load("sources:\n  billing-ctx: {repo: 'git@github.com:acme/agent-context.git', branch: main, subdir: teams}\nbindings:\n  - {name: b, skills: ['billing-ctx:*']}\n", entry)
+		env := h.load("sources:\n  billing-ctx: {repo: 'git@github.com:acme/agent-context.git', branch: main, subdir: teams}\nbindings:\n  - {name: b, skill-dirs: ['billing-ctx:*']}\n", entry)
 		oneError(t, start(env, h.dir, ""), "accepted for another subdir", "ctxtra source update billing-ctx")
 	})
 
@@ -427,7 +427,7 @@ func TestDirSourceSkillLoop(t *testing.T) {
 	h.skill("dotfiles/skills/good", "good")
 	h.mkdir("dotfiles/skills/bad")
 	symlink(t, "SKILL.md", h.path("dotfiles/skills/bad/SKILL.md"))
-	env := h.load("sources: {dotfiles: {dir: ~/dotfiles}}\nbindings:\n  - {name: b, skills: ['dotfiles:skills/*']}\n")
+	env := h.load("sources: {dotfiles: {dir: ~/dotfiles}}\nbindings:\n  - {name: b, skill-dirs: ['dotfiles:skills/*']}\n")
 	res := start(env, h.dir, "")
 	eq(t, "skills", skillNames(res), "good")
 	if e := oneError(t, res, "skills/bad/SKILL.md"); e.Err.Mistake != yamlx.UnreadableFile {

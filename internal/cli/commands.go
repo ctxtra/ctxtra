@@ -215,7 +215,7 @@ SOURCE:SERVER.`,
   ctxtra source update`,
 		GroupID: "config",
 	}
-	c.AddCommand(a.sourceAddCmd(), a.sourceListCmd(), a.sourceShowCmd(), a.sourceUpdateCmd(), a.sourceDownloadCmd(),
+	c.AddCommand(a.sourceAddCmd(), a.sourceListCmd(), a.sourceShowCmd(), a.sourceSkillsCmd(), a.sourceUpdateCmd(), a.sourceDownloadCmd(),
 		a.sourceTrustCmd(), a.sourceRemoveCmd(), a.sourceValidateCmd())
 	return c
 }

@@ -67,7 +67,7 @@ bindings:
       repos:
         - github.com/acme/other
     instructions: [~/ctx/other.md, ~/ctx/gone.md]
-    skills: [~/skills/gone, ~/skills/broken]
+    skill-dirs: [~/skills/gone, ~/skills/broken]
 -- skills/broken/SKILL.md --
 ---
 description: [
@@ -86,7 +86,7 @@ bindings:
       repos:
         - github.com/acme/svc
     instructions: [~/ctx/svc.md]
-    skills: [~/skills/deploy]
+    skill-dirs: [~/skills/deploy]
   - name: other
     location:
       repos:

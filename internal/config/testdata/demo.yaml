@@ -59,7 +59,7 @@ collections:
     instructions:
       - go-notes.md                           # relative to this file's folder
       - 'go-style:go/*.md'                    # a source without a manifest, used by path
-    skills: ['dotfiles:skills/go-*']
+    skill-dirs: ['dotfiles:skills/go-*']
 
 # My own list of repositories, as a team's manifest has. A bare name is mine.
 repo-sets:
@@ -73,7 +73,7 @@ bindings:
       - ~/agent-context/me.md                 # no SOURCE: prefix: a file on my disk
       - 'dotfiles:agents/*.md'                # SOURCE:PATH: files in a source
       - '!dotfiles:agents/draft-*.md'         # ! leaves these out of this list
-    skills: ['dotfiles:skills/*']
+    skill-dirs: ['dotfiles:skills/*']
 
   # Profile only: "I'm doing IAM work", wherever the session starts, also in a
   # folder that isn't a repository.
@@ -110,7 +110,7 @@ bindings:
         - repo: github.com/acme/mono
           subdirs: [services/billing/**]      # this repository AND these parts of it
     instructions: ['iam-team:services/billing.md']
-    skills: ['billing-ctx:skills/*']            # teams/billing/skills/* in the repo
+    skill-dirs: ['billing-ctx:skills/*']            # teams/billing/skills/* in the repo
 
   # dirs OR repos, each checked on its own: a folder under ~/work but not under
   # ~/work/clients, or any company repo wherever it is cloned.
@@ -124,7 +124,7 @@ bindings:
   # Names are the ones `ctxtra setup` uses; a subagent is its parent's agent.
   - name: review
     agents: [claude-code, codex]
-    skills: ['dotfiles:skills/review/*']
+    skill-dirs: ['dotfiles:skills/review/*']
 
   # All three conditions: Go guides in my dev folder, for Claude, only while
   # the go-deep profile is on.

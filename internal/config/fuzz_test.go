@@ -30,7 +30,7 @@ func FuzzEditor(f *testing.F) {
 		{string(demo), "iam", "iam-team:essentials", "on", true},
 		{"", "a", "a: b", " lead", false},
 		{NewFile + "sources: {}\nbindings: []\n", "b", "*x", "#a", true},
-		{NewFile + "bindings:\n- name: me\n  skills: [a]\n", "c", "x\ny", "'q'", false},
+		{NewFile + "bindings:\n- name: me\n  skill-dirs: [a]\n", "c", "x\ny", "'q'", false},
 		{NewFile + "sources:\n  a:\n    dir: |-\n      ~/a\n", "d", "2001-01-01", "~", true},
 		{NewFile + "max-ctx-chars: 010\nsession-message:\n  max-skills: 010\n  max-instructions: 8\n", "a", "8", "010", false},
 	} {

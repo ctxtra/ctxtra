@@ -12,7 +12,7 @@ func FuzzManifest(f *testing.F) {
 	for _, seed := range []string{
 		"", "schema: ctxtra/source/v1\n",
 		"schema: ctxtra/source/v1\ncollections: {a: {collections: [b], instructions: [docs/*.md, '!docs/x.md']}}\n",
-		"schema: ctxtra/source/v1\ncollections:\n  a:\n    skills:\n      - !x\n",
+		"schema: ctxtra/source/v1\ncollections:\n  a:\n    skill-dirs:\n      - !x\n",
 		"schema: ctxtra/source/v1\nrepo-sets: {s: [github.com/a/*, {repo: github.com/a/b, subdirs: ['!x/**']}]}\n",
 		"schema: ctxtra/source/v1\nmcp-servers: {jira: {url: 'https://x.example', headers: {A: b}}}\n",
 		"schema: ctxtra/source/v1\nx: &a [1]\ny: *a\n",

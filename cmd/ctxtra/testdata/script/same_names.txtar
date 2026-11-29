@@ -44,7 +44,7 @@ bindings:
     mcp-servers: [jira]
   - name: b
     mcp-servers: ['iam-team:jira']
-    skills: ['iam-team:skills/*', 'obs-team:skills/*']
+    skill-dirs: ['iam-team:skills/*', 'obs-team:skills/*']
 -- iam/ctxtra-source.yaml --
 schema: ctxtra/source/v1
 mcp-servers:

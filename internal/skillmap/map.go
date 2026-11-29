@@ -152,6 +152,9 @@ func (m *Map) Named() []*Skill {
 // Close are the names that take a name and are close to name: a typo, or
 // one that holds the other, closest first.
 func (m *Map) Close(name string) []string {
+	if len(name) > 2*MaxName {
+		return nil // no name is close, and the distances would cost
+	}
 	type near struct {
 		name string
 		d    int

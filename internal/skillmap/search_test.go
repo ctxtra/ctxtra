@@ -428,6 +428,18 @@ func TestLimits(t *testing.T) {
 	}
 }
 
+func TestDeclaredSkillsHaveNoSearchLimits(t *testing.T) {
+	fsys := fstest.MapFS{"ctxtra-source.yaml": file("schema: ctxtra/source/v1\nskills:\n  big: big\n  small: small\n"),
+		"big/SKILL.md": file("---\nname: big\ndescription: d\n---\n" + strings.Repeat("x", 4000)), "small/SKILL.md": skill("small")}
+	m := Search(fsys, Options{MaxEntries: 1, MaxBytes: 1000})
+	if m.Failed != "" || m.Lookup("small") == nil || m.Lookup("big") == nil {
+		t.Errorf("declared skills over the search's limits: %+v", m)
+	}
+	if m.Lookup("small").Description != "" {
+		t.Errorf("read past the bytes limit: %+v", m.Lookup("small"))
+	}
+}
+
 func TestClose(t *testing.T) {
 	m := Search(fstest.MapFS{
 		"skills/orca-cli/SKILL.md":  skill("orca-cli"),
@@ -439,6 +451,9 @@ func TestClose(t *testing.T) {
 	}
 	if got := m.Close("orca-legacy"); !slices.Equal(got, []string{"orca"}) {
 		t.Errorf("close to orca-legacy: %q", got)
+	}
+	if got := m.Close("orca" + strings.Repeat("x", 200)); got != nil {
+		t.Errorf("close to a long name: %q", got)
 	}
 }
 

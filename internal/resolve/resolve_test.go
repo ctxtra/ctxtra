@@ -99,7 +99,7 @@ func TestBudgetDropsFromTheEnd(t *testing.T) {
 	for _, n := range []string{"a", "b", "c"} {
 		testenv.Write(t, filepath.Join(h, n+".md"), strings.Repeat("é", 500))
 	}
-	cfg := loadConfig(t, h, head+"  - {name: x, instructions: [~/a.md, ~/b.md, ~/c.md], skills: [~/s/deploy]}\n", "max-ctx-chars: 1800\n")
+	cfg := loadConfig(t, h, head+"  - {name: x, instructions: [~/a.md, ~/b.md, ~/c.md], skill-dirs: [~/s/deploy]}\n", "max-ctx-chars: 1800\n")
 	res := run(h, cfg)
 	if got := names(res.Files); !slices.Equal(got, []string{"a.md"}) {
 		t.Errorf("kept %v, dropped %v, %d chars", got, names(res.Dropped), Chars(res.Render()))
@@ -151,7 +151,7 @@ func TestSkills(t *testing.T) {
 	testenv.Write(t, filepath.Join(h, "s", "nofront", "SKILL.md"), "# no frontmatter\n")
 	testenv.Skill(t, filepath.Join(h, "s", "long"), "description: "+strings.Repeat("é", 600))
 	cfg := loadConfig(t, h, head+`  - name: x
-    skills: [~/s/deploy, ~/s/unnamed, ~/t/deploy, ~/s/nodesc, ~/s/nofront, ~/s/long, ~/s/missing]
+    skill-dirs: [~/s/deploy, ~/s/unnamed, ~/t/deploy, ~/s/nodesc, ~/s/nofront, ~/s/long, ~/s/missing]
 `, "")
 	res := run(h, cfg)
 	var got []string
@@ -192,7 +192,7 @@ func TestLoadLimits(t *testing.T) {
 func TestFileAndSkillAreDedupedApart(t *testing.T) {
 	h := testenv.Home(t)
 	testenv.Skill(t, filepath.Join(h, "s", "deploy"), "description: Deploy it.")
-	cfg := loadConfig(t, h, head+"  - {name: x, instructions: [~/s/deploy/SKILL.md], skills: [~/s/deploy]}\n", "")
+	cfg := loadConfig(t, h, head+"  - {name: x, instructions: [~/s/deploy/SKILL.md], skill-dirs: [~/s/deploy]}\n", "")
 	if res := run(h, cfg); len(res.Files) != 1 || len(res.Skills) != 1 {
 		t.Errorf("files %v, skills %v, errors %v", names(res.Files), names(res.Skills), messages(res.Errors))
 	}

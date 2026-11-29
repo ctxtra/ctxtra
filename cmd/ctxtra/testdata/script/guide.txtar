@@ -24,7 +24,7 @@ exec ctxtra binding list
 stdout 'ctxtra'
 
 # Configure.
-exec ctxtra binding add work --repo 'github.com/acme/**' --instruction ~/agent-context/work.md --skill ~/agent-context/skills/deploy
+exec ctxtra binding add work --repo 'github.com/acme/**' --instruction ~/agent-context/work.md --skill-dir ~/agent-context/skills/deploy
 stdout 'github.com/acme/\*\*'
 exec ctxtra binding add obs --file obs.yaml
 exec ctxtra binding add obs --replace --file obs.yaml
@@ -39,11 +39,11 @@ exec ctxtra source add --dir ~/dev/dotfiles
 exec ctxtra source trust dotfiles --dry-run
 stdin yes.txt
 exec ctxtra-tty source trust dotfiles
-exec ctxtra binding add personal --instruction dotfiles:agents/me.md --skill 'dotfiles:skills/*'
+exec ctxtra binding add personal --instruction dotfiles:agents/me.md --skill-dir 'dotfiles:skills/*'
 
 # Reviewed source content.
 exec ctxtra source add --repo $GITSRV/team-ctx
-exec ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill team-ctx:skills/deploy
+exec ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill-dir team-ctx:skills/deploy
 exec ctxtra source update --dry-run team-ctx
 exec ctxtra-tty source update team-ctx
 stdout 'up to date'
@@ -61,7 +61,7 @@ exec ctxtra source add --repo $GITSRV/observability-ctx --tag v1.4.0
 exec sh -c 'ctxtra source add --repo $GITSRV/security-guidelines --rev $(git -C srv/security-guidelines rev-parse --short HEAD)'
 grep 'rev: [0-9a-f]{40}$' .config/ctxtra/config.yaml
 exec ctxtra source add --repo $GITSRV/agent-context --subdir teams/billing
-exec ctxtra binding add billing-team --skill 'agent-context-billing:skills/*'
+exec ctxtra binding add billing-team --skill-dir 'agent-context-billing:skills/*'
 
 # On another machine.
 exec ctxtra source download
@@ -70,7 +70,7 @@ exec ctxtra source list
 exec ctxtra source show team-ctx
 
 # Collections.
-exec ctxtra collection add go-kit --instruction ~/agent-context/go.md --skill ~/agent-context/skills/go
+exec ctxtra collection add go-kit --instruction ~/agent-context/go.md --skill-dir ~/agent-context/skills/go
 exec ctxtra collection list --json
 stdout 'go-kit'
 exec ctxtra collection remove go-kit

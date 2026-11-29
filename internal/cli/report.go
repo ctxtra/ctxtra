@@ -358,8 +358,49 @@ type traceInfo struct {
 	Skills      []traceItem     `json:"skills"`
 	MCPServers  []traceItem     `json:"mcp_servers,omitempty"`
 	Excluded    []exclusionInfo `json:"excluded,omitempty"`
+	Names       []nameInfo      `json:"names,omitempty"`
 	Unavailable []string        `json:"unavailable,omitempty"`
 	Errors      []string        `json:"errors,omitempty"`
+}
+
+// nameInfo is a skill name that a binding's skills entry resolved to, in
+// explain --json: its folder, and the skills with its name hidden behind
+// it.
+type nameInfo struct {
+	Entry  string   `json:"entry"`
+	Name   string   `json:"name"`
+	Folder string   `json:"folder"`
+	Hidden []string `json:"hidden,omitempty"`
+}
+
+// boundNames are how the skills entries of t resolved.
+func boundNames(t resolve.Trace) []nameInfo {
+	var out []nameInfo
+	for _, u := range t.Names {
+		for _, n := range u.Named {
+			i := nameInfo{Entry: u.Entry, Name: n.Name, Folder: n.Ref()}
+			if n.Source == "" {
+				i.Folder = paths.Tilde(n.Path)
+			}
+			for _, h := range n.Hidden {
+				i.Hidden = append(i.Hidden, h.Ref())
+			}
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// nameLine is a resolved skill name, for text output.
+func nameLine(n nameInfo) string {
+	line := n.Entry + " -> " + n.Folder
+	if n.Entry != n.Name && !strings.HasSuffix(n.Entry, ":"+n.Name) && !strings.HasSuffix(n.Entry, ": "+n.Name) {
+		line = n.Entry + " (" + n.Name + ") -> " + n.Folder
+	}
+	if len(n.Hidden) > 0 {
+		line += "; hidden behind it: " + strings.Join(n.Hidden, ", ")
+	}
+	return line
 }
 
 // agentDrop is an agent whose sessions don't get all of a text, in --json.
@@ -421,6 +462,7 @@ func traces(res *resolve.Result) []traceInfo {
 		for _, x := range t.Excluded {
 			ti.Excluded = append(ti.Excluded, exclusionInfo{x.Entry, x.Item})
 		}
+		ti.Names = boundNames(t)
 		out = append(out, ti)
 	}
 	return out
@@ -537,6 +579,9 @@ func (r report) explain(dir string, asJSON bool) int {
 			} else {
 				fmt.Fprintf(r.Out, "    file     %s (%d chars)\n", f.Path, f.Chars)
 			}
+		}
+		for _, n := range t.Names {
+			fmt.Fprintf(r.Out, "    name     %s\n", nameLine(n))
 		}
 		for _, s := range t.Skills {
 			fmt.Fprintf(r.Out, "    skill    %s (%s)\n", s.Path, s.Name)
@@ -789,6 +834,20 @@ func (r report) doctor(dir string, asJSON bool) int {
 	}
 	for _, n := range notes {
 		fmt.Fprintf(r.Out, "  NOTE: %s\n", n)
+	}
+	// Each agent's session can apply other bindings.
+	var lines []string
+	for _, run := range runs {
+		for _, t := range run.res.Trace {
+			for _, n := range boundNames(t) {
+				if l := fmt.Sprintf("  skill name %s (binding %s)", nameLine(n), t.Origin); !slices.Contains(lines, l) {
+					lines = append(lines, l)
+				}
+			}
+		}
+	}
+	for _, l := range lines {
+		fmt.Fprintln(r.Out, l)
 	}
 	for _, e := range slices.Concat(errs, others) {
 		fmt.Fprintf(r.Out, "  ERROR: %s\n", e)

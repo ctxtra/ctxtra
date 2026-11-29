@@ -228,3 +228,7 @@ func (c *Catalog) Server(ref string) (Server, bool) {
 	}
 	return found[0], true
 }
+
+// NameMatch reports whether name matches pattern, a name or a pattern over
+// names, as entries of collections, skills and servers do.
+func NameMatch(pattern, name string) bool { return nameMatch(pattern, name) }

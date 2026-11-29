@@ -1,0 +1,160 @@
+# A binding names a source's skills, as skills.sh shows them, and ctxtra
+# finds their folders in the accepted commit's skill map, offline. Paths in
+# skills are refused, an unknown name is reported with close names, and a
+# skill that takes no name can be bound by folder with skill-dirs.
+
+exec ctxtra setup --agent claude-code
+gitrepo srv/vercel
+exec ctxtra source add --repo $GITSRV/vercel --name vercel
+rm .cache/ctxtra
+
+# The listing: names, folders, and skills that take no name.
+exec ctxtra source skills vercel
+stdout '^source vercel: 2 skills, found by the search$'
+stdout '^  vercel:deploy  skills/deploy$'
+stdout '^  vercel:vercel-react-best-practices  skills/react-best-practices$'
+stdout '^      React rules$'
+stdout '^  \.claude/skills/deploy: hidden behind skills/deploy, which has the name deploy$'
+stdout '^      bind it by folder: skill-dirs: \[''vercel:\.claude/skills/deploy''\]$'
+stdout '^  \.agents/skills/dev-tool: its SKILL.md marks it as internal'
+stdout '^  tools/llm/research: only the search of the whole source finds it'
+stdout '^      bind it by folder: skill-dirs: \[''vercel:tools/llm/research''\]$'
+exec ctxtra source skills vercel --json
+stdout '"ref": "vercel:vercel-react-best-practices"'
+stdout '"folder": "skills/react-best-practices"'
+stdout '"reason": "hidden"'
+stdout '"skill_dir": "vercel:.agents/skills/dev-tool"'
+
+# Binding by name.
+exec ctxtra binding add me --skill vercel:vercel-react-best-practices
+stdout 'skill       vercel-react-best-practices \(vercel:skills/react-best-practices/SKILL.md\)'
+runhook claude-code SessionStart notes
+stdout 'skills/react-best-practices/SKILL.md'
+! stdout 'skills/deploy/SKILL.md'
+
+# A path is refused, and says to use --skill-dir; nothing changes.
+cp .config/ctxtra/config.yaml before.yaml
+! exec ctxtra binding add two --skill vercel:skills/deploy
+stderr '--skill vercel:skills/deploy: a skill name has no /; use --skill-dir for a folder; nothing changed'
+cmp .config/ctxtra/config.yaml before.yaml
+# An unknown name is refused with close names.
+! exec ctxtra binding add two --skill vercel:deplo
+stderr 'source vercel has no skill deplo; did you mean vercel:deploy\?'
+cmp .config/ctxtra/config.yaml before.yaml
+! exec ctxtra binding add two --skill deplo --source vercel
+stderr 'did you mean vercel:deploy\?'
+# An internal skill says how to bind it by folder.
+! exec ctxtra binding add two --skill vercel:dev-tool
+stderr 'its skill in \.agents/skills/dev-tool takes no name \(its SKILL.md marks it as internal \(metadata.internal\)\); bind it by folder: skill-dirs: \[''vercel:\.agents/skills/dev-tool''\]'
+cmp .config/ctxtra/config.yaml before.yaml
+# So does a skill beyond the search.
+! exec ctxtra binding add two --skill vercel:research
+stderr 'its skill in tools/llm/research takes no name \(only the search of the whole source finds it, .*\); bind it by folder: skill-dirs: \[''vercel:tools/llm/research''\]'
+# With --source, a name of that source.
+exec ctxtra binding add two --skill deploy --source vercel
+stdout '^      - vercel:deploy$'
+
+# explain shows each name's folder and the skills hidden behind it.
+exec ctxtra context explain notes
+stdout 'name     vercel:deploy -> vercel:skills/deploy; hidden behind it: vercel:\.claude/skills/deploy'
+exec ctxtra doctor notes
+stdout 'skill name vercel:deploy -> vercel:skills/deploy; hidden behind it: vercel:\.claude/skills/deploy \(binding two\)'
+
+# Patterns over names, ! names, the same skill through both keys, and
+# mistakes that leave out only their entry.
+expand patterns.yaml .config/ctxtra/config.yaml
+runhook claude-code SessionStart notes
+stdout 'skills/react-best-practices/SKILL.md'
+! stdout 'skills/deploy/SKILL.md'
+stdout 'NOTES_MD'
+! exec ctxtra context explain notes
+stdout 'vercel:\*\*: a pattern over skill names has no \*\* and no \{...\}'
+stdout 'vercel:skills/deploy: a skill name has no /; use skill-dirs for a folder'
+stdout 'vercel:react: source vercel has no skill react'
+stdout 'review: the config declares no skill review'
+stdout 'excluded vercel:skills/deploy \(by !vercel:deploy\)'
+exec sh -c 'ctxtra context explain notes --json | grep -c "\"path\": .*react-best-practices/SKILL.md"'
+stdout '^1$'
+! exec ctxtra doctor notes
+stdout 'ERROR: .*vercel:react: source vercel has no skill react'
+
+# A typo, reported by doctor with the close name; the rest applies.
+expand typo.yaml .config/ctxtra/config.yaml
+! exec ctxtra doctor notes
+stdout 'vercel:vercel-react-best-practice: source vercel has no skill vercel-react-best-practice; did you mean vercel:vercel-react-best-practices\?'
+runhook claude-code SessionStart notes
+stdout 'NOTES_MD'
+
+# A stored commit without a map: names are errors that say to run source
+# download, and skill-dirs paths still work.
+expand both.yaml .config/ctxtra/config.yaml
+exec sh -c 'rm .local/share/ctxtra/store/*/*/.git/ctxtra-skills'
+runhook claude-code SessionStart notes
+stdout 'vercel:deploy: source vercel: the accepted commit has no skill map yet; run `?ctxtra source download`?'
+stdout '\.claude/skills/deploy/SKILL.md'
+exec ctxtra source download
+runhook claude-code SessionStart notes
+stdout 'skills/deploy/SKILL.md'
+! stdout 'no skill map'
+
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+-- notes/.keep --
+-- patterns.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  vercel: {repo: $GITSRV/vercel, branch: main}
+bindings:
+  - name: me
+    instructions: [~/notes/notes.md]
+    skills: ['vercel:*', '!vercel:deploy', 'vercel:**', 'vercel:skills/deploy', 'vercel:react', review]
+    skill-dirs: ['vercel:skills/react-best-practices']
+-- typo.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  vercel: {repo: $GITSRV/vercel, branch: main}
+bindings:
+  - name: me
+    instructions: [~/notes/notes.md]
+    skills: ['vercel:vercel-react-best-practice']
+-- both.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  vercel: {repo: $GITSRV/vercel, branch: main}
+bindings:
+  - name: me
+    skills: ['vercel:deploy']
+    skill-dirs: ['vercel:.claude/skills/deploy']
+-- notes/notes.md --
+NOTES_MD
+-- srv/vercel/skills/react-best-practices/SKILL.md --
+---
+name: vercel-react-best-practices
+description: React rules
+---
+-- srv/vercel/skills/deploy/SKILL.md --
+---
+name: deploy
+description: Deploys
+---
+-- srv/vercel/.claude/skills/deploy/SKILL.md --
+---
+name: deploy
+description: Deploys for Claude
+---
+-- srv/vercel/.agents/skills/dev-tool/SKILL.md --
+---
+name: dev-tool
+description: For working on this repository
+metadata:
+  internal: true
+---
+-- srv/vercel/tools/llm/research/SKILL.md --
+---
+name: research
+description: Research
+---

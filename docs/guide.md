@@ -132,7 +132,7 @@ ctxtra skill install ctxtra   # writes it to ~/.local/share/ctxtra/skills/ctxtra
 ```
 
 ctxtra's skills go into one ordinary binding, `ctxtra-system`, without conditions. To stop adding a skill,
-remove its folder from that binding's `skills`; `ctxtra binding remove ctxtra-system` stops adding all of them. Then ask any agent, for example "add my instructions to every session in my work
+remove its folder from that binding's `skill-dirs`; `ctxtra binding remove ctxtra-system` stops adding all of them. Then ask any agent, for example "add my instructions to every session in my work
 repositories". The skill tells the agent to ask you before every change, and never to trust a repository or
 accept a new commit for you. Before setup, you can paste the output of `ctxtra skill show ctxtra` into an
 agent to start.
@@ -195,7 +195,7 @@ bindings:
     location:
       repos: ['github.com/acme/**']
     instructions: [~/agent-context/work.md]
-    skills: [~/agent-context/skills/deploy]
+    skill-dirs: [~/agent-context/skills/deploy]
 ```
 
 No location means every session. `location.dirs` selects folders; `location.repos` selects repositories
@@ -208,11 +208,11 @@ starting with a letter; case counts.
 The command for the work binding is:
 
 ```bash
-ctxtra binding add work --repo 'github.com/acme/**' --instruction ~/agent-context/work.md --skill ~/agent-context/skills/deploy
+ctxtra binding add work --repo 'github.com/acme/**' --instruction ~/agent-context/work.md --skill-dir ~/agent-context/skills/deploy
 ```
 
 Each key has a flag: `--dir`, `--repo`, `--repo-set`, `--profile`, `--agent`, `--collection`, `--instruction`,
-`--skill` and `--mcp-server`, each repeatable. Quote values that start with `!` and patterns, or the shell reads
+`--skill`, `--skill-dir` and `--mcp-server`, each repeatable. Quote values that start with `!` and patterns, or the shell reads
 them: `--profile '!oncall'`. For one part of a monorepo, add `--subdir 'services/billing/**'` to a single
 `--repo`. For any other shape, give the binding in YAML, without its name:
 
@@ -237,7 +237,7 @@ Files in repositories with remotes are refused until you trust them for live rea
 ```bash
 ctxtra source add --dir ~/dev/dotfiles
 ctxtra source trust dotfiles
-ctxtra binding add personal --instruction dotfiles:agents/me.md --skill 'dotfiles:skills/*'
+ctxtra binding add personal --instruction dotfiles:agents/me.md --skill-dir 'dotfiles:skills/*'
 ```
 
 This accepts whatever is in that folder, including other people's changes pulled into it.
@@ -261,7 +261,7 @@ For a repository other people push to, add it as a repo source and bind its file
 
 ```bash
 ctxtra source add --repo git@github.com:acme/team-ctx.git
-ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill team-ctx:skills/deploy
+ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill team-ctx:deploy
 ctxtra source update --dry-run team-ctx
 ctxtra source update team-ctx
 ```
@@ -312,7 +312,7 @@ When teams share one repository, one folder per team, add only your team's folde
 
 ```bash
 ctxtra source add --repo git@github.com:acme/agent-context.git --subdir teams/billing
-ctxtra binding add billing --skill 'agent-context-billing:skills/*'
+ctxtra binding add billing --skill-dir 'agent-context-billing:skills/*'
 ```
 
 The folder is the source's top: `agent-context-billing:skills/*` means `teams/billing/skills/*`, and its
@@ -336,6 +336,48 @@ Checks never accept them. Remote checks use your git credentials; keys needing a
 Use `--check-updates=false` when adding such a source, or set `check-updates: false` on it later.
 `ctxtra check-updates` checks now. `ctxtra source list` and `ctxtra source show NAME` show source state.
 
+### Skills by name
+
+A binding names a source's skills in `skills`, as `SOURCE:NAME`, and folders in `skill-dirs`. You don't need
+to know where a skill lives: ctxtra finds a source's skills as `npx skills add` does, so a name is the one
+skills.sh shows. Vercel's `vercel-react-best-practices` lives in `skills/react-best-practices`:
+
+```bash
+ctxtra source add --repo https://github.com/vercel-labs/agent-skills.git --name vercel
+ctxtra source skills vercel          # names, folders and the reference to bind, offline
+ctxtra binding add react --skill vercel:vercel-react-best-practices
+```
+
+```yaml
+bindings:
+  - name: react
+    skills: ['vercel:vercel-react-best-practices', 'team:*', '!team:legacy']
+    skill-dirs: ['~/agent-context/skills', 'team:tools/**']
+```
+
+- A name has no `/`: `--skill team:skills/deploy` is refused and says to use `--skill-dir`.
+- A pattern over names, such as `team:*`, adds the skills in name order. `!` entries in either key leave out
+  what both keys add, and what the binding's collections add.
+- A `skill-dirs` folder with a `SKILL.md` is one skill. A folder without one adds each skill folder directly
+  in it. A pattern such as `team:tools/**` finds skill folders at any depth.
+- Of two skills with one name, the first in the search order takes it; `source skills` lists the others as
+  hidden behind it, with the `skill-dirs` entry that binds them by folder. The same goes for internal skills,
+  installed copies, and skills that the search finds only by looking through the whole repository: they take
+  no name.
+- A name that an update renames or removes is an error in the update's review, in `doctor` and in sessions,
+  with close names. ctxtra never edits your config. A skill that moves and keeps its name keeps working.
+- A repo source's names come from a skill map stored with its accepted commit. After upgrading ctxtra, run
+  `ctxtra source download` once to write the maps of the commits you have.
+
+Your config can name its own skills, and a source's manifest can declare its skills instead of being searched:
+
+```yaml
+skills:
+  deploy: ~/work/tools/deploy       # a folder with a SKILL.md, on disk or as SOURCE:PATH
+bindings:
+  - {name: me, skills: [deploy]}
+```
+
 ### Collections
 
 A source can name sets of its files, skills and servers in its `ctxtra-source.yaml`. Bind a set by its name,
@@ -351,7 +393,7 @@ bindings:
 Your config can have its own `collections` too, for one set in several places:
 
 ```bash
-ctxtra collection add go-kit --instruction ~/agent-context/go.md --skill ~/agent-context/skills/go
+ctxtra collection add go-kit --instruction ~/agent-context/go.md --skill-dir ~/agent-context/skills/go
 ctxtra collection list --json
 ctxtra collection remove go-kit
 ```

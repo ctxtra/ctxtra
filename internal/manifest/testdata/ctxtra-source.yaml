@@ -5,7 +5,7 @@ collections:
   essentials:
     collections: [base]             # only collections of this manifest
     instructions: [docs/*.md, '!docs/draft-*.md']
-    skills: [skills/*]
+    skill-dirs: [skills/*]
     mcp-servers: [jira]             # a server declared below, by its name
 mcp-servers:
   jira:

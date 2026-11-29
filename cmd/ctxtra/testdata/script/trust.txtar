@@ -69,7 +69,7 @@ bindings:
     instructions: [~/ctx/me.md, ~/own/own.md, ~/dev/team/team.md]
   - name: work
     instructions: [~/dev/dotfiles/work.md]
-    skills: [~/dev/dotfiles/skills/deploy]
+    skill-dirs: [~/dev/dotfiles/skills/deploy]
 -- trusted.yaml --
 schema: ctxtra/config/v1
 sources:
@@ -80,7 +80,7 @@ bindings:
     instructions: [~/ctx/me.md, ~/own/own.md, ~/dev/team/team.md]
   - name: work
     instructions: [dotfiles:work.md]
-    skills: [dotfiles:skills/deploy]
+    skill-dirs: [dotfiles:skills/deploy]
 -- links.yaml --
 schema: ctxtra/config/v1
 sources:

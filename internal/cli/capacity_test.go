@@ -91,7 +91,7 @@ func TestCapacityErrorsFromSkills(t *testing.T) {
 	for i := range 300 {
 		testenv.Skill(t, filepath.Join(h, "skills", fmt.Sprintf("s%03d", i)), fmt.Sprintf("name: s%03d\ndescription: %s", i, strings.Repeat("d", 2000)))
 	}
-	testenv.Config(t, h, "schema: ctxtra/config/v1\nbindings:\n  - {name: many, skills: ['~/skills/*']}\n")
+	testenv.Config(t, h, "schema: ctxtra/config/v1\nbindings:\n  - {name: many, skill-dirs: ['~/skills/*']}\n")
 	for _, args := range [][]string{{"doctor", h, "--json"}, {"context", "explain", h, "--json"}, {"context", "explain", h, "--agent", "claude-code", "--json"}} {
 		code, out, _ := run(args...)
 		var doc struct {
@@ -127,7 +127,7 @@ func TestBindingAddOverCapacity(t *testing.T) {
 		want string
 	}{
 		{[]string{"--instruction", "~/big.md"}, "sessions don't get big.md"},
-		{[]string{"--skill", "~/skills/*"}, "even without instruction files"},
+		{[]string{"--skill-dir", "~/skills/*"}, "even without instruction files"},
 	} {
 		for _, dry := range []bool{true, false} {
 			args := append([]string{"binding", "add", "big"}, c.args...)

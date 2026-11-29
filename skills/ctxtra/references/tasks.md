@@ -37,11 +37,14 @@ Read and follow `import.md` in this folder.
    To use a source's named set, use `--collection SOURCE:NAME`; a collection of the config itself is named
    without `SOURCE:`. For the repositories a team lists, use `--repo-set SOURCE:SET`, or a bare name for the
    config's own repo sets.
-3. List files and skill folders by name or use quoted glob patterns. Use `ctxtra context files` or
+3. List files and skill folders by path or use quoted glob patterns. Use `ctxtra context files` or
    `ctxtra context show` to check the expansion. Local globs include new matching files immediately; repo-source globs change
    after accepting a commit. A skill folder needs a `SKILL.md` with a `description` in its frontmatter.
+   Bind a source's skills by name with `--skill SOURCE:NAME` (`skills` in the config): `ctxtra source skills
+   SOURCE` lists the names. Bind folders with `--skill-dir DIR` (`skill-dirs`): a skill folder, a folder of
+   skill folders, or a pattern. `--skill` never takes a path.
    To leave some out, add an entry that starts with `!`, quoted: `'!agents/drafts/**'`.
-4. A new binding in the config: `ctxtra binding add NAME --instruction FILE --skill DIR`, with
+4. A new binding in the config: `ctxtra binding add NAME --instruction FILE --skill-dir DIR`, with
    `--dir PATTERN`, `--repo PATTERN` or `--repo-set SET` to limit its location, `--profile` and `--agent`
    for the other conditions, and `--collection` and `--mcp-server` for more content (each flag can repeat).
    `--source SOURCE` makes the content values names or paths in that source. Quote patterns and `!`
@@ -61,7 +64,7 @@ Read and follow `import.md` in this folder.
    repository. It writes the source and its accepted commit in `ctxtra.lock`, but adds no binding. It
    lists the manifest's collections and repo sets, with one example `binding add` line.
 3. Bind what the user wants: the line from the team's README, which uses `--source URL`, or
-   `ctxtra binding add NAME --collection SOURCE:NAME` or `--instruction SOURCE:PATH --skill SOURCE:DIR`,
+   `ctxtra binding add NAME --collection SOURCE:NAME` or `--instruction SOURCE:PATH --skill SOURCE:NAME`,
    plus the location flags. Source manifests cannot target sessions.
 4. With checks off, tell the user to run `ctxtra source update` in their terminal now and then.
 

@@ -30,7 +30,7 @@ cmp .config/ctxtra/config.yaml before.yaml
 
 # One team's folder of a shared repository: billing's skills, not iam's.
 # Two folders of one commit are kept apart in the store.
-exec ctxtra binding add billing --skill 'agent-context-billing:skills/*' --instruction agent-context-obs:rules.md
+exec ctxtra binding add billing --skill-dir 'agent-context-billing:skills/*' --instruction agent-context-obs:rules.md
 runhook claude-code SessionStart notes
 stdout '<name>invoice</name>'
 stdout 'OBS_RULES'

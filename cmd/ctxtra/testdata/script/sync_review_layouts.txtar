@@ -4,7 +4,7 @@
 
 gitrepo srv/skill
 exec ctxtra source add --repo $GITSRV/skill
-exec ctxtra binding add top --instruction skill:..notes.md --skill skill:.
+exec ctxtra binding add top --instruction skill:..notes.md --skill-dir skill:.
 stdout '^      - skill:\.$'
 
 cp v2/run.sh srv/skill/run.sh
@@ -27,7 +27,7 @@ schema: ctxtra/config/v1
 bindings:
   - name: top
     instructions: [..notes.md]
-    skills: [.]
+    skill-dirs: [.]
 -- srv/skill/SKILL.md --
 ---
 description: A skill at the top.

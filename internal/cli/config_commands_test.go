@@ -37,7 +37,7 @@ func TestCollectionsAndRepoSetsFromTheCommandLine(t *testing.T) {
 	testenv.Skill(t, filepath.Join(h, "skills", "yes"), "description: Yes.")
 	testenv.Config(t, h, config.NewFile+"mcp-servers:\n  'null': {url: https://example.com/mcp}\n  'off': {url: https://example.com/off}\ncollections:\n  'on': {mcp-servers: ['off']}\n  'no': {mcp-servers: ['off']}\n")
 	commands := [][]string{
-		{"collection", "add", "yes", "--instruction", "./a: b #1.md", "--instruction", "'quoted'.md", "--skill", "skills/*", "--collection", "on", "--collection", "no", "--collection", "!no", "--mcp-server", "null", "--mcp-server", "!off"},
+		{"collection", "add", "yes", "--instruction", "./a: b #1.md", "--instruction", "'quoted'.md", "--skill-dir", "skills/*", "--collection", "on", "--collection", "no", "--collection", "!no", "--mcp-server", "null", "--mcp-server", "!off"},
 		{"repo-set", "add", "on", "--repo", "github.com/acme/1.10", "--repo", "!github.com/acme/null"},
 		{"repo-set", "add", "parts", "--repo", "github.com/acme/mono", "--subdir", "yes", "--subdir", "!null", "--subdir", "a: b #1/**", "--subdir", "'q'/**"},
 	}
@@ -48,7 +48,7 @@ func TestCollectionsAndRepoSetsFromTheCommandLine(t *testing.T) {
 	}
 	c := readWrittenConfig(t)
 	got := c.Collection("yes")
-	if !reflect.DeepEqual(entryTexts(got.Instructions), []string{"~/a: b #1.md", "~/'quoted'.md"}) || !reflect.DeepEqual(entryTexts(got.Collections), []string{"on", "no", "!no"}) || !reflect.DeepEqual(entryTexts(got.MCPServers), []string{"null", "!off"}) || !reflect.DeepEqual(entryTexts(got.Skills), []string{"~/skills/*"}) {
+	if !reflect.DeepEqual(entryTexts(got.Instructions), []string{"~/a: b #1.md", "~/'quoted'.md"}) || !reflect.DeepEqual(entryTexts(got.Collections), []string{"on", "no", "!no"}) || !reflect.DeepEqual(entryTexts(got.MCPServers), []string{"null", "!off"}) || !reflect.DeepEqual(entryTexts(got.SkillDirs), []string{"~/skills/*"}) {
 		t.Fatalf("collection lost text: %#v", got.Content)
 	}
 	set := c.RepoSet("on")
@@ -115,12 +115,12 @@ func TestAnExclusionWithSourceInACollection(t *testing.T) {
 	testenv.Write(t, filepath.Join(h, "source", "no"), "NO")
 	testenv.Skill(t, filepath.Join(h, "source", "skills", "yes"), "description: Yes.")
 	testenv.Config(t, h, config.NewFile+"sources:\n  'on': {dir: '~/source'}\n")
-	args := []string{"collection", "add", "yes", "--source", "on", "--instruction", "*", "--instruction", "!no", "--skill", "skills/*"}
+	args := []string{"collection", "add", "yes", "--source", "on", "--instruction", "*", "--instruction", "!no", "--skill-dir", "skills/*"}
 	if n, out, e := run(args...); n != 0 {
 		t.Fatalf("add: %d %s %s", n, out, e)
 	}
 	c := readWrittenConfig(t).Collection("yes")
-	if !reflect.DeepEqual(entryTexts(c.Instructions), []string{"on:*", "!on:no"}) || !reflect.DeepEqual(entryTexts(c.Skills), []string{"on:skills/*"}) {
+	if !reflect.DeepEqual(entryTexts(c.Instructions), []string{"on:*", "!on:no"}) || !reflect.DeepEqual(entryTexts(c.SkillDirs), []string{"on:skills/*"}) {
 		t.Fatalf("source values: %#v", c.Content)
 	}
 }

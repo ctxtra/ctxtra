@@ -11,6 +11,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/resolve"
+	"github.com/ctxtra/ctxtra/internal/skillmap"
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
@@ -168,15 +169,30 @@ func (u *used) addError(msg, binding string) {
 	}
 }
 
+// storedSkills is the skill map that ctxtra's store keeps for commit of
+// source cs, nil when it has none: the review uses it, as sessions will
+// once the commit is accepted.
+func storedSkills(cs *catalog.Source, commit string) *skillmap.Map {
+	m, err := skillmap.Read(source.GenDir(resolve.RemoteOf(cs.Source), config.CleanSubdir(cs.Subdir), commit))
+	if err != nil {
+		return nil
+	}
+	return m
+}
+
 // printErrors reports the errors of now that before doesn't have, of
 // source name, with the bindings they affect when the error doesn't name
-// them.
+// them. An error that before has too is new for the bindings it didn't
+// affect before.
 func (s *sources) printErrors(name string, now, before *used) {
 	for _, e := range now.errors {
-		if slices.Contains(before.errors, e) {
-			continue
-		}
 		bs := now.by[e]
+		if slices.Contains(before.errors, e) {
+			bs = slices.DeleteFunc(slices.Clone(bs), func(b string) bool { return slices.Contains(before.by[e], b) })
+			if len(bs) == 0 {
+				continue
+			}
+		}
 		if len(bs) > 0 && !slices.ContainsFunc(bs, func(b string) bool { return strings.Contains(e, "binding "+b+":") }) {
 			e += " (" + bindingNames(bs) + ")"
 		}
@@ -204,7 +220,7 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 		return err
 	}
 	top := reviewTop(name)
-	after := env.Catalog.WithFiles(name, now, top)
+	after := env.Catalog.WithFiles(name, now, top).WithSkillMap(name, storedSkills(cs, commit))
 	u, bu := usedFrom(env, after, name), &used{}
 	if old == "" {
 		// Reviewed from nothing, as source add shows a source.
@@ -212,7 +228,7 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 	}
 	var before *catalog.Catalog
 	if old != "" {
-		before = env.Catalog.WithFiles(name, was, top)
+		before = env.Catalog.WithFiles(name, was, top).WithSkillMap(name, storedSkills(cs, old))
 		bu = usedFrom(env, before, name)
 	}
 	for f := range bu.files {

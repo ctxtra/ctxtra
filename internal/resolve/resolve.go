@@ -81,6 +81,8 @@ type Trace struct {
 	Conditions []Condition
 	// Excluded are what the binding's ! content entries removed.
 	Excluded []Exclusion
+	// Names are how the binding's skill names resolved.
+	Names []catalog.NameUse
 	// Unavailable are the sources the binding names whose content this
 	// machine can't use: what they would add is left out.
 	Unavailable []string

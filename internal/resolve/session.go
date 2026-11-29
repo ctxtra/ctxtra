@@ -674,7 +674,8 @@ func (r *session) add(b *config.Binding, t *Trace) {
 			t.Files = append(t.Files, real)
 		}
 	}
-	for _, it := range r.items(b, t, b.Skills, catalog.Skills, x.Skills) {
+	t.Names = append(t.Names, x.Names...)
+	for _, it := range r.skillItems(b, t, b.Content, x.Skills) {
 		md := it.Child("SKILL.md")
 		content, real, ok := r.read(b, t, md, r.skills)
 		if !ok {
@@ -686,7 +687,12 @@ func (r *session) add(b *config.Binding, t *Trace) {
 			r.fail(t, b, yamlx.Pos{}, yamlx.UnreadableFile, "%s: %v", md.Ref(), err)
 			continue
 		}
-		if name == "" {
+		switch {
+		case name != "":
+		case it.Source != "" && it.Rel == ".":
+			// The top of a source: its folder in the store is a commit ID.
+			name = it.Source
+		default:
 			name = filepath.Base(it.Path)
 		}
 		h.Name, h.Description, h.Content = name, desc, body
@@ -759,6 +765,46 @@ func (r *session) items(b *config.Binding, t *Trace, list []config.Entry, kind c
 		for _, e := range list {
 			if e.Not && e.Err == nil && cat.Excludes(e, it) {
 				t.Excluded = append(t.Excluded, Exclusion{Entry: e.Text, Item: it.Ref()})
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// skillItems are what the collections added, from, then the skills that
+// the names of c.Skills and then the folders of c.SkillDirs add, each once,
+// minus what the ! entries of both lists leave out. A name exclusion that
+// can't be checked leaves out all of them.
+func (r *session) skillItems(b *config.Binding, t *Trace, c config.Content, from []catalog.Item) []catalog.Item {
+	cat := r.env.Catalog
+	found, uses, errs := cat.SkillEntries(c.Skills, c.SkillDirs)
+	for _, e := range errs {
+		r.entryErrors(b, t, e.Entry, []error{e.Err})
+	}
+	t.Names = append(t.Names, uses...)
+	items := slices.Clone(from)
+	for _, it := range found {
+		if !slices.ContainsFunc(items, func(o catalog.Item) bool { return o.Path == it.Path }) {
+			items = append(items, it)
+		}
+	}
+	not, errs, closed := cat.SkillExclusions(c.Skills, c.SkillDirs)
+	for _, e := range errs {
+		r.fail(t, b, e.Entry.Pos, yamlx.BrokenEntry, "%v", e.Err)
+	}
+	if closed {
+		return nil
+	}
+	for _, x := range not {
+		if !slices.ContainsFunc(items, func(it catalog.Item) bool { return x.Excludes(cat, it) }) {
+			r.fail(t, b, x.Entry.Pos, yamlx.BrokenEntry, "%s excludes nothing", x.Entry.Text)
+		}
+	}
+	return slices.DeleteFunc(items, func(it catalog.Item) bool {
+		for _, x := range not {
+			if x.Excludes(cat, it) {
+				t.Excluded = append(t.Excluded, Exclusion{Entry: x.Entry.Text, Item: it.Ref()})
 				return true
 			}
 		}

@@ -1,0 +1,87 @@
+# A dir source is searched for skills when a session uses its names, with
+# the trust rules of patterns and limits of its own. A search over its
+# limits leaves out only that source's names. A skill at a source's top
+# without a name is named after its source.
+
+exec ctxtra setup --agent claude-code
+exec ctxtra source add --dir dotfiles
+exec ctxtra source add --dir big
+exec ctxtra source add --dir other
+gitrepo srv/tool
+exec ctxtra source add --repo $GITSRV/tool --name tool
+exec sh -c 'cat bindings.yaml >> .config/ctxtra/config.yaml'
+exec sh -c 'mkdir -p big/skills/x; cd big; seq 1 10001 | sed s/^/d/ | xargs mkdir'
+
+runhook claude-code SessionStart notes
+stdout 'dotfiles/skills/notes/SKILL.md'
+stdout 'other/skills/kept/SKILL.md'
+stdout 'BIG_DOC'
+! exec ctxtra context explain notes
+stdout 'big:x: source big offers no skill names: the search lists more than 10000 folder entries; declare its skills in its ctxtra-source.yaml, or bind them by folder with skill-dirs'
+# A ! folder that can't be listed leaves out the binding's skills.
+stdout '!big:\.: .*; it can''t be checked, so the skills it could leave out are left out too'
+! exec ctxtra source skills big
+stdout 'error: source big offers no skill names'
+
+# An edit applies to the next session.
+cp notes-v2.md dotfiles/skills/notes/SKILL.md
+runhook claude-code SessionStart notes
+stdout 'Notes, second version'
+
+# A link to a folder out of the source, and a SKILL.md that links out:
+# neither takes a name, and the source's other skills still resolve.
+mkdir outside/linked
+cp notes-v2.md outside/linked/SKILL.md
+gitrepo outside https://github.com/acme/outside
+symlink dotfiles/skills/linked -> ../../outside/linked
+mkdir dotfiles/skills/half
+symlink dotfiles/skills/half/SKILL.md -> ../../../outside/linked/SKILL.md
+! exec ctxtra source skills dotfiles
+stdout '^  dotfiles:notes  skills/notes$'
+! stdout 'dotfiles:linked'
+! stdout 'dotfiles:half'
+stdout 'skills/half: .*'
+runhook claude-code SessionStart notes
+stdout 'dotfiles/skills/notes/SKILL.md'
+
+# A skill at the top of a source, without a name: named after the source.
+exec ctxtra source skills tool
+stdout '^  \.: a skill at the source''s top needs a name'
+stdout 'skill-dirs: \[''tool:\.''\]'
+runhook claude-code SessionStart notes
+stdout '<name>tool</name>'
+
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+-- bindings.yaml --
+bindings:
+  - name: me
+    instructions: ['big:doc.md']
+    skills: ['dotfiles:notes', 'big:x', 'other:kept']
+    skill-dirs: ['tool:.']
+  - name: guarded
+    skills: ['other:kept']
+    skill-dirs: ['!big:.']
+-- notes/.keep --
+-- notes-v2.md --
+---
+name: notes
+description: Notes, second version
+---
+-- dotfiles/skills/notes/SKILL.md --
+---
+name: notes
+description: Notes
+---
+-- big/doc.md --
+BIG_DOC
+-- other/skills/kept/SKILL.md --
+---
+name: kept
+description: Kept
+---
+-- srv/tool/SKILL.md --
+---
+description: A tool at the top
+---

@@ -14,11 +14,14 @@ import (
 type Content struct {
 	Collections  []Entry
 	Instructions []Entry
-	Skills       []Entry
-	MCPServers   []Entry
+	// Skills are skill names, or patterns over them; SkillDirs are skill
+	// folders, parents of skill folders, or patterns over folders.
+	Skills     []Entry
+	SkillDirs  []Entry
+	MCPServers []Entry
 }
 
-var contentKeys = []string{"collections", "instructions", "skills", "mcp-servers"}
+var contentKeys = []string{"collections", "instructions", "skills", "skill-dirs", "mcp-servers"}
 
 // decodeContent reads the content lists in f.
 func decodeContent(r *yamlx.Reader, f map[string]*yaml.Node, owner Owner) Content {
@@ -49,7 +52,8 @@ func decodeContent(r *yamlx.Reader, f map[string]*yaml.Node, owner Owner) Conten
 	return Content{
 		Collections:  list("collections", nameList),
 		Instructions: list("instructions", pathList),
-		Skills:       list("skills", pathList),
+		Skills:       list("skills", skillList),
+		SkillDirs:    list("skill-dirs", pathList),
 		MCPServers:   list("mcp-servers", serverList),
 	}
 }
@@ -67,10 +71,18 @@ func checkExclusions(r *yamlx.Reader, f map[string]*yaml.Node, c Content) {
 	for _, k := range []struct {
 		key  string
 		list []Entry
-	}{{"instructions", c.Instructions}, {"skills", c.Skills}, {"mcp-servers", c.MCPServers}} {
+	}{{"instructions", c.Instructions}, {"mcp-servers", c.MCPServers}} {
 		if len(k.list) > 0 && !positive(k.list) {
 			r.Fail(f[k.key], "%s has only ! entries, which remove what collections add, and there are no collections", k.key)
 		}
+	}
+	// A ! entry in skills or skill-dirs removes what either key adds.
+	if skills := slices.Concat(c.Skills, c.SkillDirs); len(skills) > 0 && !positive(skills) {
+		key := "skills"
+		if len(c.Skills) == 0 {
+			key = "skill-dirs"
+		}
+		r.Fail(f[key], "skills and skill-dirs have only ! entries, which remove what collections add, and there are no collections")
 	}
 }
 

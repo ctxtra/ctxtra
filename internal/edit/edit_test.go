@@ -215,7 +215,7 @@ func TestWritingTheLock(t *testing.T) {
 		if !strings.Contains(read(t, filepath.Join(dotfiles, "ctxtra.lock")), commitB) {
 			t.Error("the lock isn't next to the real file")
 		}
-		if _, err := f.Add(config.Bindings, "me", node(t, "{skills: ['iam-team:skills/*']}"), config.Place{}); err != nil {
+		if _, err := f.Add(config.Bindings, "me", node(t, "{skill-dirs: ['iam-team:skills/*']}"), config.Place{}); err != nil {
 			t.Fatal(err)
 		}
 		if st, err := os.Lstat(f.Config); err != nil || st.Mode()&os.ModeSymlink == 0 {
@@ -258,7 +258,7 @@ func TestTheLocksForm(t *testing.T) {
 	t.Run("a binding leaves the lock alone", func(t *testing.T) {
 		old := "  old:\n    repo: https://x.example/old.git\n    branch: main\n    commit: " + commitA + "\n"
 		f := files(t, twoSources, twoEntries+old)
-		if _, err := f.Add(config.Bindings, "me", node(t, "{skills: ['iam-team:skills/*']}"), config.Place{}); err != nil {
+		if _, err := f.Add(config.Bindings, "me", node(t, "{skill-dirs: ['iam-team:skills/*']}"), config.Place{}); err != nil {
 			t.Fatal(err)
 		}
 		if read(t, lock.Path(f.Config)) != twoEntries+old {
@@ -298,7 +298,7 @@ func TestWritingTheConfig(t *testing.T) {
 		names := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
 		for _, name := range names {
 			wg.Go(func() {
-				if _, err := f.Add(config.Bindings, name, node(t, "{skills: [x]}"), config.Place{}); err != nil {
+				if _, err := f.Add(config.Bindings, name, node(t, "{skill-dirs: [x]}"), config.Place{}); err != nil {
 					t.Error(err)
 				}
 			})
@@ -313,7 +313,7 @@ func TestWritingTheConfig(t *testing.T) {
 	})
 	t.Run("a write that would add a mistake changes nothing", func(t *testing.T) {
 		f := files(t, twoSources, twoEntries)
-		_, err := f.Add(config.Bindings, "me", node(t, "{agents: [nobody], skills: [x]}"), config.Place{})
+		_, err := f.Add(config.Bindings, "me", node(t, "{agents: [nobody], skill-dirs: [x]}"), config.Place{})
 		if err == nil || !strings.Contains(err.Error(), "nothing changed") || !strings.Contains(err.Error(), "unknown agent") {
 			t.Errorf("err %v", err)
 		}
@@ -348,7 +348,7 @@ func TestWritingTheConfig(t *testing.T) {
 	t.Run("an error from the caller changes nothing", func(t *testing.T) {
 		f := files(t, twoSources, twoEntries)
 		err := f.Run(func(tx *Tx) error {
-			if _, err := tx.Config.Add(config.Bindings, "me", node(t, "{skills: [x]}"), config.Place{}); err != nil {
+			if _, err := tx.Config.Add(config.Bindings, "me", node(t, "{skill-dirs: [x]}"), config.Place{}); err != nil {
 				return err
 			}
 			tx.SetLockEntry(entry("iam-team", "git@github.com:acme/iam-ctx.git", commitB))
@@ -373,7 +373,7 @@ func TestLockThatCantBeWritten(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "ctxtra.lock: line ") || !strings.Contains(err.Error(), "nothing changed") {
 				t.Errorf("err %v", err)
 			}
-			_, err = f.Add(config.Bindings, "me", node(t, "{skills: [x]}"), config.Place{})
+			_, err = f.Add(config.Bindings, "me", node(t, "{skill-dirs: [x]}"), config.Place{})
 			if err == nil || !strings.Contains(err.Error(), "fix it or remove it") {
 				t.Errorf("config-only edit: %v", err)
 			}
@@ -416,7 +416,7 @@ func TestLockThatCantBeWritten(t *testing.T) {
 	t.Run("a config YAML can't read", func(t *testing.T) {
 		bad := config.NewFile + "sources: [\n"
 		f := files(t, bad, twoEntries)
-		_, err := f.Add(config.Bindings, "me", node(t, "{skills: [x]}"), config.Place{})
+		_, err := f.Add(config.Bindings, "me", node(t, "{skill-dirs: [x]}"), config.Place{})
 		if err == nil || !strings.Contains(err.Error(), "fix it first") || read(t, f.Config) != bad {
 			t.Errorf("err %v", err)
 		}

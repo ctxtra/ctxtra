@@ -39,7 +39,7 @@ func TestParse(t *testing.T) {
 			want: []string{"the merge key <<"}},
 		{name: "a tag on the whole file", data: "--- !foo\nschema: ctxtra/config/v1\n", kind: ConfigKind, line: 1,
 			want: []string{"starts with a YAML tag"}},
-		{name: "a config YAML can't read", data: "schema: ctxtra/config/v1\nbindings:\n  - name: me\n   skills: [a]\n", kind: ConfigKind, line: 3,
+		{name: "a config YAML can't read", data: "schema: ctxtra/config/v1\nbindings:\n  - name: me\n   skill-dirs: [a]\n", kind: ConfigKind, line: 3,
 			want: []string{"YAML syntax"}},
 		{name: "an unclosed list gives its own line",
 			data: "schema: ctxtra/config/v1\nmax-ctx-chars: 1\nbindings: [a, b\n", kind: ConfigKind, line: 3,
@@ -51,7 +51,7 @@ func TestParse(t *testing.T) {
 			data: "schema: ctxtra/source/v1\ncollections:\n  essentials:\n    instructions: [docs/*.md, !docs/draft-*.md]\n",
 			kind: ManifestKind, line: 4, want: []string{"YAML syntax", "quote the entry that starts with !: '!docs/draft-*.md'"}},
 		{name: "unquoted in a flow list of a config",
-			data: "schema: ctxtra/config/v1\nbindings:\n  - name: obs\n    location: {repos: [github.com/acme/**, !github.com/acme/legacy]}\n    skills: [a]\n",
+			data: "schema: ctxtra/config/v1\nbindings:\n  - name: obs\n    location: {repos: [github.com/acme/**, !github.com/acme/legacy]}\n    skill-dirs: [a]\n",
 			kind: ConfigKind, line: 4, want: []string{"YAML syntax", "quote the entry that starts with !: '!github.com/acme/legacy'"}},
 	}
 	for _, tt := range tests {

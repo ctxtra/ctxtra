@@ -37,7 +37,7 @@ func FuzzSourceReference(f *testing.F) {
 	f.Fuzz(func(t *testing.T, ref string) {
 		for _, name := range []string{"live", "pinned"} {
 			text, _ := json.Marshal(name + ":" + ref)
-			c := config.Parse([]byte(conf+"bindings:\n  - {name: b, instructions: ["+string(text)+"], skills: ["+string(text)+"]}\n"), config.Options{})
+			c := config.Parse([]byte(conf+"bindings:\n  - {name: b, instructions: ["+string(text)+"], skill-dirs: ["+string(text)+"]}\n"), config.Options{})
 			if len(c.Bindings) != 1 || len(c.Bindings[0].Instructions) != 1 {
 				continue
 			}
@@ -46,7 +46,7 @@ func FuzzSourceReference(f *testing.F) {
 			if top == "" {
 				t.Fatalf("source %s: %s", name, cat.Source(name).Why)
 			}
-			for kind, e := range map[Kind]config.Entry{Files: c.Bindings[0].Instructions[0], Skills: c.Bindings[0].Skills[0]} {
+			for kind, e := range map[Kind]config.Entry{Files: c.Bindings[0].Instructions[0], Skills: c.Bindings[0].SkillDirs[0]} {
 				if e.Err != nil {
 					continue
 				}

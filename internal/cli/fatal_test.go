@@ -79,9 +79,9 @@ func TestCommandsReportFatalErrors(t *testing.T) {
 // it refuses before it writes anything.
 func TestSkillInstallBrokenBinding(t *testing.T) {
 	for name, bindings := range map[string]string{
-		"an unknown key": "  - {name: ctxtra-system, typo: true, skills: [~/.local/share/ctxtra/skills/ctxtra]}\n",
-		"a name twice": "  - {name: ctxtra-system, skills: [~/.local/share/ctxtra/skills/ctxtra]}\n" +
-			"  - {name: ctxtra-system, skills: [~/.local/share/ctxtra/skills/ctxtra]}\n",
+		"an unknown key": "  - {name: ctxtra-system, typo: true, skill-dirs: [~/.local/share/ctxtra/skills/ctxtra]}\n",
+		"a name twice": "  - {name: ctxtra-system, skill-dirs: [~/.local/share/ctxtra/skills/ctxtra]}\n" +
+			"  - {name: ctxtra-system, skill-dirs: [~/.local/share/ctxtra/skills/ctxtra]}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := testenv.Home(t)

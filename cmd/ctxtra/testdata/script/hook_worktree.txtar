@@ -94,7 +94,7 @@ bindings:
       repos:
         - github.com/acme/**
     instructions: [~/ctx/work.md]
-    skills: [~/skills/deploy]
+    skill-dirs: [~/skills/deploy]
   - name: svc
     location:
       dirs: [~/dev/svc]

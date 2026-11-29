@@ -56,7 +56,7 @@ func TestStoreKeepsWhatASessionUses(t *testing.T) {
 	if err := os.Chtimes(gen, old, old); err != nil {
 		t.Fatal(err)
 	}
-	res := start(h.load("sources:\n  team: {repo: 'https://h/team.git', branch: main}\nbindings:\n  - {name: b, skills: ['team:skills/*']}\n", lockFile), h.dir, "")
+	res := start(h.load("sources:\n  team: {repo: 'https://h/team.git', branch: main}\nbindings:\n  - {name: b, skill-dirs: ['team:skills/*']}\n", lockFile), h.dir, "")
 	noErrors(t, res)
 	eq(t, "skills", skillNames(res), "deploy")
 	if n := source.Clean(nil, 30*24*time.Hour); n != 0 {

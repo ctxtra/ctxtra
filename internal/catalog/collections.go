@@ -21,6 +21,8 @@ import (
 type Expansion struct {
 	Files, Skills []Item
 	Servers       []Server
+	// Names are how the skills entries of the collections resolved.
+	Names []NameUse
 	// Entered are the sources' collections that the list or the config's
 	// own collections name, as SOURCE:NAME: where it enters each source.
 	Entered []string
@@ -39,6 +41,11 @@ type Expansion struct {
 func (x *Expansion) merge(o *Expansion) {
 	x.Files = addItems(x.Files, o.Files)
 	x.Skills = addItems(x.Skills, o.Skills)
+	for _, u := range o.Names {
+		if !slices.ContainsFunc(x.Names, func(n NameUse) bool { return n.Entry == u.Entry && slices.Equal(n.paths(), u.paths()) }) {
+			x.Names = append(x.Names, u)
+		}
+	}
 	ids := map[string]bool{}
 	for _, s := range x.Servers {
 		ids[s.ID] = true
@@ -115,8 +122,12 @@ type coll struct {
 	// own is what its own positive entries add.
 	own Expansion
 	// not are its ! entries, as the config would write them.
-	notFiles, notSkills, notServers, notColls []config.Entry
-	errs                                      []*Error
+	notFiles, notServers, notColls []config.Entry
+	notSkills                      []SkillExclusion
+	// skillsClosed: a ! entry of its skills can't be checked, so it adds
+	// no skills.
+	skillsClosed bool
+	errs         []*Error
 	// cycle: it is in a cycle, and adds nothing.
 	cycle bool
 
@@ -438,7 +449,7 @@ func (c *Catalog) readOwn(k *coll) {
 		kind Kind
 		add  *[]Item
 		not  *[]config.Entry
-	}{{k.def.Instructions, Files, &k.own.Files, &k.notFiles}, {k.def.Skills, Skills, &k.own.Skills, &k.notSkills}} {
+	}{{k.def.Instructions, Files, &k.own.Files, &k.notFiles}} {
 		for _, e := range l.list {
 			switch {
 			case e.Err != nil:
@@ -455,6 +466,21 @@ func (c *Catalog) readOwn(k *coll) {
 			}
 		}
 	}
+	names, dirs := k.entries(k.def.Skills), k.entries(k.def.SkillDirs)
+	found, uses, errs := c.SkillEntries(names, dirs)
+	for _, e := range errs {
+		k.entryFailed(e.Entry, e.Err)
+	}
+	k.own.Skills = addItems(k.own.Skills, found)
+	for i := range uses {
+		uses[i].Entry = k.ref() + ": " + uses[i].Entry
+	}
+	k.own.Names = append(k.own.Names, uses...)
+	not, errs, closed := c.SkillExclusions(names, dirs)
+	for _, e := range errs {
+		k.fail(e.Entry.Pos, yamlx.BrokenEntry, "%v", e.Err)
+	}
+	k.notSkills, k.skillsClosed = not, closed
 	for _, e := range k.def.MCPServers {
 		switch {
 		case e.Err != nil:
@@ -475,6 +501,15 @@ func (c *Catalog) readOwn(k *coll) {
 			k.notColls = append(k.notColls, k.entry(e))
 		}
 	}
+}
+
+// entries are list's entries as the config would write them.
+func (k *coll) entries(list []config.Entry) []config.Entry {
+	out := make([]config.Entry, len(list))
+	for i, e := range list {
+		out[i] = k.entry(e)
+	}
+	return out
 }
 
 // reached are the collections nested in k, at any depth.
@@ -593,13 +628,14 @@ func (c *Catalog) expand(k *coll, not []config.Entry, record bool) *Expansion {
 		}
 		return hit
 	}
-	for _, l := range []struct {
-		items *[]Item
-		not   []config.Entry
-	}{{&x.Files, k.notFiles}, {&x.Skills, k.notSkills}} {
-		*l.items = slices.DeleteFunc(*l.items, func(it Item) bool {
-			return slices.ContainsFunc(l.not, func(e config.Entry) bool { return drop(e, c.Excludes(e, it)) })
-		})
+	x.Files = slices.DeleteFunc(x.Files, func(it Item) bool {
+		return slices.ContainsFunc(k.notFiles, func(e config.Entry) bool { return drop(e, c.Excludes(e, it)) })
+	})
+	x.Skills = slices.DeleteFunc(x.Skills, func(it Item) bool {
+		return slices.ContainsFunc(k.notSkills, func(n SkillExclusion) bool { return drop(n.Entry, n.Excludes(c, it)) })
+	})
+	if k.skillsClosed {
+		x.Skills = nil
 	}
 	x.Servers = slices.DeleteFunc(x.Servers, func(s Server) bool {
 		return slices.ContainsFunc(k.notServers, func(e config.Entry) bool { return drop(e, ServerExcluded(e, s)) })
@@ -608,8 +644,12 @@ func (c *Catalog) expand(k *coll, not []config.Entry, record bool) *Expansion {
 		return x
 	}
 	k.recorded = true
-	for _, e := range slices.Concat(k.notFiles, k.notSkills, k.notServers) {
-		if !removed[e.Text] {
+	notSkills := make([]config.Entry, len(k.notSkills))
+	for i, n := range k.notSkills {
+		notSkills[i] = n.Entry
+	}
+	for _, e := range slices.Concat(k.notFiles, notSkills, k.notServers) {
+		if closed := k.skillsClosed && slices.Contains(notSkills, e); !removed[e.Text] && !closed {
 			k.fail(e.Pos, yamlx.BrokenEntry, "%s excludes nothing", e.Text)
 		}
 	}

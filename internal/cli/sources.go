@@ -341,11 +341,16 @@ func (s *sources) addRepo(o addOptions) error {
 }
 
 // showOffer prints what the new source name offers to bindings: its
-// manifest's collections and repo sets, and one binding add line that uses
-// them, for a source without a README that gives one.
+// manifest's collections and repo sets, its skills, and one binding add
+// line that uses them, for a source without a README that gives one.
 func (s *sources) showOffer(env *resolve.Env, name string) {
-	var colls, sets []string
+	var colls, sets, skills []string
 	if cs := env.Catalog.Source(name); cs != nil {
+		if sm, err := env.Catalog.SkillMap(cs); err == nil {
+			for _, sk := range sm.Named() {
+				skills = append(skills, source.Sanitize(sk.Name))
+			}
+		}
 		if m, _ := env.Catalog.Manifest(cs); m != nil {
 			for _, c := range m.Collections {
 				colls = append(colls, source.Sanitize(c.Name))
@@ -365,10 +370,16 @@ func (s *sources) showOffer(env *resolve.Env, name string) {
 	if len(sets) > 0 {
 		example += " --repo-set " + sets[0]
 	}
-	if len(colls) > 0 {
+	switch {
+	case len(colls) > 0:
 		example += " --collection " + colls[0]
-	} else {
+	case len(skills) > 0:
+		example += " --skill " + skills[0]
+	default:
 		example += " --instruction PATH"
+	}
+	if len(skills) > 0 {
+		fmt.Fprintf(s.Out, "skills: %s; ctxtra source skills %s lists them\n", plural(len(skills), "skill"), name)
 	}
 	fmt.Fprintf(s.Out, "bind it, for example: %s\n", example)
 }
@@ -1005,10 +1016,15 @@ func (s *sources) removeSource(name string, dryRun bool) error {
 	}
 	fmt.Fprintf(s.Out, "%s source %s from %s\n", verb, name, paths.Tilde(s.file))
 	for _, b := range env.Config.Bindings {
-		for _, e := range slices.Concat(b.Instructions, b.Skills, b.MCPServers, b.Collections) {
+		for _, e := range slices.Concat(b.Instructions, b.Skills, b.SkillDirs, b.MCPServers, b.Collections) {
 			if e.InSource && e.Source == name {
 				fmt.Fprintf(s.Err, "warning: binding %s still uses %s; that entry is an error until you remove it\n", b.Name, e.Text)
 			}
+		}
+	}
+	for _, d := range env.Config.Skills {
+		if d.Folder.InSource && d.Folder.Source == name {
+			fmt.Fprintf(s.Err, "warning: the config's skill %s is %s; bindings that name it get an error until you change it\n", d.Name, d.Folder.Text)
 		}
 	}
 	if dryRun {

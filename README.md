@@ -45,7 +45,7 @@ bindings:
   - name: personal
     instructions:
       - ~/dotfiles/agents/preferences.md
-    skills:
+    skill-dirs:
       - ~/dev/review-tools/skills/review  # Contains SKILL.md.
 
   - name: work
@@ -61,7 +61,7 @@ bindings:
       - work/instructions.md  # Relative to this YAML file.
       - '~/docs/team/**/*.md'  # Markdown files, recursively.
       - '!~/docs/team/drafts/**'  # Leaves these out; quote entries that start with !.
-    skills:
+    skill-dirs:
       - '~/dev/team-tools/skills/**'  # Skill folders, recursively.
       - '!~/dev/team-tools/skills/experimental-*'  # Except these.
 
@@ -74,7 +74,7 @@ bindings:
       - /opt/agent-context/billing.md  # Absolute path.
       - team-ctx:billing-runbook.md  # From an added source.
     skills:
-      - team-ctx:skills/billing  # Skills from that source too.
+      - team-ctx:billing  # A source's skill, by name: ctxtra source skills team-ctx lists them.
 
 ```
 

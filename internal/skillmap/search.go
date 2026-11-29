@@ -23,6 +23,10 @@ type Options struct {
 	MaxBytes int
 }
 
+// ErrLimit is the error of an fs.FS that won't list a folder that is over
+// the search's limits: the search stops, as over its own limits.
+var ErrLimit = errors.New("over the search's limits")
+
 // maxSmallFile bounds the files that choose folders to search, and the
 // manifest.
 const maxSmallFile = 1 << 20
@@ -372,6 +376,9 @@ func (s *searcher) declared() bool {
 		return false
 	}
 	s.m.Declared = true
+	// The folder limit is the search's: declared skills are what a large
+	// source uses instead. The bytes limit stays, for what declare reads.
+	s.opt.MaxEntries = 0
 	for _, e := range mf.Errors {
 		// The errors of the skills key itself; a declared skill's own error
 		// comes with that skill.
@@ -422,7 +429,19 @@ func (s *searcher) declare(d *config.DeclaredSkill) {
 		fail(sk.Dir + " has no SKILL.md")
 		return
 	}
+	if s.opt.MaxBytes > 0 && s.bytes >= s.opt.MaxBytes {
+		// Past the bytes it may read, a declared skill keeps its name,
+		// without a description; a session still checks its SKILL.md.
+		s.names[sk.Name] = len(s.m.Skills)
+		s.m.Skills = append(s.m.Skills, sk)
+		return
+	}
 	md, err := s.skillMD(sk.Dir, nil)
+	if s.over != "" {
+		s.over = ""
+		s.bytes = s.opt.MaxBytes
+		md, err = SkillMD{}, nil
+	}
 	if md.Name != "" && md.Name != sk.Name {
 		sk.Written = md.Name
 	}
@@ -448,6 +467,10 @@ func (s *searcher) readDir(dir string) []fs.DirEntry {
 		return nil
 	}
 	entries, err := fs.ReadDir(s.fsys, dir)
+	if errors.Is(err, ErrLimit) {
+		s.over = strings.TrimSuffix(err.Error(), ": "+ErrLimit.Error())
+		return nil
+	}
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !isNotDir(s.fsys, dir) {
 			s.m.Errors = append(s.m.Errors, fmt.Sprintf("%s can't be read: %v", dir, err))

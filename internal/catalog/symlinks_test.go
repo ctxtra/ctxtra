@@ -99,7 +99,7 @@ func TestCommittedSymlinks(t *testing.T) {
 			}
 			items, err := expand(cat, "team:skills/*", Skills)
 			if !slices.Equal(refs(items), []string{"team:skills/good"}) || err == nil || !strings.Contains(err.Error(), "symlink") || !strings.Contains(err.Error(), "team:skills/linked/SKILL.md") || !strings.Contains(err.Error(), "team:skills/alias") {
-				t.Errorf("symlinked skills: %v, %v", refs(items), err)
+				t.Errorf("symlinked skill-dirs: %v, %v", refs(items), err)
 			}
 		})
 	}

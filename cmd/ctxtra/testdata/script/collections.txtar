@@ -58,7 +58,7 @@ collections:
   essentials:
     collections: [base]
     instructions: [docs/*.md, '!docs/draft-*.md']
-    skills: [skills/*]
+    skill-dirs: [skills/*]
 -- cycle.yaml --
 schema: ctxtra/source/v1
 collections:

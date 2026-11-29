@@ -113,7 +113,7 @@ schema: ctxtra/source/v1
 collections:
   essentials:
     instructions: [docs/*.md]
-    skills: [skills/*]
+    skill-dirs: [skills/*]
     mcp-servers: [deploy]
   ops-only:
     instructions: [ops.md]
@@ -125,7 +125,7 @@ schema: ctxtra/source/v1
 collections:
   essentials:
     instructions: [guides/*.md]
-    skills: [skills/*]
+    skill-dirs: [skills/*]
     mcp-servers: [deploy]
   ops-only:
     instructions: [ops.md]
@@ -144,7 +144,7 @@ schema: ctxtra/source/v1
 collections:
   essentials:
     instructions: [guides/*.md]
-    skills: [skills/*]
+    skill-dirs: [skills/*]
     mcp-servers: [deploy]
 mcp-servers:
   deploy:

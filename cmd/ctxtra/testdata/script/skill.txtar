@@ -94,10 +94,10 @@ stdout 'instructions and skills for a folder your work moves to'
 grep '^name: ctxtra-follow$' .local/share/ctxtra/skills/ctxtra-follow/SKILL.md
 
 # A ctxtra-system binding of the user's own shape keeps it, comments and
-# conditions included; the skill is added to its skills.
+# conditions included; the skill is added to its skill-dirs.
 cp shaped.yaml .config/ctxtra/config.yaml
 exec ctxtra skill install ctxtra-follow --dry-run
-stdout '^would add it to the skills of the binding ctxtra-system$'
+stdout '^would add it to the skill-dirs of the binding ctxtra-system$'
 cmp .config/ctxtra/config.yaml shaped.yaml
 exec ctxtra skill install ctxtra-follow
 stdout '^Added to the binding ctxtra-system in ~/.config/ctxtra/config.yaml$'
@@ -122,7 +122,7 @@ cmp .config/ctxtra/config.yaml want-inner.yaml
 # A layout it can't change as text is refused, and nothing changes.
 cp multiline.yaml .config/ctxtra/config.yaml
 ! exec ctxtra skill install ctxtra-follow
-stderr 'can''t add ~/.local/share/ctxtra/skills/ctxtra-follow to the skills of the binding ctxtra-system: .*flow list over several lines; add it by hand; nothing changed'
+stderr 'can''t add ~/.local/share/ctxtra/skills/ctxtra-follow to the skill-dirs of the binding ctxtra-system: .*flow list over several lines; add it by hand; nothing changed'
 cmp .config/ctxtra/config.yaml multiline.yaml
 
 # A refused install writes no skill files: not for a skill that isn't
@@ -186,6 +186,21 @@ exists .local/share/ctxtra/skills/ctxtra/references/tasks.md
 exec sh -c 'ls -A .local/share/ctxtra/skills'
 cmp stdout skills-dir.txt
 
+
+# A ctxtra-system binding that an earlier version wrote, with the folder in
+# skills, which holds names now: install moves the folder to skill-dirs,
+# and the skill stays in sessions.
+rm .local/state/ctxtra/backups
+cp old-system.yaml .config/ctxtra/config.yaml
+exec ctxtra skill install ctxtra
+cmp .config/ctxtra/config.yaml want-old-system.yaml
+runhook claude-code SessionStart notes
+stdout '<name>ctxtra</name>'
+# Installing another of ctxtra's skills moves the old entries too.
+cp old-system.yaml .config/ctxtra/config.yaml
+exec ctxtra skill install ctxtra-follow
+cmp .config/ctxtra/config.yaml want-old-follow.yaml
+
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1
 bindings:
@@ -200,7 +215,7 @@ bindings:
       - ~/ctx/me.md
   # ctxtra's own skills (ctxtra skill install). Agents use them to work with ctxtra; keep this binding.
   - name: ctxtra-system
-    skills:
+    skill-dirs:
       - ~/.local/share/ctxtra/skills/ctxtra
 -- want-follow.yaml --
 schema: ctxtra/config/v1
@@ -210,7 +225,7 @@ bindings:
       - ~/ctx/me.md
   # ctxtra's own skills (ctxtra skill install). Agents use them to work with ctxtra; keep this binding.
   - name: ctxtra-system
-    skills:
+    skill-dirs:
       - ~/.local/share/ctxtra/skills/ctxtra
       - ~/.local/share/ctxtra/skills/ctxtra-follow
 -- shaped.yaml --
@@ -219,7 +234,7 @@ bindings:
   # mine, for codex only
   - name: ctxtra-system # here
     agents: [codex]
-    skills: [~/.local/share/ctxtra/skills/ctxtra]
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra]
   # after
   - name: me
     instructions: [~/ctx/me.md]
@@ -229,7 +244,7 @@ bindings:
   # mine, for codex only
   - name: ctxtra-system # here
     agents: [codex]
-    skills: [~/.local/share/ctxtra/skills/ctxtra, ~/.local/share/ctxtra/skills/ctxtra-follow]
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra, ~/.local/share/ctxtra/skills/ctxtra-follow]
   # after
   - name: me
     instructions: [~/ctx/me.md]
@@ -243,13 +258,13 @@ schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
     instructions: [~/ctx/me.md]
-    skills:
+    skill-dirs:
       - ~/.local/share/ctxtra/skills/ctxtra
 -- broken.yaml --
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: [~/.local/share/ctxtra/skills/ctxtra]
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra]
     nope: 1
 -- inner.yaml --
 schema: ctxtra/config/v1
@@ -258,7 +273,7 @@ bindings:
     # above agents
     agents:   [codex]  # keep this limit
     instructions: ["~/ctx/me.md"]
-    skills:      # mine
+    skill-dirs:      # mine
       -   ~/.local/share/ctxtra/skills/ctxtra   # why this is needed
 
       # after the entries
@@ -271,7 +286,7 @@ bindings:
     # above agents
     agents:   [codex]  # keep this limit
     instructions: ["~/ctx/me.md"]
-    skills:      # mine
+    skill-dirs:      # mine
       -   ~/.local/share/ctxtra/skills/ctxtra   # why this is needed
       - ~/.local/share/ctxtra/skills/ctxtra-follow
 
@@ -282,18 +297,18 @@ bindings:
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: [~/.local/share/ctxtra/skills/ctxtra,
+    skill-dirs: [~/.local/share/ctxtra/skills/ctxtra,
       ~/ctx/other]
 -- missing.yaml --
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: [~/skills/gone]
+    skill-dirs: [~/skills/gone]
 -- excludes.yaml --
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: ['~/.local/share/ctxtra/skills/*', '!~/.local/share/ctxtra/skills/ctxtra-follow']
+    skill-dirs: ['~/.local/share/ctxtra/skills/*', '!~/.local/share/ctxtra/skills/ctxtra-follow']
 -- old.md --
 ---
 description: An older ctxtra skill.
@@ -305,6 +320,30 @@ CTXMARK-ME
 schema: ctxtra/config/v1
 bindings:
   - name: ctxtra-system
-    skills: ['~/.local/share/ctxtra/skills/*']
+    skill-dirs: ['~/.local/share/ctxtra/skills/*']
 -- skills-dir.txt --
 ctxtra
+-- old-system.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+bindings:
+  # Keep: it adds ctxtra's own skills.
+  - name: ctxtra-system
+    skills: [~/.local/share/ctxtra/skills/ctxtra]
+-- want-old-system.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+bindings:
+  # Keep: it adds ctxtra's own skills.
+  - name: ctxtra-system
+    skill-dirs:
+      - ~/.local/share/ctxtra/skills/ctxtra
+-- want-old-follow.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+bindings:
+  # Keep: it adds ctxtra's own skills.
+  - name: ctxtra-system
+    skill-dirs:
+      - ~/.local/share/ctxtra/skills/ctxtra
+      - ~/.local/share/ctxtra/skills/ctxtra-follow

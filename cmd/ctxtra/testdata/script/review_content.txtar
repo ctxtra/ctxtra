@@ -7,7 +7,7 @@ gitrepo srv/team-ctx
 
 exec ctxtra source add --repo $GITSRV/team-ctx
 grep '^    commit: ' .config/ctxtra/ctxtra.lock
-exec ctxtra binding add team --instruction team-ctx:guide.md --skill team-ctx:skills/tool
+exec ctxtra binding add team --instruction team-ctx:guide.md --skill-dir team-ctx:skills/tool
 
 # A new commit: warnings follow the added lines in the diff. The curl line
 # didn't change, and a URL that a file you use had in the accepted commit
@@ -81,7 +81,7 @@ schema: ctxtra/source/v1
 collections:
   team:
     instructions: [guide.md]
-    skills: [skills/tool]
+    skill-dirs: [skills/tool]
 -- srv/team-ctx/guide.md --
 # Team guide
 
