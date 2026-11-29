@@ -59,10 +59,10 @@ bindings:
       dirs: ['~/work/**', '!~/work/clients/**']
       repos: ['github.com/acme/**']
     instructions: ['team:docs/*.md']
-    skills: ['dotfiles:skills/*']
+    skill-dirs: ['dotfiles:skills/*']
   - name: review
     agents: [claude-code, codex]
-    skills: ['dotfiles:skills/review']
+    skills: ['dotfiles:review']
 max-ctx-chars: 40000
 check-releases: false
 session-message:
@@ -104,12 +104,13 @@ Case counts. Server names have the stricter rule in [MCP servers](#mcp-servers).
 `--instruction`, `--skill` and `--mcp-server`. At least one content flag is required. A condition without flags
 is left out, so a binding without `--dir`, `--repo` and `--repo-set` applies everywhere. A `!` entry is a value:
 `--profile '!oncall'`. `--subdir PATTERN` writes the `subdirs` of the one `--repo` given; with several `--repo`, or
-none, the command exits 1. Disk paths given to `--dir`, `--instruction` and `--skill` are relative to the current
-folder and written as absolute paths, using `~` under home. Source references stay as written.
+none, the command exits 1. Disk paths given to `--dir`, `--instruction` and `--skill-dir` are relative to the
+current folder and written as absolute paths, using `~` under home. Source references stay as written. `--skill`
+takes skill names: one with a `/`, or that starts with `~`, is refused with a message that names `--skill-dir`.
 
-`--source SOURCE` makes the values of `--collection`, `--repo-set`, `--mcp-server`, `--instruction` and `--skill`
-names or paths in that source, written with the config's name for it, after any `!`: `--source cat --skill
-'!skills/old'` writes `'!cat:skills/old'`. SOURCE is a source name, or the address of a repo source when it
+`--source SOURCE` makes the values of `--collection`, `--repo-set`, `--mcp-server`, `--instruction`, `--skill` and
+`--skill-dir` names or paths in that source, written with the config's name for it, after any `!`: `--source cat
+--skill-dir '!skills/old'` writes `'!cat:skills/old'`. SOURCE is a source name, or the address of a repo source when it
 contains `/` or `:`; a `dir` source is chosen by its name. Addresses are compared as `host/path`, so `git@github.com:acme/ctx.git` and `https://github.com/acme/ctx`
 are the same. `URL//FOLDER` picks the source with that `subdir`. No source, several, or a value that already
 names a source exits 1 and changes nothing; with no source, the error gives the `ctxtra source add` command.
@@ -276,6 +277,7 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 | `ctxtra source add --repo URL [--branch BRANCH \| --tag TAG \| --rev REV] [--subdir PATH]` | Fetch and accept a commit, and write the source and its lock entry. |
 | `ctxtra source add --dir DIR` | Add a live folder. |
 | `ctxtra source list`, `ctxtra source show NAME` | Show sources and their state. Both take `--json`. |
+| `ctxtra source skills NAME` | List a source's skills, offline: name, folder, description and the reference to bind; skills that take no name with the reason and their `skill-dirs` entry. Takes `--json`. |
 | `ctxtra source update [NAME]...` | Review new commits and moved tags, and accept them in a terminal. |
 | `ctxtra source update --dry-run [NAME]...` | Review without accepting or dismissing; writes only to the cache. Takes `--json` and `--full`. |
 | `ctxtra source download [NAME]...` | Download exactly the lock's commits. |
@@ -344,9 +346,13 @@ What counts as new depends on what the source follows:
 `source update` shows changes in every directly referenced file and every file inside a referenced skill,
 under all bindings, whether their conditions match now or not. Patterns select files at both the old and
 new commits, after the bindings' `!` entries and before content reads and limits, so additions, deletions
-and skills whose `SKILL.md` became invalid are reviewed too. Newly broken references are errors in the
-review, as a session would report them: a pattern that matches nothing, a `!` entry that now excludes
-nothing, a `SKILL.md` that can't be parsed. Paths are relative to the source's top. Other changes are listed
+and skills whose `SKILL.md` became invalid are reviewed too. Skill names are followed to their folders at
+both commits, the config's declared names included: a skill that moves and keeps its name shows its files at
+both folders. A commit in the store is reviewed with its stored skill map, the one sessions use once it is
+accepted. Newly broken references are errors in the review, as a session would report them: a pattern that
+matches nothing, a `!` entry that now excludes nothing, a `SKILL.md` that can't be parsed, a skill name the
+new commit no longer has. An error is new for each binding it newly affects, also when another binding had
+it before. Paths are relative to the source's top. Other changes are listed
 by filename; `--full` shows their contents too. A branch that no longer continues the accepted commit gets a
 force-push warning, and a moved tag says where it was. Nothing is accepted until the user answers yes in a
 terminal.
@@ -739,12 +745,14 @@ Where a session's profiles can differ from what you expect:
 
 ## Instructions and skills
 
-- `instructions` and `skills` are lists. A binding can also add only MCP servers.
-- Each path is absolute, starts with `~`, is relative to the config's real folder, or is a `SOURCE:PATH` reference.
-- `instructions` and `skills` support the same doublestar globs as location. Quote patterns in YAML
+- `instructions`, `skills` and `skill-dirs` are lists. A binding can also add only MCP servers.
+- `instructions` and `skill-dirs` hold paths. Each path is absolute, starts with `~`, is relative to the config's
+  real folder, or is a `SOURCE:PATH` reference. `skills` holds skill names; see [Skills by name](#skills-by-name).
+- `instructions` and `skill-dirs` support the same doublestar globs as location. Quote patterns in YAML
   and on the command line, for example `instructions: ['agents/**/*.md']` or
   `ctxtra binding add mine --instruction '~/agent-context/**/*.md'`. Skill patterns select folders containing a regular `SKILL.md`, so `skills/**` can select skills
-  recursively without selecting their parent folders.
+  recursively without selecting their parent folders. A `skill-dirs` folder without a `SKILL.md` is a parent: each
+  folder directly in it that holds a `SKILL.md` is a skill, and its other entries are ignored.
 - Glob metacharacters in a path are interpreted as patterns; for literal braces use character classes,
   for example `agents/[{]draft[}].md` to select `agents/{draft}.md`. Metacharacters in a resolved parent
   folder (such as the home or config folder) remain literal.
@@ -773,7 +781,7 @@ Where a session's profiles can differ from what you expect:
 - Each file is added once per session, at its first position, and the same for each skill. Two different skills with
   the same name both reach the session and produce a notice.
 - `SKILL.md` must start with YAML frontmatter that has a `description`. `name` is optional (default: the
-  folder name). Other keys are ignored.
+  folder name, or the source's name for a skill at a source's top). Other keys are ignored.
 - Each file's text starts with a header that names the file, its binding and which sessions get it. A
   binding without conditions says `for every session`. Others name what their conditions hold in this
   session: the agent, the place and the profiles, for example `for sessions with the profile iam` or
@@ -799,20 +807,98 @@ Where a session's profiles can differ from what you expect:
   and their frontmatter has no effect. Setup leaves a folder there that isn't ctxtra's alone, with a warning.
 
 `ctxtra skill install NAME` writes one of ctxtra's own skills to `~/.local/share/ctxtra/skills/NAME` and adds
-that folder to the skills of the binding `ctxtra-system`. When the config has no such binding, it adds one
+that folder to the `skill-dirs` of the binding `ctxtra-system`. When the config has no such binding, it adds one
 without conditions, with a comment above it that says to keep it. A `ctxtra-system` binding that the user
-changed stays as written: the folder is added at the end of its `skills`, or in a new `skills` key at its end,
-and like any writer, the command keeps all other text. One with errors, one whose `skills` it can't edit that
-way, or one that would still leave the skill out, is refused. The command checks the change as a session would
+changed stays as written: the folder is added at the end of its `skill-dirs`, or in a new `skill-dirs` key at its
+end, and like any writer, the command keeps all other text. ctxtra's own folders that an earlier version wrote
+to the binding's `skills` are moved to its `skill-dirs`. One with errors, one whose `skill-dirs` it can't edit
+that way, or one that would still leave the skill out, is refused. The command checks the change as a session would
 read it with the new skill files in place, from a temporary folder, in `--dry-run` too. It then replaces the
 skill's folder as a whole and writes the config; when either fails, or the check refuses, the config and the
 installed skills stay as they were. When a binding adds the folder already, the config doesn't
 change. Commands find ctxtra's skills by their folders, not by a binding's name.
 
+## Skills by name
+
+ctxtra finds the skills of each source and keeps a map from each skill's name to its folder. A binding names a
+skill in `skills`, and ctxtra finds its folder; `skill-dirs` binds folders.
+
+```yaml
+skills:                                  # the config's own skills
+  deploy: ~/work/tools/deploy
+bindings:
+  - name: me
+    skills: [deploy, 'vercel:vercel-react-best-practices', 'orca:*', '!orca:orca-legacy']
+    skill-dirs: ['~/agent-context/skills', 'team:tools/**']
+```
+
+- A name entry is `SOURCE:NAME`, a skill of that source, or a bare `NAME` that the config's top-level `skills`
+  declares. In a manifest, a bare name is a skill of the same source, and `SOURCE:NAME` is an error.
+- An entry is a pattern over names, with `*`, `?` and `[...]`, in name order. `**` and `{...}` are refused.
+  Matching is exact. An entry with a `/`, one that starts with `~`, and `.` and `..` are refused with a message
+  that names `skill-dirs`: a `/` stays free for a later namespace, such as `SOURCE:plugin/skill`.
+- A binding adds its collections' skills first, then its `skills`, then its `skill-dirs`; each folder counts once,
+  at its first position. A `!` entry in either key leaves out what both keys and the collections add: a `!` name
+  leaves out the folder that takes the name. A list of only `!` entries needs a positive entry in the other key,
+  or `collections`. Collections combine their two keys the same way.
+- A `!` name that can't be checked, because its source's skill map can't be read, leaves out all the skills of the
+  binding or collection, with an error: without it they could add what it removes. Instructions and servers still
+  apply.
+- A name a source doesn't have is an error in sessions and `doctor`, with close names; the rest of the binding
+  applies. When the source has a skill with that name that takes no name, the error gives its `skill-dirs` entry.
+- `binding add --skill` and the collection commands refuse an unknown name, and a name they add gets the content
+  warnings of its folder's files. `context explain` and `doctor` show the folder each bound name resolves to and
+  the skills hidden behind it.
+
+**The config's and manifests' own skills.** A top-level `skills` map declares names: each key follows the
+name rule of bindings, and each value is one folder with a regular `SKILL.md`, written literally, without
+patterns. In the config it is a path on disk or `SOURCE:PATH`; in a manifest, a folder in the source. The key
+doesn't have to match the `SKILL.md` name, which the agent still sees. A broken entry leaves out only itself. A
+manifest with a `skills` key, also an empty or broken one, gives exactly those skills, and its source isn't
+searched. A manifest that can't be read gives no names; paths into the source still work.
+
+**The search.** A source without declared skills is searched as the skills CLI 1.9.1 (`npx skills add`)
+searches a repository, so a name is the one skills.sh shows:
+
+1. A skill at the source's top with a name is its only skill.
+2. Known folders, in this order: the top; `skills/`, `skills/.curated/`, `skills/.experimental/`,
+   `skills/.system/`; the agent folders of the skills CLI (`.agents/skills/`, `.claude/skills/`,
+   `.github/skills/` and 57 more), in byte order; the `paths` of a top-level `skills.sh.json`; then the folders
+   of the plugins in `.claude-plugin/marketplace.json` and `.claude-plugin/plugin.json`: the parents of the
+   skills each lists, then its `skills/`. A path from these files must start with `./` and have no `..` and no
+   `\`; others are ignored.
+3. Each known folder is searched three levels deep, the top and plugin folders one level, depth first in byte
+   order. A folder with a `SKILL.md` is a skill and isn't searched further. `node_modules`, `.git`, `dist`,
+   `build` and `__pycache__` are not entered.
+4. Only when that finds no skill that takes a name: the whole source, five levels deep, skills in skills
+   included.
+
+A skill's name is its frontmatter `name`, or its folder's name, written as the skills CLI writes it: lower case,
+white space and `_` as `-`, other characters than `a-z`, `0-9` and `-` dropped, repeated `-` joined, no `-` at
+the ends. `My Skill` is `my-skill`. It doesn't have to match the folder: `vercel-react-best-practices` lives in
+`skills/react-best-practices`. Some skills take no name, and `source skills` lists them with the reason and
+their `skill-dirs` entry:
+
+- one hidden behind an earlier skill in the search order with the same name: the first takes it;
+- one whose `SKILL.md` a session would refuse;
+- one whose `metadata.internal` is `true`, `"true"` or `"1"`: its author marks it as a tool for working on
+  that repository;
+- one under an agent folder that a committed `skills-lock.json` lists: an installed copy;
+- one at a source's top without a `name`, and one whose name is empty or longer than 64 characters.
+
+**Where names come from.** A repo source's map is computed when ctxtra writes a commit to the store (`source add`,
+an accepted update, `source download`) and kept with it (see [Store](#store)). Sessions read it offline and
+never search a repo source. Until a stored commit has its map, names from that source are errors that name
+`ctxtra source download`, and its `skill-dirs` paths still work. A `dir` source is searched when a session uses
+its names in a binding whose conditions hold, or a command lists them, with the trust rules of patterns: a link
+is followed only when the link and its destination pass the trust check. A search lists at most 10,000 folder
+entries and reads at most 16 MiB, and a session's searches together list at most 40,000 entries. Over them,
+only that source's names are left out, with an error that suggests declaring the skills or using `skill-dirs`.
+
 ## Collections
 
-A collection is a named set of what a binding adds: `instructions`, `skills`, `mcp-servers` and nested
-`collections`, with patterns and `!` entries as in a binding. A source's manifest and the config can both
+A collection is a named set of what a binding adds: `instructions`, `skills`, `skill-dirs`, `mcp-servers` and
+nested `collections`, with patterns and `!` entries as in a binding. A source's manifest and the config can both
 have a `collections` map.
 
 ```yaml
@@ -824,7 +910,8 @@ collections:
   essentials:
     collections: [base]
     instructions: [docs/*.md, '!docs/draft-*.md']
-    skills: [skills/*]
+    skills: [deploy]
+    skill-dirs: [skills/*]
     mcp-servers: [jira]
 mcp-servers:
   jira:
@@ -851,13 +938,15 @@ bindings:
 | `~/x.md`, `/abs/x.md` | Error | A file on disk |
 | `SOURCE:docs/x.md` | Error | A file in that source |
 | `base` in `collections` | A collection of the manifest | The config's own collection |
+| `deploy` in `skills` | A skill of the source | A skill the config declares |
+| `SOURCE:deploy` in `skills` | Error | That source's skill |
 | `SOURCE:base` in `collections` | Error | That source's collection |
 | `jira` in `mcp-servers` | A server of the manifest | The config's own server |
 
 - A binding names a source's collection as `SOURCE:NAME`, and the config's own by its bare name. A
   `collections` entry is a pattern over names: `'iam-team:team-*'` adds each matching collection, in name order.
 - A collection adds its nested collections first, in list order, then its own entries, minus its `!` entries.
-  A binding adds its collections first, in list order, then its own instructions and skills. Each file, skill
+  A binding adds its collections first, in list order, then its own instructions, skills and skill folders. Each file, skill
   and server counts once, at its first position.
 - A `!` entry in a binding's content list removes what it matches from everything the binding adds, its
   collections included. `'!iam-team:team-legacy'` in `collections` leaves out that collection wherever it is
@@ -1637,6 +1726,7 @@ SHA-1 with collision detection, which catches the known collision attacks.
 | `check-releases` | Release checks; default true. |
 | `session-message.max-instructions`, `session-message.max-skills` | Per-source list limits; default 30, 0 hides the list. |
 | `collections` | The config's own collections; see [Collections](#collections). |
+| `skills` | The config's own skills, by name; see [Skills by name](#skills-by-name). |
 | `repo-sets` | The config's own repo sets; see [Repo sets](#repo-sets). |
 
 | Binding key | Meaning |
@@ -1644,7 +1734,7 @@ SHA-1 with collision detection, which catches the known collision attacks.
 | `name` | Required, unique in the config. |
 | `location.dirs`, `location.repos`, `location.repo-sets` | Folder or repository conditions. |
 | `profiles`, `agents` | Additional conditions, AND with location. |
-| `collections`, `instructions`, `skills`, `mcp-servers` | Content to add; at least one content list must add something. |
+| `collections`, `instructions`, `skills`, `skill-dirs`, `mcp-servers` | Content to add; at least one content list must add something. `skills` holds skill names, `skill-dirs` skill folders. |
 
 The session folder is the hook input's `cwd`, then Cursor's first `workspace_roots` entry,
 then Antigravity's first `workspacePaths` entry, then the hook's working folder.

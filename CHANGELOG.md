@@ -2,7 +2,24 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- `skills` in bindings and collections lists skill names now, as `SOURCE:NAME` or a name the config declares,
+  with patterns such as `team:*`. Skill folders, what `skills` listed before, move to the new `skill-dirs` key,
+  which also takes a folder of skill folders. Move your path entries from `skills` to `skill-dirs`, in the
+  config and in manifests: a path in `skills` is an error that names `skill-dirs`. `binding add --skill` and
+  the collection commands take names; `--skill-dir` takes folders. `ctxtra skill install` moves ctxtra's own
+  folders of the `ctxtra-system` binding to `skill-dirs` by itself.
+
 ### Changes
+
+- Bind a third-party skill by the name skills.sh shows, without knowing where it lives: `ctxtra binding add
+  react --skill vercel:vercel-react-best-practices`. `ctxtra source skills NAME` lists a source's skills
+  offline, with the reference to bind and, for skills that take no name, their `skill-dirs` entry.
+- An update's review follows bound names to their folders at both commits, and reports a name that a commit
+  renames or removes. `doctor` and sessions report unknown names with close names; `context explain` shows
+  the folder each name resolves to.
+- The config can name its own skills, with a top-level `skills` map from name to folder.
 
 - Each commit in ctxtra's store keeps a skill map: the name and folder of each skill in it. ctxtra finds the
   skills as `npx skills add` does, so a skill's name is the one skills.sh shows. Commits stored by an earlier
