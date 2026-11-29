@@ -28,6 +28,9 @@ func file(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(tex
 func summary(m *Map) []string {
 	var out []string
 	for _, s := range m.Skills {
+		if s.Reason == Beyond {
+			continue // checked by the tests of the fallback
+		}
 		line := s.Name + " " + s.Dir
 		switch {
 		case s.Reason == Hidden:
@@ -385,7 +388,15 @@ func TestFallback(t *testing.T) {
 		}
 	})
 	t.Run("no fallback when a known folder has a skill", func(t *testing.T) {
-		check(t, fstest.MapFS{"skills/a/SKILL.md": skill("a"), "tools/llm/research/SKILL.md": skill("research")}, "a skills/a")
+		m := check(t, fstest.MapFS{"skills/a/SKILL.md": skill("a"), "tools/llm/research/SKILL.md": skill("Research")},
+			"a skills/a")
+		if m.Lookup("research") != nil || len(m.Others("research")) != 1 || m.Skills[1].Written != "Research" {
+			t.Errorf("beyond the search: %+v", m.Skills[1])
+		}
+		limited := Search(fstest.MapFS{"skills/a/SKILL.md": skill("a"), "tools/llm/research/SKILL.md": skill("Research")}, Options{MaxEntries: 1000})
+		if len(limited.Skills) != 1 {
+			t.Errorf("a search with limits looks beyond it: %+v", limited.Skills)
+		}
 	})
 	t.Run("candidates seen before are not repeated", func(t *testing.T) {
 		check(t, fstest.MapFS{"skills/a/SKILL.md": skill("internal-a"), "skills/a/x": file(""),

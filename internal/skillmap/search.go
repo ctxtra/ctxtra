@@ -100,8 +100,11 @@ func (s *searcher) search() {
 		}
 		s.walk(k.dir, 1, k)
 	}
-	if len(s.names) == 0 {
-		s.fallback(".", 0)
+	// A search with limits, of a live folder in a session, doesn't look
+	// for skills beyond it: that would spend its budget on what it can't
+	// bind.
+	if len(s.names) == 0 || s.opt.MaxEntries == 0 && s.opt.MaxBytes == 0 {
+		s.fallback(".", 0, len(s.names) > 0)
 	}
 }
 
@@ -129,17 +132,36 @@ func (s *searcher) walk(dir string, depth int, k known) {
 }
 
 // fallback visits the whole source, five levels deep, skills in skills
-// included.
-func (s *searcher) fallback(dir string, depth int) {
+// included. With beyond, the known folders gave names, so the fallback
+// doesn't count: the skills only it finds take no name, and are kept so the
+// listing can show how to bind them by folder.
+func (s *searcher) fallback(dir string, depth int, beyond bool) {
 	if depth > fallbackDepth || s.over != "" {
 		return
 	}
 	if ok, err := s.skillFile(dir); ok {
-		s.candidate(dir, Fallback, "", "", err)
+		if !beyond {
+			s.candidate(dir, Fallback, "", "", err)
+		} else if !s.seen[dir] {
+			s.seen[dir] = true
+			sk := Skill{Dir: dir, Found: Fallback, Reason: Beyond,
+				Detail: "only the search of the whole source finds it, which runs when the known folders have no skill"}
+			if md, err := s.skillMD(dir, err); err == nil && md.Name != "" {
+				sk.Name, sk.Written = Name(md.Name), md.Name
+				if sk.Written == sk.Name {
+					sk.Written = ""
+				}
+			} else if dir != "." {
+				sk.Name = Name(path.Base(dir))
+			}
+			if s.over == "" {
+				s.m.Skills = append(s.m.Skills, sk)
+			}
+		}
 	}
 	for _, e := range s.readDir(dir) {
 		if e.IsDir() && !slices.Contains(skipDirs, e.Name()) {
-			s.fallback(path.Join(dir, e.Name()), depth+1)
+			s.fallback(path.Join(dir, e.Name()), depth+1, beyond)
 		}
 	}
 }
