@@ -1,0 +1,123 @@
+# The whole flow on a repository with Vercel's layout: a user binds a
+# third-party skill by the name skills.sh shows and gets the right folder,
+# offline, with reviewed updates. The repository also has copies of a skill
+# for several agents and an internal skill; a second one has skills that
+# only the fallback search finds.
+
+exec ctxtra setup --agent claude-code
+gitrepo srv/agent-skills
+gitrepo srv/guides
+exec ctxtra source add --repo $GITSRV/agent-skills --name vercel
+exec ctxtra source add --repo $GITSRV/guides --name guides
+rm .cache/ctxtra
+
+# Offline: the listing, binding by name, and a session.
+exec ctxtra source skills vercel
+stdout '^  vercel:vercel-react-best-practices  skills/react-best-practices$'
+stdout '^  vercel:web-design  \.agents/skills/web-design$'
+stdout '^  \.claude/skills/web-design: hidden behind \.agents/skills/web-design'
+stdout '^  skills/dev-tool: its SKILL.md marks it as internal'
+exec ctxtra source skills guides
+stdout '^  guides:research  tools/llm/research$'
+exec ctxtra binding add react --skill vercel:vercel-react-best-practices --skill vercel:web-design --skill guides:research
+runhook claude-code SessionStart notes
+stdout 'skills/react-best-practices/SKILL.md'
+stdout '\.agents/skills/web-design/SKILL.md'
+stdout 'tools/llm/research/SKILL.md'
+! stdout '\.claude/skills/web-design'
+
+# An update moves the bound skill and keeps its name: reviewed at both
+# folders, and the session keeps the accepted version until it is accepted.
+mkdir srv/agent-skills/skills/react
+exec git -C srv/agent-skills mv skills/react-best-practices skills/react/best-practices
+gitcommit srv/agent-skills
+exec ctxtra source update vercel --dry-run
+stdout '^rename from skills/react-best-practices/SKILL.md$'
+stdout '^rename to skills/react/best-practices/SKILL.md$'
+! stdout 'error:'
+runhook claude-code SessionStart notes
+stdout 'skills/react-best-practices/SKILL.md'
+stdin yes.txt
+exec ctxtra-tty source update vercel
+runhook claude-code SessionStart notes
+stdout 'skills/react/best-practices/SKILL.md'
+
+# A duplicate earlier in the search order takes the name: its files are
+# new, and the review shows them.
+mkdir srv/agent-skills/skills/web-design
+cp web-design-new.md srv/agent-skills/skills/web-design/SKILL.md
+gitcommit srv/agent-skills
+exec ctxtra source update vercel --dry-run
+stdout '^\+\+\+ b/skills/web-design/SKILL.md$'
+stdout '^\+description: A new web design skill$'
+stdin yes.txt
+exec ctxtra-tty source update vercel
+exec ctxtra context explain notes
+stdout 'name     vercel:web-design -> vercel:skills/web-design; hidden behind it: vercel:\.agents/skills/web-design, vercel:\.claude/skills/web-design'
+
+# A rename and a removal: newly unknown names in the review, before the
+# user accepts; after, doctor reports them, and the rest still applies.
+cp react-renamed.md srv/agent-skills/skills/react/best-practices/SKILL.md
+rm srv/agent-skills/skills/web-design
+gitcommit srv/agent-skills
+exec ctxtra source update vercel --dry-run
+stdout 'error: .*vercel:vercel-react-best-practices: source vercel has no skill vercel-react-best-practices; did you mean vercel:react-best-practices\?'
+! stdout 'vercel:web-design: source vercel has no skill'
+stdin yes.txt
+exec ctxtra-tty source update vercel
+! exec ctxtra doctor notes
+stdout 'vercel:vercel-react-best-practices: source vercel has no skill vercel-react-best-practices; did you mean vercel:react-best-practices\?'
+runhook claude-code SessionStart notes
+stdout '\.agents/skills/web-design/SKILL.md'
+stdout 'tools/llm/research/SKILL.md'
+
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+-- notes/.keep --
+-- yes.txt --
+y
+-- web-design-new.md --
+---
+name: web-design
+description: A new web design skill
+---
+-- react-renamed.md --
+---
+name: react-best-practices
+description: React rules, renamed
+---
+-- srv/agent-skills/skills/react-best-practices/SKILL.md --
+---
+name: vercel-react-best-practices
+description: React rules
+---
+-- srv/agent-skills/skills/react-best-practices/rules/hooks.md --
+Hooks.
+-- srv/agent-skills/skills/dev-tool/SKILL.md --
+---
+name: dev-tool
+description: For working on this repository
+metadata:
+  internal: true
+---
+-- srv/agent-skills/.agents/skills/web-design/SKILL.md --
+---
+name: web-design
+description: Web design for any agent
+---
+-- srv/agent-skills/.claude/skills/web-design/SKILL.md --
+---
+name: web-design
+description: Web design for Claude
+---
+-- srv/guides/tools/llm/research/SKILL.md --
+---
+name: research
+description: Research
+---
+-- srv/guides/guides/writing/SKILL.md --
+---
+name: writing
+description: Writing
+---

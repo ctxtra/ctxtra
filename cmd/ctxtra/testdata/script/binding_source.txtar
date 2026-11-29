@@ -17,7 +17,8 @@ stdout '^added source agent-context-obs'
 stdout '^bind it, for example: ctxtra binding add agent-context-obs --source agent-context-obs --collection essentials$'
 exec ctxtra source add --repo $GITSRV/catalog --name cat
 ! stdout '^collections:'
-stdout '^bind it, for example: ctxtra binding add cat --source cat --instruction PATH$'
+stdout '^skills: 2 skills; ctxtra source skills cat lists them$'
+stdout '^bind it, for example: ctxtra binding add cat --source cat --skill old$'
 
 # A team's README: the URL in another form still finds the source.
 exec ctxtra binding add iam --source $GITSRV/iam-ctx.git --repo-set services --collection essentials
