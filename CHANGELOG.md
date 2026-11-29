@@ -11,6 +11,11 @@
   error.
 - `context explain --json` gives the `path` of the skill each bound name resolves to, and its `ref` for a skill
   in a source.
+- `--json` output follows one set of rules. In `source skills` and `profile list`, `data` is the list;
+  `profile list` gives the active selection as a notice. When `source update --dry-run` can't update a source,
+  that is an `error` diagnostic, not an `error` field. `source validate` drops its `errors` and `warnings`
+  counts. In `context explain`, a binding's `reason` is `why`, and `config` is an object,
+  `{file, exists, bindings}`, as in `doctor`.
 - The skill maps of commits stored by v0.7.0-rc.2 are written again by `ctxtra source download`, offline. Until
   then, names from those commits are errors that say so.
 

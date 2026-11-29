@@ -126,21 +126,18 @@ bindings:
 -- listing.json --
 {
   "schema_version": 1,
-  "data": {
-    "source": "vercel",
-    "skills": [
-      {
-        "name": "deploy",
-        "dir": "skills/deploy",
-        "description": "Deploys"
-      },
-      {
-        "name": "vercel-react-best-practices",
-        "dir": "skills/react-best-practices",
-        "description": "React rules"
-      }
-    ]
-  },
+  "data": [
+    {
+      "name": "deploy",
+      "dir": "skills/deploy",
+      "description": "Deploys"
+    },
+    {
+      "name": "vercel-react-best-practices",
+      "dir": "skills/react-best-practices",
+      "description": "React rules"
+    }
+  ],
   "diagnostics": [
     {
       "severity": "notice",

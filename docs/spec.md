@@ -674,7 +674,8 @@ still apply.
 uses, lists the names the config uses, and changes nothing on failure. A `!` entry counts as a use.
 `ctxtra profile clear` empties the selection. Both refuse to overwrite a selection file they can't read,
 and name it. Neither changes the config. `ctxtra profile list` lists every name the bindings use, whether
-it is active now, the active selection's origin and the bindings that use each name. It takes `--json`.
+it is active now, the active selection's origin and the bindings that use each name. It takes `--json`, where
+the selection's origin is a notice.
 
 `context files`, `context show`, `context explain`, `doctor`, `mcp status` and the MCP proxy use the profiles a
 new session would get. The `context` commands take `--profile NAME`, repeatable, to show a session with only
@@ -1660,9 +1661,12 @@ with its flags and examples. The commands that change the config are grouped by 
   `context explain`, the review of `source update`, `source validate`), its errors and warnings are part of the result, on
   stdout.
 - `--json` (on `doctor`, `context files`, `context explain`, the `list` commands, `source show`,
-  `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
+  `source skills`, `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
   `{severity, message}` with the severity `error`, `warning` or `notice`. New fields can be added; a field
   doesn't change its meaning within a `schema_version`.
+- `data` is the command's result: for a list command, the list itself. A problem, or an item the result
+  leaves out, is a diagnostic, not a field of `data`. Keys are snake_case. A key means one thing, with one
+  type, in every command, and a fact is in one place.
 - ctxtra asks a question only when stdin and stdout are a terminal. `--no-input` turns every question off:
   a step that needs an answer then fails. No option answers a question for you.
 - `--dry-run` on the commands that change the config, the agents' setup or the installed skills checks the

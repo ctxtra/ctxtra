@@ -94,7 +94,7 @@ func (a *app) listProfiles(asJSON bool) int {
 		}
 	}
 	if asJSON {
-		writeJSON(a.Out, map[string]any{"profiles": profilesInfo(active), "items": items}, diagnostics("error", errs))
+		writeJSON(a.Out, items, slices.Concat(diagnostics("error", errs), diagnostics("notice", []string{fmt.Sprintf("profiles: %s", active)})))
 	} else {
 		fmt.Fprintf(a.Out, "profiles: %s\n", active)
 		for _, item := range items {

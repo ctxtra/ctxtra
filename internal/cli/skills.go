@@ -33,12 +33,6 @@ Bind those by folder with skill-dirs.`,
 	return c
 }
 
-// sourceSkills is the data of source skills --json.
-type sourceSkills struct {
-	Source string        `json:"source"`
-	Skills []sourceSkill `json:"skills"`
-}
-
 // sourceSkill is a skill in source skills --json.
 type sourceSkill struct {
 	Name        string `json:"name"`
@@ -85,7 +79,7 @@ func (s *sources) skills(name string, asJSON bool) int {
 		skills = append(skills, sourceSkill{sk.Name, sk.Dir, sk.Description})
 	}
 	if asJSON {
-		writeJSON(s.Out, sourceSkills{name, skills}, diags)
+		writeJSON(s.Out, skills, diags)
 		return failed
 	}
 	fmt.Fprintf(s.Out, "source %s: %s\n", name, plural(len(skills), "skill"))

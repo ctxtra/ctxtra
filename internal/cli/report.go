@@ -98,6 +98,12 @@ func profilesInfo(a profile.Active) map[string]any {
 	return map[string]any{"active": names, "from": string(a.Origin)}
 }
 
+// configInfo is the config file, in --json output.
+func configInfo(env *resolve.Env) map[string]any {
+	_, err := os.Stat(env.Path)
+	return map[string]any{"file": env.Path, "exists": err == nil, "bindings": len(env.Config.Bindings)}
+}
+
 // status is the exit code of a command that shows res: 1 when a session
 // wouldn't get all it should.
 func status(res *resolve.Result) int {
@@ -352,7 +358,7 @@ type exclusionInfo struct {
 type traceInfo struct {
 	Binding     string          `json:"binding"`
 	Matched     bool            `json:"matched"`
-	Reason      string          `json:"reason"`
+	Why         string          `json:"why"`
 	Conditions  []conditionInfo `json:"conditions"`
 	Files       []traceItem     `json:"files"`
 	Skills      []traceItem     `json:"skills"`
@@ -436,7 +442,7 @@ func traces(res *resolve.Result) []traceInfo {
 	}
 	out := []traceInfo{}
 	for _, t := range res.Trace {
-		ti := traceInfo{Binding: t.Origin, Matched: t.Matched, Reason: t.Reason, Conditions: []conditionInfo{},
+		ti := traceInfo{Binding: t.Origin, Matched: t.Matched, Why: t.Reason, Conditions: []conditionInfo{},
 			Files: []traceItem{}, Skills: []traceItem{}, Unavailable: t.Unavailable, Errors: errorTexts(t.Errors)}
 		for _, c := range t.Conditions {
 			ti.Conditions = append(ti.Conditions, conditionInfo{c.Key, c.Held, c.Why, c.Not})
@@ -554,7 +560,7 @@ func (r report) explain(dir string, asJSON bool) int {
 	total := resolve.Chars(res.Render())
 	if asJSON {
 		writeJSON(r.Out, map[string]any{
-			"config": env.Path, "profiles": profilesInfo(r.profiles), "session": r.sessionInfo(res), "bindings": traces(res),
+			"config": configInfo(env), "profiles": profilesInfo(r.profiles), "session": r.sessionInfo(res), "bindings": traces(res),
 			"total":         map[string]int{"files": len(res.Files), "skills": len(res.Skills), "chars": total, "tokens": total / 4},
 			"max_ctx_chars": res.MaxChars, "agents_over": r.agentDrops(res),
 		}, slices.Concat(sessionDiagnostics(res), diagnostics("error", r.capacityErrors(res))))
@@ -572,7 +578,7 @@ func (r report) explain(dir string, asJSON bool) int {
 		if t.Matched {
 			mark = "+"
 		}
-		fmt.Fprintf(r.Out, "%s %s: %s\n", mark, t.Binding, t.Reason)
+		fmt.Fprintf(r.Out, "%s %s: %s\n", mark, t.Binding, t.Why)
 		for _, c := range t.Conditions {
 			if c.Not != "" {
 				fmt.Fprintf(r.Out, "    %s: left out by %s\n", c.Key, c.Not)
@@ -802,7 +808,7 @@ func (r report) doctor(dir string, asJSON bool) int {
 		out := map[string]any{
 			"folders":  map[string]string{"config": paths.ConfigDir(), "data": paths.DataDir(), "state": paths.StateDir(), "cache": paths.CacheDir()},
 			"ctxtra":   releaseInfo(checks, state.Load(), r.version),
-			"config":   map[string]any{"file": env.Path, "exists": statErr == nil, "bindings": len(env.Config.Bindings)},
+			"config":   configInfo(env),
 			"profiles": profilesInfo(r.profiles),
 			"sources":  sources, "session": r.sessionInfo(res), "sessions": sessions, "agents_over": over,
 			"hooks": agents, "last_hook_runs": hookRuns,

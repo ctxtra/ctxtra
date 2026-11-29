@@ -25,8 +25,6 @@ type validateResult struct {
 	Skills      int    `json:"skills"`
 	MCPServers  int    `json:"mcp_servers"`
 	RepoSets    int    `json:"repo_sets"`
-	Errors      int    `json:"errors"`
-	Warnings    int    `json:"warnings"`
 }
 
 // validateSource is source validate: it reads the manifest of the folder
@@ -96,7 +94,7 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 		}
 	}
 	if asJSON {
-		writeJSON(stdio.Out, validateResult{dir, len(m.Collections), skills, len(m.MCPServers), len(m.RepoSets), len(errs), len(warns)},
+		writeJSON(stdio.Out, validateResult{dir, len(m.Collections), skills, len(m.MCPServers), len(m.RepoSets)},
 			slices.Concat(diagnostics("error", errs), diagnostics("warning", warns)))
 	} else {
 		if noManifest {

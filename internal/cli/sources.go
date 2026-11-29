@@ -548,7 +548,6 @@ type updateResult struct {
 	Accepted string `json:"accepted,omitempty"`
 	Latest   string `json:"latest,omitempty"`
 	Pending  bool   `json:"pending"`
-	Error    string `json:"error,omitempty"`
 }
 
 // repoSources are the repo sources names, or all of them; cmd names the
@@ -607,7 +606,7 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 		res.Latest, res.Pending = latest, pending
 		if err != nil {
 			fmt.Fprintf(s.Err, "%s: %v\n", src.Name, err)
-			res.Error = err.Error()
+			s.diags = append(s.diags, diagnostic{"error", source.Sanitize(src.Name + ": " + err.Error())})
 			n = 1
 		}
 		results = append(results, res)

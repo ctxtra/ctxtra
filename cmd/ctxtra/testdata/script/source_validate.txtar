@@ -55,7 +55,7 @@ exec ctxtra source validate team-ctx --json
 stdout '"collections": 2'
 stdout '"mcp_servers": 0'
 stdout '"repo_sets": 0'
-stdout '"errors": 0'
+stdout '"diagnostics": \[\]'
 ! stdout 'not checked'
 
 # A manifest over the sessions' limit is an error, as sessions read it.
