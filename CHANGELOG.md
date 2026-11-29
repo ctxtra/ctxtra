@@ -2,31 +2,6 @@
 
 ## Unreleased
 
-### Breaking changes
-
-- `skills` in bindings and collections lists skill names now, as `SOURCE:NAME` or a name the config declares,
-  with patterns such as `team:*`. Skill folders, what `skills` listed before, move to the new `skill-dirs` key,
-  which also takes a folder of skill folders. Move your path entries from `skills` to `skill-dirs`, in the
-  config and in manifests: a path in `skills` is an error that names `skill-dirs`. `binding add --skill` and
-  the collection commands take names; `--skill-dir` takes folders. `ctxtra skill install` moves ctxtra's own
-  folders of the `ctxtra-system` binding to `skill-dirs` by itself.
-
-### Changes
-
-- Bind a third-party skill by the name skills.sh shows, without knowing where it lives: `ctxtra binding add
-  react --skill vercel:vercel-react-best-practices`. `ctxtra source skills NAME` lists a source's skills
-  offline, with the reference to bind and, for skills that take no name, their `skill-dirs` entry.
-- An update's review follows bound names to their folders at both commits, and reports a name that a commit
-  renames or removes. `doctor` and sessions report unknown names with close names; `context explain` shows
-  the folder each name resolves to.
-- The config can name its own skills, with a top-level `skills` map from name to folder.
-
-- Each commit in ctxtra's store keeps a skill map: the name and folder of each skill in it. ctxtra finds the
-  skills as `npx skills add` does, so a skill's name is the one skills.sh shows. Commits stored by an earlier
-  version have no map: run `ctxtra source download` once to write the maps, without fetching.
-- A source's `ctxtra-source.yaml` can declare its skills, with a top-level `skills` map from name to folder.
-  The source then isn't searched for others.
-
 ## v0.7.0
 
 ### Breaking changes
@@ -71,6 +46,13 @@ What changed:
   `source add --dir DIR`.
 - Every mistake is an error that `doctor` reports with exit 1, and the part with the mistake is left out.
   A YAML tag, an anchor, a duplicate key, or a number where text is expected (`tag: 1.10`) is an error.
+
+- `skills` in bindings and collections lists skill names now, as `SOURCE:NAME` or a name the config declares,
+  with patterns such as `team:*`. Skill folders, what `skills` listed before, move to the new `skill-dirs` key,
+  which also takes a folder of skill folders. Move your path entries from `skills` to `skill-dirs`, in the
+  config and in manifests: a path in `skills` is an error that names `skill-dirs`. `binding add --skill` and
+  the collection commands take names; `--skill-dir` takes folders. `ctxtra skill install` moves ctxtra's own
+  folders of the `ctxtra-system` binding to `skill-dirs` by itself.
 
 ### Changes
 
@@ -132,6 +114,20 @@ What changed:
   that says to keep it. A refused or failed install changes neither the config nor the skill's files.
   Sessions with `ctxtra-follow` give the exact command for another folder, with the session's agent and
   profiles.
+
+- Bind a third-party skill by the name skills.sh shows, without knowing where it lives: `ctxtra binding add
+  react --skill vercel:vercel-react-best-practices`. `ctxtra source skills NAME` lists a source's skills
+  offline, with the reference to bind and, for skills that take no name, their `skill-dirs` entry.
+- An update's review follows bound names to their folders at both commits, and reports a name that a commit
+  renames or removes. `doctor` and sessions report unknown names with close names; `context explain` shows
+  the folder each name resolves to.
+- The config can name its own skills, with a top-level `skills` map from name to folder.
+
+- Each commit in ctxtra's store keeps a skill map: the name and folder of each skill in it. ctxtra finds the
+  skills as `npx skills add` does, so a skill's name is the one skills.sh shows. Commits stored by an earlier
+  version have no map: run `ctxtra source download` once to write the maps, without fetching.
+- A source's `ctxtra-source.yaml` can declare its skills, with a top-level `skills` map from name to folder.
+  The source then isn't searched for others.
 
 ## v0.6.0
 
