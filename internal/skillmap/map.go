@@ -73,7 +73,7 @@ type Skill struct {
 	// more. A Hidden skill's name is taken by the skill in HiddenBy.
 	Reason   string `json:"reason,omitempty"`
 	Detail   string `json:"detail,omitempty"`
-	HiddenBy string `json:"hidden-by,omitempty"`
+	HiddenBy string `json:"hiddenBy,omitempty"`
 }
 
 // How a skill was found.
