@@ -277,7 +277,7 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 | `ctxtra source add --repo URL [--branch BRANCH \| --tag TAG \| --rev REV] [--subdir PATH]` | Fetch and accept a commit, and write the source and its lock entry. |
 | `ctxtra source add --dir DIR` | Add a live folder. |
 | `ctxtra source list`, `ctxtra source show NAME` | Show sources and their state. Both take `--json`. |
-| `ctxtra source skills NAME` | List a source's skills, offline: name, folder, description and the reference to bind; skills that take no name with the reason and their `skill-dirs` entry. Takes `--json`. |
+| `ctxtra source skills NAME` | List a source's skills, offline: name, folder, description and the reference to bind; skills that take no name with the reason and their `skill-dirs` entry. Exits 1 when it reports errors. Takes `--json`. |
 | `ctxtra source update [NAME]...` | Review new commits and moved tags, and accept them in a terminal. |
 | `ctxtra source update --dry-run [NAME]...` | Review without accepting or dismissing; writes only to the cache. Takes `--json` and `--full`. |
 | `ctxtra source download [NAME]...` | Download exactly the lock's commits. |

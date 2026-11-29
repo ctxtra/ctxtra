@@ -18,6 +18,10 @@ stdout 'other/skills/kept/SKILL.md'
 stdout 'BIG_DOC'
 ! exec ctxtra context explain notes
 stdout 'big:x: source big offers no skill names: the search lists more than 10000 folder entries; declare its skills in its ctxtra-source.yaml, or bind them by folder with skill-dirs'
+# A ! folder that can't be listed leaves out the binding's skills.
+stdout '!big:\.: .*; it can''t be checked, so the skills it could leave out are left out too'
+! exec ctxtra source skills big
+stdout 'error: source big offers no skill names'
 
 # An edit applies to the next session.
 cp notes-v2.md dotfiles/skills/notes/SKILL.md
@@ -32,7 +36,7 @@ gitrepo outside https://github.com/acme/outside
 symlink dotfiles/skills/linked -> ../../outside/linked
 mkdir dotfiles/skills/half
 symlink dotfiles/skills/half/SKILL.md -> ../../../outside/linked/SKILL.md
-exec ctxtra source skills dotfiles
+! exec ctxtra source skills dotfiles
 stdout '^  dotfiles:notes  skills/notes$'
 ! stdout 'dotfiles:linked'
 ! stdout 'dotfiles:half'
@@ -56,6 +60,9 @@ bindings:
     instructions: ['big:doc.md']
     skills: ['dotfiles:notes', 'big:x', 'other:kept']
     skill-dirs: ['tool:.']
+  - name: guarded
+    skills: ['other:kept']
+    skill-dirs: ['!big:.']
 -- notes/.keep --
 -- notes-v2.md --
 ---

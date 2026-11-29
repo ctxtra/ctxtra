@@ -448,6 +448,9 @@ func TestClose(t *testing.T) {
 	if got := m.Close("orca-legacy"); !slices.Equal(got, []string{"orca"}) {
 		t.Errorf("close to orca-legacy: %q", got)
 	}
+	if got := m.Close("orca" + strings.Repeat("x", 200)); got != nil {
+		t.Errorf("close to a long name: %q", got)
+	}
 }
 
 func TestEdgeCases(t *testing.T) {

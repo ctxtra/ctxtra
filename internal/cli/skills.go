@@ -100,7 +100,7 @@ func (s *sources) skills(name string, asJSON bool) int {
 		}
 		writeJSON(s.Out, map[string]any{"source": name, "declared": m.Declared, "skills": named, "other": other},
 			diagnostics("error", problems))
-		return 0
+		return min(len(problems), 1)
 	}
 	how := "found by the search"
 	if m.Declared {
@@ -133,5 +133,5 @@ func (s *sources) skills(name string, asJSON bool) int {
 	for _, p := range problems {
 		fmt.Fprintf(s.Out, "error: %s\n", p)
 	}
-	return 0
+	return min(len(problems), 1)
 }

@@ -835,10 +835,19 @@ func (r report) doctor(dir string, asJSON bool) int {
 	for _, n := range notes {
 		fmt.Fprintf(r.Out, "  NOTE: %s\n", n)
 	}
-	for _, t := range res.Trace {
-		for _, n := range boundNames(t) {
-			fmt.Fprintf(r.Out, "  skill name %s (binding %s)\n", nameLine(n), t.Origin)
+	// Each agent's session can apply other bindings.
+	var lines []string
+	for _, run := range runs {
+		for _, t := range run.res.Trace {
+			for _, n := range boundNames(t) {
+				if l := fmt.Sprintf("  skill name %s (binding %s)", nameLine(n), t.Origin); !slices.Contains(lines, l) {
+					lines = append(lines, l)
+				}
+			}
 		}
+	}
+	for _, l := range lines {
+		fmt.Fprintln(r.Out, l)
 	}
 	for _, e := range slices.Concat(errs, others) {
 		fmt.Fprintf(r.Out, "  ERROR: %s\n", e)

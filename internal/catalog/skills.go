@@ -380,6 +380,7 @@ func (l *liveFS) ReadDir(name string) ([]fs.DirEntry, error) {
 		return nil, err
 	}
 	if len(entries) > l.cap {
+		l.listed += len(entries)
 		return nil, fmt.Errorf("the search lists more than %d folder entries: %w", l.cap, skillmap.ErrLimit)
 	}
 	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
@@ -506,9 +507,17 @@ func (c *Catalog) SkillExclusions(names, dirs []config.Entry) (out []SkillExclus
 		if !hasMeta(e.Value) {
 			pos := e
 			pos.Not, pos.Text = false, strings.TrimPrefix(e.Text, "!")
-			found, _ := c.Paths(pos, Skills)
+			found, ferrs := c.Paths(pos, Skills)
 			for _, it := range found {
 				x.paths[it.Path] = true
+			}
+			for _, err := range ferrs {
+				// A folder that can't be listed or read may hold what the
+				// entry would leave out.
+				if errors.Is(err, errGlobLimit) || errors.As(err, new(*Unreadable)) {
+					errs = append(errs, EntryError{e, fmt.Errorf("%s: %w; it can't be checked, so the skills it could leave out are left out too", e.Text, err)})
+					closed = true
+				}
 			}
 		}
 		out = append(out, x)
