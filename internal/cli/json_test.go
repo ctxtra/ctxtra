@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -11,27 +12,35 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/testenv"
 )
 
-// jsonRuns are the args of each command with --json, run on the config of
-// TestJSONConventions; HOME is the test's home folder.
-var jsonRuns = map[string][]string{
-	"ctxtra binding list":           {"binding", "list", "--json"},
-	"ctxtra collection list":        {"collection", "list", "--json"},
-	"ctxtra context explain":        {"context", "explain", "HOME", "--json"},
-	"ctxtra context files":          {"context", "files", "HOME", "--json"},
-	"ctxtra doctor":                 {"doctor", "HOME", "--json"},
-	"ctxtra mcp list":               {"mcp", "list", "--json"},
-	"ctxtra profile list":           {"profile", "list", "--json"},
-	"ctxtra repo-set list":          {"repo-set", "list", "--json"},
-	"ctxtra skill list":             {"skill", "list", "--json"},
-	"ctxtra source list":            {"source", "list", "--json"},
-	"ctxtra source show":            {"source", "show", "team", "--json"},
-	"ctxtra source skills":          {"source", "skills", "team", "--json"},
-	"ctxtra source update":          {"source", "update", "--dry-run", "--json"},
-	"ctxtra source validate":        {"source", "validate", "HOME/team", "--json"},
-	"ctxtra source skills (failed)": {"source", "skills", "gone", "--json"},
+// jsonRun is how TestJSONConventions runs a command with --json: its
+// args, where HOME is the test's home folder, and the kind of data it
+// prints: "list", "object" or "null" for a failure.
+type jsonRun struct {
+	args []string
+	data string
+}
+
+var jsonRuns = map[string]jsonRun{
+	"ctxtra binding list":           {[]string{"binding", "list", "--json"}, "list"},
+	"ctxtra collection list":        {[]string{"collection", "list", "--json"}, "list"},
+	"ctxtra context explain":        {[]string{"context", "explain", "HOME", "--json"}, "object"},
+	"ctxtra context files":          {[]string{"context", "files", "HOME", "--json"}, "object"},
+	"ctxtra doctor":                 {[]string{"doctor", "HOME", "--json"}, "object"},
+	"ctxtra mcp list":               {[]string{"mcp", "list", "--json"}, "list"},
+	"ctxtra profile list":           {[]string{"profile", "list", "--json"}, "list"},
+	"ctxtra repo-set list":          {[]string{"repo-set", "list", "--json"}, "list"},
+	"ctxtra skill list":             {[]string{"skill", "list", "--json"}, "list"},
+	"ctxtra source list":            {[]string{"source", "list", "--json"}, "list"},
+	"ctxtra source show":            {[]string{"source", "show", "team", "--json"}, "object"},
+	"ctxtra source skills":          {[]string{"source", "skills", "team", "--json"}, "list"},
+	"ctxtra source update":          {[]string{"source", "update", "--dry-run", "--json"}, "list"},
+	"ctxtra source validate":        {[]string{"source", "validate", "HOME/team", "--json"}, "object"},
+	"ctxtra source skills (failed)": {[]string{"source", "skills", "gone", "--json"}, "null"},
+	"ctxtra source show (failed)":   {[]string{"source", "show", "gone", "--json"}, "null"},
 }
 
 // Every command with --json follows the rules of its output that a test
@@ -64,6 +73,10 @@ bindings:
     profiles: [ops]
     instructions: [~/a.md]
 `)
+	// A past hook run in the folder, for doctor's last_hook_runs.
+	entry := `{"ts":"2026-01-02T03:04:05Z","harness":"claude-code","event":"SessionStart","dir":"` + h +
+		`","chars":10,"errors":["e"],"error":"bad input","profiles":["ops"],"profiles_from":"stored selection"}` + "\n"
+	testenv.Write(t, paths.LogPath(), entry)
 	if code, out, errOut := run("source", "add", "--dir", filepath.Join(h, "team"), "--name", "team"); code != 0 {
 		t.Fatalf("source add: %d\n%s%s", code, out, errOut)
 	}
@@ -88,8 +101,8 @@ bindings:
 		}
 	}
 
-	for name, args := range jsonRuns {
-		args = slices.Clone(args)
+	for name, jr := range jsonRuns {
+		args := slices.Clone(jr.args)
 		for i, a := range args {
 			args[i] = strings.Replace(a, "HOME", h, 1)
 		}
@@ -102,10 +115,53 @@ bindings:
 		if keys := slices.Sorted(maps.Keys(doc)); !slices.Equal(keys, []string{"data", "diagnostics", "schema_version"}) {
 			t.Errorf("%s: top-level keys %q", name, keys)
 		}
+		if doc["schema_version"] != float64(1) {
+			t.Errorf("%s: schema_version %v", name, doc["schema_version"])
+		}
+		for _, p := range diagnosticProblems(doc["diagnostics"]) {
+			t.Errorf("%s: %s", name, p)
+		}
+		switch d := doc["data"].(type) {
+		case []any:
+			if jr.data != "list" {
+				t.Errorf("%s: data is a list, want %s", name, jr.data)
+			}
+		case map[string]any:
+			if jr.data != "object" {
+				t.Errorf("%s: data is an object, want %s", name, jr.data)
+			}
+		case nil:
+			if jr.data != "null" {
+				t.Errorf("%s: data is null, want %s", name, jr.data)
+			}
+		default:
+			t.Errorf("%s: data is %T", name, d)
+		}
 		for _, p := range jsonProblems(doc["data"], "data") {
 			t.Errorf("%s: %s", name, p)
 		}
 	}
+}
+
+// diagnosticProblems are where v, the diagnostics, isn't a list of
+// {severity, message}.
+func diagnosticProblems(v any) []string {
+	list, ok := v.([]any)
+	if !ok {
+		return []string{fmt.Sprintf("diagnostics is %T, not a list", v)}
+	}
+	var out []string
+	for _, x := range list {
+		d, ok := x.(map[string]any)
+		msg, isText := d["message"].(string)
+		switch {
+		case !ok || len(d) != 2 || !isText || msg == "":
+			out = append(out, fmt.Sprintf("diagnostic %v: want {severity, message}", x))
+		case !slices.Contains([]string{"error", "warning", "notice"}, fmt.Sprint(d["severity"])):
+			out = append(out, fmt.Sprintf("diagnostic %v: severity", x))
+		}
+	}
+	return out
 }
 
 var snakeCase = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
@@ -122,12 +178,10 @@ func jsonProblems(v any, path string) []string {
 		for k, x := range v {
 			at := path + "." + k
 			switch {
-			case k == "last_hook_runs":
-				// The hook log's own records, as the log keeps them.
-				continue
 			case !snakeCase.MatchString(k):
 				out = append(out, at+": not snake_case")
-			case k == "error" || k == "errors" || k == "warnings":
+			case (k == "error" || k == "errors" || k == "warnings") && !strings.HasPrefix(at, "data.last_hook_runs[]."):
+				// The errors of past hook runs are what those runs found.
 				out = append(out, at+": a problem belongs in diagnostics")
 			}
 			if _, isNum := x.(float64); isNum && !strings.HasSuffix(k, "_cnt") && !slices.Contains(notCounts, k) {

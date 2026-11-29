@@ -98,6 +98,44 @@ func profilesInfo(a profile.Active) map[string]any {
 	return map[string]any{"names": names, "from": string(a.Origin)}
 }
 
+// hookRunInfo is a hook run of the log, in doctor --json: the log's record
+// under the names of the rest of the output.
+type hookRunInfo struct {
+	Ts           string         `json:"ts"`
+	Agent        string         `json:"agent"`
+	Event        string         `json:"event"`
+	Dir          string         `json:"dir,omitempty"`
+	Repo         string         `json:"repo,omitempty"`
+	Files        []string       `json:"files,omitempty"`
+	Skills       []string       `json:"skills,omitempty"`
+	Dropped      []string       `json:"dropped,omitempty"`
+	Errors       []string       `json:"errors,omitempty"`
+	Chars        int            `json:"chars_cnt"`
+	Source       string         `json:"source,omitempty"`
+	AgentType    string         `json:"agent_type,omitempty"`
+	Skipped      string         `json:"skipped,omitempty"`
+	Reused       string         `json:"reused,omitempty"`
+	Profiles     map[string]any `json:"profiles,omitempty"`
+	ProfilesKept bool           `json:"profiles_kept,omitempty"`
+}
+
+func hookRunInfos(runs []hook.Entry) []hookRunInfo {
+	out := []hookRunInfo{}
+	for _, e := range runs {
+		i := hookRunInfo{Ts: e.Ts, Agent: e.Harness, Event: e.Event, Dir: e.Dir, Repo: e.Repo, Files: e.Files, Skills: e.Skills,
+			Dropped: e.Dropped, Errors: e.Errors, Chars: e.Chars, Source: e.Source, AgentType: e.AgentType, Skipped: e.Skipped,
+			Reused: e.Reused, ProfilesKept: e.ProfilesKept}
+		if e.Error != "" {
+			i.Errors = append(i.Errors, e.Error)
+		}
+		if len(e.Profiles) > 0 {
+			i.Profiles = map[string]any{"names": e.Profiles, "from": e.ProfilesFrom}
+		}
+		out = append(out, i)
+	}
+	return out
+}
+
 // configInfo is the config file, in --json output.
 func configInfo(env *resolve.Env) map[string]any {
 	_, err := os.Stat(env.Path)
@@ -794,9 +832,6 @@ func (r report) doctor(dir string, asJSON bool) int {
 		for _, cs := range env.Catalog.Sources() {
 			sources = append(sources, info(env, cs))
 		}
-		if hookRuns == nil {
-			hookRuns = []hook.Entry{}
-		}
 		sessions := []map[string]any{}
 		over := []agentDrop{}
 		for _, run := range runs {
@@ -810,7 +845,7 @@ func (r report) doctor(dir string, asJSON bool) int {
 			"config":   configInfo(env),
 			"profiles": profilesInfo(r.profiles),
 			"sources":  sources, "session": r.sessionInfo(res), "sessions": sessions, "agents_over": over,
-			"hooks": agents, "last_hook_runs": hookRuns,
+			"hooks": agents, "last_hook_runs": hookRunInfos(hookRuns),
 		}
 		if len(servers) > 0 {
 			out["mcp"] = map[string]any{"key": keyLocation(), "servers": mcpInfos(servers)}

@@ -21,7 +21,9 @@ stdout 'big:x: source big offers no skill names: the search lists more than 1000
 # A ! folder that can't be listed leaves out the binding's skills.
 stdout '!big:\.: .*; it can''t be checked, so the skills it could leave out are left out too'
 ! exec ctxtra source skills big
-stderr '^error: source big offers no skill names'
+stderr '^ctxtra source skills: source big offers no skill names'
+! exec ctxtra source skills big --json
+stdout '"data": null'
 
 # An edit applies to the next session.
 cp notes-v2.md dotfiles/skills/notes/SKILL.md

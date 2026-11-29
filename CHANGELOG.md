@@ -15,13 +15,14 @@
   `profile list` gives the active selection as a notice. When `source update --dry-run` can't update a source,
   that is an `error` diagnostic, not an `error` field. `source validate` drops its `errors` and `warnings`
   counts. In `context explain`, a binding's `reason` is `why`, its `errors` are only in `diagnostics`, and
-  `config` is an object, `{file, exists, bindings}`, as in `doctor`. A command that fails with `--json`, such
+  `config` is an object, `{file, exists, bindings_cnt}`, as in `doctor`. A command that fails with `--json`, such
   as `source skills` for a source without a skill map, prints the JSON object with the error. Counts end in
   `_cnt`: `source validate`'s `collections_cnt`, `skills_cnt`, `mcp_servers_cnt` and `repo_sets_cnt`, the
   config's `bindings_cnt` in `context explain` and `doctor`, explain's `total` (`files_cnt`, `skills_cnt`,
   `chars_cnt`, `tokens_cnt`), and each file's `chars_cnt`. `profiles` is `{names, from}` (was `active`). In
-  `doctor`, `folders` has `config_dir`, `data_dir`, `state_dir` and `cache_dir`, and each of `hooks` names its
-  agent's config `file`.
+  `doctor`, `folders` has `config_dir`, `data_dir`, `state_dir` and `cache_dir`, each of `hooks` names its
+  agent's config `file`, and each of `last_hook_runs` has `agent`, `chars_cnt`, `profiles` as `{names, from}`,
+  and the run's `error` among its `errors`. The log itself is unchanged.
 - The skill maps of commits stored by v0.7.0-rc.2 are written again by `ctxtra source download`, offline. Until
   then, names from those commits are errors that say so.
 

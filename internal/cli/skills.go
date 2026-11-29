@@ -55,24 +55,15 @@ func (s *sources) skills(name string, asJSON bool) int {
 		return failEnv(s.IO, cmd, asJSON, fmt.Errorf("source %s: %s", name, cs.Why))
 	}
 	m, err := env.Catalog.SkillMap(cs)
-	if m == nil {
+	if err != nil {
 		return failEnv(s.IO, cmd, asJSON, err)
 	}
 	var diags []diagnostic
-	if err != nil {
-		diags = append(diags, diagnostic{skillmap.Error, err.Error()})
-	}
 	if m.Declared {
 		diags = append(diags, diagnostic{skillmap.Notice, manifest.FileName + " lists the skills; the source isn't searched"})
 	}
 	for _, d := range m.Diagnostics {
-		if d.Severity != skillmap.Error {
-			diags = append(diags, diagnostic{d.Severity, d.String()})
-		}
-	}
-	failed := 0
-	if err != nil {
-		failed = 1
+		diags = append(diags, diagnostic{d.Severity, d.String()})
 	}
 	skills := []sourceSkill{}
 	for _, sk := range m.Skills {
@@ -80,7 +71,7 @@ func (s *sources) skills(name string, asJSON bool) int {
 	}
 	if asJSON {
 		writeJSON(s.Out, skills, diags)
-		return failed
+		return 0
 	}
 	fmt.Fprintf(s.Out, "source %s: %s\n", name, plural(len(skills), "skill"))
 	width := 0
@@ -93,5 +84,5 @@ func (s *sources) skills(name string, asJSON bool) int {
 	for _, d := range diags {
 		fmt.Fprintf(s.Err, "%s: %s\n", d.Severity, d.Message)
 	}
-	return failed
+	return 0
 }
