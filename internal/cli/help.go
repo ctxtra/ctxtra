@@ -302,7 +302,7 @@ func putSkill(ed *config.Editor, dir string) error {
 		_, err := ed.Add(config.Bindings, skill.Binding, n, config.Place{})
 		return err
 	}
-	if moved, err := moveSkillDir(ed, old, dir); moved || err != nil {
+	if err := moveSkillDirs(ed, old); err != nil {
 		return err
 	}
 	if _, err := ed.AppendTo(config.Bindings, skill.Binding, "skill-dirs", dir); err != nil {
@@ -312,13 +312,12 @@ func putSkill(ed *config.Editor, dir string) error {
 	return nil
 }
 
-// moveSkillDir moves ctxtra's own skill folders, dir among them, from the
-// skills of the binding old, the entry of skill.Binding in ed, to its
-// skill-dirs, where an earlier version wrote them: skills lists names now.
-// It reports whether it found dir there.
-func moveSkillDir(ed *config.Editor, old *yaml.Node, dir string) (bool, error) {
+// moveSkillDirs moves ctxtra's own skill folders from the skills of the
+// binding old, the entry of skill.Binding in ed, to its skill-dirs, where an
+// earlier version wrote them: skills lists names now.
+func moveSkillDirs(ed *config.Editor, old *yaml.Node) error {
 	if old.Kind != yaml.MappingNode {
-		return false, nil
+		return nil
 	}
 	n := cloneNode(old)
 	n.HeadComment = "" // the comment above the entry stays where it is
@@ -326,7 +325,6 @@ func moveSkillDir(ed *config.Editor, old *yaml.Node, dir string) (bool, error) {
 		return v.Kind == yaml.ScalarNode && filepath.Dir(paths.Expand(v.Value)) == filepath.Dir(paths.SkillDir("x"))
 	}
 	var moved []*yaml.Node
-	found := false
 	for j := 0; j+1 < len(n.Content); j += 2 {
 		if n.Content[j].Value != "skills" || n.Content[j+1].Kind != yaml.SequenceNode {
 			continue
@@ -336,7 +334,6 @@ func moveSkillDir(ed *config.Editor, old *yaml.Node, dir string) (bool, error) {
 			if !own(v) {
 				return false
 			}
-			found = found || paths.Expand(v.Value) == paths.Expand(dir)
 			moved = append(moved, v)
 			return true
 		})
@@ -345,8 +342,8 @@ func moveSkillDir(ed *config.Editor, old *yaml.Node, dir string) (bool, error) {
 		}
 		break
 	}
-	if !found {
-		return false, nil
+	if len(moved) == 0 {
+		return nil
 	}
 	dirs := -1
 	for j := 0; j+1 < len(n.Content); j += 2 {
@@ -364,12 +361,9 @@ func moveSkillDir(ed *config.Editor, old *yaml.Node, dir string) (bool, error) {
 	case n.Content[dirs+1].Kind == yaml.SequenceNode:
 		n.Content[dirs+1].Content = append(n.Content[dirs+1].Content, moved...)
 	default:
-		return false, fmt.Errorf("skill-dirs of the binding %s isn't a list; nothing changed", skill.Binding)
+		return fmt.Errorf("skill-dirs of the binding %s isn't a list; nothing changed", skill.Binding)
 	}
-	if err := ed.Replace(config.Bindings, skill.Binding, n); err != nil {
-		return false, err
-	}
-	return true, nil
+	return ed.Replace(config.Bindings, skill.Binding, n)
 }
 
 func cloneNode(n *yaml.Node) *yaml.Node {

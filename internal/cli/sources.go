@@ -1022,6 +1022,11 @@ func (s *sources) removeSource(name string, dryRun bool) error {
 			}
 		}
 	}
+	for _, d := range env.Config.Skills {
+		if d.Folder.InSource && d.Folder.Source == name {
+			fmt.Fprintf(s.Err, "warning: the config's skill %s is %s; bindings that name it get an error until you change it\n", d.Name, d.Folder.Text)
+		}
+	}
 	if dryRun {
 		fmt.Fprintln(s.Out, "nothing changed (--dry-run)")
 		return nil

@@ -56,6 +56,12 @@ exec ctxtra source download
 runhook claude-code SessionStart notes
 stdout 'skills/review/SKILL.md'
 
+# A ! name of a source that is inactive can't be checked either.
+expand inactive.yaml .config/ctxtra/config.yaml
+runhook claude-code SessionStart notes
+! stdout 'tools/deploy/SKILL.md'
+stdout 'NOTES_MD'
+
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1
 check-releases: false
@@ -112,6 +118,16 @@ bindings:
     skills: ['!team:deploy']
   - name: kit
     collections: [kit]
+-- inactive.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  team: {repo: $GITSRV/team, branch: other}
+bindings:
+  - name: me
+    instructions: [~/notes/notes.md]
+    skill-dirs: [~/tools/deploy]
+    skills: ['!team:deploy']
 -- srv/team/ctxtra-source.yaml --
 schema: ctxtra/source/v1
 collections:

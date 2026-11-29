@@ -19,7 +19,9 @@ exec ctxtra collection add tools --skill team:installer
 stdout 'warning: team:skills/installer/install.sh:1: .*curl'
 
 # Removing the source names the skill-dirs entry that uses it.
+exec sh -c 'printf "skills:\n  ship: team:skills/deploy\n" >> .config/ctxtra/config.yaml'
 exec ctxtra source remove team
+stderr 'warning: the config''s skill ship is team:skills/deploy; bindings that name it get an error until you change it'
 stderr 'warning: binding me still uses team:skills/\*\*; that entry is an error until you remove it'
 
 -- .config/ctxtra/config.yaml --

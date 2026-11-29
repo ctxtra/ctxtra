@@ -23,6 +23,10 @@ type Options struct {
 	MaxBytes int
 }
 
+// ErrLimit is the error of an fs.FS that won't list a folder that is over
+// the search's limits: the search stops, as over its own limits.
+var ErrLimit = errors.New("over the search's limits")
+
 // maxSmallFile bounds the files that choose folders to search, and the
 // manifest.
 const maxSmallFile = 1 << 20
@@ -451,6 +455,10 @@ func (s *searcher) readDir(dir string) []fs.DirEntry {
 		return nil
 	}
 	entries, err := fs.ReadDir(s.fsys, dir)
+	if errors.Is(err, ErrLimit) {
+		s.over = strings.TrimSuffix(err.Error(), ": "+ErrLimit.Error())
+		return nil
+	}
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !isNotDir(s.fsys, dir) {
 			s.m.Errors = append(s.m.Errors, fmt.Sprintf("%s can't be read: %v", dir, err))

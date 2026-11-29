@@ -196,6 +196,10 @@ exec ctxtra skill install ctxtra
 cmp .config/ctxtra/config.yaml want-old-system.yaml
 runhook claude-code SessionStart notes
 stdout '<name>ctxtra</name>'
+# Installing another of ctxtra's skills moves the old entries too.
+cp old-system.yaml .config/ctxtra/config.yaml
+exec ctxtra skill install ctxtra-follow
+cmp .config/ctxtra/config.yaml want-old-follow.yaml
 
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1
@@ -334,3 +338,12 @@ bindings:
   - name: ctxtra-system
     skill-dirs:
       - ~/.local/share/ctxtra/skills/ctxtra
+-- want-old-follow.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+bindings:
+  # Keep: it adds ctxtra's own skills.
+  - name: ctxtra-system
+    skill-dirs:
+      - ~/.local/share/ctxtra/skills/ctxtra
+      - ~/.local/share/ctxtra/skills/ctxtra-follow

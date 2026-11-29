@@ -76,7 +76,12 @@ stdout '^0 errors, 0 warnings$'
 
 mkdir empty
 ! exec ctxtra source validate empty
-stderr '^ctxtra source validate: ~/empty has no ctxtra-source.yaml$'
+stdout '^error: ~/empty has no ctxtra-source.yaml, and the search finds no skills in it$'
+# A source of skills needs no manifest.
+mkdir skills-only/skills/deploy
+cp skill.md skills-only/skills/deploy/SKILL.md
+exec ctxtra source validate skills-only
+stdout '^validated ~/skills-only: no ctxtra-source.yaml; 1 skill found by the search$'
 ! exec ctxtra source validate skill.md
 stderr 'is not a folder'
 ! exec ctxtra source validate nope

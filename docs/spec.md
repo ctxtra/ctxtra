@@ -326,7 +326,7 @@ collection, a cycle, a `!` entry that excludes nothing, and a skill whose `SKILL
 A symlink, a file in a nested repository or submodule, and `.git` are not in a commit that ctxtra reads,
 and an entry that names one is an error that says so.
 Secret-looking header and environment values are warnings. Errors exit 1.
-A missing manifest is an error. A symlinked manifest is refused, as it would be in a repo source.
+It also reports the skills a session would get: the ones the manifest declares, or those the search finds. Without a manifest, it only searches; a folder without a manifest and without skills is an error. A symlinked manifest is refused, as it would be in a repo source.
 
 ### Review
 

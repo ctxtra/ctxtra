@@ -44,9 +44,11 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 		return fail(fmt.Errorf("%s is not a folder", paths.Tilde(dir)))
 	}
 	file := filepath.Join(dir, manifest.FileName)
+	noManifest := false
 	switch st, err := os.Lstat(file); {
 	case errors.Is(err, fs.ErrNotExist):
-		return fail(fmt.Errorf("%s has no %s", paths.Tilde(dir), manifest.FileName))
+		// A source of skills needs no manifest: the search finds them.
+		noManifest = true
 	case err != nil:
 		return fail(err)
 	case !st.Mode().IsRegular():
@@ -81,6 +83,9 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 			}
 		}
 	}
+	if noManifest && skills == 0 {
+		errs = append(errs, fmt.Sprintf("%s has no %s, and the search finds no skills in it", paths.Tilde(dir), manifest.FileName))
+	}
 	for _, s := range m.MCPServers {
 		if !s.Broken() {
 			warns = append(warns, secretNotes(s.Name, upstream.Server{Headers: s.Headers, Env: s.Env}, "manifest")...)
@@ -90,8 +95,12 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 		writeJSON(stdio.Out, validateResult{dir, len(m.Collections), skills, len(m.MCPServers), len(m.RepoSets), len(errs), len(warns)},
 			slices.Concat(diagnostics("error", errs), diagnostics("warning", warns)))
 	} else {
-		fmt.Fprintf(stdio.Out, "validated %s: %s, %s, %s, %s\n", paths.Tilde(file), plural(len(m.Collections), "collection"),
-			plural(skills, "skill"), plural(len(m.MCPServers), "MCP server"), plural(len(m.RepoSets), "repo set"))
+		if noManifest {
+			fmt.Fprintf(stdio.Out, "validated %s: no %s; %s found by the search\n", paths.Tilde(dir), manifest.FileName, plural(skills, "skill"))
+		} else {
+			fmt.Fprintf(stdio.Out, "validated %s: %s, %s, %s, %s\n", paths.Tilde(file), plural(len(m.Collections), "collection"),
+				plural(skills, "skill"), plural(len(m.MCPServers), "MCP server"), plural(len(m.RepoSets), "repo set"))
+		}
 		for _, e := range errs {
 			fmt.Fprintf(stdio.Out, "error: %s\n", e)
 		}

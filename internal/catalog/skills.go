@@ -3,6 +3,7 @@ package catalog
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -50,16 +51,18 @@ func (c *Catalog) readSkillMap(s *Source) (*skillmap.Map, error) {
 	case s.givenSkills != nil:
 		m = s.givenSkills
 	case s.fsys != nil:
-		m = skillmap.Search(s.fsys, skillmap.Options{})
+		m = skillmap.Search(skillmap.CaseExact(s.fsys), skillmap.Options{})
 	case s.Live():
-		left := maxSearchTotal - c.searched.entries
-		if left <= 0 {
-			return nil, fmt.Errorf("source %s offers no skill names: the session's searches list more than %d folder entries together; "+
-				"declare its skills in its %s, or bind them by folder with skill-dirs", s.Name, maxSearchTotal, manifest.FileName)
-		}
-		lf := &liveFS{c: c, top: s.Top}
+		// Past the session's total, a search fails at once; skills that
+		// the manifest declares need none.
+		left := max(maxSearchTotal-c.searched.entries, 1)
+		lf := &liveFS{c: c, top: s.Top, cap: maxSearchEntries}
 		m = skillmap.Search(lf, skillmap.Options{MaxEntries: min(maxSearchEntries, left), MaxBytes: maxSearchBytes})
 		c.searched.entries += lf.listed
+		if m.Failed != "" && !m.Declared && left < maxSearchEntries {
+			return m, fmt.Errorf("source %s offers no skill names: the session's searches list more than %d folder entries together; "+
+				"declare its skills in its %s, or bind them by folder with skill-dirs", s.Name, maxSearchTotal, manifest.FileName)
+		}
 	default:
 		var err error
 		if m, err = skillmap.Read(s.Top); err != nil {
@@ -303,6 +306,8 @@ func (c *Catalog) sourceItem(s *Source, rel string) Item {
 type liveFS struct {
 	c   *Catalog
 	top string
+	// cap bounds the entries of one folder that are read.
+	cap int
 	// listed counts the entries listed, for the catalog's total.
 	listed int
 }
@@ -365,10 +370,19 @@ func (l *liveFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	if err := l.c.trust.Check(filepath.Join(real, ".ctxtra-glob")); err != nil {
 		return nil, &Untrusted{err}
 	}
-	entries, err := os.ReadDir(real)
+	f, err := os.Open(real)
 	if err != nil {
 		return nil, err
 	}
+	defer f.Close()
+	entries, err := f.ReadDir(l.cap + 1)
+	if err != nil && err != io.EOF {
+		return nil, err
+	}
+	if len(entries) > l.cap {
+		return nil, fmt.Errorf("the search lists more than %d folder entries: %w", l.cap, skillmap.ErrLimit)
+	}
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	l.listed += len(entries) + 1
 	for i, e := range entries {
 		if e.Type()&fs.ModeSymlink == 0 {
@@ -457,11 +471,11 @@ func (x SkillExclusion) Excludes(c *Catalog, it Item) bool {
 }
 
 // SkillExclusions resolves the ! entries of a skills list and a skill-dirs
-// list. A name exclusion that can't be checked, because its source's map
-// can't be read, is an error, and closed is true: what the lists add must
-// then be left out, as it may hold what the entry would remove. One of a
-// source that this machine can't use removes nothing: nothing of that
-// source is added either.
+// list. A name exclusion that can't be checked, because its source or its
+// map can't be read, is an error, and closed is true: what the lists add
+// must then be left out, as it may hold what the entry would remove. One of
+// a source that isn't on this machine removes nothing, as entries that use
+// such a source add nothing.
 func (c *Catalog) SkillExclusions(names, dirs []config.Entry) (out []SkillExclusion, errs []EntryError, closed bool) {
 	for _, e := range names {
 		if e.Err != nil || !e.Not {
@@ -473,7 +487,7 @@ func (c *Catalog) SkillExclusions(names, dirs []config.Entry) (out []SkillExclus
 			var u *Unavailable
 			var ne *NameError
 			switch {
-			case errors.As(err, &u), errors.As(err, &ne):
+			case errors.As(err, &ne), errors.As(err, &u) && u.Source.State == NotHere:
 			default:
 				errs = append(errs, EntryError{e, fmt.Errorf("%w; it can't be checked, so the skills it could leave out are left out too", err)})
 				closed = true

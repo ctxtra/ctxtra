@@ -26,7 +26,7 @@ bindings:
 ```bash
 ctxtra source add --dir ~/dev/dotfiles
 ctxtra source trust dotfiles
-ctxtra binding add personal --instruction dotfiles:agents/me.md --skill 'dotfiles:skills/*'
+ctxtra binding add personal --instruction dotfiles:agents/me.md --skill-dir 'dotfiles:skills/*'
 ```
 
 A dir source with no remotes needs no trust step. With remotes, trust records them on this machine.
@@ -37,7 +37,7 @@ trust it again. Use this only for files whose live changes you accept. Trust doe
 
 ```bash
 ctxtra binding add work --repo 'github.com/acme/**' --instruction ~/agent-context/work.md
-ctxtra binding add local --dir '~/dev/work/**' --skill ~/skills/deploy
+ctxtra binding add local --dir '~/dev/work/**' --skill-dir ~/skills/deploy
 ctxtra context explain ~/dev/work/billing
 ```
 
@@ -64,7 +64,7 @@ Read the repository before adding it. The first version is accepted without revi
 
 ```bash
 ctxtra source add --repo git@github.com:acme/team-ctx.git
-ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill team-ctx:skills/deploy
+ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md --skill team-ctx:deploy
 ctxtra source show team-ctx
 ctxtra source update --dry-run team-ctx
 ```
@@ -158,15 +158,15 @@ repository or moves files, your sessions follow after you accept the commit, wit
 
 ## Maintain a source
 
-A source can be only Markdown and skill folders. Its optional `ctxtra-source.yaml` names collections,
-repo sets and MCP servers:
+A source can be only Markdown and skill folders: ctxtra finds its skills as `npx skills add` does. Its
+optional `ctxtra-source.yaml` names collections, repo sets, MCP servers and, for a large repository, its skills:
 
 ```yaml
 schema: ctxtra/source/v1
 collections:
   essentials:
     instructions: [docs/*.md]
-    skills: [skills/*]
+    skill-dirs: [skills/*]
     mcp-servers: [jira]
 repo-sets:
   services: [github.com/acme/iam-*]
@@ -191,7 +191,7 @@ a repo set entry that isn't a repository.
 bindings:
   - name: review
     agents: [claude-code, codex]
-    skills: [~/skills/review]
+    skill-dirs: [~/skills/review]
 ```
 
 ```bash

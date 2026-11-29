@@ -491,7 +491,7 @@ func (c *Catalog) keepManifest(s *Source, file string, data []byte, err error) (
 	s.manifestRead = true
 	s.manifestSize = len(data)
 	switch {
-	case os.IsNotExist(err):
+	case errors.Is(err, fs.ErrNotExist):
 		return nil, nil
 	case err != nil:
 		s.manifestErrs = []*Error{{File: file, Err: &yamlx.Error{Mistake: yamlx.Unreadable, Msg: err.Error()}}}
