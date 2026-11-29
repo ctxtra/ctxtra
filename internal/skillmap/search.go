@@ -376,9 +376,9 @@ func (s *searcher) declared() bool {
 		return false
 	}
 	s.m.Declared = true
-	// The limits are the search's: declared skills are what a large source
-	// uses instead.
-	s.opt = Options{}
+	// The folder limit is the search's: declared skills are what a large
+	// source uses instead. The bytes limit stays, for what declare reads.
+	s.opt.MaxEntries = 0
 	for _, e := range mf.Errors {
 		// The errors of the skills key itself; a declared skill's own error
 		// comes with that skill.
@@ -429,7 +429,19 @@ func (s *searcher) declare(d *config.DeclaredSkill) {
 		fail(sk.Dir + " has no SKILL.md")
 		return
 	}
+	if s.opt.MaxBytes > 0 && s.bytes >= s.opt.MaxBytes {
+		// Past the bytes it may read, a declared skill keeps its name,
+		// without a description; a session still checks its SKILL.md.
+		s.names[sk.Name] = len(s.m.Skills)
+		s.m.Skills = append(s.m.Skills, sk)
+		return
+	}
 	md, err := s.skillMD(sk.Dir, nil)
+	if s.over != "" {
+		s.over = ""
+		s.bytes = s.opt.MaxBytes
+		md, err = SkillMD{}, nil
+	}
 	if md.Name != "" && md.Name != sk.Name {
 		sk.Written = md.Name
 	}

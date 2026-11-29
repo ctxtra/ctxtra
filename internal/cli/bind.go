@@ -733,7 +733,7 @@ config, without its name, instead of the flags of its entries. A binding name
 that exists is an error, unless the binding is the same; --replace changes it
 in its place, and adds it when there is none.`,
 		Example: `  ctxtra binding add me --instruction ~/agent-context/profile.md
-  ctxtra binding add work --dir '~/dev/work/**' --instruction ~/agent-context/work.md --skill ~/skills/deploy
+  ctxtra binding add work --dir '~/dev/work/**' --instruction ~/agent-context/work.md --skill-dir ~/skills/deploy
   ctxtra binding add iam --profile iam --collection iam-team:essentials
   ctxtra binding add iam-work --source git@github.com:acme/iam-ctx.git --repo-set services --collection essentials
   ctxtra binding add billing --repo github.com/acme/mono --subdir 'services/billing/**' --instruction 'iam-team:billing.md'

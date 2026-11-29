@@ -56,7 +56,7 @@ func (c *Catalog) readSkillMap(s *Source) (*skillmap.Map, error) {
 		// Past the session's total, a search fails at once; skills that
 		// the manifest declares need none.
 		left := max(maxSearchTotal-c.searched.entries, 1)
-		lf := &liveFS{c: c, top: s.Top, cap: maxSearchEntries}
+		lf := &liveFS{c: c, top: s.Top, cap: min(maxSearchEntries, left)}
 		m = skillmap.Search(lf, skillmap.Options{MaxEntries: min(maxSearchEntries, left), MaxBytes: maxSearchBytes})
 		c.searched.entries += lf.listed
 		if m.Failed != "" && !m.Declared && left < maxSearchEntries {
@@ -514,7 +514,7 @@ func (c *Catalog) SkillExclusions(names, dirs []config.Entry) (out []SkillExclus
 			for _, err := range ferrs {
 				// A folder that can't be listed or read may hold what the
 				// entry would leave out.
-				if errors.Is(err, errGlobLimit) || errors.As(err, new(*Unreadable)) {
+				if errors.Is(err, errGlobLimit) || errors.As(err, new(*Unreadable)) || IsUntrusted(err) {
 					errs = append(errs, EntryError{e, fmt.Errorf("%s: %w; it can't be checked, so the skills it could leave out are left out too", e.Text, err)})
 					closed = true
 				}
