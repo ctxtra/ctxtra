@@ -23,6 +23,11 @@ func TestParsePlugin(t *testing.T) {
 			Line{Installer: Plugin, Repo: "git@github.com:acme/plugins.git", GitHub: "acme/plugins"}},
 		{"deploy@https://git.example.com/team/plugins.git", "deploy",
 			Line{Installer: Plugin, Repo: "https://git.example.com/team/plugins.git"}},
+		// A self-hosted server's address needs no .git, as for source add --repo.
+		{"deploy@https://git.example.com/team/plugins", "deploy",
+			Line{Installer: Plugin, Repo: "https://git.example.com/team/plugins"}},
+		{"deploy@https://git.example.com/team/plugins#dist", "deploy",
+			Line{Installer: Plugin, Repo: "https://git.example.com/team/plugins", Ref: "dist", RefFrom: Fragment}},
 	} {
 		name, l, err := ParsePlugin(c.spec)
 		if err != nil || name != c.name || !reflect.DeepEqual(*l, c.want) {
@@ -35,10 +40,10 @@ func TestParsePlugin(t *testing.T) {
 		"a/b@acme/plugins": "is not a plugin's name",
 		"deploy@https://example.com/marketplace.json":                                          "a catalog file's address",
 		"deploy@https://raw.githubusercontent.com/acme/p/main/.claude-plugin/marketplace.json": "a catalog file's address",
-		"deploy@./plugins":                        "a folder on this machine",
-		"deploy@https://docs.example.com/plugins": "not a git repository's address",
-		"deploy@acme/plugins/sub":                 "names a folder",
-		"deploy@acme/plugins@v1.0.0":              "write the catalog's ref after #",
+		"deploy@./plugins": "a folder on this machine",
+		"deploy@https://github.com/acme/p/archive/main.zip": "a file to download",
+		"deploy@acme/plugins/sub":                           "names a folder",
+		"deploy@acme/plugins@v1.0.0":                        "write the catalog's ref after #",
 	} {
 		var r *Refusal
 		if _, _, err := ParsePlugin(spec); !errors.As(err, &r) || !strings.Contains(err.Error(), want) {
@@ -154,17 +159,48 @@ func TestPluginSkills(t *testing.T) {
 	if dirs, only := PluginSkills(fsys, &PluginEntry{Folder: "q"}); len(dirs) != 1 || !only {
 		t.Errorf("only skills/*: %q %v", dirs, only)
 	}
-	if got := PluginParts(fsys, "cmds"); !reflect.DeepEqual(got, []string{"commands", "MCP servers"}) {
+	if got := PluginParts(fsys, &PluginEntry{Folder: "cmds"}); !reflect.DeepEqual(got, []string{"commands", "MCP servers"}) {
+		t.Errorf("parts: %q", got)
+	}
+}
+
+// Parts declared inline, in plugin.json or the catalog's entry, are named
+// too; empty ones aren't.
+func TestPluginPartsDeclared(t *testing.T) {
+	fsys := fstest.MapFS{
+		"p/skills/a/SKILL.md": skillMD("a"),
+		"p/.claude-plugin/plugin.json": {Data: []byte(`{"name": "p", "skills": "./skills",
+  "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "x"}]}]},
+  "mcpServers": {"api": {"url": "https://example.com/mcp"}}, "commands": []}`)},
+		".claude-plugin/marketplace.json": {Data: []byte(`{"plugins": [
+  {"name": "p", "source": "./p", "agents": ["./agents/review.md"], "lspServers": {}}]}`)},
+	}
+	e, err := FindPlugin(fsys, "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := PluginParts(fsys, e); !reflect.DeepEqual(got, []string{"agents", "hooks", "MCP servers"}) {
 		t.Errorf("parts: %q", got)
 	}
 }
 
 func TestMatchPlugin(t *testing.T) {
-	skills := []Skill{{Name: "vercel-deploy", Dir: "p/skills/deploy"}, {Name: "Review Code", Dir: "p/skills/review"}}
-	for sel, dir := range map[string]string{"vercel-deploy": "p/skills/deploy", "deploy": "p/skills/deploy", "review-code": "p/skills/review", "nope": ""} {
-		s, ok := MatchPlugin(skills, sel)
-		if ok != (dir != "") || s.Dir != dir {
-			t.Errorf("%s: %+v %v", sel, s, ok)
+	skills := []Skill{{Name: "vercel-deploy", Dir: "p/skills/deploy"}, {Name: "Review Code", Dir: "p/skills/review"},
+		{Name: "deploy-api", Dir: "p/skills/api"}, {Name: "deploy-web", Dir: "p/skills/web"}}
+	for sel, want := range map[string][]string{
+		"vercel-deploy": {"p/skills/deploy"},
+		"deploy":        {"p/skills/deploy"},
+		"review-code":   {"p/skills/review"},
+		// A pattern selects every skill it matches.
+		"deploy-*": {"p/skills/api", "p/skills/web"},
+		"nope":     nil,
+	} {
+		var dirs []string
+		for _, s := range MatchPlugin(skills, sel) {
+			dirs = append(dirs, s.Dir)
+		}
+		if !reflect.DeepEqual(dirs, want) {
+			t.Errorf("%s: %q", sel, dirs)
 		}
 	}
 }

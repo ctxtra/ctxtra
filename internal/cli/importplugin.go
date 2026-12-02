@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"slices"
 	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/config"
@@ -289,7 +288,7 @@ func (im *lineImport) selectPlugin() error {
 	}
 	dirs, onlyDefault := importline.PluginSkills(fsys, e)
 	pl.onlyDefault = onlyDefault
-	pl.cat.Parts = importline.PluginParts(fsys, e.Folder)
+	pl.cat.Parts = importline.PluginParts(fsys, e)
 	if len(dirs) == 0 {
 		has := "nothing else"
 		if len(pl.cat.Parts) > 0 {
@@ -304,15 +303,21 @@ func (im *lineImport) selectPlugin() error {
 	case im.line.All:
 		im.selected = im.found
 	case len(im.line.Skills) > 0:
+		in := map[string]bool{}
 		for _, want := range im.line.Skills {
-			s, ok := importline.MatchPlugin(im.found, want)
-			if !ok && im.reused != nil {
+			m := importline.MatchPlugin(im.found, want)
+			if len(m) == 0 && im.reused != nil {
 				return im.notAtCommit(source.Sanitize(want))
 			}
-			if !ok {
+			if len(m) == 0 {
 				return fmt.Errorf("the plugin %s has no skill %s; its skills: %s", source.Sanitize(e.Name), source.Sanitize(want), im.foundNames(im.found))
 			}
-			if !slices.ContainsFunc(im.selected, func(x importline.Skill) bool { return x.Dir == s.Dir }) {
+			for _, s := range m {
+				in[s.Dir] = true
+			}
+		}
+		for _, s := range im.found {
+			if in[s.Dir] {
 				im.selected = append(im.selected, s)
 			}
 		}

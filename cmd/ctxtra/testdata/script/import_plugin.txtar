@@ -18,6 +18,8 @@ gitcommit srv/box/skills.git
 mkdir srv/acme/plugins.git/.claude-plugin
 exec sh -c 'sed "s/PIN/$(git -C srv/box/skills.git rev-parse HEAD~1)/; s/TIP/$(git -C srv/box/skills.git rev-parse HEAD)/" catalog.in > srv/acme/plugins.git/.claude-plugin/marketplace.json'
 gitrepo srv/acme/plugins.git
+# A self-hosted server's address without .git.
+gitrepo srv/team/plugins
 # A Copilot catalog whose plugins are built into its marketplace branch.
 gitrepo srv/acme/copilot.git
 exec git -C srv/acme/copilot.git checkout -q -b marketplace
@@ -83,6 +85,20 @@ exec ctxtra import plugin deploy@acme/plugins --dry-run
 stdout '^The line names no skill; the plugin deploy has 3 skills'
 stdout '^  1\) review  in plugins/deploy/extra/review$'
 stdout 'add --skill NAME to the line for each, or --all'
+
+# A pattern selects every skill of the plugin it matches.
+exec ctxtra import plugin web@acme/plugins --skill 'deploy-*' --dry-run
+stdout '^Skills \(2\):$'
+stdout '^      - acme-plugins:deploy-api$'
+stdout '^      - acme-plugins:deploy-web$'
+
+# Parts declared in plugin.json are named too.
+stdout '^Not added:  its hooks, MCP servers: ctxtra imports only a plugin''s skills$'
+
+# A catalog on a self-hosted server, by its address without .git.
+exec ctxtra import plugin team@$GITSRV/team/plugins --dry-run
+stdout '^Plugin:     team$'
+stdout '^  solo  in skills/solo'
 
 # The same skill name in two plugins: each import binds its own plugin's
 # folder.
@@ -192,6 +208,7 @@ Built.
   "plugins": [
     {"name": "deploy", "source": "./plugins/deploy"},
     {"name": "tools", "source": "./plugins/tools"},
+    {"name": "web", "source": "./plugins/web"},
     {"name": "kit", "source": "./", "skills": ["./skills/a"]},
     {"name": "discord", "source": "./plugins/discord"},
     {"name": "telegram", "source": "./plugins/telegram"},
@@ -248,6 +265,35 @@ description: Formats.
 Format.
 -- srv/acme/plugins.git/plugins/tools/commands/fix.md --
 Fix it.
+-- srv/acme/plugins.git/plugins/web/.claude-plugin/plugin.json --
+{"name": "web", "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "true"}]}]},
+ "mcpServers": {"web": {"url": "https://example.com/mcp"}}}
+-- srv/acme/plugins.git/plugins/web/skills/deploy-api/SKILL.md --
+---
+name: deploy-api
+description: API.
+---
+API.
+-- srv/acme/plugins.git/plugins/web/skills/deploy-web/SKILL.md --
+---
+name: deploy-web
+description: Web.
+---
+Web.
+-- srv/acme/plugins.git/plugins/web/skills/other/SKILL.md --
+---
+name: other-web
+description: Other.
+---
+Other.
+-- srv/team/plugins/.claude-plugin/marketplace.json --
+{"plugins": [{"name": "team", "source": "./"}]}
+-- srv/team/plugins/skills/solo/SKILL.md --
+---
+name: solo
+description: Solo.
+---
+Solo.
 -- srv/acme/plugins.git/skills/a/SKILL.md --
 ---
 name: a

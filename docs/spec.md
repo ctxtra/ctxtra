@@ -366,7 +366,8 @@ marketplace catalog. `--dry-run`, `--json`, `--name` and `--bind` work as for a 
 
 - The line splits at the first `@`. `CATALOG` is a git repository, written as an npx line writes one (`OWNER/REPO`,
   a GitHub or GitLab web address, a git address), with an optional `#REF`, a branch, tag or full commit ID of it.
-  A path in the repository, `@REF`, a catalog file's address (`….json`), a local folder or a website exits 2.
+  Any other http(s) address is a git server's, with or without `.git`, as for `source add --repo`. A path in the
+  repository, `@REF`, a catalog file's address (`….json`), a download or a local folder exits 2.
 - It fetches the catalog's repository at `#REF`, else its default branch, and reads
   `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json` and `.github/plugin/marketplace.json` in
   that order. The first that lists `NAME` wins; then `renames`, followed to the new name, or refused when it maps to
@@ -387,14 +388,16 @@ marketplace catalog. `--dry-run`, `--json`, `--name` and `--bind` work as for a 
   at the catalog's top that lists `skills` has only those. Without any, a `SKILL.md` at `FOLDER` is one skill. No
   skills exits 1 and names the plugin's other parts. A plugin folder or skill missing at a reused source's accepted
   commit exits 1 and names `ctxtra source update`.
-- `--skill` matches a skill's `SKILL.md` name as npx matches names, or its folder's name. Without `--skill` or
+- `--skill` selects the skills whose `SKILL.md` names it matches, as npx matches names and patterns, else the ones
+  whose folder has that name. Without `--skill` or
   `--all`: one skill is selected; several are listed in a terminal to pick from, and by `--dry-run` with the
   `--skill NAME` that selects each.
 - Entries: `--all` of a plugin whose skills are exactly `FOLDER/skills/*` writes `skill-dirs: [SOURCE:FOLDER/skills/*]`.
   Otherwise each folder is `SOURCE:NAME` when the source's skill map names it, else `skill-dirs: [SOURCE:FOLDER]`.
 - The plan adds `Plugin`, `Catalog` (the file, the repository, the commit and `#REF`), `Folder`, and `Not added`:
-  the plugin's `commands`, `agents`, `hooks`, MCP servers (`.mcp.json`, `mcp.json`) and LSP servers
-  (`.lsp.json`). A selected skill with a file that names `${CLAUDE_PLUGIN_ROOT}` or `${PLUGIN_ROOT}` gets the
+  the plugin's commands, agents, hooks, MCP servers and LSP servers, found by their files (`commands/`, `agents/`,
+  `hooks/`, `.mcp.json`, `mcp.json`, `.lsp.json`) or declared, not empty, in `plugin.json` or the entry
+  (`commands`, `agents`, `hooks`, `mcpServers`, `lspServers`). A selected skill with a file that names `${CLAUDE_PLUGIN_ROOT}` or `${PLUGIN_ROOT}` gets the
   `plugin_root` warning.
 
 ### Source manifests

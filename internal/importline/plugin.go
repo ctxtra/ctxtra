@@ -45,9 +45,18 @@ func ParsePlugin(spec string) (name string, catalog *Line, err error) {
 	if strings.HasPrefix(base, "/") || strings.HasPrefix(base, ".") || strings.HasPrefix(base, "~") || reDrive.MatchString(base) {
 		return "", nil, refuse("%s is a folder on this machine: ctxtra reads only catalogs in a git repository it fetches", base)
 	}
-	if u, ok := webAddress(base); ok && strings.Contains(lower, "://") && u.host != "github.com" && u.host != "www.github.com" &&
-		u.host != "gitlab.com" && !reGitSuffix.MatchString(base) {
-		return "", nil, refuse("%s is not a git repository's address: ctxtra reads only catalogs in a git repository", base)
+	if isDownload(lower) {
+		return "", nil, refuse("%s is a file to download: ctxtra reads only catalogs in a git repository", base)
+	}
+	if u, ok := webAddress(base); ok && (strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://")) &&
+		u.host != "github.com" && u.host != "www.github.com" && u.host != "gitlab.com" {
+		// Any other web address is a git server's, as for source add
+		// --repo: git says when it isn't one.
+		l := &Line{Installer: Plugin, Repo: base}
+		if _, ref, ok := strings.Cut(addr, "#"); ok && ref != "" {
+			l.Ref, l.RefFrom = ref, Fragment
+		}
+		return name, l, nil
 	}
 	l, err := npxSource(addr)
 	if err != nil {
@@ -89,6 +98,9 @@ type PluginEntry struct {
 	Ref, Sha string
 	// Skills are the folders the entry lists in skills.
 	Skills []string
+	// Declares are the keys of other parts the entry declares, such as
+	// mcpServers.
+	Declares []string
 }
 
 // CatalogRoot reports whether the entry's source is the top of the
@@ -109,6 +121,34 @@ type catalogEntry struct {
 	Name   string          `json:"name"`
 	Source json.RawMessage `json:"source"`
 	Skills json.RawMessage `json:"skills"`
+	// The plugin's other parts, when the entry declares them.
+	Commands   json.RawMessage `json:"commands"`
+	Agents     json.RawMessage `json:"agents"`
+	Hooks      json.RawMessage `json:"hooks"`
+	MCPServers json.RawMessage `json:"mcpServers"`
+	LSPServers json.RawMessage `json:"lspServers"`
+}
+
+// declared are the keys of the plugin's other parts that e declares.
+func (e *catalogEntry) declared() []string {
+	var out []string
+	for k, v := range map[string]json.RawMessage{"commands": e.Commands, "agents": e.Agents, "hooks": e.Hooks,
+		"mcpServers": e.MCPServers, "lspServers": e.LSPServers} {
+		if declares(v) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// declares reports whether a part's value declares something: not null,
+// nor an empty string, list or object.
+func declares(v json.RawMessage) bool {
+	switch strings.TrimSpace(string(v)) {
+	case "", "null", `""`, "[]", "{}":
+		return false
+	}
+	return true
 }
 
 type entrySource struct {
@@ -250,6 +290,7 @@ func entryOf(f string, c *catalogFile, e *catalogEntry) (*PluginEntry, error) {
 	}
 	p.Folder = folder
 	p.Skills = strList(e.Skills)
+	p.Declares = e.declared()
 	return p, nil
 }
 
@@ -357,23 +398,43 @@ func PluginSkills(fsys fs.FS, e *PluginEntry) (dirs []string, onlyDefault bool) 
 	return dirs, onlyDefault
 }
 
-// pluginParts are the parts of a plugin other than skills, by the file or
-// folder that holds them, and how a plan names them.
-var pluginParts = []struct{ file, name string }{
-	{"commands", "commands"},
-	{"agents", "agents"},
-	{"hooks", "hooks"},
-	{".mcp.json", "MCP servers"},
-	{"mcp.json", "MCP servers"},
-	{".lsp.json", "LSP servers"},
+// pluginParts are the parts of a plugin other than skills: the files or
+// folders that hold them, the key of plugin.json or the catalog's entry
+// that declares them, and how a plan names them.
+var pluginParts = []struct {
+	files     []string
+	key, name string
+}{
+	{[]string{"commands"}, "commands", "commands"},
+	{[]string{"agents"}, "agents", "agents"},
+	{[]string{"hooks"}, "hooks", "hooks"},
+	{[]string{".mcp.json", "mcp.json"}, "mcpServers", "MCP servers"},
+	{[]string{".lsp.json"}, "lspServers", "LSP servers"},
 }
 
-// PluginParts names the parts of the plugin in folder that aren't skills:
-// ctxtra doesn't add them.
-func PluginParts(fsys fs.FS, folder string) []string {
+// PluginParts names the parts of the plugin of entry e that aren't skills,
+// in its folder, its plugin.json or the entry: ctxtra doesn't add them.
+func PluginParts(fsys fs.FS, e *PluginEntry) []string {
+	declared := slices.Clone(e.Declares)
+	if data, err := fs.ReadFile(fsys, path.Join(e.Folder, ".claude-plugin/plugin.json")); err == nil {
+		var m map[string]json.RawMessage
+		if json.Unmarshal(data, &m) == nil {
+			for k, v := range m {
+				if declares(v) {
+					declared = append(declared, k)
+				}
+			}
+		}
+	}
 	var out []string
 	for _, p := range pluginParts {
-		if _, err := fs.Stat(fsys, path.Join(folder, p.file)); err == nil && !slices.Contains(out, p.name) {
+		has := slices.Contains(declared, p.key)
+		for _, f := range p.files {
+			if _, err := fs.Stat(fsys, path.Join(e.Folder, f)); err == nil {
+				has = true
+			}
+		}
+		if has {
 			out = append(out, p.name)
 		}
 	}
@@ -392,15 +453,18 @@ func PluginSkill(fsys fs.FS, dir string) Skill {
 	return Skill{Name: name, Dir: dir}
 }
 
-// MatchPlugin is the skill of a plugin that --skill sel names: by its name,
-// as the skills CLI matches names, or by its folder's name.
-func MatchPlugin(skills []Skill, sel string) (Skill, bool) {
+// MatchPlugin are the skills of a plugin that --skill sel selects: by their
+// names, as the skills CLI matches names and patterns, else by their
+// folders' names.
+func MatchPlugin(skills []Skill, sel string) []Skill {
 	if m := match(skills, sel); len(m) > 0 {
-		return m[0], true
+		return m
 	}
-	i := slices.IndexFunc(skills, func(s Skill) bool { return path.Base(s.Dir) == sel })
-	if i < 0 {
-		return Skill{}, false
+	var out []Skill
+	for _, s := range skills {
+		if path.Base(s.Dir) == sel {
+			out = append(out, s)
+		}
 	}
-	return skills[i], true
+	return out
 }
