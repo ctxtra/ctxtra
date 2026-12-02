@@ -1,11 +1,15 @@
 package cli
 
 import (
-	"slices"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/ctxtra/ctxtra/internal/config"
-	"github.com/ctxtra/ctxtra/internal/resolve"
+	"github.com/ctxtra/ctxtra/internal/testenv"
 )
 
 // A binding with an exclusion doesn't count as having the skills: the
@@ -35,28 +39,45 @@ func TestImportEntriesIn(t *testing.T) {
 	}
 }
 
-// A new source's name may be in the config already, also through
-// collections and declared skills: those bindings start using it.
-func TestImportNaming(t *testing.T) {
-	cfg := config.Parse([]byte(`schema: ctxtra/config/v1
-skills:
-  dep: 'gone:skills/dep'
-collections:
-  inner:
-    skills: ['gone:*']
-  outer:
-    collections: [inner]
-  plain:
-    instructions: [notes.md]
-bindings:
-  - {name: direct, skill-dirs: ['gone:skills/x']}
-  - {name: nested, collections: [outer]}
-  - {name: alias, skills: [dep]}
-  - {name: other, collections: [plain]}
-  - {name: excluded, collections: ['!outer', plain]}
-`), config.Options{})
-	im := &lineImport{srcName: "gone", env: &resolve.Env{Config: cfg}}
-	if got, want := im.naming(), []string{"direct", "nested", "alias"}; !slices.Equal(got, want) {
-		t.Errorf("naming: %v, want %v", got, want)
+func TestPlanSaveLoad(t *testing.T) {
+	testenv.Home(t)
+	p := &importPlan{Line: []string{"npx", "skills", "add", "acme/skills"}, Source: "acme-skills", Commit: strings.Repeat("a", 40)}
+	if err := p.save(); err != nil {
+		t.Fatal(err)
+	}
+	if !rePlanID.MatchString(p.ID) || time.Until(p.Expires) > planLife || time.Until(p.Expires) < planLife-time.Minute {
+		t.Fatalf("ID %q, expires %v", p.ID, p.Expires)
+	}
+	path := filepath.Join(planDir(), p.ID+".json")
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("plan file: %v %v", info, err)
+	}
+	got, err := loadPlan(p.ID)
+	if err != nil || got.Source != p.Source || got.Commit != p.Commit {
+		t.Fatalf("loadPlan: %+v %v", got, err)
+	}
+
+	for _, id := range []string{"../plans", "ABCDEF012345", "000000000000"} {
+		if _, err := loadPlan(id); err == nil {
+			t.Errorf("loadPlan(%q) works", id)
+		}
+	}
+
+	// A plan past its time is refused, and the next save deletes its file.
+	p.Expires = time.Now().Add(-time.Hour)
+	data, _ := json.Marshal(p)
+	testenv.Write(t, path, string(data))
+	if _, err := loadPlan(p.ID); err == nil || !strings.Contains(err.Error(), "expired") {
+		t.Fatalf("expired plan: %v", err)
+	}
+	old := time.Now().Add(-2 * planLife)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&importPlan{Source: "other"}).save(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("expired plan kept: %v", err)
 	}
 }

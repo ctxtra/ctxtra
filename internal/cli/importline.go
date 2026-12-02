@@ -5,21 +5,18 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/bmatcuk/doublestar/v4"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/edit"
-	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/gitrepo"
 	"github.com/ctxtra/ctxtra/internal/importline"
 	"github.com/ctxtra/ctxtra/internal/lock"
@@ -32,14 +29,14 @@ import (
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
-// importOpts are import's own options for a pasted line.
+// importOpts are import's own options for a pasted line or a saved plan.
 type importOpts struct {
-	dryRun     bool
-	bind, name string
+	dryRun, json     bool
+	bind, name, plan string
 }
 
 // importOwnFlags are import's options, which go before the line.
-var importOwnFlags = []string{"dry-run", "bind", "name"}
+var importOwnFlags = []string{"dry-run", "bind", "name", "json", "plan"}
 
 // bindChoices are the places --bind names, in the order the question
 // offers them.
@@ -73,7 +70,9 @@ type lineImport struct {
 
 	found, selected []importline.Skill
 	entries         importEntries
-	warnings        []string
+	// named are the selected skills' entries, by folder.
+	named map[string]string
+	diags []planDiag
 }
 
 // importEntries are what a binding gets for the selected skills.
@@ -98,29 +97,37 @@ func runImportLine(stdio IO, prompts bool, o importOpts, words []string) int {
 		fmt.Fprintf(stdio.Err, "ctxtra import: %v\n", err)
 		return 2
 	}
-	if o.bind != "" && !slices.Contains(bindChoices, o.bind) {
-		fmt.Fprintf(stdio.Err, "ctxtra import: --bind %s: the choices are %s\n", o.bind, strings.Join(bindChoices, ", "))
+	if o.json && !o.dryRun {
+		fmt.Fprintln(stdio.Err, "ctxtra import: --json goes with --dry-run, or with --plan")
 		return 2
 	}
 	if !prompts && !o.dryRun {
-		fmt.Fprintf(stdio.Err, "ctxtra import: an import asks where the skills apply, and needs a terminal; nothing changed. "+
-			"To see the plan without one, put --dry-run before %s\n", l.Installer)
+		fmt.Fprintf(stdio.Err, "ctxtra import: without a terminal, an import writes only a saved plan; nothing changed. "+
+			"Plan with ctxtra import --dry-run %s …, then apply it with ctxtra import --plan ID --bind CHOICE\n", l.Installer)
 		return 1
 	}
 	im := &lineImport{sources: newSources(stdio), o: o, prompts: prompts, words: words, line: l}
-	if err := im.run(); err != nil {
-		var r *importline.Refusal
-		if errors.As(err, &r) {
-			fmt.Fprintf(stdio.Err, "ctxtra import: %v\n", err)
-			return 2
-		}
-		var x exitCode
-		if errors.As(err, &x) {
-			return int(x)
-		}
-		return im.fail("import", err)
+	return im.exit(im.run())
+}
+
+// exit reports err and returns the exit code: 2 for a line ctxtra doesn't
+// read, 1 for another error.
+func (im *lineImport) exit(err error) int {
+	var r *importline.Refusal
+	var x exitCode
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &r):
+		fmt.Fprintf(im.Err, "ctxtra import: %v\n", err)
+		return 2
+	case errors.As(err, &x):
+		return int(x)
+	case im.o.json:
+		writeJSON(im.Out, nil, []diagnostic{{Severity: "error", Message: err.Error()}})
+		return 1
 	}
-	return 0
+	return im.fail("import", err)
 }
 
 func (im *lineImport) run() error {
@@ -141,21 +148,35 @@ func (im *lineImport) run() error {
 		return err
 	}
 	if im.selected == nil {
+		if im.o.dryRun {
+			im.showListing()
+		}
 		return nil
 	}
 	im.nameSkills()
 	im.collectWarnings()
-	places := im.places()
-	im.showPlan(places)
+	p := im.makePlan()
 	if im.o.dryRun {
+		if err := p.save(); err != nil {
+			return fmt.Errorf("can't save the plan: %w", err)
+		}
+		if im.o.json {
+			writeJSON(im.Out, p.data(im.sourceYAML(p), im.choiceYAML(p)), p.diagnostics())
+			return nil
+		}
+		im.showPlan(p)
+		fmt.Fprintf(im.Out, "\nSaved as plan %s, until %s. To apply it where you are now: ctxtra import --plan %s --bind %s\n",
+			p.ID, p.Expires.Local().Format("2006-01-02 15:04"), p.ID, strings.Join(choiceNames(p), "|"))
 		fmt.Fprintln(im.Out, "nothing changed (--dry-run)")
 		return nil
 	}
-	p, err := im.choose(places)
-	if err != nil || p == nil {
+	im.showPlan(p)
+	c, err := im.choose(p)
+	if err != nil || c == nil {
 		return err
 	}
-	return im.apply(p)
+	_, err = im.apply(p, c, false)
+	return err
 }
 
 // open returns the repository at address; a github.com address that ctxtra
@@ -185,7 +206,7 @@ func (im *lineImport) resolveVersion() error {
 		ssh := im.line.GitHubSSH()
 		r := im.open(ssh)
 		if d, sshErr := r.DefaultBranch(im.ctx); sshErr == nil {
-			fmt.Fprintf(im.Out, "%s needs credentials over https; ssh works, so the source uses %s\n", im.address, ssh)
+			fmt.Fprintf(im.Err, "%s needs credentials over https; ssh works, so the source uses %s\n", im.address, ssh)
 			im.address, im.repo, def, err = ssh, r, d, nil
 		} else {
 			err = fmt.Errorf("%v; over ssh too: %v", err, sshErr)
@@ -383,10 +404,35 @@ func (im *lineImport) selectSkills() error {
 		return fmt.Errorf("%s finds no skill in %s at %s", tool, im.address, source.Short(im.commit))
 	}
 	im.found, im.selected = found, selected
-	if selected != nil {
+	if selected != nil || im.o.dryRun {
 		return nil
 	}
 	return im.pick()
+}
+
+// listFound lists the skills the installer finds, numbered.
+func (im *lineImport) listFound() {
+	fmt.Fprintf(im.Out, "The line names no skill; %s finds %s in %s at %s:\n",
+		im.line.Installer.Tool(), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
+	for i, s := range im.found {
+		fmt.Fprintf(im.Out, "  %d) %s  in %s\n", i+1, source.Sanitize(im.selector(im.found, s)), source.Sanitize(s.Dir))
+	}
+}
+
+// showListing is --dry-run's answer to a line without a skill: the skills
+// to choose from, with the selector to add to the line, and no plan.
+func (im *lineImport) showListing() {
+	if im.o.json {
+		p := im.makePlan()
+		writeJSON(im.Out, p.data(im.sourceYAML(p), nil), p.diagnostics())
+		return
+	}
+	im.listFound()
+	if im.line.Installer == importline.Gh {
+		fmt.Fprintln(im.Out, "To import one, put it after the repository in the line, as listed. Nothing changed (--dry-run)")
+	} else {
+		fmt.Fprintln(im.Out, "To import some, add --skill NAME to the line for each. Nothing changed (--dry-run)")
+	}
 }
 
 // foundNames lists skills as the line would select them.
@@ -413,19 +459,7 @@ func (im *lineImport) selector(found []importline.Skill, s importline.Skill) str
 // pick lists the skills the installer finds and, in a terminal, asks which
 // ones to import.
 func (im *lineImport) pick() error {
-	fmt.Fprintf(im.Out, "The line names no skill; %s finds %s in %s at %s:\n",
-		im.line.Installer.Tool(), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
-	for i, s := range im.found {
-		fmt.Fprintf(im.Out, "  %d) %s  in %s\n", i+1, source.Sanitize(im.selector(im.found, s)), source.Sanitize(s.Dir))
-	}
-	if im.o.dryRun {
-		if im.line.Installer == importline.Gh {
-			fmt.Fprintln(im.Out, "To import one, put it after the repository in the line, as listed. Nothing changed (--dry-run)")
-		} else {
-			fmt.Fprintln(im.Out, "To import some, add --skill NAME to the line. Nothing changed (--dry-run)")
-		}
-		return nil
-	}
+	im.listFound()
 	term.Fprintf(im.Err, term.Bold, "Which skills? Numbers, or all: ")
 	answer, err := im.in.ReadString('\n')
 	if err != nil {
@@ -472,22 +506,29 @@ func (im *lineImport) checkPicked() error {
 // when the source's map gives that folder the name, else the folder.
 func (im *lineImport) nameSkills() {
 	e := importEntries{why: map[string]string{}}
+	im.named = map[string]string{}
 	src := im.srcName
 	// gh installs the skills it finds now; the skills CLI's --all is every
 	// skill, which the source's map gives as the source grows.
 	if im.line.Installer == importline.Npx && im.line.All && im.line.Path == "" && im.skills.Failed() == "" && sameDirs(im.skills.Skills, im.selected) {
 		e.skills = []string{src + ":*"}
+		for _, s := range im.selected {
+			im.named[s.Dir] = src + ":*"
+		}
 		im.entries = e
 		return
 	}
 	for _, s := range im.selected {
 		if sk := skillAt(im.skills, s.Dir); sk != nil {
 			e.skills = append(e.skills, src+":"+sk.Name)
+			im.named[s.Dir] = src + ":" + sk.Name
 			continue
 		}
 		// The entry is a pattern: the folder's own glob characters are
 		// literal.
-		e.skillDirs = append(e.skillDirs, src+":"+catalog.EscapeMeta(s.Dir))
+		entry := src + ":" + catalog.EscapeMeta(s.Dir)
+		e.skillDirs = append(e.skillDirs, entry)
+		im.named[s.Dir] = entry
 		e.why[s.Dir] = whyNoName(im.skills, s.Dir)
 	}
 	im.entries = e
@@ -541,18 +582,19 @@ func (im *lineImport) files(dir string) []string {
 
 // collectWarnings gathers what the plan warns about before the question:
 // links and submodules that the store leaves out of a selected folder,
-// skills that another of the same name hides, names bound from other
-// sources, and the content warnings of the selected files.
+// skills that another of the same name hides, and the content warnings of
+// the selected files.
 func (im *lineImport) collectWarnings() {
-	add := func(format string, a ...any) { im.warnings = append(im.warnings, fmt.Sprintf(format, a...)) }
+	add := func(code, format string, a ...any) {
+		im.diags = append(im.diags, planDiag{Severity: "warning", Code: code, Message: fmt.Sprintf(format, a...)})
+	}
 	for _, s := range im.selected {
 		for _, sk := range im.snap.Skipped {
 			if s.Dir == "." || strings.HasPrefix(sk.Path, s.Dir+"/") {
-				add("%s: %s is a %s; ctxtra leaves it out, so the skill may miss it", source.Sanitize(s.Name), source.Sanitize(sk.Path), sk.Kind)
+				add(sk.Kind+"_left_out", "%s: %s is a %s; ctxtra leaves it out, so the skill may miss it", source.Sanitize(s.Name), source.Sanitize(sk.Path), sk.Kind)
 			}
 		}
 	}
-	bound := im.boundElsewhere()
 	for _, s := range im.selected {
 		if sk := skillAt(im.skills, s.Dir); sk != nil {
 			var hidden []string
@@ -560,12 +602,8 @@ func (im *lineImport) collectWarnings() {
 				hidden = append(hidden, d.Dir)
 			}
 			if len(hidden) > 0 {
-				add("%s: %s has the name; it hides the skills of that name in %s", source.Sanitize(sk.Name), source.Sanitize(sk.Dir), source.Sanitize(strings.Join(hidden, ", ")))
+				add("hidden_duplicate", "%s: %s has the name; it hides the skills of that name in %s", source.Sanitize(sk.Name), source.Sanitize(sk.Dir), source.Sanitize(strings.Join(hidden, ", ")))
 			}
-		}
-		name := im.skillName(s)
-		for _, by := range bound[name] {
-			add("%s: a skill of that name is bound by %s", source.Sanitize(name), by)
 		}
 	}
 	c := im.contentCheck(im.srcName)
@@ -577,69 +615,26 @@ func (im *lineImport) collectWarnings() {
 			}
 			shown, n := c.scan(p, data, nil)
 			for _, f := range shown {
-				add("%s:%d: %s: %s", source.Sanitize(p), f.Line, f.Check, source.Sanitize(f.Text))
+				// Agents get the place and the check, not the text.
+				msg := fmt.Sprintf("%s:%d: %s", source.Sanitize(p), f.Line, f.Check)
+				im.diags = append(im.diags, planDiag{Severity: "warning", Code: "content_warning", Message: msg,
+					Text: msg + ": " + source.Sanitize(f.Text)})
 			}
 			if n > maxWarnings {
-				add("%s: %d content warnings; the first %d are shown", source.Sanitize(p), n, maxWarnings)
+				add("content_warnings_cut", "%s: %d content warnings; the first %d are shown", source.Sanitize(p), n, maxWarnings)
 			}
 		}
 	}
-}
-
-// skillName is the name in the frontmatter of s, which sessions know it by:
-// gh names skills by their folders, and the source's map may give the
-// folder a declared or a normalized name.
-func (im *lineImport) skillName(s importline.Skill) string {
-	if im.line.Installer == importline.Npx {
-		return s.Name
-	}
-	if data, ok := read(im.snap, path.Join(s.Dir, "SKILL.md")); ok {
-		if md, err := skillmap.ParseSkillMD(string(data)); err == nil && md.Name != "" {
-			return md.Name
-		}
-	}
-	return s.Name
-}
-
-// boundElsewhere are the names of the skills that the bindings take from
-// other sources, read from their accepted files, with who binds each: "the
-// binding B, from the source S". Patterns and folders count.
-func (im *lineImport) boundElsewhere() map[string][]string {
-	out := map[string][]string{}
-	rd := fsutil.NewReader(config.MaxFileBytes, config.MaxSessionBytes)
-	for _, src := range im.env.Catalog.Sources() {
-		if src.Name == im.srcName {
-			continue
-		}
-		for _, b := range im.env.Config.Bindings {
-			if b.Broken() {
-				continue
-			}
-			for _, it := range im.env.Referenced(b, src.Name).Skills {
-				data, _, err := im.env.Catalog.Read(it.Child("SKILL.md"), rd)
-				if err != nil {
-					continue
-				}
-				md, err := skillmap.ParseSkillMD(string(data))
-				if err != nil || md.Name == "" {
-					continue
-				}
-				by := fmt.Sprintf("the binding %s, from the source %s", b.Name, src.Name)
-				if !slices.Contains(out[md.Name], by) {
-					out[md.Name] = append(out[md.Name], by)
-				}
-			}
-		}
-	}
-	return out
 }
 
 // importPlace is a place the skills can apply: an answer to the question.
 type importPlace struct {
-	choice string // a value of --bind
-	label  string
+	Choice string `json:"bind"` // a value of --bind
+	Label  string `json:"label"`
 	// Where the binding applies: none of them for everywhere.
-	repo, dir, profile string
+	Repo    string `json:"repo"`
+	Dir     string `json:"dir"`
+	Profile string `json:"profile"`
 }
 
 // places are the places the question offers here: this repository when the
@@ -649,172 +644,237 @@ func (im *lineImport) places() []importPlace {
 	wd, _ := os.Getwd()
 	var out []importPlace
 	if _, remote, err := gitrepo.MainRemote(wd); err == nil && remote != "" {
-		out = append(out, importPlace{choice: "repo", label: fmt.Sprintf("This repository (%s, every clone)", remote), repo: remote})
+		out = append(out, importPlace{Choice: "repo", Label: fmt.Sprintf("This repository (%s, every clone)", remote), Repo: remote})
 	}
 	if home, err := os.UserHomeDir(); err == nil && !sameFile(home, wd) {
 		dir := catalog.EscapeMeta(paths.Tilde(wd)) + "/**"
-		out = append(out, importPlace{choice: "dir", label: fmt.Sprintf("This folder (%s)", dir), dir: dir})
+		out = append(out, importPlace{Choice: "dir", Label: fmt.Sprintf("This folder (%s)", dir), Dir: dir})
 	}
-	out = append(out, importPlace{choice: "everywhere", label: "Everywhere"})
+	out = append(out, importPlace{Choice: "everywhere", Label: "Everywhere"})
 	if active := profile.Current(); len(active.Names) == 1 {
-		out = append(out, importPlace{choice: "profile", label: fmt.Sprintf("Profile %q", active.Names[0]), profile: active.Names[0]})
+		out = append(out, importPlace{Choice: "profile", Label: fmt.Sprintf("Profile %q", active.Names[0]), Profile: active.Names[0]})
 	}
-	return append(out, importPlace{choice: "none", label: "Nowhere yet: add the source only"})
+	return append(out, importPlace{Choice: "none", Label: "Nowhere yet: add the source only"})
 }
 
-// follows says what the source follows.
-func (im *lineImport) follows() string {
-	switch im.ref.Kind {
+// follows says what a source of the plan follows.
+func (p *importPlan) follows() string {
+	switch p.Ref.Kind {
 	case config.Tag:
-		return "the tag " + im.ref.Name + ": a moved tag is reviewed"
+		return "the tag " + p.Ref.Name + ": a moved tag is reviewed"
 	case config.Rev:
-		if im.line.RefFrom == importline.Pin {
+		if p.Pinned {
 			return "nothing: it stays at this commit, as gh keeps a pinned skill"
 		}
 		return "nothing: it stays at this commit"
 	case config.Branch:
 		switch {
-		case im.ref.Name != im.def:
-		case im.line.Installer == importline.Gh:
-			return "the branch " + im.ref.Name + ": gh itself would install the newest release, if the repository has one; " +
+		case p.Ref.Name != p.Default:
+		case p.Form == string(importline.Gh):
+			return "the branch " + p.Ref.Name + ": gh itself would install the newest release, if the repository has one; " +
 				"ctxtra follows the default branch until it can follow releases"
 		default:
-			return "the branch " + im.ref.Name + ": npx installs from the default branch"
+			return "the branch " + p.Ref.Name + ": npx installs from the default branch"
 		}
 	}
-	return "the branch " + im.ref.Name
+	return "the branch " + p.Ref.Name
 }
 
-// showPlan prints the plan: the repository, the version, the source, the
-// skills and their files, the warnings, and the config it writes.
-func (im *lineImport) showPlan(places []importPlace) {
-	w := im.Out
-	version := "commit " + source.Short(im.commit)
-	if im.date != "" {
-		version += " of " + im.date
+// makePlan gathers what the import writes, with the binding for each place
+// this folder offers.
+func (im *lineImport) makePlan() *importPlan {
+	p := &importPlan{
+		Line: im.words, Form: string(im.line.Installer), Pinned: im.line.RefFrom == importline.Pin,
+		Repository: im.address, Fetch: im.repo.URL, Stored: im.address,
+		Ref: im.ref, Default: im.def, Commit: im.commit, Date: im.date,
+		Source: im.srcName, Reused: im.reused != nil,
+		SkillsKey: im.entries.skills, DirsKey: im.entries.skillDirs,
 	}
-	fmt.Fprintf(w, "Repository: %s\n", source.Sanitize(im.address))
-	fmt.Fprintf(w, "Version:    %s\n", version)
-	fmt.Fprintf(w, "Follows:    %s\n", im.follows())
-	if im.reused != nil {
-		fmt.Fprintf(w, "Source:     %s, added already; the plan uses its accepted commit, and nothing changes in it\n", im.srcName)
-	} else {
-		fmt.Fprintf(w, "Source:     %s, new\n", im.srcName)
+	if im.accepted != nil {
+		p.Stored = resolve.RemoteOf(&config.Source{Repo: im.accepted.Repo})
+		p.ReusedRepo = im.reused.Repo
 	}
-	fmt.Fprintf(w, "\nSkills (%d):\n", len(im.selected))
-	listAll := im.o.dryRun || len(im.selected) == 1
+	p.AllNamed = len(p.SkillsKey) == 1 && strings.HasSuffix(p.SkillsKey[0], ":*")
+	selected := map[string]bool{}
 	for _, s := range im.selected {
-		files := im.files(s.Dir)
-		fmt.Fprintf(w, "  %s  in %s  (%s)\n", source.Sanitize(s.Name), source.Sanitize(s.Dir), plural(len(files), "file"))
-		if why := im.entries.why[s.Dir]; why != "" {
-			fmt.Fprintf(w, "    bound by its folder: %s\n", source.Sanitize(why))
+		selected[s.Dir] = true
+		key := "skills"
+		if im.entries.why[s.Dir] != "" {
+			key = "skill-dirs"
 		}
-		if listAll {
-			for _, f := range files {
-				fmt.Fprintf(w, "    %s\n", source.Sanitize(strings.TrimPrefix(f, strings.TrimSuffix(s.Dir, ".")+"/")))
+		var files []string
+		for _, f := range im.files(s.Dir) {
+			files = append(files, strings.TrimPrefix(f, strings.TrimSuffix(s.Dir, ".")+"/"))
+		}
+		p.Skills = append(p.Skills, importSkill{Name: s.Name, Dir: s.Dir, Entry: im.named[s.Dir], ConfigKey: key,
+			Files: files, Why: im.entries.why[s.Dir]})
+	}
+	for _, s := range im.found {
+		if !selected[s.Dir] {
+			p.Others = append(p.Others, planOther{Name: s.Name, Dir: s.Dir, Selector: im.otherSelector(s)})
+		}
+	}
+	if im.skills != nil {
+		for _, s := range im.skills.Skills {
+			if !selected[s.Dir] {
+				p.MoreNames = append(p.MoreNames, s.Name)
 			}
 		}
 	}
-	if !listAll {
-		fmt.Fprintf(w, "To list every file: ctxtra import --dry-run %s\n", shellLine(im.words))
-	}
-	if len(im.warnings) > 0 {
-		fmt.Fprintln(w, "\nWarnings:")
-		for _, x := range im.warnings {
-			fmt.Fprintf(w, "  %s\n", x)
+	p.Diags = im.diags
+	for _, s := range p.Skills {
+		if s.Why != "" {
+			p.Diags = append(p.Diags, planDiag{Severity: "notice", Code: "bound_by_folder",
+				Message: fmt.Sprintf("%s: bound by its folder, %s: %s", source.Sanitize(s.Name), source.Sanitize(s.Entry), source.Sanitize(s.Why))})
 		}
 	}
-	if names := im.naming(); len(names) > 0 {
-		fmt.Fprintf(w, "\nThese bindings use the source %s already, and start getting it: %s\n", im.srcName, strings.Join(names, ", "))
+	if len(p.Skills) == 0 {
+		return p
 	}
-	fmt.Fprintln(w, "\nConfig it writes:")
-	if im.reused == nil {
-		im.printYAML(w, "sources", im.sourceNode(), im.srcName)
+	taken := map[string]bool{}
+	for _, b := range im.env.Config.Bindings {
+		taken[b.Name] = true
 	}
-	b := newBinding{Skills: im.entries.skills, SkillDirs: im.entries.skillDirs}
-	fmt.Fprintf(w, "  a binding with these skills, for the place you choose (%s):\n", placeChoices(places))
-	im.printYAML(w, "", b.node(), "")
-}
-
-// naming are the bindings that use a new source already, directly or
-// through the config's collections and skills: a removed source leaves its
-// references.
-func (im *lineImport) naming() []string {
-	if im.reused != nil {
-		return nil
-	}
-	cfg := im.env.Config
-	declared := map[string]bool{}
-	for _, d := range cfg.Skills {
-		if d.Folder.InSource && d.Folder.Source == im.srcName {
-			declared[d.Name] = true
-		}
-	}
-	colls := map[string]bool{}
-	names := func(list []config.Entry, in map[string]bool) bool {
-		return slices.ContainsFunc(list, func(e config.Entry) bool {
-			if e.Not || e.InSource {
-				return false
-			}
-			for n := range in {
-				if ok, _ := doublestar.Match(e.Value, n); ok {
-					return true
+	name := importline.BindingName(p.Source, func(n string) bool { return taken[n] })
+	extend := im.everywhereBinding(im.env.Config)
+	for _, place := range im.places() {
+		c := planChoice{importPlace: place, Binding: name}
+		switch {
+		case place.Choice == "none":
+			c.Binding = ""
+		case place.Choice == "everywhere" && extend != "":
+			c.Binding, c.Extend = extend, true
+			for _, b := range im.env.Config.Bindings {
+				if b.Name == extend {
+					c.HeldSkills, c.HeldDirs = entryTexts(b.Skills), entryTexts(b.SkillDirs)
 				}
 			}
-			return false
-		})
-	}
-	uses := func(c config.Content) bool {
-		return slices.ContainsFunc(slices.Concat(c.Collections, c.Instructions, c.Skills, c.SkillDirs, c.MCPServers),
-			func(e config.Entry) bool { return e.InSource && e.Source == im.srcName }) ||
-			names(c.Collections, colls) || names(c.Skills, declared)
-	}
-	// A collection uses the source through the collections it names.
-	for grew := true; grew; {
-		grew = false
-		for _, c := range cfg.Collections {
-			if !colls[c.Name] && uses(c.Content) {
-				colls[c.Name], grew = true, true
-			}
 		}
+		p.Choices = append(p.Choices, c)
 	}
+	return p
+}
+
+// otherSelector is what the line takes to select s as well: --skill NAME
+// for npx; for gh, the word after the repository, in place of the one there.
+func (im *lineImport) otherSelector(s importline.Skill) string {
+	if im.line.Installer == importline.Gh {
+		return shellLine([]string{importline.GhSelector(im.found, s)})
+	}
+	return shellLine([]string{"--skill", s.Name})
+}
+
+func choiceNames(p *importPlan) []string {
 	var out []string
-	for _, b := range cfg.Bindings {
-		if uses(b.Content) {
-			out = append(out, b.Name)
-		}
+	for _, c := range p.Choices {
+		out = append(out, c.Choice)
 	}
 	return out
 }
 
-func placeChoices(places []importPlace) string {
-	var c []string
-	for _, p := range places {
-		c = append(c, p.choice)
+// sourceYAML is the new source's config text; "" for a reused source.
+func (im *lineImport) sourceYAML(p *importPlan) string {
+	if p.Reused {
+		return ""
 	}
-	return strings.Join(c, ", ")
+	return yamlText(&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{yamlx.Text(p.Source), p.sourceNode()}})
+}
+
+// choiceYAML is the binding each choice writes, as config text.
+func (im *lineImport) choiceYAML(p *importPlan) map[string]string {
+	out := map[string]string{}
+	for _, c := range p.Choices {
+		if c.Binding == "" {
+			continue
+		}
+		b := c.binding(p.entries())
+		if c.Extend {
+			b = newBinding{Skills: append(slices.Clone(c.HeldSkills), p.SkillsKey...), SkillDirs: append(slices.Clone(c.HeldDirs), p.DirsKey...)}
+		}
+		n := b.node()
+		n.Content = append([]*yaml.Node{yamlx.Text("name"), yamlx.Text(c.Binding)}, n.Content...)
+		out[c.Choice] = yamlText(&yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{n}})
+	}
+	return out
+}
+
+func yamlText(n *yaml.Node) string {
+	text, err := yamlx.Encode(n)
+	if err != nil {
+		return ""
+	}
+	return string(text)
+}
+
+// showPlan prints the plan: the repository, the version, the source, the
+// skills and their files, the warnings, and the config it writes.
+func (im *lineImport) showPlan(p *importPlan) {
+	w := im.Out
+	version := "commit " + source.Short(p.Commit)
+	if p.Date != "" {
+		version += " of " + p.Date
+	}
+	fmt.Fprintf(w, "Repository: %s\n", source.Sanitize(p.Repository))
+	fmt.Fprintf(w, "Version:    %s\n", version)
+	fmt.Fprintf(w, "Follows:    %s\n", p.follows())
+	if p.Reused {
+		fmt.Fprintf(w, "Source:     %s, added already; the plan uses its accepted commit, and nothing changes in it\n", p.Source)
+	} else {
+		fmt.Fprintf(w, "Source:     %s, new\n", p.Source)
+	}
+	fmt.Fprintf(w, "\nSkills (%d):\n", len(p.Skills))
+	listAll := im.o.dryRun || len(p.Skills) == 1
+	for _, s := range p.Skills {
+		fmt.Fprintf(w, "  %s  in %s  (%s)\n", source.Sanitize(s.Name), source.Sanitize(s.Dir), plural(len(s.Files), "file"))
+		if s.Why != "" {
+			fmt.Fprintf(w, "    bound by its folder: %s\n", source.Sanitize(s.Why))
+		}
+		if listAll {
+			for _, f := range s.Files {
+				fmt.Fprintf(w, "    %s\n", source.Sanitize(f))
+			}
+		}
+	}
+	if !listAll {
+		fmt.Fprintf(w, "To list every file: %s\n", p.again())
+	}
+	var warnings []string
+	for _, d := range p.Diags {
+		if d.Severity == "warning" {
+			warnings = append(warnings, d.terminal())
+		}
+	}
+	if len(warnings) > 0 {
+		fmt.Fprintln(w, "\nWarnings:")
+		for _, x := range warnings {
+			fmt.Fprintf(w, "  %s\n", x)
+		}
+	}
+	fmt.Fprintln(w, "\nConfig it writes:")
+	if !p.Reused {
+		printYAML(w, "sources", p.sourceNode(), p.Source)
+	}
+	b := newBinding{Skills: p.SkillsKey, SkillDirs: p.DirsKey}
+	fmt.Fprintf(w, "  a binding with these skills, for the place you choose (%s):\n", strings.Join(choiceNames(p), ", "))
+	printYAML(w, "", b.node(), "")
 }
 
 // printYAML prints n indented, under key and name when they are given.
-func (im *lineImport) printYAML(w io.Writer, key string, n *yaml.Node, name string) {
+func printYAML(w io.Writer, key string, n *yaml.Node, name string) {
 	if name != "" {
 		n = &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{yamlx.Text(name), n}}
 	}
 	if key != "" {
 		n = &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{yamlx.Text(key), n}}
 	}
-	text, err := yamlx.Encode(n)
-	if err != nil {
-		return
-	}
-	for l := range strings.Lines(string(text)) {
+	for l := range strings.Lines(yamlText(n)) {
 		fmt.Fprint(w, "    "+l)
 	}
 }
 
 // sourceNode is the new source's entry in the config.
-func (im *lineImport) sourceNode() *yaml.Node {
-	return node([2]string{"repo", im.address}, [2]string{string(im.ref.Kind), im.ref.Name})
+func (p *importPlan) sourceNode() *yaml.Node {
+	return node([2]string{"repo", p.Repository}, [2]string{string(p.Ref.Kind), p.Ref.Name})
 }
 
 // reShellPlain are the words a shell reads as they are.
@@ -835,26 +895,26 @@ func shellLine(words []string) string {
 
 // choose asks where the skills apply, or takes --bind and asks for a yes.
 // It returns nil when nothing is to be written.
-func (im *lineImport) choose(places []importPlace) (*importPlace, error) {
+func (im *lineImport) choose(p *importPlan) (*planChoice, error) {
 	if im.o.bind != "" {
-		i := slices.IndexFunc(places, func(p importPlace) bool { return p.choice == im.o.bind })
-		if i < 0 {
-			return nil, exitCode(im.failBind(places))
+		c := p.choice(im.o.bind)
+		if c == nil {
+			return nil, exitCode(im.failBind(p))
 		}
-		ok, err := im.ask(fmt.Sprintf("Import for %s? [y/N] ", strings.ToLower(places[i].label[:1])+places[i].label[1:]))
+		ok, err := im.ask(fmt.Sprintf("Import for %s? [y/N] ", lowerFirst(c.Label)))
 		if err != nil || !ok {
 			if err == nil {
 				fmt.Fprintln(im.Out, "nothing changed")
 			}
 			return nil, err
 		}
-		return &places[i], nil
+		return c, nil
 	}
 	term.Fprintf(im.Err, term.Bold, "Where should these skills apply?\n")
-	for i, p := range places {
-		fmt.Fprintf(im.Err, "  %d) %s\n", i+1, p.label)
+	for i, c := range p.Choices {
+		fmt.Fprintf(im.Err, "  %d) %s\n", i+1, c.Label)
 	}
-	term.Fprintf(im.Err, term.Bold, "Choose 1-%d, or Enter to cancel: ", len(places))
+	term.Fprintf(im.Err, term.Bold, "Choose 1-%d, or Enter to cancel: ", len(p.Choices))
 	answer, err := im.in.ReadString('\n')
 	if err != nil {
 		fmt.Fprintln(im.Err)
@@ -866,40 +926,45 @@ func (im *lineImport) choose(places []importPlace) (*importPlace, error) {
 		return nil, nil
 	}
 	n, err := strconv.Atoi(answer)
-	if err != nil || n < 1 || n > len(places) {
-		return nil, fmt.Errorf("%q is not a number from 1 to %d; nothing changed", answer, len(places))
+	if err != nil || n < 1 || n > len(p.Choices) {
+		return nil, fmt.Errorf("%q is not a number from 1 to %d; nothing changed", answer, len(p.Choices))
 	}
-	return &places[n-1], nil
+	return &p.Choices[n-1], nil
+}
+
+func lowerFirst(s string) string { return strings.ToLower(s[:1]) + s[1:] }
+
+// whyNotOffered says why a folder doesn't offer the place --bind names.
+var whyNotOffered = map[string]string{
+	"repo":    "this folder is in no git repository with a remote",
+	"dir":     "this folder is your home folder",
+	"profile": "it needs exactly one active profile",
 }
 
 // failBind says that --bind names a place this folder doesn't offer.
-func (im *lineImport) failBind(places []importPlace) int {
-	why := map[string]string{
-		"repo":    "this folder is in no git repository with a remote",
-		"dir":     "this folder is your home folder",
-		"profile": "it needs exactly one active profile",
-	}[im.o.bind]
-	fmt.Fprintf(im.Err, "ctxtra import: --bind %s isn't offered here: %s; the choices here are %s; nothing changed\n", im.o.bind, why, placeChoices(places))
+func (im *lineImport) failBind(p *importPlan) int {
+	fmt.Fprintf(im.Err, "ctxtra import: --bind %s isn't offered here: %s; the choices here are %s; nothing changed\n",
+		im.o.bind, whyNotOffered[im.o.bind], strings.Join(choiceNames(p), ", "))
 	return 2
 }
 
 // matches reports whether binding b applies exactly at p, with no other
 // condition.
 func (p *importPlace) matches(b *config.Binding) bool {
-	if len(b.Agents) > 0 || !sameEntries(b.Profiles, p.profile) {
+	if len(b.Agents) > 0 || !sameEntries(b.Profiles, p.Profile) {
 		return false
 	}
 	if b.Location == nil {
-		return p.repo == "" && p.dir == ""
+		return p.Repo == "" && p.Dir == ""
 	}
 	l := b.Location
 	if len(l.RepoSets) > 0 {
 		return false
 	}
-	if p.repo != "" {
-		return len(l.Dirs) == 0 && len(l.Repos) == 1 && !l.Repos[0].Not && l.Repos[0].Subdirs == nil && config.RepoID(l.Repos[0].Repo) == p.repo
+	if p.Repo != "" {
+		return len(l.Dirs) == 0 && len(l.Repos) == 1 && !l.Repos[0].Not && l.Repos[0].Subdirs == nil && config.RepoID(l.Repos[0].Repo) == p.Repo
 	}
-	return p.dir != "" && len(l.Repos) == 0 && len(l.Dirs) == 1 && !l.Dirs[0].Not && l.Dirs[0].Value == p.dir
+	return p.Dir != "" && len(l.Repos) == 0 && len(l.Dirs) == 1 && !l.Dirs[0].Not && l.Dirs[0].Value == p.Dir
 }
 
 // sameEntries reports whether list is exactly one plain entry value, or
@@ -931,128 +996,201 @@ func (e importEntries) in(b *config.Binding) bool {
 // source in skills and skill-dirs. "" when there is none.
 func (im *lineImport) everywhereBinding(cfg *config.Config) string {
 	for _, b := range cfg.Bindings {
-		if b.Broken() || b.Location != nil || b.Profiles != nil || b.Agents != nil ||
-			len(slices.Concat(b.Collections, b.Instructions, b.MCPServers)) > 0 || len(b.Skills)+len(b.SkillDirs) == 0 {
-			continue
-		}
-		if !slices.ContainsFunc(slices.Concat(b.Skills, b.SkillDirs), func(e config.Entry) bool {
-			return e.Not || !e.InSource || e.Source != im.srcName
-		}) {
+		if extendable(b, im.srcName) {
 			return b.Name
 		}
 	}
 	return ""
 }
 
+func extendable(b *config.Binding, src string) bool {
+	if b.Broken() || b.Location != nil || b.Profiles != nil || b.Agents != nil ||
+		len(slices.Concat(b.Collections, b.Instructions, b.MCPServers)) > 0 || len(b.Skills)+len(b.SkillDirs) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(slices.Concat(b.Skills, b.SkillDirs), func(e config.Entry) bool {
+		return e.Not || !e.InSource || e.Source != src
+	})
+}
+
 // errUnchanged ends a transaction that has nothing to write.
 var errUnchanged = errors.New("nothing to write")
 
-// apply writes the source, its accepted commit and the binding for p. It
-// decides against the config as the transaction reads it, which may have
-// changed while the question was open.
-func (im *lineImport) apply(p *importPlace) error {
+// staleError is a plan that no longer holds: the config, the lock or the
+// cache changed since it was made.
+type staleError struct{ reason string }
+
+func (e *staleError) Error() string { return e.reason }
+
+func stale(format string, a ...any) error { return &staleError{fmt.Sprintf(format, a...)} }
+
+// apply writes the plan's source, its accepted commit and the binding of
+// choice c, exactly as planned. It checks the plan against the config as
+// the transaction reads it: what changed since the plan was made fails.
+func (im *lineImport) apply(p *importPlan, c *planChoice, saved bool) (applyData, error) {
+	res := applyData{Plan: p.ID, Source: appliedSrc{Name: p.Source, Commit: p.Commit}}
+	err := im.write0(p, c, &res)
+	var st *staleError
+	switch {
+	case errors.As(err, &st) && saved:
+		return res, fmt.Errorf("the plan no longer holds: %s; nothing changed. Plan again: %s", st.reason, p.again())
+	case errors.As(err, &st):
+		return res, fmt.Errorf("%s while you answered; nothing changed: import again", st.reason)
+	case err != nil:
+		return res, err
+	}
+	if im.o.json {
+		return res, nil
+	}
+	place := lowerFirst(c.Label)
+	switch {
+	case res.Unchanged && res.Binding != nil:
+		fmt.Fprintf(im.Out, "already added: the binding %s has these skills for %s; nothing changed\n", res.Binding.Name, place)
+		return res, nil
+	case res.Unchanged:
+		fmt.Fprintf(im.Out, "the source %s is added already; nothing changed\n", p.Source)
+		return res, nil
+	}
+	if res.Source.Added {
+		fmt.Fprintf(im.Out, "added source %s: %s\n", p.Source, keepsNote(p.Ref, p.Source))
+	}
+	all := strings.Join(p.entries().all(), ", ")
+	switch {
+	case res.Binding == nil:
+		fmt.Fprintf(im.Out, "no binding: bind its skills later, for example: ctxtra binding add NAME --skill %s\n", p.entries().all()[0])
+	case res.appended:
+		fmt.Fprintf(im.Out, "added %s to the binding %s, for every session\n", all, res.Binding.Name)
+	case !res.Binding.Added:
+		fmt.Fprintf(im.Out, "the binding %s has these skills for %s already\n", res.Binding.Name, place)
+	default:
+		fmt.Fprintf(im.Out, "added binding %s: %s, for %s\n", res.Binding.Name, all, place)
+	}
+	im.showOthers(p)
+	if c.Choice != "none" {
+		fmt.Fprintln(im.Out, "new sessions get it; a running session keeps what it got at its start")
+	}
+	return res, nil
+}
+
+// write0 is apply's write: the store, then the config and the lock in one
+// transaction.
+func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error {
 	started := time.Now()
+	repo := source.Open(p.Fetch)
+	if !repo.HasCommit(im.ctx, p.Commit) {
+		return stale("the commit %s is no longer in ctxtra's cache", source.Short(p.Commit))
+	}
 	// The files reach the store before the lock names them, and before a
 	// binding uses them: a reused source's may be missing on this machine.
 	// The store keys them by the lock's address, which may be another
 	// spelling of the config's.
-	stored := im.address
-	if im.accepted != nil {
-		stored = resolve.RemoteOf(&config.Source{Repo: im.accepted.Repo})
-	}
-	if _, err := im.repo.MaterializeAs(im.ctx, im.commit, "", stored); err != nil {
+	if _, err := repo.MaterializeAs(im.ctx, p.Commit, "", p.Stored); err != nil {
 		return err
 	}
-	var binding, has, extend string
+	entries := p.entries()
 	err := im.write(func(tx *edit.Tx) error {
 		cfg := config.Parse(tx.Config.Bytes(), config.Options{Agents: registry.Names()})
-		if im.reused != nil {
-			src, e := cfg.Source(im.srcName), tx.LockEntry(im.srcName)
-			if src == nil || src.Repo != im.reused.Repo || src.Ref != im.reused.Ref || config.CleanSubdir(src.Subdir) != "" ||
-				e == nil || e.Commit != im.commit || e.Repo != im.accepted.Repo || !lock.Compare(e, src).Same() {
-				return fmt.Errorf("the source %s changed while you answered; nothing changed: import again", im.srcName)
-			}
+		reused, err := p.checkSource(cfg, tx.LockEntry(p.Source))
+		if err != nil {
+			return err
 		}
-		if p.choice != "none" {
+		var has string
+		if c.Choice != "none" {
 			for _, b := range cfg.Bindings {
-				if !b.Broken() && p.matches(b) && im.entries.in(b) {
+				if !b.Broken() && c.matches(b) && entries.in(b) {
 					has = b.Name
 					break
 				}
 			}
 		}
-		if im.reused != nil && (p.choice == "none" || has != "") {
+		if has != "" {
+			res.Binding = &appliedBind{Name: has}
+		}
+		if reused && (c.Choice == "none" || has != "") {
+			res.Unchanged = true
 			return errUnchanged
 		}
-		if im.reused == nil {
-			added, err := tx.Config.Add(config.Sources, im.srcName, im.sourceNode(), config.Place{})
-			if err != nil {
+		if !reused {
+			if _, err := tx.Config.Add(config.Sources, p.Source, p.sourceNode(), config.Place{}); err != nil {
 				return err
 			}
-			if !added {
-				return fmt.Errorf("the source %s is in the config already; nothing changed", im.srcName)
-			}
-			tx.SetLockEntry(&lock.Entry{Name: im.srcName, Repo: im.address, Ref: im.ref, Commit: im.commit})
+			tx.SetLockEntry(&lock.Entry{Name: p.Source, Repo: p.Repository, Ref: p.Ref, Commit: p.Commit})
+			res.Source.Added = true
 		}
-		if p.choice == "none" || has != "" {
+		if c.Choice == "none" || has != "" {
 			return nil
 		}
-		if p.choice == "everywhere" {
-			extend = im.everywhereBinding(cfg)
-		}
-		if extend != "" {
-			binding = extend
-			for _, e := range im.entries.skills {
-				if _, err := tx.Config.AppendTo(config.Bindings, extend, "skills", e); err != nil {
+		if c.Extend {
+			b := findBinding(cfg, c.Binding)
+			if b == nil || !extendable(b, p.Source) {
+				return stale("the binding %s is no longer a binding for everywhere of the source", c.Binding)
+			}
+			for _, e := range entries.skills {
+				if _, err := tx.Config.AppendTo(config.Bindings, c.Binding, "skills", e); err != nil {
 					return err
 				}
 			}
-			for _, e := range im.entries.skillDirs {
-				if _, err := tx.Config.AppendTo(config.Bindings, extend, "skill-dirs", e); err != nil {
+			for _, e := range entries.skillDirs {
+				if _, err := tx.Config.AppendTo(config.Bindings, c.Binding, "skill-dirs", e); err != nil {
 					return err
 				}
 			}
+			res.Binding, res.appended = &appliedBind{Name: c.Binding}, true
 			return nil
 		}
-		taken := map[string]bool{}
-		for _, b := range cfg.Bindings {
-			taken[b.Name] = true
+		if findBinding(cfg, c.Binding) != nil {
+			return stale("a binding named %s was added", c.Binding)
 		}
-		binding = importline.BindingName(im.srcName, func(n string) bool { return taken[n] })
-		_, err := tx.Config.Add(config.Bindings, binding, p.binding(im.entries).node(), config.Place{})
-		return err
+		if _, err := tx.Config.Add(config.Bindings, c.Binding, c.binding(entries).node(), config.Place{}); err != nil {
+			return err
+		}
+		res.Binding = &appliedBind{Name: c.Binding, Added: true}
+		return nil
 	})
-	place := strings.ToLower(p.label[:1]) + p.label[1:]
-	switch {
-	case errors.Is(err, errUnchanged) && has != "":
-		fmt.Fprintf(im.Out, "already added: the binding %s has these skills for %s; nothing changed\n", has, place)
+	if errors.Is(err, errUnchanged) {
 		return nil
-	case errors.Is(err, errUnchanged):
-		fmt.Fprintf(im.Out, "the source %s is added already; nothing changed\n", im.srcName)
-		return nil
-	case err != nil:
-		return err
 	}
-	if im.reused == nil {
-		src := &config.Source{Name: im.srcName, Repo: im.address, Ref: im.ref}
-		if im.ref.Kind != config.Rev {
-			im.checked(src, im.commit, "", started)
+	if err == nil && res.Source.Added && p.Ref.Kind != config.Rev {
+		im.checked(&config.Source{Name: p.Source, Repo: p.Repository, Ref: p.Ref}, p.Commit, "", started)
+	}
+	return err
+}
+
+// checkSource checks that the plan's source is as planned, and reports
+// whether it is in the config already: a reused one with the same accepted
+// commit, or a new name still free with no source for the repository and
+// version added since. A new source that the plan itself added, as an
+// earlier apply of it did, counts as reused.
+func (p *importPlan) checkSource(cfg *config.Config, e *lock.Entry) (bool, error) {
+	src := cfg.Source(p.Source)
+	repo, stored := p.ReusedRepo, p.Stored
+	if !p.Reused {
+		repo = p.Repository
+	}
+	same := src != nil && src.Repo == repo && src.Ref == p.Ref && config.CleanSubdir(src.Subdir) == "" &&
+		e != nil && e.Commit == p.Commit && resolve.RemoteOf(&config.Source{Repo: e.Repo}) == stored && lock.Compare(e, src).Same()
+	switch {
+	case same:
+		return true, nil
+	case p.Reused:
+		return false, stale("the source %s changed", p.Source)
+	case src != nil:
+		return false, stale("a source named %s was added", p.Source)
+	}
+	id := config.RepoID(p.Repository)
+	for _, s := range cfg.Sources {
+		if s.Repo != "" && config.RepoID(s.Repo) == id && s.Ref == p.Ref && config.CleanSubdir(s.Subdir) == "" {
+			return false, stale("the source %s for this repository and version was added", s.Name)
 		}
-		fmt.Fprintf(im.Out, "added source %s: %s\n", im.srcName, keepsNote(im.ref, im.srcName))
 	}
-	switch {
-	case p.choice == "none":
-		fmt.Fprintf(im.Out, "no binding: bind its skills later, for example: ctxtra binding add NAME --skill %s\n", im.entries.all()[0])
-	case has != "":
-		fmt.Fprintf(im.Out, "the binding %s has these skills for %s already\n", has, place)
-	case extend != "":
-		fmt.Fprintf(im.Out, "added %s to the binding %s, for every session\n", strings.Join(im.entries.all(), ", "), binding)
-	default:
-		fmt.Fprintf(im.Out, "added binding %s: %s, for %s\n", binding, strings.Join(im.entries.all(), ", "), place)
-	}
-	im.showOthers()
-	if p.choice != "none" {
-		fmt.Fprintln(im.Out, "new sessions get it; a running session keeps what it got at its start")
+	return false, nil
+}
+
+func findBinding(cfg *config.Config, name string) *config.Binding {
+	for _, b := range cfg.Bindings {
+		if b.Name == name {
+			return b
+		}
 	}
 	return nil
 }
@@ -1061,12 +1199,12 @@ func (im *lineImport) apply(p *importPlace) error {
 func (p *importPlace) binding(e importEntries) newBinding {
 	b := newBinding{Skills: e.skills, SkillDirs: e.skillDirs}
 	switch {
-	case p.repo != "":
-		b.Repos = []string{p.repo}
-	case p.dir != "":
-		b.Dirs = []string{p.dir}
-	case p.profile != "":
-		b.Profiles = []string{p.profile}
+	case p.Repo != "":
+		b.Repos = []string{p.Repo}
+	case p.Dir != "":
+		b.Dirs = []string{p.Dir}
+	case p.Profile != "":
+		b.Profiles = []string{p.Profile}
 	}
 	return b
 }
@@ -1076,27 +1214,67 @@ func (p *importPlace) binding(e importEntries) newBinding {
 const maxOthersListed = 10
 
 // showOthers says which other skills of the source are there to bind.
-func (im *lineImport) showOthers() {
-	if len(im.entries.skills) == 1 && strings.HasSuffix(im.entries.skills[0], ":*") {
+func (im *lineImport) showOthers(p *importPlan) {
+	if p.AllNamed {
 		return
 	}
-	bound := map[string]bool{}
-	for _, s := range im.selected {
-		bound[s.Dir] = true
-	}
 	var others []string
-	for _, s := range im.skills.Skills {
-		if !bound[s.Dir] {
-			others = append(others, source.Sanitize(s.Name))
-		}
+	for _, n := range p.MoreNames {
+		others = append(others, source.Sanitize(n))
 	}
 	switch {
 	case len(others) == 0:
 		return
 	case len(others) > maxOthersListed:
-		fmt.Fprintf(im.Out, "the source has %s more; ctxtra source skills %s lists them\n", plural(len(others), "skill"), im.srcName)
+		fmt.Fprintf(im.Out, "the source has %s more; ctxtra source skills %s lists them\n", plural(len(others), "skill"), p.Source)
 	default:
 		fmt.Fprintf(im.Out, "the source's other skills, not bound: %s\n", strings.Join(others, ", "))
 	}
-	fmt.Fprintf(im.Out, "to bind one: ctxtra binding add NAME --skill %s:%s\n", im.srcName, others[0])
+	fmt.Fprintf(im.Out, "to bind one: ctxtra binding add NAME --skill %s:%s\n", p.Source, others[0])
+}
+
+// runImportPlan is ctxtra import --plan ID --bind CHOICE: it applies a plan
+// that --dry-run saved, where the plan was made, without a question.
+func runImportPlan(stdio IO, o importOpts) int {
+	im := &lineImport{sources: newSources(stdio), o: o}
+	p, err := loadPlan(o.plan)
+	if err != nil {
+		return im.exit(err)
+	}
+	if o.bind == "" {
+		fmt.Fprintf(stdio.Err, "ctxtra import: --plan needs --bind: one of %s\n", strings.Join(choiceNames(p), ", "))
+		return 2
+	}
+	c := p.choice(o.bind)
+	if c == nil {
+		return im.exit(fmt.Errorf("plan %s offers no --bind %s; it offers %s", p.ID, o.bind, strings.Join(choiceNames(p), ", ")))
+	}
+	im.srcName = p.Source
+	if err := im.samePlace(p, c); err != nil {
+		return im.exit(err)
+	}
+	res, err := im.apply(p, c, true)
+	if err != nil {
+		return im.exit(err)
+	}
+	if o.json {
+		writeJSON(im.Out, res, nil)
+	}
+	return 0
+}
+
+// samePlace checks that this folder gives the place the plan recorded for
+// c: the same remote for repo, the same folder for dir, the same single
+// active profile for profile.
+func (im *lineImport) samePlace(p *importPlan, c *planChoice) error {
+	if c.Repo == "" && c.Dir == "" && c.Profile == "" {
+		return nil
+	}
+	for _, now := range im.places() {
+		if now.Choice == c.Choice && now.Repo == c.Repo && now.Dir == c.Dir && now.Profile == c.Profile {
+			return nil
+		}
+	}
+	return fmt.Errorf("the plan no longer holds: this folder doesn't give the place the plan has for --bind %s (%s); nothing changed. Plan again here: %s",
+		c.Choice, c.place(), p.again())
 }

@@ -412,9 +412,8 @@ pick from, or takes the only one.
 - Sources: `OWNER/REPO`, `OWNER/REPO/PATH`, `github:` and `gitlab:` prefixes, GitHub and GitLab web addresses,
   and git addresses. A folder on this machine is refused: add it with `ctxtra source add --dir`. When a GitHub
   repository needs credentials over https and ssh works, the source uses the ssh address.
-- ctxtra's options go before `npx`: `--dry-run` shows the plan with every file and changes nothing; `--bind
-  repo|dir|everywhere|profile|none` answers the where question, and ctxtra still asks yes or no. Without a
-  terminal, an import changes nothing; `--dry-run` still shows the plan.
+- ctxtra's options go before `npx`: `--dry-run` shows the plan with every file and changes nothing but a saved
+  plan; `--bind repo|dir|everywhere|profile|none` answers the where question, and ctxtra still asks yes or no.
 - Lines for `bunx`, `pnpm` and `yarn` are refused. The same line with `npx` works.
 
 GitHub's docs and some READMEs show a `gh skill install` line instead. Paste it the same way:
@@ -436,6 +435,14 @@ It works as for `npx`, with gh's rules:
 - `--agent`, `--scope`, `--dir` and `-f` say where or how gh would install, and are dropped. Other flags, such as
   `--allow-hidden-dirs`, are refused. Repositories off github.com are refused.
 - An `npx` line and a `gh` line for one repository, both without a version, share one source.
+
+An agent has no terminal to answer in, so without one an import writes nothing but a plan. Ask your agent to add
+the line, and it does it in two steps. `ctxtra import --dry-run --json npx skills add …` (or `gh skill install …`) saves the plan for a day and
+prints its ID, without any text of the skills. The agent shows you the plan and asks where the skills apply. After
+you answer, it runs `ctxtra import --plan ID --bind PLACE` in the same folder. That writes exactly the plan you saw:
+the same commit, even when the branch has moved on since, and the same source, binding and place. When the config,
+the lock or the folder no longer give what the plan says, it fails, writes nothing, and names the `--dry-run` line
+to plan again. Plans are in `~/.cache/ctxtra/plans`, and only you can read them.
 
 ### Collections
 

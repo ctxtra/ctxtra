@@ -170,13 +170,15 @@ type jsonDoc struct {
 type diagnostic struct {
 	Severity string `json:"severity"` // error, warning or notice
 	Message  string `json:"message"`
+	// Code names the kind of message where a command gives one.
+	Code string `json:"code,omitempty"`
 }
 
 // diagnostics are messages of one severity.
 func diagnostics(severity string, msgs []string) []diagnostic {
 	out := make([]diagnostic, len(msgs))
 	for i, m := range msgs {
-		out[i] = diagnostic{severity, m}
+		out[i] = diagnostic{Severity: severity, Message: m}
 	}
 	return out
 }

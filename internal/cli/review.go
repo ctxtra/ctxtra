@@ -198,7 +198,7 @@ func (s *sources) printErrors(name string, now, before *used) {
 		}
 		e = source.Sanitize(e)
 		fmt.Fprintf(s.Out, "  error: %s\n", e)
-		s.diags = append(s.diags, diagnostic{"error", source.Sanitize(name+": ") + e})
+		s.diags = append(s.diags, diagnostic{Severity: "error", Message: source.Sanitize(name+": ") + e})
 	}
 }
 
@@ -324,7 +324,7 @@ func (s *sources) collectionChanges(name string, u *used, before, after *catalog
 		if m == nil || m.Collection(c) == nil {
 			msg := fmt.Sprintf("collection %s is removed; %s", c, by(u.using[c]))
 			fmt.Fprintf(s.Out, "%s\n", source.Sanitize(msg))
-			s.diags = append(s.diags, diagnostic{"warning", source.Sanitize(name + ": " + msg)})
+			s.diags = append(s.diags, diagnostic{Severity: "warning", Message: source.Sanitize(name + ": " + msg)})
 		}
 	}
 	for _, c := range slices.Sorted(maps.Keys(u.named)) {
@@ -357,7 +357,7 @@ func (s *sources) collectionChanges(name string, u *used, before, after *catalog
 		if len(added) > 0 {
 			msg := fmt.Sprintf("collection %s newly adds %s; %s", c, strings.Join(added, ", "), by(u.named[c]))
 			fmt.Fprintf(s.Out, "%s\n", source.Sanitize(msg))
-			s.diags = append(s.diags, diagnostic{"notice", source.Sanitize(name + ": " + msg)})
+			s.diags = append(s.diags, diagnostic{Severity: "notice", Message: source.Sanitize(name + ": " + msg)})
 		}
 	}
 }
@@ -383,7 +383,7 @@ func (s *sources) setChanges(name string, u *used, before, after *catalog.Catalo
 	was, now := sets(before), sets(after)
 	report := func(severity, msg string) {
 		fmt.Fprintf(s.Out, "%s\n", source.Sanitize(msg))
-		s.diags = append(s.diags, diagnostic{severity, source.Sanitize(name + ": " + msg)})
+		s.diags = append(s.diags, diagnostic{Severity: severity, Message: source.Sanitize(name + ": " + msg)})
 	}
 	names := slices.Sorted(maps.Keys(u.sets))
 	for c := range u.excluding {

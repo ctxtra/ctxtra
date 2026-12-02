@@ -378,3 +378,14 @@ func (r *Repo) CommitDate(ctx context.Context, commit string) (string, error) {
 	}
 	return strings.TrimSpace(string(out)), nil
 }
+
+// HasCommit reports whether commit is in the cache, without fetching.
+func (r *Repo) HasCommit(ctx context.Context, commit string) bool {
+	if !ValidCommit(commit) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	c, err := r.commit(ctx, commit)
+	return err == nil && c == commit
+}

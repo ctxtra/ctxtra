@@ -35,3 +35,47 @@ so that every agent gets them. Do every step; don't skip the files of an agent.
    (Gemini CLI reads `~/.gemini/GEMINI.md`): say so first, too. Don't change the files that the old files
    import: removing the import line is enough.
 9. Tell the user where the backup is, and that new sessions get the new file.
+
+# Add skills from an install line
+
+The rules and warnings in the ctxtra skill's `SKILL.md` apply to every step. Rules 1, 3 and 6 apply: the
+import adds a source repository that other people push to, and binds its skills.
+
+ctxtra reads a skill site's install line as data and fetches the repository with git. You plan the import,
+the user decides, then you apply exactly that plan.
+
+1. Never run the line itself, and never run `npx`. Run ctxtra's plan, with each word of the line in single
+   quotes, in the folder the skills are for:
+
+   ```bash
+   ctxtra import --dry-run --json 'npx' 'skills' 'add' 'OWNER/REPO' '--skill' 'NAME'
+   ```
+
+   Exit 2 means ctxtra doesn't read that line, exit 1 that the import can't work: tell the user the message,
+   which says what to do instead, and stop.
+2. When `data.plan` is null, the line names no skill. List `other_skills` and ask which ones the user wants.
+   Plan again with each one's `selector` added to the line.
+3. Show the user the plan in your own words. Don't leave out:
+   - `repository`, and `version`: the commit, its date and what the source follows.
+   - Whether the source is new or reused, and `source_config` for a new one: adding it accepts that commit
+     without a review (rule 3), so give the warning in "Remote repositories".
+   - Each skill's name and folder, and its files.
+   - Every diagnostic. A `content_warning` names a file, a line and a check: offer to read that file with the
+     user (rules 6 and 7). Don't open the skills' files on your own.
+   - The `choices`: each `bind` with its `place`.
+4. Ask where the skills apply, with the choices, and stop. Apply only after the user has seen this plan and
+   answered, even when they named the place before you planned.
+5. Apply with the answer, in the same folder:
+
+   ```bash
+   ctxtra import --plan ID --bind CHOICE
+   ```
+
+   It writes exactly the plan you showed, the same commit even when the branch moved on since. When it fails,
+   the plan no longer holds: tell the user why, plan again with the command the message names, and show the
+   new plan before you apply it. A plan lasts a day.
+6. Tell the user what it added. New sessions get the skills; a running session, also this one, keeps what it got
+   at its start.
+
+Don't import without `--dry-run` or `--plan`, and don't make the import look like a terminal (`script`,
+`expect`): only the user answers its questions.

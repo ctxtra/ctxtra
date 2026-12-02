@@ -11,7 +11,7 @@ exec ctxtra setup --agent claude-code
 # Without a terminal it writes nothing and names --dry-run.
 ! exec ctxtra import npx skills add $GITSRV/skills.git --skill review
 stderr 'reads this line as a shortcut for a skill install. It runs nothing in it'
-stderr 'needs a terminal; nothing changed. To see the plan without one, put --dry-run before npx'
+stderr 'without a terminal, an import writes only a saved plan; nothing changed. Plan with ctxtra import --dry-run npx …, then apply it with ctxtra import --plan ID --bind CHOICE'
 ! exists .config/ctxtra/ctxtra.lock
 
 # --dry-run shows the plan and every file.
@@ -89,12 +89,10 @@ grep '^    branch: dev$' .config/ctxtra/config.yaml
 exec ctxtra import --dry-run npx skills add $GITSRV/skills.git'#v1.0.0' --skill lint
 stdout '^Source:     127.0.0.1-skills-v1.0.0, new$'
 stdout '^        tag: v1.0.0$'
-stdout '^  lint: a skill of that name is bound by the binding 127.0.0.1-skills-[a-z0-9]{6}, from the source 127.0.0.1-skills$'
 
-# --all binds SOURCE:* and still warns about names bound from other sources.
+# --all binds SOURCE:*.
 exec ctxtra import --dry-run npx skills add $GITSRV/skills.git'#v1.0.0' --all
 stdout '^      - ''127.0.0.1-skills-v1.0.0:\*''$'
-stdout '^  lint: a skill of that name is bound by the binding 127.0.0.1-skills-[a-z0-9]{6}, from the source 127.0.0.1-skills$'
 
 # A taken name fails and names --name.
 gitrepo srv/other.git
@@ -145,11 +143,6 @@ exec ctxtra context show 'app[1]' --agent claude-code
 stdout 'Unrelated.'
 exec ctxtra context show app1 --agent claude-code
 ! stdout 'Unrelated.'
-
-# A skill that a pattern binds from another source counts as bound.
-exec ctxtra binding add pat --skill '127.0.0.1-skills-dev:*'
-exec ctxtra import --dry-run --name tagged npx skills add $GITSRV/skills.git'#v1.0.0' --skill review
-stdout '^  review: a skill of that name is bound by the binding pat, from the source 127.0.0.1-skills-dev$'
 
 # An import from a source whose files aren't in the store on this machine
 # puts them back.

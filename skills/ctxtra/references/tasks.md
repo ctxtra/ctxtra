@@ -57,6 +57,9 @@ Read and follow `import.md` in this folder.
 
 ## Add a source repository
 
+For a skill site's install line, such as `npx skills add OWNER/REPO --skill NAME`, follow "Add skills from
+an install line" in `import.md` instead.
+
 1. Give the warning from "Remote repositories" in `SKILL.md`, and offer to read the repository first.
 2. Tell the user that sessions check for new commits by default (`references/updates.md`).
    With their OK, run `ctxtra source add --repo URL`, with `--check-updates=false` if they want checks off.

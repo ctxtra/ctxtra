@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -176,7 +177,7 @@ func (a *app) importCmd() *cobra.Command {
 	var start string
 	var o importOpts
 	c := &cobra.Command{
-		Use:   "import [--dry-run] [--name NAME] [--bind PLACE] FORM …",
+		Use:   "import [--dry-run [--json]] [--name NAME] [--bind PLACE] FORM … | import --plan ID --bind PLACE [--json]",
 		Short: "Bring what other tools have into ctxtra, such as your agents' own instruction files",
 		Long: `Bring what other tools have into ctxtra. The first word, the form, says
 where it comes from:
@@ -190,23 +191,43 @@ git, shows the skills and their files, asks where they apply, and adds the
 repository as a source and the skills in a new binding. Its options go before
 npx or gh:
 
-  --dry-run      show the plan and every file; change nothing
+  --dry-run      show the plan and every file, and save the plan for a day;
+                 change nothing else
+  --json         with --dry-run, the plan as JSON, without the skills' text
   --name NAME    the new source's name, when the one ctxtra makes is taken
   --bind PLACE   where the skills apply, instead of the question: repo, dir,
-                 everywhere, profile or none; ctxtra still asks yes or no`,
+                 everywhere, profile or none; ctxtra still asks yes or no
+
+Without a terminal, such as in an agent, an import writes nothing but the
+saved plan: show its plan to the user, then apply it with
+ctxtra import --plan ID --bind PLACE, in the same folder. It writes exactly
+that plan, or fails and writes nothing when the plan no longer holds.`,
 		Example: `  ctxtra import native
   ctxtra import native --start claude-code
   ctxtra import npx skills add acme/skills --skill review
   ctxtra import gh skill install acme/skills review
-  ctxtra import --dry-run npx skills add https://github.com/acme/skills/tree/main/skills/review`,
+  ctxtra import --dry-run npx skills add https://github.com/acme/skills/tree/main/skills/review
+  ctxtra import --dry-run --json npx skills add acme/skills --skill review
+  ctxtra import --plan 3f9a0c12b7de --bind repo`,
 		Args:    cobra.ArbitraryArgs,
 		GroupID: "setup",
 		RunE: a.run(func(_ *cobra.Command, args []string) error {
+			if o.bind != "" && !slices.Contains(bindChoices, o.bind) {
+				fmt.Fprintf(a.Err, "ctxtra import: --bind %s: the choices are %s\n", o.bind, strings.Join(bindChoices, ", "))
+				return code(2)
+			}
+			if o.plan != "" {
+				if len(args) > 0 || o.dryRun || o.name != "" || start != "" {
+					fmt.Fprintln(a.Err, "ctxtra import: --plan applies a saved plan, with --bind and --json only: ctxtra import --plan ID --bind PLACE")
+					return code(2)
+				}
+				return code(runImportPlan(a.IO, o))
+			}
 			if len(args) > 0 && (args[0] == "npx" || args[0] == "gh") && start == "" {
 				return code(runImportLine(a.IO, a.prompts(), o, args))
 			}
-			if o.name != "" || o.bind != "" {
-				fmt.Fprintln(a.Err, "ctxtra import: --name and --bind are for a pasted line: ctxtra import --name NAME npx skills add …")
+			if o.name != "" || o.bind != "" || o.json {
+				fmt.Fprintln(a.Err, "ctxtra import: --name, --bind and --json are for a pasted line: ctxtra import --name NAME npx skills add …")
 				return code(2)
 			}
 			return code(runImportForms(a.IO, start, args))
@@ -217,7 +238,9 @@ npx or gh:
 	c.Flags().SetInterspersed(false)
 	c.Flags().BoolVar(&o.dryRun, "dry-run", false, "show the plan; change nothing")
 	c.Flags().StringVar(&o.name, "name", "", "the new source's name, for a pasted line")
-	c.Flags().StringVar(&o.bind, "bind", "", "where the skills apply, for a pasted line: repo, dir, everywhere, profile or none")
+	c.Flags().StringVar(&o.bind, "bind", "", "where the skills apply: repo, dir, everywhere, profile or none")
+	c.Flags().BoolVar(&o.json, "json", false, "with --dry-run or --plan, print JSON")
+	c.Flags().StringVar(&o.plan, "plan", "", "apply the plan with this ID, which --dry-run saved")
 	// --start is native's: here it only says so.
 	c.Flags().StringVar(&start, "start", "", "")
 	_ = c.Flags().MarkHidden("start")

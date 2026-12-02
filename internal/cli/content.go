@@ -182,7 +182,7 @@ func (c *contentCheck) scan(path string, data []byte, changed func(int) bool) ([
 }
 
 func (c *contentCheck) diag(severity, msg string) {
-	c.s.diags = append(c.s.diags, diagnostic{severity, source.Sanitize(c.src + ": " + msg)})
+	c.s.diags = append(c.s.diags, diagnostic{Severity: severity, Message: source.Sanitize(c.src + ": " + msg)})
 }
 
 const notCheckedWhy = "not checked for content warnings: binary or not UTF-8"
