@@ -38,30 +38,35 @@ so that every agent gets them. Do every step; don't skip the files of an agent.
 
 # Add skills from an install line
 
-The rules and warnings in the ctxtra skill's `SKILL.md` apply to every step. Rules 1, 3 and 6 apply: the
-import adds a source repository that other people push to, and binds its skills.
+The rules and warnings in the ctxtra skill's `SKILL.md` apply to every step. Rules 1 and 3 apply: the
+import adds a source repository that other people push to, and binds its skills. For this import, the plan
+you show takes the place of rule 6: the user sees the files and the warnings, and you read a skill's files
+only when the user asks you to.
 
 ctxtra reads a skill site's install line as data and fetches the repository with git. You plan the import,
 the user decides, then you apply exactly that plan.
 
-1. Never run the line itself, and never run `npx`. Run ctxtra's plan, with each word of the line in single
-   quotes, in the folder the skills are for:
+1. Never run the line itself, and never run `npx` or `gh`. Run ctxtra's plan in the folder the skills are
+   for, with each word of the line in single quotes. Keep a word the line quotes as one word, and write a `'`
+   inside a word as `'\''`, so that the shell runs nothing in it. ctxtra's options go before `npx` or `gh`:
 
    ```bash
    ctxtra import --dry-run --json 'npx' 'skills' 'add' 'OWNER/REPO' '--skill' 'NAME'
+   ctxtra import --dry-run --json 'gh' 'skill' 'install' 'OWNER/REPO' 'NAME'
    ```
 
    Exit 2 means ctxtra doesn't read that line, exit 1 that the import can't work: tell the user the message,
    which says what to do instead, and stop.
 2. When `data.plan` is null, the line names no skill. List `other_skills` and ask which ones the user wants.
-   Plan again with each one's `selector` added to the line.
+   Plan again with each one's `selector` added to the line, quoted the same way (for a `gh` line, in place
+   of the skill after the repository).
 3. Show the user the plan in your own words. Don't leave out:
    - `repository`, and `version`: the commit, its date and what the source follows.
    - Whether the source is new or reused, and `source_config` for a new one: adding it accepts that commit
      without a review (rule 3), so give the warning in "Remote repositories".
    - Each skill's name and folder, and its files.
    - Every diagnostic. A `content_warning` names a file, a line and a check: offer to read that file with the
-     user (rules 6 and 7). Don't open the skills' files on your own.
+     user. Don't open the skills' files on your own; when you read one, rule 7 applies.
    - The `choices`: each `bind` with its `place`.
 4. Ask where the skills apply, with the choices, and stop. Apply only after the user has seen this plan and
    answered, even when they named the place before you planned.

@@ -41,7 +41,10 @@ func TestImportEntriesIn(t *testing.T) {
 
 func TestPlanSaveLoad(t *testing.T) {
 	testenv.Home(t)
-	p := &importPlan{Line: []string{"npx", "skills", "add", "acme/skills"}, Source: "acme-skills", Commit: strings.Repeat("a", 40)}
+	p := &importPlan{Line: []string{"npx", "skills", "add", "acme/skills"}, Source: "acme-skills", Commit: strings.Repeat("a", 40),
+		Fetch: "https://github.com/acme/skills", Stored: "https://github.com/acme/skills",
+		Skills: []importSkill{{Name: "x", Dir: "skills/x", Entry: "acme-skills:x"}}, SkillsKey: []string{"acme-skills:x"},
+		Choices: []planChoice{{importPlace: importPlace{Choice: "everywhere"}, Binding: "acme-skills-abcdef"}}}
 	if err := p.save(); err != nil {
 		t.Fatal(err)
 	}
@@ -62,6 +65,28 @@ func TestPlanSaveLoad(t *testing.T) {
 			t.Errorf("loadPlan(%q) works", id)
 		}
 	}
+
+	// A plan whose file was changed is refused: it writes what it says, or
+	// skills that it doesn't show.
+	saved, _ := os.ReadFile(path)
+	for _, change := range []func(q *importPlan){
+		func(q *importPlan) { q.SkillsKey = []string{"acme-skills:*"} },
+		func(q *importPlan) {
+			q.SkillsKey = []string{"acme-skills:*"}
+			q.Skills[0].Entry = "acme-skills:*"
+		},
+		func(q *importPlan) { q.Skills, q.SkillsKey = nil, nil },
+	} {
+		var q importPlan
+		_ = json.Unmarshal(saved, &q)
+		change(&q)
+		data, _ := json.Marshal(&q)
+		testenv.Write(t, path, string(data))
+		if _, err := loadPlan(p.ID); err == nil {
+			t.Errorf("changed plan %+v loads", q)
+		}
+	}
+	testenv.Write(t, path, string(saved))
 
 	// A plan past its time is refused, and the next save deletes its file.
 	p.Expires = time.Now().Add(-time.Hour)

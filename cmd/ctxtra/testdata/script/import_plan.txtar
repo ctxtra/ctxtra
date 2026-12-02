@@ -2,7 +2,6 @@
 # plan, and ctxtra import --plan ID --bind CHOICE applies exactly that plan.
 
 gitrepo srv/skills.git
-exec ctxtra setup --agent claude-code
 
 # The JSON plan: an ID, the version, the skills with their files, the
 # other skills with the selector to add, the choices with the config they
@@ -46,11 +45,22 @@ stderr 'offers no --bind repo; it offers everywhere, none'
 stderr '--plan applies a saved plan'
 ! exists .config/ctxtra/ctxtra.lock
 
+# A plan that no longer holds writes nothing, also not to the store.
+mkdir other
+exec ctxtra source add --dir other --name 127.0.0.1-skills
+! exec sh -c 'ctxtra import --plan $(cat id) --bind everywhere'
+stderr 'the plan no longer holds: a source named 127.0.0.1-skills was added; nothing changed'
+! exists .local/share/ctxtra/store
+exec ctxtra source remove 127.0.0.1-skills
+rm .config/ctxtra/config.yaml
+
 # The branch moves on: the plan still writes its commit, and the next
 # check reports the new one.
 cp new.md srv/skills.git/skills/review/new.md
 gitcommit srv/skills.git
 exec sh -c 'ctxtra import --plan $(cat id) --bind everywhere --json'
+stdout '\A\{'
+! stdout 'created'
 stdout '"added": true'
 stdout '"unchanged": false'
 grep '^  - name: 127.0.0.1-skills-[a-z0-9]{6}$' .config/ctxtra/config.yaml

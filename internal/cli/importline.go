@@ -1072,8 +1072,8 @@ func (im *lineImport) apply(p *importPlan, c *planChoice, saved bool) (applyData
 	return res, nil
 }
 
-// write0 is apply's write: the store, then the config and the lock in one
-// transaction.
+// write0 is apply's write: the config and the lock in one transaction,
+// with the store written once the plan's checks pass.
 func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error {
 	started := time.Now()
 	repo := source.Open(p.Fetch)
@@ -1084,11 +1084,24 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 	// binding uses them: a reused source's may be missing on this machine.
 	// The store keys them by the lock's address, which may be another
 	// spelling of the config's.
-	if _, err := repo.MaterializeAs(im.ctx, p.Commit, "", p.Stored); err != nil {
+	materialize := func() error {
+		_, err := repo.MaterializeAs(im.ctx, p.Commit, "", p.Stored)
 		return err
 	}
+	commit := func(write func() error) error {
+		if err := materialize(); err != nil {
+			return err
+		}
+		return write()
+	}
 	entries := p.entries()
-	err := im.write(func(tx *edit.Tx) error {
+	run := im.writeCommit
+	if im.o.json {
+		// The result is one JSON object: no note that the config was
+		// created.
+		run = im.sources.files.RunCommit
+	}
+	err := run(func(tx *edit.Tx) error {
 		cfg := config.Parse(tx.Config.Bytes(), config.Options{Agents: registry.Names()})
 		reused, err := p.checkSource(cfg, tx.LockEntry(p.Source))
 		if err != nil {
@@ -1146,9 +1159,11 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 		}
 		res.Binding = &appliedBind{Name: c.Binding, Added: true}
 		return nil
-	})
+	}, commit)
 	if errors.Is(err, errUnchanged) {
-		return nil
+		// The source is in the config as planned; its files may still be
+		// missing from the store on this machine.
+		return materialize()
 	}
 	if err == nil && res.Source.Added && p.Ref.Kind != config.Rev {
 		im.checked(&config.Source{Name: p.Source, Repo: p.Repository, Ref: p.Ref}, p.Commit, "", started)
@@ -1167,7 +1182,7 @@ func (p *importPlan) checkSource(cfg *config.Config, e *lock.Entry) (bool, error
 	if !p.Reused {
 		repo = p.Repository
 	}
-	same := src != nil && src.Repo == repo && src.Ref == p.Ref && config.CleanSubdir(src.Subdir) == "" &&
+	same := src != nil && !src.Broken() && src.Dir == "" && src.Repo == repo && src.Ref == p.Ref && config.CleanSubdir(src.Subdir) == "" &&
 		e != nil && e.Commit == p.Commit && resolve.RemoteOf(&config.Source{Repo: e.Repo}) == stored && lock.Compare(e, src).Same()
 	switch {
 	case same:

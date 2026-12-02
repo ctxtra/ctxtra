@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -117,14 +118,14 @@ func planDir() string { return filepath.Join(paths.CacheDir(), "plans") }
 // save writes the plan to the cache, named by the first 12 hex digits of
 // its SHA-256, and deletes the plans that have expired.
 func (p *importPlan) save() error {
-	p.ID, p.Expires = "", time.Now().Add(planLife).UTC().Truncate(time.Second)
-	data, err := json.Marshal(p)
+	p.Expires = time.Now().Add(planLife).UTC().Truncate(time.Second)
+	id, err := p.hash()
 	if err != nil {
 		return err
 	}
-	sum := sha256.Sum256(data)
-	p.ID = hex.EncodeToString(sum[:])[:12]
-	if data, err = json.MarshalIndent(p, "", "  "); err != nil {
+	p.ID = id
+	data, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(planDir(), 0o700); err != nil {
@@ -135,6 +136,40 @@ func (p *importPlan) save() error {
 	}
 	prunePlans()
 	return nil
+}
+
+// hash is the plan's ID: the first 12 hex digits of the SHA-256 of the
+// plan without its ID.
+func (p *importPlan) hash() (string, error) {
+	q := *p
+	q.ID = ""
+	data, err := json.Marshal(&q)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])[:12], nil
+}
+
+// valid reports whether the plan is one --dry-run saves: its ID is its
+// hash, so the file is the plan that was shown, and it selects skills whose
+// entries are the ones it writes.
+func (p *importPlan) valid(id string) bool {
+	if h, err := p.hash(); err != nil || h != id || p.ID != id {
+		return false
+	}
+	if len(p.Skills) == 0 || len(p.Choices) == 0 || p.Source == "" || p.Commit == "" || p.Fetch == "" || p.Stored == "" {
+		return false
+	}
+	shown := map[string]bool{}
+	for _, s := range p.Skills {
+		shown[s.Entry] = true
+	}
+	written := map[string]bool{}
+	for _, e := range p.entries().all() {
+		written[e] = true
+	}
+	return maps.Equal(shown, written)
 }
 
 // prunePlans deletes the saved plans that have expired.
@@ -160,12 +195,16 @@ func loadPlan(id string) (*importPlan, error) {
 		return nil, err
 	}
 	var p importPlan
-	if err := json.Unmarshal(data, &p); err != nil || p.ID != id {
-		return nil, fmt.Errorf("plan %s can't be read; plan again with ctxtra import --dry-run", id)
+	bad := fmt.Errorf("plan %s isn't one that ctxtra import --dry-run saved; nothing changed. Plan again", id)
+	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, bad
 	}
 	if time.Now().After(p.Expires) {
 		return nil, fmt.Errorf("plan %s expired at %s: plans last a day; nothing changed. Plan again: %s",
 			id, p.Expires.Local().Format("2006-01-02 15:04"), p.again())
+	}
+	if !p.valid(id) {
+		return nil, bad
 	}
 	return &p, nil
 }
