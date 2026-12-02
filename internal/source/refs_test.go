@@ -100,6 +100,57 @@ func TestResolveRev(t *testing.T) {
 	}
 }
 
+// A commit ID, or its start, is looked up as an ID only: a branch named
+// like it doesn't count, and neither does an object that isn't a commit.
+func TestResolveCommitID(t *testing.T) {
+	ctx := context.Background()
+	dir, url := team(t)
+	first := commit(t, dir, map[string]string{"a.md": "A"})
+	testenv.Run(t, dir, "git", "checkout", "-q", "-b", first[:7])
+	other := commit(t, dir, map[string]string{"a.md": "B"})
+	testenv.Run(t, dir, "git", "checkout", "-q", "main")
+	for _, id := range []string{first, first[:7], strings.ToUpper(first[:7])} {
+		if got, err := Open(url).ResolveCommitID(ctx, id); err != nil || got != first {
+			t.Errorf("%s: %q, %v; want %q (the branch is at %s)", id, got, err, first, other)
+		}
+	}
+	for _, bad := range []string{"main", "zzzz", "abc"} {
+		if _, err := Open(url).ResolveCommitID(ctx, bad); err == nil {
+			t.Errorf("%s: no error", bad)
+		}
+	}
+	// The ID of the commit's tree starts like no commit.
+	tree := strings.TrimSpace(gitOutput(t, dir, "rev-parse", first+"^{tree}"))
+	if got, err := Open(url).ResolveCommitID(ctx, tree[:12]); err == nil {
+		t.Errorf("a tree's ID: %q", got)
+	}
+}
+
+// A branch's commit, by any name git takes, also ones a source can't
+// follow.
+func TestBranchHead(t *testing.T) {
+	ctx := context.Background()
+	dir, url := team(t)
+	c := commit(t, dir, map[string]string{"a.md": "A"})
+	for _, b := range []string{"release+hotfix", "feature@next", "x/main"} {
+		testenv.Run(t, dir, "git", "branch", b, c)
+	}
+	for _, b := range []string{"release+hotfix", "feature@next", "main"} {
+		if got, err := Open(url).BranchHead(ctx, b); err != nil || got != c {
+			t.Errorf("%s: %q, %v", b, got, err)
+		}
+	}
+	if got, err := Open(url).BranchHead(ctx, "nope"); err == nil || !strings.Contains(err.Error(), "the branch nope is not in") {
+		t.Errorf("nope: %q, %v", got, err)
+	}
+	// main matches the end of x/main too: only the branch of that name counts.
+	testenv.Run(t, dir, "git", "checkout", "-q", "release+hotfix")
+	testenv.Run(t, dir, "git", "branch", "-D", "main")
+	if got, err := Open(url).BranchHead(ctx, "main"); err == nil {
+		t.Errorf("main after its removal: %q", got)
+	}
+}
+
 // A folder of a repository: its files by their paths from it, with the
 // limits checked for the whole commit; a symlink is never followed as the
 // folder.

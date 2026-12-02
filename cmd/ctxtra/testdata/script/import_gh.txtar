@@ -15,6 +15,13 @@ exec git -C srv/acme/skills.git tag v1.0.0
 exec git -C srv/acme/skills.git branch dev
 exec git -C srv/acme/skills.git rev-parse HEAD
 stdout '^cc3031cdedece6cd493cc5a026f4dab03395a20b$'
+# A branch named like the commit's start, at another commit, and a branch
+# whose name git takes but a source can't follow.
+exec git -C srv/acme/skills.git checkout -q -b cc3031c
+exec git -C srv/acme/skills.git commit -q --allow-empty -m other
+exec git -C srv/acme/skills.git checkout -q main
+exec git -C srv/acme/skills.git branch release+hotfix
+gitrepo srv/acme/decl.git
 exec ctxtra setup --agent claude-code
 
 # Without a terminal it writes nothing and names --dry-run.
@@ -73,6 +80,12 @@ stdout '^        rev: cc3031cdedece6cd493cc5a026f4dab03395a20b$'
 exec ctxtra import --dry-run gh skill install acme/skills style --pin CC3031C
 stdout '^Source:     acme-skills-cc3031c, new$'
 stdout '^        rev: cc3031cdedece6cd493cc5a026f4dab03395a20b$'
+# gh tries a branch of the pin's name first, in its own case.
+exec ctxtra import --dry-run gh skill install acme/skills style --pin cc3031c
+stdout '^        rev: [0-9a-f]{40}$'
+! stdout 'rev: cc3031cdedece6cd493cc5a026f4dab03395a20b'
+exec ctxtra import --dry-run gh skill install acme/skills style --pin release+hotfix
+stdout '^        rev: cc3031cdedece6cd493cc5a026f4dab03395a20b$'
 exec ctxtra import --dry-run gh skill install acme/skills style --pin refs/tags/v1.0.0
 stdout '^        tag: v1.0.0$'
 ! exec ctxtra import --dry-run gh skill install acme/skills style --pin refs/heads/v1.0.0
@@ -91,6 +104,12 @@ exec ctxtra context show --agent claude-code
 stdout 'vercel-react-best-practices'
 exec ctxtra import --dry-run npx skills add acme/skills --skill style
 stdout '^Source:     acme-skills, added already'
+
+# A skill that its source's manifest names otherwise still warns by the name
+# in its SKILL.md, which sessions see.
+exec ctxtra import --dry-run gh skill install acme/decl review
+stdout '^      - acme-decl:alias$'
+stdout '^  vercel-react-best-practices: a skill of that name is bound by the binding acme-skills-[a-z0-9]{6}, from the source acme-skills$'
 
 -- gitconfig.in --
 [url "$GITSRV/"]
@@ -131,5 +150,15 @@ name: hidden
 description: Hidden.
 ---
 Hidden.
+-- srv/acme/decl.git/ctxtra-source.yaml --
+schema: ctxtra/source/v1
+skills:
+  alias: skills/review
+-- srv/acme/decl.git/skills/review/SKILL.md --
+---
+name: vercel-react-best-practices
+description: Another copy.
+---
+Copy.
 -- everywhere.txt --
 1

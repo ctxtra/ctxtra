@@ -268,7 +268,9 @@ func (im *lineImport) resolvePin() error {
 		im.ref = config.Ref{Kind: config.Tag, Name: pin}
 		return nil
 	case reHex.MatchString(pin):
-		c, err := im.repo.ResolveRev(im.ctx, strings.ToLower(pin))
+		// gh asks for the commit only once no branch or tag has the pin's
+		// name, in its own case.
+		c, err := im.repo.ResolveCommitID(im.ctx, pin)
 		if err != nil {
 			return fmt.Errorf("%s is no branch, tag or commit of %s: %w", pin, im.address, err)
 		}
@@ -277,7 +279,9 @@ func (im *lineImport) resolvePin() error {
 	default:
 		return fmt.Errorf("%s is no branch, tag or commit of %s", pin, im.address)
 	}
-	c, err := im.repo.FetchBranch(im.ctx, branch)
+	// The remote's branch names are git's, wider than the ones a source can
+	// follow: the pin needs only the commit.
+	c, err := im.repo.BranchHead(im.ctx, branch)
 	if err != nil {
 		return err
 	}
@@ -583,13 +587,11 @@ func (im *lineImport) collectWarnings() {
 }
 
 // skillName is the name in the frontmatter of s, which sessions know it by:
-// gh names skills by their folders.
+// gh names skills by their folders, and the source's map may give the
+// folder a declared or a normalized name.
 func (im *lineImport) skillName(s importline.Skill) string {
 	if im.line.Installer == importline.Npx {
 		return s.Name
-	}
-	if sk := skillAt(im.skills, s.Dir); sk != nil {
-		return sk.Name
 	}
 	if data, ok := read(im.snap, path.Join(s.Dir, "SKILL.md")); ok {
 		if md, err := skillmap.ParseSkillMD(string(data)); err == nil && md.Name != "" {
