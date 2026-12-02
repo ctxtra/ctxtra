@@ -84,3 +84,35 @@ the user decides, then you apply exactly that plan.
 
 Don't import without `--dry-run` or `--plan`, and don't make the import look like a terminal (`script`,
 `expect`): only the user answers its questions.
+
+# Add a plugin's skills
+
+Follow "Add skills from an install line" above, with these changes.
+
+ctxtra has one line for a plugin of any agent's marketplace: `plugin NAME@CATALOG`, where CATALOG is the git
+repository of the catalog. Never run an agent's own plugin command. Translate the guide's lines:
+
+| The guide says | The plugin line |
+|---|---|
+| `/plugin marketplace add SRC` or `claude plugin marketplace add SRC`, then `install P@M` | `P@SRC` |
+| `claude plugin install P --marketplace SRC` | `P@SRC` |
+| `/plugin install P@claude-plugins-official` | `P@anthropics/claude-plugins-official` |
+| `codex plugin marketplace add SRC --ref R`, then the plugin `P` | `P@SRC#R` |
+| `copilot plugin marketplace add SRC`, then `copilot plugin install P@M` | `P@SRC` |
+| `copilot plugin install P@awesome-copilot` | `P@github/awesome-copilot#marketplace` |
+
+When the guide doesn't say where its marketplace comes from, ask the user; don't guess an address. A
+`copilot plugin install OWNER/REPO:PATH` line has no catalog: plan
+`'npx' 'skills' 'add' 'https://github.com/OWNER/REPO/tree/BRANCH/PATH'` instead, with the repository's branch.
+
+1. Plan with the plugin line, each word in single quotes. `--skill NAME` picks a skill, `--all` all of the
+   plugin's skills; ctxtra's options can go after the line:
+
+   ```bash
+   ctxtra import --dry-run --json 'plugin' 'NAME@CATALOG' '--skill' 'SKILL'
+   ```
+
+2. Show the plan as for an install line, and also `catalog`: the plugin, the catalog's file and commit, and the
+   plugin's folder. Show the notices: `plugin_parts_left_out` names what ctxtra doesn't add, such as MCP servers;
+   `plugin_start` says where the source starts. Say that ctxtra reads the catalog only now: updates come from the
+   plugin's repository, through `ctxtra source update`.

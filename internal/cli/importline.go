@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -73,6 +74,9 @@ type lineImport struct {
 	// named are the selected skills' entries, by folder.
 	named map[string]string
 	diags []planDiag
+
+	// plugin is a plugin import's catalog lookup; nil for a pasted line.
+	plugin *pluginImport
 }
 
 // importEntries are what a binding gets for the selected skills.
@@ -135,7 +139,11 @@ func (im *lineImport) run() error {
 	if im.env, err = im.load(); err != nil {
 		return err
 	}
-	if err := im.resolveVersion(); err != nil {
+	resolve := im.resolveVersion
+	if im.plugin != nil {
+		resolve = im.lookupPlugin
+	}
+	if err := resolve(); err != nil {
 		return err
 	}
 	if err := im.chooseSource(); err != nil {
@@ -179,12 +187,12 @@ func (im *lineImport) run() error {
 	return err
 }
 
-// open returns the repository at address; a github.com address that ctxtra
-// wrote from a shorthand asks for no credentials, so that ssh can be tried
-// instead.
-func (im *lineImport) open(address string) *source.Repo {
+// open returns the repository at address, l's or its ssh address; a
+// github.com address that ctxtra wrote from a shorthand asks for no
+// credentials, so that ssh can be tried instead.
+func open(l *importline.Line, address string) *source.Repo {
 	r := source.Open(address)
-	r.NoPrompt = address == im.line.Repo && im.line.GitHubSSH() != "" && strings.HasPrefix(address, "https://")
+	r.NoPrompt = address == l.Repo && l.GitHubSSH() != "" && strings.HasPrefix(address, "https://")
 	return r
 }
 
@@ -192,30 +200,36 @@ func (im *lineImport) open(address string) *source.Repo {
 // doesn't get: a private repository over https.
 var reCredentials = regexp.MustCompile(`(?i)could not read (username|password)|authentication failed|terminal prompts disabled|repository .* not found|returned error: 40[13]`)
 
-// resolveVersion reads the default branch, which also tries the
-// repository's https address and then its ssh one, and turns the line's
-// version into what the source follows.
-func (im *lineImport) resolveVersion() error {
-	im.address = im.line.Repo
-	if err := source.CheckURL(im.address); err != nil {
-		return &importline.Refusal{Msg: err.Error()}
+// connect reads the default branch of l's repository: over https, then
+// over ssh for a github.com repository that needs credentials. address is
+// the one that worked.
+func (im *lineImport) connect(l *importline.Line) (repo *source.Repo, address, def string, err error) {
+	address = l.Repo
+	if err := source.CheckURL(address); err != nil {
+		return nil, "", "", &importline.Refusal{Msg: err.Error()}
 	}
-	im.repo = im.open(im.address)
-	def, err := im.repo.DefaultBranch(im.ctx)
-	if err != nil && im.line.GitHubSSH() != "" && strings.HasPrefix(im.address, "https://") && reCredentials.MatchString(err.Error()) {
-		ssh := im.line.GitHubSSH()
-		r := im.open(ssh)
-		if d, sshErr := r.DefaultBranch(im.ctx); sshErr == nil {
-			fmt.Fprintf(im.Err, "%s needs credentials over https; ssh works, so the source uses %s\n", im.address, ssh)
-			im.address, im.repo, def, err = ssh, r, d, nil
-		} else {
-			err = fmt.Errorf("%v; over ssh too: %v", err, sshErr)
+	repo = open(l, address)
+	def, err = repo.DefaultBranch(im.ctx)
+	if err != nil && l.GitHubSSH() != "" && strings.HasPrefix(address, "https://") && reCredentials.MatchString(err.Error()) {
+		ssh := l.GitHubSSH()
+		r := open(l, ssh)
+		d, sshErr := r.DefaultBranch(im.ctx)
+		if sshErr != nil {
+			return nil, "", "", fmt.Errorf("%v; over ssh too: %v", err, sshErr)
 		}
+		fmt.Fprintf(im.Err, "%s needs credentials over https; ssh works, so ctxtra uses %s\n", address, ssh)
+		return r, ssh, d, nil
 	}
-	if err != nil {
+	return repo, address, def, err
+}
+
+// resolveVersion reads the default branch and turns the line's version
+// into what the source follows.
+func (im *lineImport) resolveVersion() error {
+	var err error
+	if im.repo, im.address, im.def, err = im.connect(im.line); err != nil {
 		return err
 	}
-	im.def = def
 	l := im.line
 	switch {
 	case l.Tree != nil:
@@ -237,7 +251,7 @@ func (im *lineImport) resolveVersion() error {
 		}
 		im.ref = ref
 	default:
-		im.ref = config.Ref{Kind: config.Branch, Name: def}
+		im.ref = config.Ref{Kind: config.Branch, Name: im.def}
 	}
 	return nil
 }
@@ -340,11 +354,15 @@ func (im *lineImport) chooseSource() error {
 	if name == "" {
 		name = importline.SourceName(id, im.ref, im.def)
 	}
+	where := " before " + string(im.line.Installer)
+	if im.plugin != nil {
+		where = ""
+	}
 	if err := config.CheckName(name); err != nil {
-		return fmt.Errorf("%v; choose the source's name with --name before %s", err, im.line.Installer)
+		return fmt.Errorf("%v; choose the source's name with --name%s", err, where)
 	}
 	if old := im.env.Config.Source(name); old != nil {
-		return fmt.Errorf("the name %s is taken by the source for %s; choose another name with --name before %s", name, describeEntry(old), im.line.Installer)
+		return fmt.Errorf("the name %s is taken by the source for %s; choose another name with --name%s", name, describeEntry(old), where)
 	}
 	im.srcName = name
 	return nil
@@ -361,6 +379,8 @@ func (im *lineImport) fetch() error {
 		}
 		im.repo, im.commit, im.accepted = source.Open(resolve.RemoteOf(im.reused)), e.Commit, e
 		err = im.repo.FetchCommit(im.ctx, im.commit)
+	} else if im.plugin != nil {
+		im.commit, err = im.fetchPluginStart()
 	} else {
 		im.commit, err = im.fetchRef(im.repo, im.ref)
 	}
@@ -381,6 +401,9 @@ func (im *lineImport) fetch() error {
 // selectSkills finds the skills the installer selects, and asks which ones
 // when the line names none and there are several.
 func (im *lineImport) selectSkills() error {
+	if im.plugin != nil {
+		return im.selectPlugin()
+	}
 	sel := importline.SelectNpx
 	if im.line.Installer == importline.Gh {
 		sel = importline.SelectGh
@@ -412,8 +435,13 @@ func (im *lineImport) selectSkills() error {
 
 // listFound lists the skills the installer finds, numbered.
 func (im *lineImport) listFound() {
-	fmt.Fprintf(im.Out, "The line names no skill; %s finds %s in %s at %s:\n",
-		im.line.Installer.Tool(), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
+	if im.plugin != nil {
+		fmt.Fprintf(im.Out, "The line names no skill; the plugin %s has %s, in %s at %s:\n",
+			source.Sanitize(im.plugin.name), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
+	} else {
+		fmt.Fprintf(im.Out, "The line names no skill; %s finds %s in %s at %s:\n",
+			im.line.Installer.Tool(), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
+	}
 	for i, s := range im.found {
 		fmt.Fprintf(im.Out, "  %d) %s  in %s\n", i+1, source.Sanitize(im.selector(im.found, s)), source.Sanitize(s.Dir))
 	}
@@ -428,9 +456,12 @@ func (im *lineImport) showListing() {
 		return
 	}
 	im.listFound()
-	if im.line.Installer == importline.Gh {
+	switch im.line.Installer {
+	case importline.Gh:
 		fmt.Fprintln(im.Out, "To import one, put it after the repository in the line, as listed. Nothing changed (--dry-run)")
-	} else {
+	case importline.Plugin:
+		fmt.Fprintln(im.Out, "To import some, add --skill NAME to the line for each, or --all for every one. Nothing changed (--dry-run)")
+	default:
 		fmt.Fprintln(im.Out, "To import some, add --skill NAME to the line for each. Nothing changed (--dry-run)")
 	}
 }
@@ -508,6 +539,17 @@ func (im *lineImport) nameSkills() {
 	e := importEntries{why: map[string]string{}}
 	im.named = map[string]string{}
 	src := im.srcName
+	if im.plugin != nil && im.line.All && im.plugin.onlyDefault {
+		// The plugin's skills folder, so that a skill the plugin adds there
+		// comes with the next reviewed update.
+		entry := src + ":" + catalog.EscapeMeta(path.Join(im.plugin.entry.Folder, "skills")) + "/*"
+		e.skillDirs = []string{entry}
+		for _, s := range im.selected {
+			im.named[s.Dir] = entry
+		}
+		im.entries = e
+		return
+	}
 	// gh installs the skills it finds now; the skills CLI's --all is every
 	// skill, which the source's map gives as the source grows.
 	if im.line.Installer == importline.Npx && im.line.All && im.line.Path == "" && im.skills.Failed() == "" && sameDirs(im.skills.Skills, im.selected) {
@@ -625,6 +667,9 @@ func (im *lineImport) collectWarnings() {
 			}
 		}
 	}
+	if im.plugin != nil {
+		im.pluginWarnings()
+	}
 }
 
 // importPlace is a place the skills can apply: an answer to the question.
@@ -669,6 +714,8 @@ func (p *importPlan) follows() string {
 		return "nothing: it stays at this commit"
 	case config.Branch:
 		switch {
+		case p.Catalog != nil:
+			return "the branch " + p.Ref.Name + ", " + p.Catalog.Follows
 		case p.Ref.Name != p.Default:
 		case p.Form == string(importline.Gh):
 			return "the branch " + p.Ref.Name + ": gh itself would install the newest release, if the repository has one; " +
@@ -695,11 +742,15 @@ func (im *lineImport) makePlan() *importPlan {
 		p.ReusedRepo = im.reused.Repo
 	}
 	p.AllNamed = len(p.SkillsKey) == 1 && strings.HasSuffix(p.SkillsKey[0], ":*")
+	if im.plugin != nil {
+		c := im.plugin.cat
+		p.Catalog = &c
+	}
 	selected := map[string]bool{}
 	for _, s := range im.selected {
 		selected[s.Dir] = true
 		key := "skills"
-		if im.entries.why[s.Dir] != "" {
+		if slices.Contains(im.entries.skillDirs, im.named[s.Dir]) {
 			key = "skill-dirs"
 		}
 		var files []string
@@ -817,9 +868,17 @@ func (im *lineImport) showPlan(p *importPlan) {
 	if p.Date != "" {
 		version += " of " + p.Date
 	}
+	if p.Catalog != nil {
+		p.Catalog.show(w)
+	}
 	fmt.Fprintf(w, "Repository: %s\n", source.Sanitize(p.Repository))
 	fmt.Fprintf(w, "Version:    %s\n", version)
 	fmt.Fprintf(w, "Follows:    %s\n", p.follows())
+	if p.Catalog != nil {
+		for _, n := range p.Catalog.Notes {
+			fmt.Fprintf(w, "            %s\n", n)
+		}
+	}
 	if p.Reused {
 		fmt.Fprintf(w, "Source:     %s, added already; the plan uses its accepted commit, and nothing changes in it\n", p.Source)
 	} else {

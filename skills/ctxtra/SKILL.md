@@ -1,6 +1,6 @@
 ---
 name: ctxtra
-description: Set up and change ctxtra, which adds the user's instruction files and skills to agent sessions by folder and repository. Use when the user mentions ctxtra, wants their instructions or skills in sessions, adds a repo of agent context or an `npx skills add` line, or asks why a session did or didn't get a file.
+description: Set up and change ctxtra, which adds the user's instruction files and skills to agent sessions by folder and repository. Use when the user mentions ctxtra, wants their instructions or skills in sessions, adds a repo of agent context, an install line or a plugin, or asks why a session did or didn't get a file.
 ---
 
 # ctxtra

@@ -348,13 +348,57 @@ as data, and `… gh skill install …` a pasted gh line. It runs only git, and 
   run writes nothing. Without `--bind` it exits 2 and lists the plan's places.
 - `--json` goes with `--dry-run` or `--plan`; else it exits 2. `--dry-run --json` gives `data`: `plan` and
   `expires` (null without skills), `form`, `repository`, `version {follows, ref, commit, date}`, `catalog`
-  (null), `source {name, reused}`, `skills [{name, dir, entry, config_key, files, files_cnt}]`, `other_skills
+  (null for a pasted line; for a plugin, `{repository, ref, commit, file, plugin, renamed_from, folder}`), `source {name, reused}`, `skills [{name, dir, entry, config_key, files, files_cnt}]`, `other_skills
   [{name, dir, selector}]` (the installer's skills that the line doesn't select, with the words that select
   one), `choices [{bind, place, binding, config}]` (empty without skills) and `source_config` ("" for a reused
   source). It has no text of the skills: a content warning gives the file, the line and the check. `--plan`
   with `--json` gives `{plan, source {name, added, commit}, binding {name, added} | null, unchanged}`.
 - The plan's diagnostics have a `code`: `symlink_left_out`, `submodule_left_out`, `hidden_duplicate`,
-  `content_warning`, `content_warnings_cut` (warnings) and `bound_by_folder` (a notice).
+  `content_warning`, `content_warnings_cut`, `plugin_root` (warnings) and `bound_by_folder`, `plugin_parts_left_out`,
+  `plugin_start` (notices).
+
+### Import a plugin's skills
+
+`ctxtra import plugin NAME@CATALOG[#REF] [--skill NAME]... [--all]` imports the skills of a plugin listed in a
+marketplace catalog. `--dry-run`, `--json`, `--name` and `--bind` work as for a pasted line, and go anywhere after
+`import`. `--all` with `--skill`, `--start`, `--plan` or a second plugin exits 2. Agents' own lines (`claude …`,
+`/plugin …`, `codex …`, `copilot …`) after `import` exit 2 and name the plugin form.
+
+- The line splits at the first `@`. `CATALOG` is a git repository, written as an npx line writes one (`OWNER/REPO`,
+  a GitHub or GitLab web address, a git address), with an optional `#REF`, a branch, tag or full commit ID of it.
+  Any other http(s) address is a git server's, with or without `.git`, as for `source add --repo`. A path in the
+  repository, `@REF`, a catalog file's address (`….json`), a download or a local folder exits 2.
+- It fetches the catalog's repository at `#REF`, else its default branch, and reads
+  `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json` and `.github/plugin/marketplace.json` in
+  that order. The first that lists `NAME` wins; then `renames`, followed to the new name, or refused when it maps to
+  null. A file that isn't valid JSON is skipped. No catalog, or no entry, exits 1; the error lists the catalog's names.
+- An entry's `source`: a path (a bare name joins `metadata.pluginRoot`), Codex's `local`, `github` (`repo`,
+  optional `path`), `url` and `git-subdir` (`url`, `path`), each with optional `ref` and `sha`. Another kind, such as
+  `npm` or `command`, exits 1 for that entry only. A path that leaves the repository exits 1. A `url` or `github`
+  entry for the catalog's own repository without `ref` and `sha` is an entry of the catalog's repository.
+- A plugin in the catalog's repository: the source is the catalog's repository at the catalog's commit, following
+  `#REF` when it is a branch, else the default branch. Another repository: the source starts at the entry's `sha`;
+  without one, at the entry's `ref` (a tag's or a commit's), else the branch's tip. It follows the entry's `ref`
+  when that is a branch, else the default branch. A `ref` the repository doesn't have exits 1, unless the entry has
+  a `sha`. The plan says how the start relates to the branch's tip. https, then ssh, as for an npx line.
+- The source is chosen and named as for an npx line: a source for the same repository and branch is reused, at its
+  accepted commit. ctxtra keeps nothing of the catalog in the config, the lock or the store.
+- The plugin's skills, at the planned commit: the skill folders in `FOLDER/skills/`, plus the folders that
+  `FOLDER/.claude-plugin/plugin.json` and the entry list in `skills` (a skill's folder, or a folder of them). An entry
+  at the catalog's top that lists `skills` has only those. Without any, a `SKILL.md` at `FOLDER` is one skill. No
+  skills exits 1 and names the plugin's other parts. A plugin folder or skill missing at a reused source's accepted
+  commit exits 1 and names `ctxtra source update`.
+- `--skill` selects the skills whose `SKILL.md` names it matches, as npx matches names and patterns, else the ones
+  whose folder has that name. Without `--skill` or
+  `--all`: one skill is selected; several are listed in a terminal to pick from, and by `--dry-run` with the
+  `--skill NAME` that selects each.
+- Entries: `--all` of a plugin whose skills are exactly `FOLDER/skills/*` writes `skill-dirs: [SOURCE:FOLDER/skills/*]`.
+  Otherwise each folder is `SOURCE:NAME` when the source's skill map names it, else `skill-dirs: [SOURCE:FOLDER]`.
+- The plan adds `Plugin`, `Catalog` (the file, the repository, the commit and `#REF`), `Folder`, and `Not added`:
+  the plugin's commands, agents, hooks, MCP servers and LSP servers, found by their files (`commands/`, `agents/`,
+  `hooks/`, `.mcp.json`, `mcp.json`, `.lsp.json`) or declared, not empty, in `plugin.json` or the entry
+  (`commands`, `agents`, `hooks`, `mcpServers`, `lspServers`). A selected skill with a file that names `${CLAUDE_PLUGIN_ROOT}` or `${PLUGIN_ROOT}` gets the
+  `plugin_root` warning.
 
 ### Source manifests
 

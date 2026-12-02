@@ -21,6 +21,12 @@
   ID; `--json` gives it as JSON, without any text of the skills. `ctxtra import --plan ID --bind PLACE` applies
   exactly that plan, or fails and writes nothing when it no longer holds. The ctxtra skill tells agents to show
   the plan and ask before they apply it. `--json` diagnostics can have a `code`.
+- `ctxtra import plugin NAME@CATALOG` adds the skills of an agent plugin. CATALOG is the git repository with the
+  marketplace catalog, as in the guide's `marketplace add` line, with `#REF` for a branch or tag. ctxtra reads
+  Claude Code's, Codex's and Copilot's catalog files once, and adds the plugin's repository as an ordinary source,
+  starting at the commit the catalog pins; updates are reviewed as for any source. `--skill` and `--all` choose
+  among the plugin's skills. The plan names the plugin's parts that ctxtra doesn't add, such as MCP servers. The
+  guide has a table that translates Claude Code, Codex and Copilot plugin lines.
 - Names of sources, bindings, collections, repo sets and profiles may start with a digit. `source add` keeps
   the leading digits of a repository's name: `1password-skills` stays `1password-skills`.
 - A `dirs` pattern with an escaped glob character, such as `~/app\[1\]/**`, matches only that folder: it no

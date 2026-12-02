@@ -19,7 +19,7 @@ import (
 // onboard, which just ran setup, doctor, which shows the same lines under each agent,
 // source validate, which reads only the folder it checks, check-updates, which sessions run in
 // the background, and the ones that only print help, the version, import's forms or a completion script.
-var quiet = []string{"setup", "onboard", "doctor", "validate", "check-updates", "help", "version", "import", "bash", "zsh", "fish", "powershell"}
+var quiet = []string{"setup", "onboard", "doctor", "validate", "check-updates", "help", "version", "import", "plugin", "bash", "zsh", "fish", "powershell"}
 
 // root is the command tree.
 func (a *app) root() *cobra.Command {
@@ -244,7 +244,80 @@ that plan, or fails and writes nothing when the plan no longer holds.`,
 	// --start is native's: here it only says so.
 	c.Flags().StringVar(&start, "start", "", "")
 	_ = c.Flags().MarkHidden("start")
-	c.AddCommand(a.importNativeCmd())
+	c.AddCommand(a.importNativeCmd(), a.importPluginCmd())
+	return c
+}
+
+func (a *app) importPluginCmd() *cobra.Command {
+	var o importOpts
+	var start string
+	var skills []string
+	var all bool
+	c := &cobra.Command{
+		Use:   "plugin NAME@CATALOG[#REF] [--skill NAME]... [--all] [--dry-run [--json]] [--name NAME] [--bind PLACE]",
+		Short: "Import a plugin's skills, found through its marketplace catalog",
+		Long: `Import the skills of an agent plugin. CATALOG is the git repository that
+holds the marketplace catalog: OWNER/REPO for github.com, or a git address.
+#REF reads the catalog at a branch or tag of that repository.
+
+ctxtra reads the catalog once, now, with git: .claude-plugin/marketplace.json,
+then .agents/plugins/marketplace.json, then .github/plugin/marketplace.json;
+the first that lists the plugin wins. The plugin's repository becomes an
+ordinary source, which starts at the commit the catalog pins and follows the
+repository's branch; its updates are reviewed as for any source. ctxtra adds
+only the plugin's skills, and names the parts it doesn't add.
+
+As for a pasted line, ctxtra shows the plan with every file, asks where the
+skills apply, and writes the source and a new binding. Options go anywhere:
+
+  --skill NAME   import this skill of the plugin (repeatable)
+  --all          import all of the plugin's skills, not every skill of its
+                 repository
+  --dry-run      show the plan and save it for a day; change nothing else
+  --json         with --dry-run, the plan as JSON, without the skills' text
+  --name NAME    the new source's name, when the one ctxtra makes is taken
+  --bind PLACE   where the skills apply, instead of the question: repo, dir,
+                 everywhere, profile or none; ctxtra still asks yes or no
+
+A guide's /plugin marketplace add acme/agent-plugins and /plugin install
+deploy@acme-tools are ctxtra import plugin deploy@acme/agent-plugins.`,
+		Example: `  ctxtra import plugin deploy@acme/agent-plugins --skill deploy
+  ctxtra import plugin skill-creator@anthropics/claude-plugins-official
+  ctxtra import plugin deploy@acme/agent-plugins --all --dry-run --json
+  ctxtra import plugin git-commit@github/awesome-copilot#marketplace`,
+		Args: cobra.ArbitraryArgs,
+		RunE: a.run(func(_ *cobra.Command, args []string) error {
+			switch {
+			case start != "":
+				fmt.Fprintf(a.Err, "ctxtra import plugin: --start belongs to the native form: ctxtra import native --start %s\n", start)
+				return code(2)
+			case o.plan != "":
+				fmt.Fprintln(a.Err, "ctxtra import plugin: --plan applies a saved plan without a form: ctxtra import --plan ID --bind PLACE")
+				return code(2)
+			case o.bind != "" && !slices.Contains(bindChoices, o.bind):
+				fmt.Fprintf(a.Err, "ctxtra import plugin: --bind %s: the choices are %s\n", o.bind, strings.Join(bindChoices, ", "))
+				return code(2)
+			case len(args) == 0:
+				fmt.Fprintln(a.Err, "ctxtra import plugin: name the plugin and its catalog: ctxtra import plugin NAME@CATALOG")
+				return code(2)
+			case len(args) > 1:
+				fmt.Fprintf(a.Err, "ctxtra import plugin: one plugin a line; %q is extra\n", args[1])
+				return code(2)
+			}
+			return code(runImportPlugin(a.IO, a.prompts(), o, args[0], skills, all))
+		}),
+	}
+	c.Flags().StringArrayVarP(&skills, "skill", "s", nil, "import the plugin's skill `NAME` (repeatable)")
+	c.Flags().BoolVar(&all, "all", false, "import all of the plugin's skills")
+	c.Flags().BoolVar(&o.dryRun, "dry-run", false, "show the plan; change nothing")
+	c.Flags().BoolVar(&o.json, "json", false, "with --dry-run, print JSON")
+	c.Flags().StringVar(&o.name, "name", "", "the new source's `NAME`")
+	c.Flags().StringVar(&o.bind, "bind", "", "where the skills apply: repo, dir, everywhere, profile or none")
+	// --start and --plan belong elsewhere: here they only say so.
+	c.Flags().StringVar(&start, "start", "", "")
+	c.Flags().StringVar(&o.plan, "plan", "", "")
+	_ = c.Flags().MarkHidden("start")
+	_ = c.Flags().MarkHidden("plan")
 	return c
 }
 

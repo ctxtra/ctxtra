@@ -60,6 +60,10 @@ type importPlan struct {
 
 	Choices []planChoice `json:"choices"`
 	Diags   []planDiag   `json:"diagnostics"`
+
+	// Catalog is a plugin's catalog, read once for this plan; nil for a
+	// pasted line.
+	Catalog *planCatalog `json:"catalog"`
 }
 
 type importSkill struct {
@@ -290,6 +294,10 @@ func (p *importPlan) data(sourceConfig string, configs map[string]string) planDa
 	}
 	if p.ID != "" {
 		d.Plan, d.Expires = &p.ID, &p.Expires
+	}
+	if c := p.Catalog; c != nil {
+		d.Catalog = catalogData{Repository: c.Repository, Ref: c.Ref, Commit: c.Commit, File: c.File,
+			Plugin: c.Plugin, RenamedFrom: c.RenamedFrom, Folder: c.Folder}
 	}
 	for _, s := range p.Skills {
 		d.Skills = append(d.Skills, skillData{Name: s.Name, Dir: s.Dir, Entry: s.Entry, ConfigKey: s.ConfigKey, Files: s.Files, FilesCnt: len(s.Files)})
