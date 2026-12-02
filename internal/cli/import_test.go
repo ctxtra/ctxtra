@@ -157,10 +157,15 @@ func TestImportForms(t *testing.T) {
 	}{
 		{[]string{"import", "--start", "claude-code"}, "ctxtra import: --start belongs to the native form: ctxtra import native --start claude-code\n"},
 		{[]string{"import", "--start", "claude-code", "npx", "skills", "add", "o/r"}, "--start belongs to the native form"},
-		{[]string{"import", "npx", "skills", "add", "o/r", "--skill", "x", "--dry-run"}, "ctxtra import: npx is not supported yet; forms: native\n"},
+		{[]string{"import", "npx", "skills", "add", "o/r", "--skill", "x", "--dry-run"}, "ctxtra import: --dry-run is ctxtra's option: put it before npx: ctxtra import --dry-run npx …\n"},
+		{[]string{"import", "npx", "skills", "remove", "x"}, "for `skills remove`, use ctxtra binding remove"},
+		{[]string{"import", "bunx", "skills", "add", "o/r"}, "ctxtra reads only npx lines, not bunx"},
+		{[]string{"import", "--bind", "here", "npx", "skills", "add", "o/r"}, "--bind here: the choices are repo, dir, everywhere, profile, none"},
+		{[]string{"import", "--name", "x", "native"}, "unknown flag: --name"},
+		{[]string{"import", "--name", "x", "gh"}, "--name and --bind are for a pasted line"},
 		{[]string{"import", "gh", "skill", "install", "o/r", "x"}, "gh is not supported yet"},
 		{[]string{"import", "plugin", "x@y"}, "plugin is not supported yet"},
-		{[]string{"import", "instructions"}, `ctxtra import: no form "instructions"; forms: native` + "\n"},
+		{[]string{"import", "instructions"}, `ctxtra import: no form "instructions"; forms: native, npx` + "\n"},
 		{[]string{"import", "--bogus", "native"}, "unknown flag: --bogus"},
 		{[]string{"import", "native", "--bind", "repo"}, "unknown flag: --bind"},
 	} {

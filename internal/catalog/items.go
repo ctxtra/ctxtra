@@ -148,10 +148,12 @@ func (c *Catalog) diskBase(p string) (base, rest string) {
 // writes it, with glob characters of the folder it starts from escaped.
 func (c *Catalog) DiskPattern(p string) string {
 	base, rest := c.diskBase(p)
-	return path.Join(escapeMeta(filepath.ToSlash(base)), rest)
+	return path.Join(EscapeMeta(filepath.ToSlash(base)), rest)
 }
 
-func escapeMeta(s string) string {
+// EscapeMeta is s with glob characters escaped, so that a pattern matches
+// it literally.
+func EscapeMeta(s string) string {
 	var b strings.Builder
 	for _, r := range s {
 		if strings.ContainsRune(`*?[]{}\`, r) {
@@ -288,7 +290,7 @@ func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bo
 		if kind == Skills && t.isDir(pattern) {
 			// A folder without a SKILL.md is the parent of the skill
 			// folders in it.
-			found, errs := c.glob(fsys, root, path.Join(escapeMeta(pattern), "*"), ref, kind, live, links)
+			found, errs := c.glob(fsys, root, path.Join(EscapeMeta(pattern), "*"), ref, kind, live, links)
 			if len(found) == 0 && len(errs) == 1 && strings.Contains(errs[0].Error(), " matches no ") {
 				errs = []error{fmt.Errorf("%s has no SKILL.md, and no folder in it has one", full)}
 			}

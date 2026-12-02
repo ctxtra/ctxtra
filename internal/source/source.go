@@ -201,7 +201,10 @@ func writeSkillMap(dir string) error {
 // Repo is the bare repository of one source.
 type Repo struct {
 	URL string // a git URL, or the absolute path of a clone
-	dir string
+	// NoPrompt keeps git from asking for credentials for this repository,
+	// as the package's NoPrompt does for every one.
+	NoPrompt bool
+	dir      string
 }
 
 // Open returns the repository of a source's remote. It is created on the
@@ -264,7 +267,7 @@ func (c *capped) Write(p []byte) (int, error) {
 var NoPrompt bool
 
 // gitEnv is the environment git runs with.
-func gitEnv(protocols string) []string {
+func gitEnv(protocols string, noPrompt bool) []string {
 	env := append(gitrepo.CleanEnv(),
 		"GIT_ALLOW_PROTOCOL="+protocols,
 		"GIT_NO_LAZY_FETCH=1",
@@ -273,7 +276,7 @@ func gitEnv(protocols string) []string {
 		"GIT_PAGER=cat",
 		"GIT_LITERAL_PATHSPECS=1",
 	)
-	if NoPrompt {
+	if NoPrompt || noPrompt {
 		// An askpass program that fails answers every question, also
 		// ssh's when it has a terminal.
 		env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=false", "SSH_ASKPASS=false", "SSH_ASKPASS_REQUIRE=force")
@@ -297,7 +300,7 @@ func (r *Repo) gitMax(ctx context.Context, repo bool, stdin io.Reader, max int, 
 		return nil, err
 	}
 	cmd.Dir = GitDir()
-	cmd.Env = gitEnv(protocols)
+	cmd.Env = gitEnv(protocols, r.NoPrompt)
 	cmd.Stdin = stdin
 	stdout := &capped{max: max}
 	stderr := &capped{max: maxStderr, drop: true}

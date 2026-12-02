@@ -7,8 +7,15 @@
 - `ctxtra import` takes a first word that says where things come from. Importing your agents' own instruction
   files is now `ctxtra import native [--start AGENT]`. `ctxtra import` alone lists the forms and changes
   nothing. `ctxtra import --start AGENT` exits 2 and names `ctxtra import native --start AGENT`.
+- `ctxtra import npx skills add …` adds skills from an install line pasted from a skill site. ctxtra reads the
+  line as data and fetches the repository with git, finds the skills as `npx skills add` does, shows the plan
+  with the files and warnings, asks where the skills apply, and writes a source and a binding. It reuses a
+  source that follows the same repository and version. `--dry-run`, `--name` and `--bind` go before `npx`.
 - Names of sources, bindings, collections, repo sets and profiles may start with a digit. `source add` keeps
   the leading digits of a repository's name: `1password-skills` stays `1password-skills`.
+- A `dirs` pattern with an escaped glob character, such as `~/app\[1\]/**`, matches only that folder: it no
+  longer also matches `~/app1`. `~` in a `dirs` pattern is literal too when the home folder's name has glob
+  characters.
 
 ## v0.7.0
 

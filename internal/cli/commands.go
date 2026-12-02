@@ -174,26 +174,49 @@ Agents: ` + strings.Join(registry.Names(), ", ") + `.`,
 
 func (a *app) importCmd() *cobra.Command {
 	var start string
+	var o importOpts
 	c := &cobra.Command{
-		Use:   "import FORM",
+		Use:   "import [--dry-run] [--name NAME] [--bind PLACE] FORM …",
 		Short: "Bring what other tools have into ctxtra, such as your agents' own instruction files",
 		Long: `Bring what other tools have into ctxtra. The first word, the form, says
 where it comes from:
 
 ` + importForms + `
-ctxtra import without a form prints the forms and changes nothing.`,
+ctxtra import without a form prints the forms and changes nothing.
+
+With npx, paste an install line from a skill site after import. ctxtra reads
+the line as data and runs nothing in it: it fetches the repository with git,
+shows the skills and their files, asks where they apply, and adds the
+repository as a source and the skills in a new binding. Its options go before
+npx:
+
+  --dry-run      show the plan and every file; change nothing
+  --name NAME    the new source's name, when the one ctxtra makes is taken
+  --bind PLACE   where the skills apply, instead of the question: repo, dir,
+                 everywhere, profile or none; ctxtra still asks yes or no`,
 		Example: `  ctxtra import native
-  ctxtra import native --start claude-code`,
+  ctxtra import native --start claude-code
+  ctxtra import npx skills add acme/skills --skill review
+  ctxtra import --dry-run npx skills add https://github.com/acme/skills/tree/main/skills/review`,
 		Args:    cobra.ArbitraryArgs,
 		GroupID: "setup",
 		RunE: a.run(func(_ *cobra.Command, args []string) error {
+			if len(args) > 0 && args[0] == "npx" && start == "" {
+				return code(runImportLine(a.IO, a.prompts(), o, args))
+			}
+			if o.name != "" || o.bind != "" {
+				fmt.Fprintln(a.Err, "ctxtra import: --name and --bind are for a pasted line: ctxtra import --name NAME npx skills add …")
+				return code(2)
+			}
 			return code(runImportForms(a.IO, start, args))
 		}),
 	}
 	// import's own options end at the form's word: what follows belongs to
 	// the form.
 	c.Flags().SetInterspersed(false)
-	c.Flags().Bool("dry-run", false, "change nothing")
+	c.Flags().BoolVar(&o.dryRun, "dry-run", false, "show the plan; change nothing")
+	c.Flags().StringVar(&o.name, "name", "", "the new source's name, for a pasted line")
+	c.Flags().StringVar(&o.bind, "bind", "", "where the skills apply, for a pasted line: repo, dir, everywhere, profile or none")
 	// --start is native's: here it only says so.
 	c.Flags().StringVar(&start, "start", "", "")
 	_ = c.Flags().MarkHidden("start")

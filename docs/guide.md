@@ -139,7 +139,8 @@ agent to start.
 
 When your agents already have instruction files of their own, `ctxtra import native` moves them into ctxtra, so
 that all your agents get them; setup names it while no binding adds instructions. The first word after `import`
-says where things come from. `ctxtra import` alone lists these words and changes nothing.
+says where things come from. `ctxtra import` alone lists these words and changes nothing. `ctxtra import npx`
+adds a skill from a pasted install line (see [Import a skill from an install line](#import-a-skill-from-an-install-line)).
 
 `import native` takes the files of the agents that are set up: the ones each agent reads at user level, checked
 against each agent by the e2e tests:
@@ -379,6 +380,41 @@ skills:
 bindings:
   - {name: me, skills: [deploy]}
 ```
+
+### Import a skill from an install line
+
+Skill sites show a line such as `npx skills add vercel-labs/agent-skills --skill frontend-design`. Paste it
+after `ctxtra import`:
+
+```bash
+ctxtra import npx skills add vercel-labs/agent-skills --skill frontend-design
+```
+
+ctxtra reads the line as data and runs nothing in it: it fetches the repository with git. It finds the skills as
+`npx skills add` would and shows the plan: the repository, the commit, the source it adds or reuses, each skill
+with its files, and warnings. Then it asks where the skills apply: this repository (on every clone), this folder,
+everywhere, the active profile when exactly one is, or nowhere yet. It adds the repository as a source and the
+skills in a new binding, and lists the source's other skills. Without a skill on the line, it lists the skills to
+pick from, or takes the only one.
+
+- The source follows the repository's default branch, as `npx` installs from it. `#REF` and a web address's
+  `/tree/REF/` name a branch or a tag; `OWNER/REPO@v1.2.3` names a tag, and `@` with a full commit ID pins it.
+- The source's name is `OWNER-REPO`, with the host in front off github.com and the branch, tag or short commit
+  after it when the line names one. When it is taken, the import fails; choose another with `--name`.
+- An import of a repository and version that a source already follows reuses that source and plans with its
+  accepted commit. A skill that commit doesn't have is refused: review the source's new commits with
+  `ctxtra source update` first. The same import twice changes nothing.
+- Each import writes a new binding, named after the source, such as `vercel-labs-agent-skills-k3x9q2`. An
+  import for everywhere adds to the source's binding for everywhere while it holds only that source's skills.
+- `--skill` (several names, patterns, `'*'`) and `--all` choose skills. `-g`, `-a`, `-y`, `--copy` and `-q`
+  say where or how `npx` would install, and are dropped. Other flags, such as `--list`, are refused.
+- Sources: `OWNER/REPO`, `OWNER/REPO/PATH`, `github:` and `gitlab:` prefixes, GitHub and GitLab web addresses,
+  and git addresses. A folder on this machine is refused: add it with `ctxtra source add --dir`. When a GitHub
+  repository needs credentials over https and ssh works, the source uses the ssh address.
+- ctxtra's options go before `npx`: `--dry-run` shows the plan with every file and changes nothing; `--bind
+  repo|dir|everywhere|profile|none` answers the where question, and ctxtra still asks yes or no. Without a
+  terminal, an import changes nothing; `--dry-run` still shows the plan.
+- Lines for `bunx`, `pnpm` and `yarn` are refused. The same line with `npx` works.
 
 ### Collections
 

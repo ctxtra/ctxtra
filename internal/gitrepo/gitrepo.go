@@ -183,3 +183,40 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	}
 	return "", fmt.Errorf("git %s: %w", args[0], err)
 }
+
+// MainRemote is the remote that stands for dir's repository: the current
+// branch's upstream remote, else origin, else the only remote. It is the
+// remote's name and its address, normalized; "" when dir is outside git or
+// no remote fits.
+func MainRemote(dir string) (name, remote string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	out, err := git(ctx, dir, "remote")
+	switch {
+	case errors.Is(err, errNotRepo):
+		return "", "", nil
+	case err != nil:
+		return "", "", err
+	}
+	remotes := strings.Fields(out)
+	if branch, err := git(ctx, dir, "symbolic-ref", "--quiet", "--short", "HEAD"); err == nil && branch != "" {
+		// A missing key is exit 1, as for no upstream: the next choice.
+		if up, err := git(ctx, dir, "config", "--get", "branch."+branch+".remote"); err == nil && slices.Contains(remotes, up) {
+			name = up
+		}
+	}
+	switch {
+	case name != "":
+	case slices.Contains(remotes, "origin"):
+		name = "origin"
+	case len(remotes) == 1:
+		name = remotes[0]
+	default:
+		return "", "", nil
+	}
+	url, err := git(ctx, dir, "remote", "get-url", "--", name)
+	if err != nil {
+		return "", "", err
+	}
+	return name, NormalizeRemote(url), nil
+}
