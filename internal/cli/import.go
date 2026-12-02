@@ -27,7 +27,12 @@ import (
 // importForms lists the forms of ctxtra import, one a line.
 const importForms = "  ctxtra import native [--start AGENT]   your agents' own instruction files\n" +
 	"  ctxtra import npx skills add …        a skill install line, pasted from a skill site\n" +
-	"  ctxtra import gh skill install …      a gh skill install line, pasted from a README or GitHub's docs\n"
+	"  ctxtra import gh skill install …      a gh skill install line, pasted from a README or GitHub's docs\n" +
+	"  ctxtra import plugin NAME@CATALOG     a plugin's skills, found in the catalog of the git repository CATALOG\n"
+
+// agentWords start the agents' own plugin lines, which guides show: ctxtra
+// reads none of them.
+var agentWords = []string{"claude", "/plugin", "codex", "copilot"}
 
 // runImportForms is ctxtra import without a form, or with a word that is
 // none: it prints the forms, or says what's wrong.
@@ -39,14 +44,15 @@ func runImportForms(stdio IO, start string, args []string) int {
 	case len(args) == 0:
 		fmt.Fprintf(stdio.Out, "ctxtra import takes a form, a first word that says where things come from:\n%sNothing changed.\n", importForms)
 		return 0
-	case args[0] == "plugin":
-		fmt.Fprintf(stdio.Err, "ctxtra import: %s is not supported yet; forms: native, npx, gh\n", args[0])
+	case slices.Contains(agentWords, args[0]):
+		fmt.Fprintf(stdio.Err, "ctxtra import: ctxtra reads no %s lines; for a plugin, use ctxtra import plugin NAME@CATALOG, "+
+			"where CATALOG is the repository of the guide's marketplace add line, such as acme/agent-plugins\n", args[0])
 		return 2
 	case slices.Contains(importline.Runners, args[0]):
 		fmt.Fprintf(stdio.Err, "ctxtra import: ctxtra reads only npx lines, not %s; the same line with npx works: ctxtra import npx skills add …\n", args[0])
 		return 2
 	}
-	fmt.Fprintf(stdio.Err, "ctxtra import: no form %q; forms: native, npx, gh\n", args[0])
+	fmt.Fprintf(stdio.Err, "ctxtra import: no form %q; forms: native, npx, gh, plugin\n", args[0])
 	return 2
 }
 

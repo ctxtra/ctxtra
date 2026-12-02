@@ -141,7 +141,8 @@ When your agents already have instruction files of their own, `ctxtra import nat
 that all your agents get them; setup names it while no binding adds instructions. The first word after `import`
 says where things come from. `ctxtra import` alone lists these words and changes nothing. `ctxtra import npx`
 and `ctxtra import gh` add a skill from a pasted install line (see
-[Import a skill from an install line](#import-a-skill-from-an-install-line)).
+[Import a skill from an install line](#import-a-skill-from-an-install-line)), and `ctxtra import plugin` the
+skills of an agent plugin (see [Import a plugin's skills](#import-a-plugins-skills)).
 
 `import native` takes the files of the agents that are set up: the ones each agent reads at user level, checked
 against each agent by the e2e tests:
@@ -443,6 +444,51 @@ you answer, it runs `ctxtra import --plan ID --bind PLACE` in the same folder. T
 the same commit, even when the branch has moved on since, and the same source, binding and place. When the config,
 the lock or the folder no longer give what the plan says, it fails, writes nothing, and names the `--dry-run` line
 to plan again. Plans are in `~/.cache/ctxtra/plans`, and only you can read them.
+
+### Import a plugin's skills
+
+Agent plugins are listed in marketplaces: a catalog file in a git repository. Plugin guides show lines for one
+agent, such as `/plugin marketplace add acme/agent-plugins` and `/plugin install deploy@acme-tools`. ctxtra has
+one line for every agent: the plugin's name, `@`, and the repository from the `marketplace add` line.
+
+```bash
+ctxtra import plugin deploy@acme/agent-plugins --all
+```
+
+ctxtra reads the catalog once, with git, to find the plugin's repository, folder and commit. The plugin's
+repository becomes an ordinary source, as for an install line, and its updates come through `ctxtra source update`.
+ctxtra never reads the catalog again for it. The plan shows the plugin, the catalog file it used, and each skill
+with its files, then asks where the skills apply.
+
+- ctxtra adds only the plugin's skills: the folders in its `skills/`, and the ones its `plugin.json` or the
+  catalog lists. The plan names what it doesn't add, such as commands, hooks and MCP servers. A plugin without
+  skills is refused.
+- `--skill NAME` picks a skill, and can repeat. `--all` takes all of the plugin's skills, not every skill in its
+  repository. Without either, ctxtra lists the plugin's skills to pick from, or takes the only one.
+- The source starts at the commit the catalog pins, which the catalog's curator checked, and follows the
+  repository's default branch, or the branch the catalog names. The next `ctxtra source update` reviews the
+  commits after the pin. A plugin in the catalog's own repository starts at the catalog's commit.
+- When a source already follows that repository and branch, the import reuses it, at the commit you accepted.
+- Add `#REF` to read the catalog at a branch or tag. GitHub's Copilot catalog keeps its built plugins in a branch:
+  `ctxtra import plugin NAME@github/awesome-copilot#marketplace`.
+- ctxtra reads `.claude-plugin/marketplace.json`, then `.agents/plugins/marketplace.json`, then
+  `.github/plugin/marketplace.json`, and takes the first that lists the plugin. It follows the catalog's renames.
+  Only catalogs in a git repository work: not a URL of a `marketplace.json`, and not entries that come from npm.
+- ctxtra's options can go anywhere: `ctxtra import plugin deploy@acme/agent-plugins --skill deploy --dry-run`.
+  Agents plan and apply as for an install line.
+
+Translate a guide's lines like this:
+
+| The guide says | Run |
+|---|---|
+| `/plugin marketplace add SRC`, then `/plugin install P@M` (Claude Code) | `ctxtra import plugin P@SRC` |
+| `claude plugin marketplace add SRC`, then `claude plugin install P@M` | `ctxtra import plugin P@SRC` |
+| `claude plugin install P --marketplace SRC` | `ctxtra import plugin P@SRC` |
+| `/plugin install P@claude-plugins-official` | `ctxtra import plugin P@anthropics/claude-plugins-official` |
+| `codex plugin marketplace add SRC --ref R`, then the plugin `P` | `ctxtra import plugin 'P@SRC#R'` |
+| `copilot plugin marketplace add SRC`, then `copilot plugin install P@M` | `ctxtra import plugin P@SRC` |
+| `copilot plugin install P@awesome-copilot` | `ctxtra import plugin 'P@github/awesome-copilot#marketplace'` |
+| `copilot plugin install OWNER/REPO:PATH` (no catalog) | `ctxtra import npx skills add https://github.com/OWNER/REPO/tree/BRANCH/PATH` |
 
 ### Collections
 

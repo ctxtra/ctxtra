@@ -58,7 +58,8 @@ Read and follow `import.md` in this folder.
 ## Add a source repository
 
 For a skill site's install line, such as `npx skills add OWNER/REPO --skill NAME`, follow "Add skills from
-an install line" in `import.md` instead.
+an install line" in `import.md` instead. For a plugin's skills, such as a guide's `/plugin install P@M`, follow
+"Add a plugin's skills" there.
 
 1. Give the warning from "Remote repositories" in `SKILL.md`, and offer to read the repository first.
 2. Tell the user that sessions check for new commits by default (`references/updates.md`).

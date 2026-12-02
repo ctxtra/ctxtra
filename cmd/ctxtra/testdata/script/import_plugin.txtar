@@ -1,0 +1,286 @@
+# ctxtra import plugin NAME@CATALOG reads the catalog once, finds the
+# plugin's repository, folder and commit, and imports the plugin's skills
+# from an ordinary source. github.com reaches the test server through the
+# user's own git config.
+
+expand gitconfig.in gitconfig
+env GIT_CONFIG_GLOBAL=$HOME/gitconfig
+
+# box/skills: the catalog pins its first commit; main is a commit ahead.
+exec git -C srv/box/skills.git init -q -b main
+exec git -C srv/box/skills.git add -A
+exec git -C srv/box/skills.git commit -q -m init
+exec git -C srv/box/skills.git tag v1.0.0
+exec git -C srv/box/skills.git branch dist
+mkdir srv/box/skills.git/skills/box-new
+cp new.md srv/box/skills.git/skills/box-new/SKILL.md
+gitcommit srv/box/skills.git
+mkdir srv/acme/plugins.git/.claude-plugin
+exec sh -c 'sed "s/PIN/$(git -C srv/box/skills.git rev-parse HEAD~1)/; s/TIP/$(git -C srv/box/skills.git rev-parse HEAD)/" catalog.in > srv/acme/plugins.git/.claude-plugin/marketplace.json'
+gitrepo srv/acme/plugins.git
+# A Copilot catalog whose plugins are built into its marketplace branch.
+gitrepo srv/acme/copilot.git
+exec git -C srv/acme/copilot.git checkout -q -b marketplace
+mkdir srv/acme/copilot.git/plugins/cp/skills/cp-skill
+cp built.md srv/acme/copilot.git/plugins/cp/skills/cp-skill/SKILL.md
+gitcommit srv/acme/copilot.git
+exec git -C srv/acme/copilot.git checkout -q main
+exec ctxtra setup --agent claude-code
+
+# Without a terminal it writes nothing and names --dry-run.
+! exec ctxtra import plugin deploy@acme/plugins --all
+stderr 'Plan with ctxtra import plugin deploy@acme/plugins --dry-run, then apply it with ctxtra import --plan ID --bind CHOICE$'
+
+# A plugin in the catalog's repository: its skills/*, plus what its
+# plugin.json lists, bound by folder where ctxtra's map has no name for it.
+# The Claude catalog wins over the Codex one. The plan names the parts it
+# doesn't add.
+exec ctxtra import plugin deploy@acme/plugins --all --dry-run
+stdout '^Plugin:     deploy$'
+stdout '^Catalog:    .claude-plugin/marketplace.json in https://github.com/acme/plugins.git, at commit [0-9a-f]{7}; ctxtra reads it only now$'
+stdout '^Folder:     plugins/deploy$'
+stdout '^Not added:  its MCP servers: ctxtra imports only a plugin''s skills$'
+stdout '^Follows:    the branch main, the default branch of the catalog''s repository$'
+stdout '^Source:     acme-plugins, new$'
+stdout '^  deploy  in plugins/deploy/skills/deploy'
+stdout '^  review  in plugins/deploy/extra/review'
+stdout '^  rollback  in plugins/deploy/skills/rollback'
+stdout '^      - acme-plugins:deploy$'
+stdout '^    bound by its folder: only the search of the whole source finds it'
+stdout '^      - acme-plugins:plugins/deploy/extra/review$'
+! stdout 'other/deploy'
+
+# Only skills/*: --all writes the plugin's skills folder, so that new
+# skills there come with reviewed updates; not every skill of the
+# repository.
+exec ctxtra import plugin tools@acme/plugins --all --dry-run
+stdout '^Not added:  its commands: ctxtra imports only a plugin''s skills$'
+stdout '^    skill-dirs:$'
+stdout '^      - ''acme-plugins:plugins/tools/skills/\*''$'
+! stdout 'acme-plugins:deploy'
+
+# A catalog-root entry that lists skills has only those.
+exec ctxtra import plugin kit@acme/plugins --all --dry-run
+stdout '^Skills \(1\):$'
+stdout '^  a  in skills/a'
+! stdout '  b  in skills/b'
+
+# One skill of the plugin; a name it doesn't have lists the ones it has.
+exec ctxtra import plugin deploy@acme/plugins --skill rollback --dry-run --json
+stdout '"form": "plugin"'
+stdout '"catalog": \{'
+stdout '"file": ".claude-plugin/marketplace.json"'
+stdout '"folder": "plugins/deploy"'
+stdout '"plugin": "deploy"'
+stdout '"entry": "acme-plugins:rollback"'
+stdout '"selector": "--skill deploy"'
+stdout '"code": "plugin_parts_left_out"'
+! exec ctxtra import plugin deploy@acme/plugins --skill nope --dry-run
+stderr 'the plugin deploy has no skill nope; its skills: review, deploy, rollback'
+
+# No skill on the line and several: the listing.
+exec ctxtra import plugin deploy@acme/plugins --dry-run
+stdout '^The line names no skill; the plugin deploy has 3 skills'
+stdout '^  1\) review  in plugins/deploy/extra/review$'
+stdout 'add --skill NAME to the line for each, or --all'
+
+# The same skill name in two plugins: each import binds its own plugin's
+# folder.
+exec ctxtra import plugin discord@acme/plugins --skill configure --dry-run
+stdout '^      - acme-plugins:configure$'
+exec ctxtra import plugin telegram@acme/plugins --skill configure --dry-run
+stdout '^  configure  in plugins/telegram/skills/configure'
+stdout '^      - acme-plugins:plugins/telegram/skills/configure$'
+
+# Renames and removals; entries ctxtra can't read are refused alone.
+exec ctxtra import plugin old-deploy@acme/plugins --skill deploy --dry-run
+stdout '^Plugin:     deploy, renamed from old-deploy in the catalog$'
+! exec ctxtra import plugin gone@acme/plugins --dry-run
+stderr 'says the plugin gone was removed from the catalog'
+! exec ctxtra import plugin from-npm@acme/plugins --dry-run
+stderr 'the plugin from-npm comes as npm, not in a git repository: ctxtra imports only plugins from git repositories'
+! exec ctxtra import plugin commands-only@acme/plugins --dry-run
+stderr 'the plugin commands-only has no skills \(it has commands\): ctxtra imports only a plugin''s skills; nothing changed'
+! exec ctxtra import plugin nope@acme/plugins --dry-run
+stderr 'the catalog of https://github.com/acme/plugins.git lists no plugin nope; it lists box, commands-only, deploy'
+! exec ctxtra import plugin x@acme/copilot-none --dry-run
+stderr 'copilot-none'
+
+# Another repository: the source starts at the commit the catalog pins and
+# follows the default branch.
+exec ctxtra import plugin box@acme/plugins --skill box --dry-run
+stdout '^Repository: https://github.com/box/skills.git$'
+stdout '^Follows:    the branch main, the default branch of the plugin''s repository$'
+stdout '^            It starts at the commit the catalog pins [0-9a-f]{7}; main is ahead, at [0-9a-f]{7}: ctxtra source update reviews the rest.$'
+stdout '^Source:     box-skills, new$'
+! stdout 'box-new'
+
+# A tag in the entry: the source starts there and follows the default
+# branch. A branch in the entry is followed.
+exec ctxtra import plugin tagged@acme/plugins --skill box --dry-run
+stdout 'The catalog''s entry names the tag v1.0.0: the source starts there and follows the default branch.'
+stdout 'It starts at the tag v1.0.0 [0-9a-f]{7}; main is ahead'
+stdout '^Source:     box-skills, new$'
+exec ctxtra import plugin dist@acme/plugins --skill box --dry-run
+stdout '^Follows:    the branch dist, the branch the catalog''s entry names$'
+stdout '^Source:     box-skills-dist, new$'
+
+# A catalog at a ref: Copilot's catalog file, with its plugins built into
+# a branch.
+! exec ctxtra import plugin cp@acme/copilot --all --dry-run
+stderr 'the plugin cp has no skills'
+exec ctxtra import plugin 'cp@acme/copilot#marketplace' --all --dry-run
+stdout '^Catalog:    .github/plugin/marketplace.json in https://github.com/acme/copilot.git, at commit [0-9a-f]{7} of marketplace;'
+stdout '^Follows:    the branch marketplace, the catalog''s branch$'
+stdout '^Source:     acme-copilot-marketplace, new$'
+stdout '^      - ''acme-copilot-marketplace:plugins/cp/skills/\*''$'
+
+# The import writes an ordinary source, at the pinned commit, and a
+# binding; the next update reviews the branch from there.
+stdin everywhere.txt
+exec ctxtra-tty import plugin box@acme/plugins --skill box
+stdout '^added source box-skills: '
+stdout '^added binding box-skills-[a-z0-9]{6}: box-skills:box, for everywhere$'
+grep '^    repo: https://github.com/box/skills.git$' .config/ctxtra/config.yaml
+grep '^    branch: main$' .config/ctxtra/config.yaml
+! grep 'acme/plugins' .config/ctxtra/config.yaml
+! grep 'acme/plugins' .config/ctxtra/ctxtra.lock
+exec ctxtra context show --agent claude-code
+stdout 'Box.'
+exec ctxtra source update --dry-run box-skills
+stdout '^box-skills: [0-9a-f]{7} -> [0-9a-f]{7} \(main, https://github.com/box/skills.git\)$'
+
+# A plugin whose repository is a source already reuses it, at its
+# accepted commit: a skill only the branch has is refused.
+exec ctxtra import plugin tagged@acme/plugins --skill box --dry-run
+stdout '^Source:     box-skills, added already'
+! stdout 'starts there'
+exec ctxtra import plugin later@acme/plugins --skill box --dry-run
+stdout 'The source box-skills is added already: the plan uses its accepted commit, not the commit the catalog pins [0-9a-f]{7}.'
+! exec ctxtra import plugin newer@acme/plugins --skill box-new --dry-run
+stderr 'box-new isn''t at the accepted commit [0-9a-f]{7} of the source box-skills; to review newer commits, run ctxtra source update box-skills'
+
+# Saved plans work as for a pasted line.
+exec sh -c 'ctxtra import plugin tools@acme/plugins --all --dry-run --json > plan.json && sed -n "s/.*\"plan\": \"\([0-9a-f]*\)\".*/\1/p" plan.json > id'
+exec sh -c 'ctxtra import --plan $(cat id) --bind everywhere'
+stdout '^added source acme-plugins: '
+grep 'acme-plugins:plugins/tools/skills/\*' .config/ctxtra/config.yaml
+exec ctxtra context show --agent claude-code
+stdout 'Lint.'
+
+-- gitconfig.in --
+[url "$GITSRV/"]
+	insteadOf = https://github.com/
+-- everywhere.txt --
+1
+-- new.md --
+---
+name: box-new
+description: New.
+---
+New.
+-- built.md --
+---
+name: cp-skill
+description: Built.
+---
+Built.
+-- catalog.in --
+{
+  "name": "acme",
+  "renames": {"old-deploy": "deploy", "gone": null},
+  "plugins": [
+    {"name": "deploy", "source": "./plugins/deploy"},
+    {"name": "tools", "source": "./plugins/tools"},
+    {"name": "kit", "source": "./", "skills": ["./skills/a"]},
+    {"name": "discord", "source": "./plugins/discord"},
+    {"name": "telegram", "source": "./plugins/telegram"},
+    {"name": "commands-only", "source": "./plugins/commands-only"},
+    {"name": "from-npm", "source": {"source": "npm", "package": "@acme/x"}},
+    {"name": "box", "source": {"source": "url", "url": "https://github.com/box/skills.git", "sha": "PIN"}},
+    {"name": "tagged", "source": {"source": "github", "repo": "box/skills", "ref": "v1.0.0"}},
+    {"name": "newer", "source": {"source": "github", "repo": "box/skills"}},
+    {"name": "later", "source": {"source": "github", "repo": "box/skills", "sha": "TIP"}},
+    {"name": "dist", "source": {"source": "git-subdir", "url": "https://github.com/box/skills.git", "path": ".", "ref": "dist"}}
+  ]
+}
+-- srv/acme/plugins.git/.agents/plugins/marketplace.json --
+{"name": "acme", "plugins": [{"name": "deploy", "source": {"source": "local", "path": "./other/deploy"}}]}
+-- srv/acme/plugins.git/other/deploy/skills/other/SKILL.md --
+---
+name: other
+description: Other.
+---
+Other.
+-- srv/acme/plugins.git/plugins/deploy/.claude-plugin/plugin.json --
+{"name": "deploy", "skills": ["./extra/review"]}
+-- srv/acme/plugins.git/plugins/deploy/.mcp.json --
+{"mcpServers": {"deploy": {"url": "https://example.com/mcp"}}}
+-- srv/acme/plugins.git/plugins/deploy/skills/deploy/SKILL.md --
+---
+name: deploy
+description: Deploys.
+---
+Deploy.
+-- srv/acme/plugins.git/plugins/deploy/skills/rollback/SKILL.md --
+---
+name: rollback
+description: Rolls back.
+---
+Rollback.
+-- srv/acme/plugins.git/plugins/deploy/extra/review/SKILL.md --
+---
+name: review
+description: Reviews.
+---
+Review.
+-- srv/acme/plugins.git/plugins/tools/skills/lint/SKILL.md --
+---
+name: lint
+description: Lints.
+---
+Lint.
+-- srv/acme/plugins.git/plugins/tools/skills/format/SKILL.md --
+---
+name: format
+description: Formats.
+---
+Format.
+-- srv/acme/plugins.git/plugins/tools/commands/fix.md --
+Fix it.
+-- srv/acme/plugins.git/skills/a/SKILL.md --
+---
+name: a
+description: A.
+---
+A.
+-- srv/acme/plugins.git/skills/b/SKILL.md --
+---
+name: b
+description: B.
+---
+B.
+-- srv/acme/plugins.git/plugins/discord/skills/configure/SKILL.md --
+---
+name: configure
+description: Discord.
+---
+Discord.
+-- srv/acme/plugins.git/plugins/telegram/skills/configure/SKILL.md --
+---
+name: configure
+description: Telegram.
+---
+Telegram.
+-- srv/acme/plugins.git/plugins/commands-only/commands/commit.md --
+Commit.
+-- srv/box/skills.git/skills/box/SKILL.md --
+---
+name: box
+description: Box.
+---
+Box.
+-- srv/acme/copilot.git/.github/plugin/marketplace.json --
+{"name": "acme-copilot", "plugins": [{"name": "cp", "source": "plugins/cp"}]}
+-- srv/acme/copilot.git/plugins/cp/plugin.json --
+{"name": "cp"}

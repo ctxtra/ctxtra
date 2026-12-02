@@ -53,8 +53,11 @@ const (
 
 // Tool is the installer as the plan names it.
 func (i Installer) Tool() string {
-	if i == Gh {
+	switch i {
+	case Gh:
 		return "gh"
+	case Plugin:
+		return "the plugin"
 	}
 	return "the skills CLI"
 }
