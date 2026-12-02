@@ -724,8 +724,11 @@ func (im *lineImport) makePlan() *importPlan {
 	p.Diags = im.diags
 	for _, s := range p.Skills {
 		if s.Why != "" {
-			p.Diags = append(p.Diags, planDiag{Severity: "notice", Code: "bound_by_folder",
-				Message: fmt.Sprintf("%s: bound by its folder, %s: %s", source.Sanitize(s.Name), source.Sanitize(s.Entry), source.Sanitize(s.Why))})
+			// The reason can quote the skill's files, as a parser's error
+			// does: agents get only that the folder has no name.
+			msg := fmt.Sprintf("%s: bound by its folder, %s: ctxtra's map of the source gives the folder no skill name", source.Sanitize(s.Name), source.Sanitize(s.Entry))
+			p.Diags = append(p.Diags, planDiag{Severity: "notice", Code: "bound_by_folder", Message: msg,
+				Text: fmt.Sprintf("%s: bound by its folder, %s: %s", source.Sanitize(s.Name), source.Sanitize(s.Entry), source.Sanitize(s.Why))})
 		}
 	}
 	if len(p.Skills) == 0 {

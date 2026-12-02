@@ -22,6 +22,7 @@ exec git -C srv/acme/skills.git commit -q --allow-empty -m other
 exec git -C srv/acme/skills.git checkout -q main
 exec git -C srv/acme/skills.git branch release+hotfix
 gitrepo srv/acme/decl.git
+gitrepo srv/acme/bad.git
 exec ctxtra setup --agent claude-code
 
 # Without a terminal it writes nothing and names --dry-run.
@@ -62,6 +63,16 @@ stdout '"form": "gh"'
 stdout '"plan": "[0-9a-f]{12}"'
 stdout '"selector": "octocat/review"'
 stdout '"selector": "react-best-practices"'
+
+# A skill bound by its folder because its SKILL.md doesn't parse: the
+# terminal plan gives the parser's reason, the JSON plan none of its text.
+exec ctxtra import --dry-run gh skill install acme/bad odd
+stdout '^    bound by its folder: .*MARKER_KEY'
+exec ctxtra import --dry-run --json gh skill install acme/bad odd
+stdout '"code": "bound_by_folder"'
+stdout 'gives the folder no skill name'
+! stdout MARKER_KEY
+! stderr MARKER_KEY
 
 # No skill on the line: the listing shows what to put after the repository.
 exec ctxtra import --dry-run gh skill install acme/skills
@@ -167,3 +178,11 @@ description: Another copy.
 Copy.
 -- everywhere.txt --
 1
+-- srv/acme/bad.git/skills/odd/SKILL.md --
+---
+name: odd
+description: Odd.
+MARKER_KEY: a
+MARKER_KEY: b
+---
+Odd.
