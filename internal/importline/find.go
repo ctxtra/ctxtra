@@ -17,7 +17,8 @@ import (
 
 // Skill is a folder that an installer finds.
 type Skill struct {
-	// Name is the installer's name for it: the frontmatter's name for npx.
+	// Name is the installer's name for it: the frontmatter's name for npx,
+	// the folder's name for gh.
 	Name string
 	// Dir is its folder, slash-separated, relative to the repository's
 	// top: "." for the top.
@@ -25,6 +26,27 @@ type Skill struct {
 	// Internal: its SKILL.md marks it as internal; the skills CLI finds it
 	// only when the line names it.
 	Internal bool
+	// Namespace and Convention are gh's: the folder above a namespaced
+	// skill or a plugin's, and the path rule that found it.
+	Namespace, Convention string
+}
+
+// DisplayName is the skill's name as its installer lists it: gh puts the
+// namespace and some of its path rules in front.
+func (s Skill) DisplayName() string {
+	name := s.Name
+	if s.Namespace != "" {
+		name = s.Namespace + "/" + name
+	}
+	switch s.Convention {
+	case "plugins":
+		return "[plugins] " + name
+	case "root":
+		return "[root] " + name
+	case "hidden-dir", "hidden-dir-namespaced":
+		return "[hidden-dir] " + name
+	}
+	return name
 }
 
 // skipDirs are folders the skills CLI never enters.

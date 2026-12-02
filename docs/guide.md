@@ -140,7 +140,8 @@ agent to start.
 When your agents already have instruction files of their own, `ctxtra import native` moves them into ctxtra, so
 that all your agents get them; setup names it while no binding adds instructions. The first word after `import`
 says where things come from. `ctxtra import` alone lists these words and changes nothing. `ctxtra import npx`
-adds a skill from a pasted install line (see [Import a skill from an install line](#import-a-skill-from-an-install-line)).
+and `ctxtra import gh` add a skill from a pasted install line (see
+[Import a skill from an install line](#import-a-skill-from-an-install-line)).
 
 `import native` takes the files of the agents that are set up: the ones each agent reads at user level, checked
 against each agent by the e2e tests:
@@ -415,6 +416,26 @@ pick from, or takes the only one.
   repo|dir|everywhere|profile|none` answers the where question, and ctxtra still asks yes or no. Without a
   terminal, an import changes nothing; `--dry-run` still shows the plan.
 - Lines for `bunx`, `pnpm` and `yarn` are refused. The same line with `npx` works.
+
+GitHub's docs and some READMEs show a `gh skill install` line instead. Paste it the same way:
+
+```bash
+ctxtra import gh skill install github/awesome-copilot git-commit
+```
+
+It works as for `npx`, with gh's rules:
+
+- gh finds skills by their paths, such as `skills/NAME`, `skills/AUTHOR/NAME` or `PREFIX/skills/NAME`, and
+  names them by their folders. The skill argument is a folder's name, `AUTHOR/NAME`, or a path in the
+  repository. ctxtra finds the folder as gh does, and binds the skill by the name sessions know it by, the
+  one in its `SKILL.md`. Without a skill, ctxtra lists what gh finds, as you can put it on the line.
+- The source follows the default branch. gh itself installs the newest release when the repository has one:
+  the plan says so. A pin, `NAME@VERSION` or `--pin VERSION`, is a branch, a tag or a commit, as gh reads it.
+  A tag stays a tag; a branch or a commit becomes that commit, since gh keeps a pinned skill where it is.
+- `--all` takes the skills gh finds, by their folders. Like gh, it refuses two skills whose folders share a name.
+- `--agent`, `--scope`, `--dir` and `-f` say where or how gh would install, and are dropped. Other flags, such as
+  `--allow-hidden-dirs`, are refused. Repositories off github.com are refused.
+- An `npx` line and a `gh` line for one repository, both without a version, share one source.
 
 ### Collections
 

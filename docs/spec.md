@@ -291,15 +291,21 @@ bindings and reports each dangling reference. Source credentials remain until ex
 ### Import from an install line
 
 `ctxtra import [--dry-run] [--name NAME] [--bind PLACE] npx skills add …` reads a pasted skills CLI line as
-data. It runs only git, and says so on stderr on every run.
+data, and `… gh skill install …` a pasted gh line. It runs only git, and says so on stderr on every run.
 
 - It reads `npx [-y] skills[@V] add SOURCE` with `-s`/`--skill` and `--all`. `-g`, `-a`, `-y`, `--copy` and
   `-q` are dropped. Any other flag, another runner, another `skills` command, a local path, a download, a website,
   an Azure Repos or a mirror address exits 2. One of import's own options after the line exits 2 and says to put
   it before `npx`.
+- It reads `gh skill|skills install|add REPO [SKILL[@V]]` as gh 2.101.0 does, with `--all` and `--pin`. `REPO`
+  is `OWNER/REPO`, `github.com/OWNER/REPO` or a github.com address. `--agent`, `--scope`, `--dir` and `-f` are
+  dropped. Another host, any other flag, `--all` with a skill, `--pin` with `@V`, and another `gh` command exit
+  2.
 - Version: the default branch; `#REF` and `/tree/REF` give `branch:` or `tag:` by the remote's refs, or `rev:` for
   a full commit ID. A `/tree/` part with `/` takes the longest start that is a branch or tag. `OWNER/REPO@X` gives
-  `tag:` when X looks like a version and `rev:` for a full commit ID; otherwise X is a skill.
+  `tag:` when X looks like a version and `rev:` for a full commit ID; otherwise X is a skill. gh's pin is read
+  as gh reads it: `refs/tags/T` or `refs/heads/B`, else a branch, a tag, then a commit ID, also a short one. A
+  tag gives `tag:`; a branch or a commit gives `rev:` at its commit.
 - A github.com repository from a shorthand or web address is tried over https without asking for credentials,
   then over ssh; the ssh address is written when only it works.
 - It reuses a source for the same repository (host and path, without user, port or `.git`) and ref, without `subdir`. Else the new name is
@@ -307,9 +313,13 @@ data. It runs only git, and says so on stderr on every run.
   front off github.com, and `-BRANCH`, `-TAG` or the commit's first 7 characters when the line names a
   version. A taken name or an invalid one exits 1 and names `--name`.
 - It plans in the cache, at the new ref's commit or the reused source's accepted commit: it finds the skills as
-  skills CLI 1.9.1 does, and writes `SOURCE:NAME` when the source's skill map gives that folder the same name,
-  else `skill-dirs: [SOURCE:FOLDER]` with the reason. `--all` or `'*'` without a path writes `SOURCE:*` when the
-  map has the same folders. A name the reused commit lacks, or a reused source whose lock entry was accepted for
+  skills CLI 1.9.1 does, or by gh 2.101.0's path rules (`skills/*`, `skills/NS/*`, `PREFIX/skills/*`,
+  `PREFIX/skills/NS/*`, `plugins/P/skills/*`, `*` at the top; hidden folders left out; a skill argument with
+  `/SKILL.md`, two `/` or a `skills/` or `plugins/` part is a path that needs only a `SKILL.md`; a name selects
+  the skill gh lists by it, else the one folder of that name), and writes `SOURCE:NAME` when the source's skill
+  map has a name for that folder, else `skill-dirs: [SOURCE:FOLDER]` with the reason. npx's `--all` or `'*'`
+  without a path writes `SOURCE:*` when the map has the same folders; gh's `--all` writes each folder it finds, and is refused, as gh refuses it, when two
+  folders share a name. A name the reused commit lacks, or a reused source whose lock entry was accepted for
   another address or version, exits 1 and names `ctxtra source update`.
 - The plan shows the repository, commit and date, what the source follows, each skill with its files (all of
   them for one skill or with `--dry-run`, else counts), warnings (symlinks and submodules in a selected folder,

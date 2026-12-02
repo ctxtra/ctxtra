@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -84,10 +85,15 @@ type importEntries struct {
 
 func (e importEntries) all() []string { return slices.Concat(e.skills, e.skillDirs) }
 
-// runImportLine is ctxtra import npx: words is the line from npx on.
+// runImportLine is ctxtra import npx or gh: words is the line from npx or
+// gh on.
 func runImportLine(stdio IO, prompts bool, o importOpts, words []string) int {
 	fmt.Fprintln(stdio.Err, lineNote)
-	l, err := importline.ParseNpx(words[1:], importOwnFlags)
+	parse := importline.ParseNpx
+	if words[0] == string(importline.Gh) {
+		parse = importline.ParseGh
+	}
+	l, err := parse(words[1:], importOwnFlags)
 	if err != nil {
 		fmt.Fprintf(stdio.Err, "ctxtra import: %v\n", err)
 		return 2
@@ -97,8 +103,8 @@ func runImportLine(stdio IO, prompts bool, o importOpts, words []string) int {
 		return 2
 	}
 	if !prompts && !o.dryRun {
-		fmt.Fprintln(stdio.Err, "ctxtra import: an import asks where the skills apply, and needs a terminal; nothing changed. "+
-			"To see the plan without one, put --dry-run before npx")
+		fmt.Fprintf(stdio.Err, "ctxtra import: an import asks where the skills apply, and needs a terminal; nothing changed. "+
+			"To see the plan without one, put --dry-run before %s\n", l.Installer)
 		return 1
 	}
 	im := &lineImport{sources: newSources(stdio), o: o, prompts: prompts, words: words, line: l}
@@ -197,6 +203,8 @@ func (im *lineImport) resolveVersion() error {
 		im.ref = config.Ref{Kind: config.Rev, Name: l.Ref}
 	case l.RefFrom == importline.At:
 		im.ref = config.Ref{Kind: config.Tag, Name: l.Ref}
+	case l.RefFrom == importline.Pin:
+		return im.resolvePin()
 	case l.RefFrom == importline.Fragment:
 		branches, tags, err := im.repo.RemoteRefs(im.ctx)
 		if err != nil {
@@ -235,6 +243,51 @@ func (im *lineImport) resolveTree() error {
 	return nil
 }
 
+// resolvePin turns gh's pin into the source's version, as gh resolves it: a
+// qualified ref, else a branch, a tag, then a commit ID, also a short one. A
+// tag stays a tag; a branch or a commit becomes the commit, since gh keeps a
+// pinned skill where it is.
+func (im *lineImport) resolvePin() error {
+	pin := im.line.Ref
+	branches, tags, err := im.repo.RemoteRefs(im.ctx)
+	if err != nil {
+		return err
+	}
+	tag, isTag := strings.CutPrefix(pin, "refs/tags/")
+	branch, isBranch := strings.CutPrefix(pin, "refs/heads/")
+	switch {
+	case isTag && slices.Contains(tags, tag):
+		im.ref = config.Ref{Kind: config.Tag, Name: tag}
+		return nil
+	case isBranch && slices.Contains(branches, branch):
+	case isTag || isBranch:
+		return fmt.Errorf("%s has no %s", im.address, pin)
+	case slices.Contains(branches, pin):
+		branch = pin
+	case slices.Contains(tags, pin):
+		im.ref = config.Ref{Kind: config.Tag, Name: pin}
+		return nil
+	case reHex.MatchString(pin):
+		c, err := im.repo.ResolveRev(im.ctx, strings.ToLower(pin))
+		if err != nil {
+			return fmt.Errorf("%s is no branch, tag or commit of %s: %w", pin, im.address, err)
+		}
+		im.ref = config.Ref{Kind: config.Rev, Name: c}
+		return nil
+	default:
+		return fmt.Errorf("%s is no branch, tag or commit of %s", pin, im.address)
+	}
+	c, err := im.repo.FetchBranch(im.ctx, branch)
+	if err != nil {
+		return err
+	}
+	im.ref = config.Ref{Kind: config.Rev, Name: c}
+	return nil
+}
+
+// reHex is a commit ID, or the start of one, as gh takes it.
+var reHex = regexp.MustCompile(`^[0-9a-fA-F]{4,40}$`)
+
 // refOf is what name is in the remote: a branch, a tag, or a full commit ID.
 func refOf(name string, branches, tags []string) (config.Ref, bool) {
 	switch {
@@ -263,10 +316,10 @@ func (im *lineImport) chooseSource() error {
 		name = importline.SourceName(id, im.ref, im.def)
 	}
 	if err := config.CheckName(name); err != nil {
-		return fmt.Errorf("%v; choose the source's name with --name before npx", err)
+		return fmt.Errorf("%v; choose the source's name with --name before %s", err, im.line.Installer)
 	}
 	if old := im.env.Config.Source(name); old != nil {
-		return fmt.Errorf("the name %s is taken by the source for %s; choose another name with --name before npx", name, describeEntry(old))
+		return fmt.Errorf("the name %s is taken by the source for %s; choose another name with --name before %s", name, describeEntry(old), im.line.Installer)
 	}
 	im.srcName = name
 	return nil
@@ -303,20 +356,27 @@ func (im *lineImport) fetch() error {
 // selectSkills finds the skills the installer selects, and asks which ones
 // when the line names none and there are several.
 func (im *lineImport) selectSkills() error {
-	found, selected, err := importline.SelectNpx(im.snap, im.line)
+	sel := importline.SelectNpx
+	if im.line.Installer == importline.Gh {
+		sel = importline.SelectGh
+	}
+	found, selected, err := sel(im.snap, im.line)
+	tool := im.line.Installer.Tool()
 	var nf *importline.NotFoundError
 	switch {
 	case errors.As(err, &nf) && im.reused != nil:
 		return fmt.Errorf("%s isn't at the accepted commit %s of the source %s; to review newer commits, run ctxtra source update %s, then import again",
 			source.Sanitize(nf.Name), source.Short(im.commit), im.srcName, im.srcName)
+	case errors.As(err, &nf) && im.line.Installer == importline.Gh && importline.IsGhPath(nf.Name):
+		return fmt.Errorf("%s isn't a skill's folder in %s at %s", source.Sanitize(nf.Name), im.address, source.Short(im.commit))
 	case errors.As(err, &nf):
-		return fmt.Errorf("the skills CLI finds no skill %s in %s; it finds %s", source.Sanitize(nf.Name), im.address, foundNames(nf.Found))
+		return fmt.Errorf("%s finds no skill %s in %s; it finds %s", tool, source.Sanitize(nf.Name), im.address, im.foundNames(nf.Found))
 	case errors.Is(err, importline.ErrNoPath):
 		return fmt.Errorf("%v at %s", err, source.Short(im.commit))
 	case err != nil:
-		return err
-	case len(found) == 0:
-		return fmt.Errorf("the skills CLI finds no skill in %s at %s", im.address, source.Short(im.commit))
+		return errors.New(source.Sanitize(err.Error()))
+	case len(found) == 0 && len(selected) == 0:
+		return fmt.Errorf("%s finds no skill in %s at %s", tool, im.address, source.Short(im.commit))
 	}
 	im.found, im.selected = found, selected
 	if selected != nil {
@@ -325,27 +385,41 @@ func (im *lineImport) selectSkills() error {
 	return im.pick()
 }
 
-func foundNames(skills []importline.Skill) string {
+// foundNames lists skills as the line would select them.
+func (im *lineImport) foundNames(skills []importline.Skill) string {
 	if len(skills) == 0 {
 		return "none"
 	}
 	var names []string
 	for _, s := range skills {
-		names = append(names, source.Sanitize(s.Name))
+		names = append(names, source.Sanitize(im.selector(skills, s)))
 	}
 	return strings.Join(names, ", ")
+}
+
+// selector is what the line takes to select s out of found: its name for
+// npx, what gh selects it by for gh.
+func (im *lineImport) selector(found []importline.Skill, s importline.Skill) string {
+	if im.line.Installer == importline.Gh {
+		return importline.GhSelector(found, s)
+	}
+	return s.Name
 }
 
 // pick lists the skills the installer finds and, in a terminal, asks which
 // ones to import.
 func (im *lineImport) pick() error {
-	fmt.Fprintf(im.Out, "The line names no skill. The skills CLI finds %s in %s at %s:\n",
-		plural(len(im.found), "skill"), im.address, source.Short(im.commit))
+	fmt.Fprintf(im.Out, "The line names no skill; %s finds %s in %s at %s:\n",
+		im.line.Installer.Tool(), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
 	for i, s := range im.found {
-		fmt.Fprintf(im.Out, "  %d) %s  in %s\n", i+1, source.Sanitize(s.Name), source.Sanitize(s.Dir))
+		fmt.Fprintf(im.Out, "  %d) %s  in %s\n", i+1, source.Sanitize(im.selector(im.found, s)), source.Sanitize(s.Dir))
 	}
 	if im.o.dryRun {
-		fmt.Fprintln(im.Out, "To import some, add --skill NAME to the line. Nothing changed (--dry-run)")
+		if im.line.Installer == importline.Gh {
+			fmt.Fprintln(im.Out, "To import one, put it after the repository in the line, as listed. Nothing changed (--dry-run)")
+		} else {
+			fmt.Fprintln(im.Out, "To import some, add --skill NAME to the line. Nothing changed (--dry-run)")
+		}
 		return nil
 	}
 	term.Fprintf(im.Err, term.Bold, "Which skills? Numbers, or all: ")
@@ -361,7 +435,7 @@ func (im *lineImport) pick() error {
 	}
 	if strings.EqualFold(answer, "all") {
 		im.selected = im.found
-		return nil
+		return im.checkPicked()
 	}
 	chosen := map[int]bool{}
 	for _, f := range strings.FieldsFunc(answer, func(r rune) bool { return r == ',' || r == ' ' }) {
@@ -376,6 +450,17 @@ func (im *lineImport) pick() error {
 			im.selected = append(im.selected, s)
 		}
 	}
+	return im.checkPicked()
+}
+
+// checkPicked refuses picked skills that gh refuses to install together.
+func (im *lineImport) checkPicked() error {
+	if im.line.Installer != importline.Gh {
+		return nil
+	}
+	if err := importline.GhCollisions(im.selected); err != nil {
+		return fmt.Errorf("%s; nothing changed", source.Sanitize(err.Error()))
+	}
 	return nil
 }
 
@@ -384,7 +469,9 @@ func (im *lineImport) pick() error {
 func (im *lineImport) nameSkills() {
 	e := importEntries{why: map[string]string{}}
 	src := im.srcName
-	if im.line.All && im.line.Path == "" && im.skills.Failed() == "" && sameDirs(im.skills.Skills, im.selected) {
+	// gh installs the skills it finds now; the skills CLI's --all is every
+	// skill, which the source's map gives as the source grows.
+	if im.line.Installer == importline.Npx && im.line.All && im.line.Path == "" && im.skills.Failed() == "" && sameDirs(im.skills.Skills, im.selected) {
 		e.skills = []string{src + ":*"}
 		im.entries = e
 		return
@@ -472,8 +559,9 @@ func (im *lineImport) collectWarnings() {
 				add("%s: %s has the name; it hides the skills of that name in %s", source.Sanitize(sk.Name), source.Sanitize(sk.Dir), source.Sanitize(strings.Join(hidden, ", ")))
 			}
 		}
-		for _, by := range bound[s.Name] {
-			add("%s: a skill of that name is bound by %s", source.Sanitize(s.Name), by)
+		name := im.skillName(s)
+		for _, by := range bound[name] {
+			add("%s: a skill of that name is bound by %s", source.Sanitize(name), by)
 		}
 	}
 	c := im.contentCheck(im.srcName)
@@ -492,6 +580,23 @@ func (im *lineImport) collectWarnings() {
 			}
 		}
 	}
+}
+
+// skillName is the name in the frontmatter of s, which sessions know it by:
+// gh names skills by their folders.
+func (im *lineImport) skillName(s importline.Skill) string {
+	if im.line.Installer == importline.Npx {
+		return s.Name
+	}
+	if sk := skillAt(im.skills, s.Dir); sk != nil {
+		return sk.Name
+	}
+	if data, ok := read(im.snap, path.Join(s.Dir, "SKILL.md")); ok {
+		if md, err := skillmap.ParseSkillMD(string(data)); err == nil && md.Name != "" {
+			return md.Name
+		}
+	}
+	return s.Name
 }
 
 // boundElsewhere are the names of the skills that the bindings take from
@@ -561,9 +666,17 @@ func (im *lineImport) follows() string {
 	case config.Tag:
 		return "the tag " + im.ref.Name + ": a moved tag is reviewed"
 	case config.Rev:
+		if im.line.RefFrom == importline.Pin {
+			return "nothing: it stays at this commit, as gh keeps a pinned skill"
+		}
 		return "nothing: it stays at this commit"
 	case config.Branch:
-		if im.ref.Name == im.def {
+		switch {
+		case im.ref.Name != im.def:
+		case im.line.Installer == importline.Gh:
+			return "the branch " + im.ref.Name + ": gh itself would install the newest release, if the repository has one; " +
+				"ctxtra follows the default branch until it can follow releases"
+		default:
 			return "the branch " + im.ref.Name + ": npx installs from the default branch"
 		}
 	}

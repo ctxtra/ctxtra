@@ -1,7 +1,8 @@
 // Package importline reads an install line copied from a skill site, such as
-// `npx skills add OWNER/REPO --skill NAME`, as data: the repository, the
-// version and the skills it selects. It finds those skills in a repository
-// by the installer's own rules. It runs nothing in the line.
+// `npx skills add OWNER/REPO --skill NAME` or `gh skill install OWNER/REPO
+// NAME`, as data: the repository, the version and the skills it selects. It
+// finds those skills in a repository by the installer's own rules. It runs
+// nothing in the line.
 package importline
 
 import (
@@ -14,6 +15,7 @@ import (
 
 // Line is a pasted install line, read.
 type Line struct {
+	Installer Installer
 	// Repo is the address git fetches.
 	Repo string
 	// GitHub is OWNER/REPO when ctxtra wrote Repo from a github.com
@@ -32,12 +34,29 @@ type Line struct {
 	// Path is the folder after the repository that the line searches from.
 	Path string
 	// Skills are the names and patterns the line selects; All is --all or
-	// '*', which selects every skill the installer finds.
+	// '*', which selects every skill the installer finds. A gh line names
+	// at most one skill: a name, NAMESPACE/NAME or a path.
 	Skills []string
 	All    bool
 	// Dropped are the flags the line has that say where or how the
 	// installer would install. ctxtra asks where instead.
 	Dropped []string
+}
+
+// Installer is the program a line runs: its word after import.
+type Installer string
+
+const (
+	Npx Installer = "npx"
+	Gh  Installer = "gh"
+)
+
+// Tool is the installer as the plan names it.
+func (i Installer) Tool() string {
+	if i == Gh {
+		return "gh"
+	}
+	return "the skills CLI"
 }
 
 // RefFrom is the part of a line that names its version.
@@ -48,6 +67,9 @@ const (
 	Fragment RefFrom = "#"
 	// At: OWNER/REPO@X, where X looks like a version or is a full commit ID.
 	At RefFrom = "@"
+	// Pin: gh's --pin X or SKILL@X, which gh resolves as a branch, a tag,
+	// then a commit.
+	Pin RefFrom = "pin"
 )
 
 // GitHubSSH is the ssh address of l's github.com repository, "" when the
@@ -103,7 +125,7 @@ func ParseNpx(words, own []string) (*Line, error) {
 		}
 		return nil, refuse("ctxtra reads only `npx skills add` lines, not `skills %s`", sub)
 	}
-	vals, args, err := scanFlags(words[2:], npxFlags, own)
+	vals, args, err := scanFlags(words[2:], npxFlags, own, Npx)
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +139,7 @@ func ParseNpx(words, own []string) (*Line, error) {
 	if err != nil {
 		return nil, err
 	}
+	l.Installer = Npx
 	for _, f := range vals.order {
 		switch f {
 		case "skill":
@@ -168,21 +191,23 @@ type flagDef struct {
 	long, short string
 	kind        flagKind
 	use         use
+	// why is a refusal's message, when it has more to say than the flag.
+	why string
 }
 
 // npxFlags are the options of `skills add`, as the skills CLI 1.9.1 reads
 // them. Any other option is refused.
 var npxFlags = []flagDef{
-	{"skill", "s", listFlag, used},
-	{"all", "", boolFlag, used},
-	{"global", "g", boolFlag, dropped},
-	{"agent", "a", listFlag, dropped},
-	{"yes", "y", boolFlag, dropped},
-	{"copy", "", boolFlag, dropped},
-	{"quiet", "q", boolFlag, dropped},
-	{"list", "l", boolFlag, refused},
-	{"rename", "", stringFlag, refused},
-	{"full-depth", "", boolFlag, refused},
+	{"skill", "s", listFlag, used, ""},
+	{"all", "", boolFlag, used, ""},
+	{"global", "g", boolFlag, dropped, ""},
+	{"agent", "a", listFlag, dropped, ""},
+	{"yes", "y", boolFlag, dropped, ""},
+	{"copy", "", boolFlag, dropped, ""},
+	{"quiet", "q", boolFlag, dropped, ""},
+	{"list", "l", boolFlag, refused, ""},
+	{"rename", "", stringFlag, refused, ""},
+	{"full-depth", "", boolFlag, refused, ""},
 }
 
 // flagValues are the options a line gives, by their long names.
@@ -195,8 +220,8 @@ type flagValues struct {
 }
 
 // scanFlags splits words into options and arguments. Options of own are
-// ctxtra's, typed after the line.
-func scanFlags(words []string, defs []flagDef, own []string) (flagValues, []string, error) {
+// ctxtra's, typed after the line that inst runs.
+func scanFlags(words []string, defs []flagDef, own []string, inst Installer) (flagValues, []string, error) {
 	v := flagValues{spelled: map[string]string{}, values: map[string][]string{}}
 	var args []string
 	find := func(name string, short bool) *flagDef {
@@ -207,6 +232,9 @@ func scanFlags(words []string, defs []flagDef, own []string) (flagValues, []stri
 		return &defs[i]
 	}
 	set := func(d *flagDef, spelled string) error {
+		if d.use == refused && d.why != "" {
+			return refuse("ctxtra doesn't read %s in a pasted line: %s", spelled, d.why)
+		}
 		if d.use == refused {
 			return refuse("ctxtra doesn't read %s in a pasted line", spelled)
 		}
@@ -234,7 +262,7 @@ func scanFlags(words []string, defs []flagDef, own []string) (flagValues, []stri
 			name, val, hasVal = strings.Cut(long, "=")
 			spelled = "--" + name
 			if d = find(name, false); d == nil && slices.Contains(own, name) {
-				return v, nil, refuse("%s is ctxtra's option: put it before npx: ctxtra import %s npx …", spelled, spelled)
+				return v, nil, refuse("%s is ctxtra's option: put it before %s: ctxtra import %s %s …", spelled, inst, spelled, inst)
 			}
 		} else {
 			spelled = w[:2]
