@@ -43,16 +43,16 @@ import (
 
 // Limits for one commit. Over any of them, the whole commit is refused.
 const (
-	MaxEntries    = 10000 // tree entries, symlinks and submodules included
-	MaxFileBytes  = 10 << 20
-	MaxTotalBytes = 100 << 20
+	MaxEntries    = 20000 // tree entries, symlinks and submodules included
+	MaxFileBytes  = 20 << 20
+	MaxTotalBytes = 200 << 20
 	maxPathBytes  = 1024
 	maxPathDepth  = 64
 )
 
 // maxRepoBytes limits a source's repository, history included. A variable
 // for tests.
-var maxRepoBytes int64 = 1 << 30
+var maxRepoBytes int64 = 2 << 30
 
 // LimitRepoBytes sets the limit of a repository with its history to n, for
 // the tests of other packages, and returns what restores it.
@@ -448,7 +448,7 @@ func uniq() string {
 
 // errRepoSize is a fetch that makes the repository larger than
 // maxRepoBytes.
-var errRepoSize = errors.New("the repository with its history is over ctxtra's limit of 1 GiB")
+var errRepoSize = errors.New("the repository with its history is over ctxtra's limit of 2 GiB")
 
 // lock keeps other ctxtra processes from fetching into the repository at
 // the same time: git fails on the locks of concurrent ref updates.
