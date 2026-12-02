@@ -11,6 +11,9 @@
   line as data and fetches the repository with git, finds the skills as `npx skills add` does, shows the plan
   with the files and warnings, asks where the skills apply, and writes a source and a binding. It reuses a
   source that follows the same repository and version. `--dry-run`, `--name` and `--bind` go before `npx`.
+- A source's commit may have up to 20,000 entries, 20 MiB per file and 200 MiB in total, and its repository up
+  to 2 GiB with history: double the earlier limits. Larger skill repositories, such as `github/awesome-copilot`,
+  can now be added.
 - Names of sources, bindings, collections, repo sets and profiles may start with a digit. `source add` keeps
   the leading digits of a repository's name: `1password-skills` stays `1password-skills`.
 - A `dirs` pattern with an escaped glob character, such as `~/app\[1\]/**`, matches only that folder: it no

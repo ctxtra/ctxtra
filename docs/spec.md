@@ -514,8 +514,8 @@ Accepting it is still your choice.
 - Environment variables that point git at another repository or config are cleared.
 - Every file path in a commit is checked before anything is written: no `..`, no `.git`, no control
   characters, no two file or folder names that a case-insensitive or Unicode-normalizing disk would merge.
-  A commit over the limits (10,000 entries, 10 MiB per file, 100 MiB in total) is refused as a whole. A
-  repository larger than 1 GiB with its history is refused too, and git's output is limited. The limits count
+  A commit over the limits (20,000 entries, 20 MiB per file, 200 MiB in total) is refused as a whole. A
+  repository larger than 2 GiB with its history is refused too, and git's output is limited. The limits count
   the whole repository, also for a source with `subdir`. `source add` and `source update` check them before
   they write anything outside the cache.
 - Control characters in diffs, paths and messages are shown as escapes, so they can't hide lines in your
