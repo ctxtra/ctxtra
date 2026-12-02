@@ -131,7 +131,7 @@ func defaultName(s string) string {
 	if m == nil {
 		return ""
 	}
-	return strings.TrimLeft(m[1], ".-_0123456789")
+	return strings.TrimLeft(m[1], ".-_")
 }
 
 // sourceName is the name of a new source: o.name, or one from what and the

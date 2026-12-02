@@ -136,7 +136,7 @@ func nextSteps(stdio IO) {
 	}
 	if !hasInstructions() {
 		if files, _, err := importCandidates(); err == nil && len(files) > 0 {
-			steps = append(steps, [2]string{"ctxtra import", "bring the instruction files your agents have of their own into ctxtra"})
+			steps = append(steps, [2]string{"ctxtra import native", "bring the instruction files your agents have of their own into ctxtra"})
 		}
 	}
 	if len(steps) == 0 {

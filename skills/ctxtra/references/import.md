@@ -5,9 +5,9 @@ The rules and warnings in the ctxtra skill's `SKILL.md` apply to every step.
 The user's agents can have instruction files of their own. Move their rules into files that ctxtra adds,
 so that every agent gets them. Do every step; don't skip the files of an agent.
 
-1. Find the files. `ctxtra import --start AGENT` starts an agent with a prompt that lists them and the
-   folder with their backup. Without that prompt, run `ctxtra import`: it backs up the files of every
-   agent that is set up and lists them. Don't look for other files: the list is complete.
+1. Find the files. `ctxtra import native --start AGENT` starts an agent with a prompt that lists them and
+   the folder with their backup. Without that prompt, run `ctxtra import native`: it backs up the files of
+   every agent that is set up and lists them. Don't look for other files: the list is complete.
 2. Read every file in full, and the files they import (a line `@path` in Claude Code's files). Rules 6 and
    7 in `SKILL.md` apply.
 3. Ask the user where to keep the new file. Suggest `~/.config/ctxtra/instructions.md`, or their own

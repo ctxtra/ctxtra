@@ -96,7 +96,7 @@ Every `list` accepts `--json`. Commands exit 0 on success, 1 on a mistake or ref
 on bad flags or arguments.
 
 Names of sources, bindings, collections, repo sets and profiles are 1–64 letters, digits, `.`, `_` or `-`,
-starting with a letter.
+starting with a letter or a digit.
 Case counts. Server names have the stricter rule in [MCP servers](#mcp-servers).
 
 `ctxtra binding add NAME` writes a binding from flags, one per key, each repeatable:
@@ -1538,7 +1538,7 @@ once every agent is set up again. The earlier state in that folder is not read o
 
 Agent IDs are `claude-code`, `github-copilot` and `hermes-agent`; the earlier names `claude`, `copilot` and
 `hermes` are not aliases. `codex`, `cursor`, `opencode`, `pi`, `antigravity`, `devin`, `muse` and `dsh` keep
-their names. These IDs apply to `--agent`, `ctxtra hook` and `ctxtra mcp proxy`, and to import's `--start`.
+their names. These IDs apply to `--agent`, `ctxtra hook` and `ctxtra mcp proxy`, and to `import native --start`.
 Setup writes `--setup-version=1` in hook and proxy commands and marks managed plugins with that version.
 Commands without the marker add nothing. Contract and upgrade fixtures start with these setups.
 
@@ -1563,13 +1563,13 @@ explains and offers each bundled skill that isn't already bound, then offers ins
 import if no binding adds instructions yet.
 When the ctxtra skill is bound and an installed agent can be started, it asks whether to
 start one and lets the user choose among available agents. Import uses the same backups,
-prompt and launcher as `ctxtra import --start AGENT`. Declining a step leaves it unchanged.
+prompt and launcher as `ctxtra import native --start AGENT`. Declining a step leaves it unchanged.
 Declining hook installation stops onboarding before any changes. Horizontal rules separate
 the remaining steps from the preceding output. EOF never accepts a question. Rerunning
 onboarding skips skills that are already bound.
 
 Onboarding requires terminal input and output and rejects `--no-input` before making changes.
-Scripts and agents use `setup`, `skill install` and `import` separately. `setup` remains
+Scripts and agents use `setup`, `skill install` and `import native` separately. `setup` remains
 non-interactive and prints pending commands plus a pointer to guided onboarding.
 
 ### Setup notices

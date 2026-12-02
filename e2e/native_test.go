@@ -56,7 +56,7 @@ var nativeCases = map[string][]nativeCase{
 	},
 }
 
-// The files that ctxtra import lists for an agent are the user-level files
+// The files that ctxtra import native lists for an agent are the user-level files
 // that reach its model: a file it lists with a note that the agent doesn't
 // read it now doesn't, every other one does, and so does no file it
 // doesn't list, apart from nativeExcluded. The session runs outside the
@@ -93,7 +93,7 @@ func checkNativeFiles(t *testing.T, a Agent, c nativeCase) {
 	}
 	s.Setup()
 	listed := map[string]string{} // rel path: its line
-	for _, line := range strings.Split(s.Ctxtra("import"), "\n") {
+	for _, line := range strings.Split(s.Ctxtra("import", "native"), "\n") {
 		path, _, ok := strings.Cut(strings.TrimSpace(line), " (")
 		if ok && strings.HasPrefix(path, "~/") {
 			listed[strings.TrimPrefix(path, "~/")] = line
@@ -111,7 +111,7 @@ func checkNativeFiles(t *testing.T, a Agent, c nativeCase) {
 		case isListed && !isRead:
 			t.Errorf("%s: listed, but the model didn't get it: %s", rel, line)
 		case !isListed && isRead && !slices.Contains(nativeExcluded, rel):
-			t.Errorf("%s: the model got it, but ctxtra import doesn't list it", rel)
+			t.Errorf("%s: the model got it, but ctxtra import native doesn't list it", rel)
 		}
 	}
 	for rel := range listed {

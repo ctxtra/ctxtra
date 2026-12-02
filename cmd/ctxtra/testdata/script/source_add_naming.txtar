@@ -4,6 +4,7 @@
 
 gitrepo srv/iam-ctx
 gitrepo srv/other/iam-ctx
+gitrepo srv/1password-skills
 exec git -C srv/iam-ctx branch next
 
 # Add with the default branch: the config gets the branch, the lock the
@@ -36,9 +37,14 @@ cmp .config/ctxtra/config.yaml before.yaml
 exec ctxtra source add --repo $GITSRV/other/iam-ctx --name other-iam
 stdout '^added source other-iam: '
 
-# A name that starts with a digit is refused.
-! exec ctxtra source add --repo $GITSRV/iam-ctx --tag v0 --name 2024-notes
-stderr 'choose a name with --name'
+# A repository whose name starts with a digit gives a name that does too.
+exec ctxtra source add --repo $GITSRV/1password-skills
+stdout '^added source 1password-skills: '
+
+# A name that starts with something other than a letter or a digit is
+# refused.
+! exec ctxtra source add --repo $GITSRV/iam-ctx --tag v0 --name=_notes
+stderr 'doesn''t start with a letter or a digit; .*; choose a name with --name'
 
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1
@@ -47,3 +53,5 @@ check-releases: false
 rules
 -- srv/other/iam-ctx/rules.md --
 other
+-- srv/1password-skills/rules.md --
+skills

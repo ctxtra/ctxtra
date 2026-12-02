@@ -148,7 +148,7 @@ func TestOnboardImportAvailability(t *testing.T) {
 			if code != 0 || len(f.started) != tc.started || strings.Contains(out+errOut, "Which agent?") {
 				t.Fatalf("onboard: %d %s, started %+v\n%s", code, errOut, f.started, out)
 			}
-			if tc.started == 0 && !strings.Contains(out, "run ctxtra import") {
+			if tc.started == 0 && !strings.Contains(out, "run ctxtra import native") {
 				t.Fatalf("no import instructions:\n%s", out)
 			}
 		})

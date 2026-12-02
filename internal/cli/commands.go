@@ -17,8 +17,8 @@ import (
 // quiet are the commands after which setupNotices doesn't run: setup and
 // onboard, which just ran setup, doctor, which shows the same lines under each agent,
 // source validate, which reads only the folder it checks, check-updates, which sessions run in
-// the background, and the ones that only print help, the version or a completion script.
-var quiet = []string{"setup", "onboard", "doctor", "validate", "check-updates", "help", "version", "bash", "zsh", "fish", "powershell"}
+// the background, and the ones that only print help, the version, import's forms or a completion script.
+var quiet = []string{"setup", "onboard", "doctor", "validate", "check-updates", "help", "version", "import", "bash", "zsh", "fish", "powershell"}
 
 // root is the command tree.
 func (a *app) root() *cobra.Command {
@@ -174,9 +174,38 @@ Agents: ` + strings.Join(registry.Names(), ", ") + `.`,
 
 func (a *app) importCmd() *cobra.Command {
 	var start string
+	c := &cobra.Command{
+		Use:   "import FORM",
+		Short: "Bring what other tools have into ctxtra, such as your agents' own instruction files",
+		Long: `Bring what other tools have into ctxtra. The first word, the form, says
+where it comes from:
+
+` + importForms + `
+ctxtra import without a form prints the forms and changes nothing.`,
+		Example: `  ctxtra import native
+  ctxtra import native --start claude-code`,
+		Args:    cobra.ArbitraryArgs,
+		GroupID: "setup",
+		RunE: a.run(func(_ *cobra.Command, args []string) error {
+			return code(runImportForms(a.IO, start, args))
+		}),
+	}
+	// import's own options end at the form's word: what follows belongs to
+	// the form.
+	c.Flags().SetInterspersed(false)
+	c.Flags().Bool("dry-run", false, "change nothing")
+	// --start is native's: here it only says so.
+	c.Flags().StringVar(&start, "start", "", "")
+	_ = c.Flags().MarkHidden("start")
+	c.AddCommand(a.importNativeCmd())
+	return c
+}
+
+func (a *app) importNativeCmd() *cobra.Command {
+	var start string
 	var dryRun bool
 	c := &cobra.Command{
-		Use:   "import",
+		Use:   "native",
 		Short: "Back up your agents' own instruction files, and move them into ctxtra",
 		Long: `Back up the instruction files that your agents have of their own (such as
 ~/.claude/CLAUDE.md) and list them. With --start, then start that agent with
@@ -184,10 +213,9 @@ the ctxtra skill to move them into ctxtra, so that all your agents get them.
 The agent shows you the result and empties the files only if you agree.
 
 --start needs a terminal and the ctxtra skill (ctxtra skill install ctxtra).`,
-		Example: `  ctxtra import
-  ctxtra import --start claude-code`,
-		Args:    noArgs,
-		GroupID: "setup",
+		Example: `  ctxtra import native
+  ctxtra import native --start claude-code`,
+		Args: noArgs,
 		RunE: a.run(func(*cobra.Command, []string) error {
 			return code(runImport(a.IO, start, dryRun, a.prompts()))
 		}),

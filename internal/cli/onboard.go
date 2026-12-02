@@ -16,7 +16,7 @@ import (
 
 func onboard(stdio IO, agents []string, prompts bool) int {
 	if !prompts {
-		fmt.Fprintln(stdio.Err, "ctxtra onboard: needs an interactive terminal without --no-input; use ctxtra setup, ctxtra skill install and ctxtra import separately")
+		fmt.Fprintln(stdio.Err, "ctxtra onboard: needs an interactive terminal without --no-input; use ctxtra setup, ctxtra skill install and ctxtra import native separately")
 		return 1
 	}
 	term.Fprintf(stdio.Out, term.Bold, "Let's get started with ctxtra\n")
@@ -99,7 +99,7 @@ func onboardImport(stdio IO, in *bufio.Reader) int {
 		fmt.Fprintln(stdio.Out, "Agent-assisted import needs the ctxtra skill. To install it later: ctxtra skill install ctxtra")
 	}
 	if skillBound(skill.Base) == "" || len(launchers) == 0 {
-		fmt.Fprintln(stdio.Out, "To bring these into ctxtra later, run ctxtra import.")
+		fmt.Fprintln(stdio.Out, "To bring these into ctxtra later, run ctxtra import native.")
 		return 0
 	}
 	fmt.Fprint(stdio.Out, `An agent can move them into ctxtra, so that all your agents get them: it merges
@@ -113,7 +113,7 @@ first; the agent empties them only if you agree.
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(stdio.Out, "Not started. To do it later: ctxtra import")
+		fmt.Fprintln(stdio.Out, "Not started. To do it later: ctxtra import native")
 		return 0
 	}
 	chosen := 0
@@ -129,7 +129,7 @@ first; the agent empties them only if you agree.
 				fmt.Fprintf(stdio.Err, "ctxtra onboard: %v\n", err)
 				return 1
 			}
-			fmt.Fprintln(stdio.Out, "Not started. To do it later: ctxtra import")
+			fmt.Fprintln(stdio.Out, "Not started. To do it later: ctxtra import native")
 			return 0
 		}
 		if answer = strings.TrimSpace(answer); answer != "" {
