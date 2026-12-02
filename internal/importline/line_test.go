@@ -69,6 +69,7 @@ func TestParseNpx(t *testing.T) {
 			t.Errorf("%s: %v", c.line, err)
 			continue
 		}
+		c.want.Installer = Npx
 		if !reflect.DeepEqual(*got, c.want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.line, *got, c.want)
 		}

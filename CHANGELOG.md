@@ -11,6 +11,9 @@
   line as data and fetches the repository with git, finds the skills as `npx skills add` does, shows the plan
   with the files and warnings, asks where the skills apply, and writes a source and a binding. It reuses a
   source that follows the same repository and version. `--dry-run`, `--name` and `--bind` go before `npx`.
+- `ctxtra import gh skill install …` does the same for a pasted `gh skill install` line. ctxtra finds the
+  skill by gh's path rules and binds it by the name in its `SKILL.md`. The source follows the default branch;
+  a pin is resolved as gh resolves it.
 - A source's commit may have up to 20,000 entries, 20 MiB per file and 200 MiB in total, and its repository up
   to 2 GiB with history: double the earlier limits. Larger skill repositories, such as `github/awesome-copilot`,
   can now be added.

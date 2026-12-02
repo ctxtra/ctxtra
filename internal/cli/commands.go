@@ -184,11 +184,11 @@ where it comes from:
 ` + importForms + `
 ctxtra import without a form prints the forms and changes nothing.
 
-With npx, paste an install line from a skill site after import. ctxtra reads
-the line as data and runs nothing in it: it fetches the repository with git,
-shows the skills and their files, asks where they apply, and adds the
+With npx or gh, paste an install line from a skill site after import. ctxtra
+reads the line as data and runs nothing in it: it fetches the repository with
+git, shows the skills and their files, asks where they apply, and adds the
 repository as a source and the skills in a new binding. Its options go before
-npx:
+npx or gh:
 
   --dry-run      show the plan and every file; change nothing
   --name NAME    the new source's name, when the one ctxtra makes is taken
@@ -197,11 +197,12 @@ npx:
 		Example: `  ctxtra import native
   ctxtra import native --start claude-code
   ctxtra import npx skills add acme/skills --skill review
+  ctxtra import gh skill install acme/skills review
   ctxtra import --dry-run npx skills add https://github.com/acme/skills/tree/main/skills/review`,
 		Args:    cobra.ArbitraryArgs,
 		GroupID: "setup",
 		RunE: a.run(func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 && args[0] == "npx" && start == "" {
+			if len(args) > 0 && (args[0] == "npx" || args[0] == "gh") && start == "" {
 				return code(runImportLine(a.IO, a.prompts(), o, args))
 			}
 			if o.name != "" || o.bind != "" {
