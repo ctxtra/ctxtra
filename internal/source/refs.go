@@ -259,3 +259,35 @@ func (r *Repo) Files(ctx context.Context, commit, subdir string) ([]Entry, []Ski
 	}
 	return in, left, nil
 }
+
+// RemoteRefs are the names of the remote's branches and tags. It reads only
+// refs: nothing is fetched or stored.
+func (r *Repo) RemoteRefs(ctx context.Context) (branches, tags []string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	out, err := r.git(ctx, false, nil, "ls-remote", "--heads", "--tags", "--", r.URL)
+	if err != nil {
+		return nil, nil, err
+	}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		_, ref, _ := strings.Cut(line, "\t")
+		if b, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
+			branches = append(branches, b)
+		} else if t, ok := strings.CutPrefix(ref, "refs/tags/"); ok && !strings.HasSuffix(t, "^{}") {
+			tags = append(tags, t)
+		}
+	}
+	return branches, tags, nil
+}
+
+// CommitDate is the day commit was committed, as YYYY-MM-DD, read from the
+// cache.
+func (r *Repo) CommitDate(ctx context.Context, commit string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	out, err := r.git(ctx, true, nil, "log", "-1", "--format=%cs", "--end-of-options", commit)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/fsutil"
+	"github.com/ctxtra/ctxtra/internal/importline"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/skill"
 	"github.com/ctxtra/ctxtra/internal/state"
@@ -24,7 +25,8 @@ import (
 )
 
 // importForms lists the forms of ctxtra import, one a line.
-const importForms = "  ctxtra import native [--start AGENT]   your agents' own instruction files\n"
+const importForms = "  ctxtra import native [--start AGENT]   your agents' own instruction files\n" +
+	"  ctxtra import npx skills add …        a skill install line, pasted from a skill site\n"
 
 // runImportForms is ctxtra import without a form, or with a word that is
 // none: it prints the forms, or says what's wrong.
@@ -36,11 +38,14 @@ func runImportForms(stdio IO, start string, args []string) int {
 	case len(args) == 0:
 		fmt.Fprintf(stdio.Out, "ctxtra import takes a form, a first word that says where things come from:\n%sNothing changed.\n", importForms)
 		return 0
-	case args[0] == "npx" || args[0] == "gh" || args[0] == "plugin":
-		fmt.Fprintf(stdio.Err, "ctxtra import: %s is not supported yet; forms: native\n", args[0])
+	case args[0] == "gh" || args[0] == "plugin":
+		fmt.Fprintf(stdio.Err, "ctxtra import: %s is not supported yet; forms: native, npx\n", args[0])
+		return 2
+	case slices.Contains(importline.Runners, args[0]):
+		fmt.Fprintf(stdio.Err, "ctxtra import: ctxtra reads only npx lines, not %s; the same line with npx works: ctxtra import npx skills add …\n", args[0])
 		return 2
 	}
-	fmt.Fprintf(stdio.Err, "ctxtra import: no form %q; forms: native\n", args[0])
+	fmt.Fprintf(stdio.Err, "ctxtra import: no form %q; forms: native, npx\n", args[0])
 	return 2
 }
 

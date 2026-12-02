@@ -288,6 +288,40 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 `source add`, `source remove` and `source trust` take `--dry-run`. A source removal keeps the user's
 bindings and reports each dangling reference. Source credentials remain until explicitly removed.
 
+### Import from an install line
+
+`ctxtra import [--dry-run] [--name NAME] [--bind PLACE] npx skills add …` reads a pasted skills CLI line as
+data. It runs only git, and says so on stderr on every run.
+
+- It reads `npx [-y] skills[@V] add SOURCE` with `-s`/`--skill` and `--all`. `-g`, `-a`, `-y`, `--copy` and
+  `-q` are dropped. Any other flag, another runner, another `skills` command, a local path, a download, a website,
+  an Azure Repos or a mirror address exits 2. One of import's own options after the line exits 2 and says to put
+  it before `npx`.
+- Version: the default branch; `#REF` and `/tree/REF` give `branch:` or `tag:` by the remote's refs, or `rev:` for
+  a full commit ID. A `/tree/` part with `/` takes the longest start that is a branch or tag. `OWNER/REPO@X` gives
+  `tag:` when X looks like a version and `rev:` for a full commit ID; otherwise X is a skill.
+- A github.com repository from a shorthand or web address is tried over https without asking for credentials,
+  then over ssh; the ssh address is written when only it works.
+- It reuses a source for the same repository (host and path, without user, port or `.git`) and ref, without `subdir`. Else the new name is
+  the repository's path with `/` as `-`, lower case, other characters than `[a-z0-9._-]` as `-`, the host in
+  front off github.com, and `-BRANCH`, `-TAG` or the commit's first 7 characters when the line names a
+  version. A taken name or an invalid one exits 1 and names `--name`.
+- It plans in the cache, at the new ref's commit or the reused source's accepted commit: it finds the skills as
+  skills CLI 1.9.1 does, and writes `SOURCE:NAME` when the source's skill map gives that folder the same name,
+  else `skill-dirs: [SOURCE:FOLDER]` with the reason. `--all` or `'*'` without a path writes `SOURCE:*` when the
+  map has the same folders. A name the reused commit lacks, or a reused source whose lock entry was accepted for
+  another address or version, exits 1 and names `ctxtra source update`.
+- The plan shows the repository, commit and date, what the source follows, each skill with its files (all of
+  them for one skill or with `--dry-run`, else counts), warnings (symlinks and submodules in a selected folder,
+  a name that hides others, a skill of the same name that a binding takes from another source, read from its
+  accepted files, content warnings), the bindings that name a
+  new source already, and the config to write.
+- It asks where in a terminal, or takes `--bind` and asks yes or no. Without a terminal and without
+  `--dry-run`, it exits 1 and writes nothing. It then writes the source, its lock entry and a new binding
+  `SOURCE-xxxxxx` (6 random `[a-z0-9]`, the source part cut to fit 64) in one change, after the commit is in
+  the store. For everywhere, it appends to a binding with no condition that holds only plain entries of that
+  source in `skills` and `skill-dirs`. A binding with the same place and entries already: nothing is written.
+
 ### Source manifests
 
 A source may have `ctxtra-source.yaml` at its top: with `subdir`, in that folder, and a manifest at the
@@ -1671,7 +1705,8 @@ with its flags and examples. The commands that change the config are grouped by 
   source's `check_error`, is data. Keys are snake_case, and a count ends in `_cnt`, such as `skills_cnt`. A key
   means one thing, with one type, in every command, and a fact is in one place.
 - ctxtra asks a question only when stdin and stdout are a terminal. `--no-input` turns every question off:
-  a step that needs an answer then fails. No option answers a question for you.
+  a step that needs an answer then fails. No option answers a question for you, except `import`'s `--bind`: in
+  a terminal it answers where, and the import still asks yes or no.
 - `--dry-run` on the commands that change the config, the agents' setup or the installed skills checks the
   change and shows it, and writes nothing. `source update --dry-run` may fetch into the cache and writes
   nothing else; it accepts and dismisses nothing.
