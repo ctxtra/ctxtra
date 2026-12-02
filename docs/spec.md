@@ -290,8 +290,8 @@ bindings and reports each dangling reference. Source credentials remain until ex
 
 ### Import from an install line
 
-`ctxtra import [--dry-run] [--name NAME] [--bind PLACE] npx skills add …` reads a pasted skills CLI line as
-data, and `… gh skill install …` a pasted gh line. It runs only git, and says so on stderr on every run.
+`ctxtra import [--dry-run [--json]] [--name NAME] [--bind PLACE] npx skills add …` reads a pasted skills CLI line
+as data, and `… gh skill install …` a pasted gh line. It runs only git, and says so on stderr on every run.
 
 - It reads `npx [-y] skills[@V] add SOURCE` with `-s`/`--skill` and `--all`. `-g`, `-a`, `-y`, `--copy` and
   `-q` are dropped. Any other flag, another runner, another `skills` command, a local path, a download, a website,
@@ -323,14 +323,38 @@ data, and `… gh skill install …` a pasted gh line. It runs only git, and say
   another address or version, exits 1 and names `ctxtra source update`.
 - The plan shows the repository, commit and date, what the source follows, each skill with its files (all of
   them for one skill or with `--dry-run`, else counts), warnings (symlinks and submodules in a selected folder,
-  a name that hides others, a skill of the same name that a binding takes from another source, read from its
-  accepted files, content warnings), the bindings that name a
-  new source already, and the config to write.
+  a name that hides others, content warnings), and the config to write.
 - It asks where in a terminal, or takes `--bind` and asks yes or no. Without a terminal and without
-  `--dry-run`, it exits 1 and writes nothing. It then writes the source, its lock entry and a new binding
+  `--dry-run`, it exits 1, writes nothing, and names `--dry-run` and `--plan ID --bind`. It then writes the source, its lock entry and a new binding
   `SOURCE-xxxxxx` (6 random `[a-z0-9]`, the source part cut to fit 64) in one change, after the commit is in
   the store. For everywhere, it appends to a binding with no condition that holds only plain entries of that
   source in `skills` and `skill-dirs`. A binding with the same place and entries already: nothing is written.
+
+#### Saved plans
+
+- `--dry-run` with skills selected saves the plan in `$XDG_CACHE_HOME/ctxtra/plans/ID.json` (mode 0600) and prints
+  its ID and the apply command. The ID is the first 12 hex digits of the plan's SHA-256. A plan expires after a
+  day; each save deletes the expired ones. A line without a skill gives the listing and saves nothing.
+- The plan holds what the import writes: the address, the commit, the ref, the source to reuse or add, the
+  entries, and for each place this folder offers, the place and the binding: a new name drawn at plan time, or
+  the binding for everywhere it extends.
+- `ctxtra import --plan ID --bind PLACE [--json]` applies it without a question, also in a terminal. It checks,
+  and fails (exit 1) and writes nothing when one doesn't hold: the plan exists and hasn't expired; the plan
+  offers PLACE; this folder gives the same place (the same remote for `repo`, the same folder for `dir`, the same
+  single active profile for `profile`); the commit is in the cache; a reused source and its lock entry are
+  unchanged; a new source's name is free and no source for the same repository and ref was added; a new
+  binding's name is free; the binding for everywhere it extends is still one. The error names the `--dry-run` line. It
+  writes the planned commit from the cache, without fetching, under the config lock. Applied twice, the second
+  run writes nothing. Without `--bind` it exits 2 and lists the plan's places.
+- `--json` goes with `--dry-run` or `--plan`; else it exits 2. `--dry-run --json` gives `data`: `plan` and
+  `expires` (null without skills), `form`, `repository`, `version {follows, ref, commit, date}`, `catalog`
+  (null), `source {name, reused}`, `skills [{name, dir, entry, config_key, files, files_cnt}]`, `other_skills
+  [{name, dir, selector}]` (the installer's skills that the line doesn't select, with the words that select
+  one), `choices [{bind, place, binding, config}]` (empty without skills) and `source_config` ("" for a reused
+  source). It has no text of the skills: a content warning gives the file, the line and the check. `--plan`
+  with `--json` gives `{plan, source {name, added, commit}, binding {name, added} | null, unchanged}`.
+- The plan's diagnostics have a `code`: `symlink_left_out`, `submodule_left_out`, `hidden_duplicate`,
+  `content_warning`, `content_warnings_cut` (warnings) and `bound_by_folder` (a notice).
 
 ### Source manifests
 
@@ -1705,8 +1729,9 @@ with its flags and examples. The commands that change the config are grouped by 
   `context explain`, the review of `source update`, `source validate`), its errors and warnings are part of the result, on
   stdout.
 - `--json` (on `doctor`, `context files`, `context explain`, the `list` commands, `source show`,
-  `source skills`, `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
-  `{severity, message}` with the severity `error`, `warning` or `notice`. New fields can be added; a field
+  `source skills`, `source update --dry-run`, `source validate`, and `import` with `--dry-run` or `--plan`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
+  `{severity, message}` with the severity `error`, `warning` or `notice`, and a `code` where the command names
+  the kind of message. New fields can be added; a field
   doesn't change its meaning within a `schema_version`. A command that fails prints the object too, with
   `data` null and the error in `diagnostics`; a usage error (exit 2) is text on stderr, as without `--json`.
 - `data` is the command's result: for a list command, the list itself. A problem of this run, or an item the

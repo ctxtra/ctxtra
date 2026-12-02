@@ -17,6 +17,10 @@
 - A source's commit may have up to 20,000 entries, 20 MiB per file and 200 MiB in total, and its repository up
   to 2 GiB with history: double the earlier limits. Larger skill repositories, such as `github/awesome-copilot`,
   can now be added.
+- Without a terminal, such as in an agent, `ctxtra import --dry-run npx …` or `gh …` saves the plan for a day and prints its
+  ID; `--json` gives it as JSON, without any text of the skills. `ctxtra import --plan ID --bind PLACE` applies
+  exactly that plan, or fails and writes nothing when it no longer holds. The ctxtra skill tells agents to show
+  the plan and ask before they apply it. `--json` diagnostics can have a `code`.
 - Names of sources, bindings, collections, repo sets and profiles may start with a digit. `source add` keeps
   the leading digits of a repository's name: `1password-skills` stays `1password-skills`.
 - A `dirs` pattern with an escaped glob character, such as `~/app\[1\]/**`, matches only that folder: it no

@@ -162,7 +162,7 @@ func TestImportForms(t *testing.T) {
 		{[]string{"import", "bunx", "skills", "add", "o/r"}, "ctxtra reads only npx lines, not bunx"},
 		{[]string{"import", "--bind", "here", "npx", "skills", "add", "o/r"}, "--bind here: the choices are repo, dir, everywhere, profile, none"},
 		{[]string{"import", "--name", "x", "native"}, "unknown flag: --name"},
-		{[]string{"import", "--name", "x", "plugin"}, "--name and --bind are for a pasted line"},
+		{[]string{"import", "--name", "x", "plugin"}, "--name, --bind and --json are for a pasted line"},
 		{[]string{"import", "gh", "skill", "update"}, "for `gh skill update`, use ctxtra source update"},
 		{[]string{"import", "gh", "skill", "install", "o/r", "x", "--bind", "repo"}, "--bind is ctxtra's option: put it before gh: ctxtra import --bind gh …"},
 		{[]string{"import", "plugin", "x@y"}, "plugin is not supported yet"},
