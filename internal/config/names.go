@@ -16,19 +16,19 @@ const MaxName = 64
 
 // CheckName says what is wrong with a name of a source, binding, collection,
 // repo set or profile, nil when nothing: 1 to 64 letters, digits, ., _ and
-// -, starting with a letter. Case counts.
+// -, starting with a letter or a digit. Case counts.
 func CheckName(name string) error {
-	const rule = "names are 1 to 64 letters, digits, ., _ and -, starting with a letter"
+	const rule = "names are 1 to 64 letters, digits, ., _ and -, starting with a letter or a digit"
 	switch {
 	case name == "":
 		return fmt.Errorf("the name is empty; %s", rule)
 	case len(name) > MaxName:
 		return fmt.Errorf("name %q is longer than %d characters", name, MaxName)
-	case !isLetter(rune(name[0])):
-		return fmt.Errorf("name %q doesn't start with a letter; %s", name, rule)
+	case !isLetter(rune(name[0])) && !isDigit(rune(name[0])):
+		return fmt.Errorf("name %q doesn't start with a letter or a digit; %s", name, rule)
 	}
 	for _, r := range name {
-		if !isLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("._-", r) || r > unicode.MaxASCII {
+		if !isLetter(r) && !isDigit(r) && !strings.ContainsRune("._-", r) {
 			return fmt.Errorf("name %q has %q; %s", name, r, rule)
 		}
 	}
@@ -36,6 +36,8 @@ func CheckName(name string) error {
 }
 
 func isLetter(r rune) bool { return r < unicode.MaxASCII && unicode.IsLetter(r) }
+
+func isDigit(r rune) bool { return '0' <= r && r <= '9' }
 
 // Entry is one entry of a list as written: a path, pattern or name, with
 // its ! flag and, for a reference into a source, the source's name.

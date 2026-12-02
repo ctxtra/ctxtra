@@ -58,8 +58,8 @@ func newFakeAgents(t *testing.T, installed ...string) *fakeAgents {
 	return f
 }
 
-// import --start backs up the agents' own instruction files and starts the
-// agent with a prompt that names them and the backup.
+// import native --start backs up the agents' own instruction files and
+// starts the agent with a prompt that names them and the backup.
 func TestImportStart(t *testing.T) {
 	h := testenv.Home(t)
 	f := newFakeAgents(t, "claude-code", "codex")
@@ -80,7 +80,7 @@ func TestImportStart(t *testing.T) {
 		}
 	}
 
-	code, out, e := run("import", "--start", "codex")
+	code, out, e := run("import", "native", "--start", "codex")
 	if code != 0 {
 		t.Fatalf("import --start codex: %d %s", code, e)
 	}
@@ -125,33 +125,84 @@ func TestImportStart(t *testing.T) {
 
 	// Without --start: back up, and the commands that start each agent.
 	f.started = nil
-	if code, out, _ := run("import"); code != 0 || len(f.started) != 0 ||
-		!strings.Contains(out, "Not imported yet.") || !strings.Contains(out, "To start one: ctxtra import --start claude-code, or ctxtra import --start codex\n") {
+	if code, out, _ := run("import", "native"); code != 0 || len(f.started) != 0 ||
+		!strings.Contains(out, "Not imported yet.") || !strings.Contains(out, "To start one: ctxtra import native --start claude-code, or ctxtra import native --start codex\n") {
 		t.Errorf("without --start: %d, started %v:\n%s", code, f.started, out)
 	}
 	// No agent's CLI: the user gets the prompt.
 	f.installed = map[string]bool{}
-	if code, out, _ := run("import"); code != 0 || !strings.Contains(out, "Start an agent and give it this prompt:\n\nUse the ctxtra skill") {
+	if code, out, _ := run("import", "native"); code != 0 || !strings.Contains(out, "Start an agent and give it this prompt:\n\nUse the ctxtra skill") {
 		t.Errorf("no agent's CLI: %d\n%s", code, out)
 	}
 }
 
-// import without --start only backs the files up and lists them; --start
-// is checked before the backup.
+// import without a form prints the forms and changes nothing. Its own
+// options end at the form's word; --start belongs to native.
+func TestImportForms(t *testing.T) {
+	h := testenv.Home(t)
+	newFakeAgents(t, "claude-code")
+	if code, _, e := run("setup", "--agent", "claude-code"); code != 0 {
+		t.Fatalf("setup: %s", e)
+	}
+	testenv.Write(t, filepath.Join(h, ".claude", "CLAUDE.md"), "claude rules\n")
+	for _, args := range [][]string{{"import"}, {"import", "--dry-run"}} {
+		if code, out, e := run(args...); code != 0 || e != "" ||
+			out != "ctxtra import takes a form, a first word that says where things come from:\n"+importForms+"Nothing changed.\n" {
+			t.Errorf("%v: %d %q %q", args, code, out, e)
+		}
+	}
+	for _, c := range []struct {
+		args []string
+		err  string
+	}{
+		{[]string{"import", "--start", "claude-code"}, "ctxtra import: --start belongs to the native form: ctxtra import native --start claude-code\n"},
+		{[]string{"import", "--start", "claude-code", "npx", "skills", "add", "o/r"}, "--start belongs to the native form"},
+		{[]string{"import", "npx", "skills", "add", "o/r", "--skill", "x", "--dry-run"}, "ctxtra import: npx is not supported yet; forms: native\n"},
+		{[]string{"import", "gh", "skill", "install", "o/r", "x"}, "gh is not supported yet"},
+		{[]string{"import", "plugin", "x@y"}, "plugin is not supported yet"},
+		{[]string{"import", "instructions"}, `ctxtra import: no form "instructions"; forms: native` + "\n"},
+		{[]string{"import", "--bogus", "native"}, "unknown flag: --bogus"},
+		{[]string{"import", "native", "--bind", "repo"}, "unknown flag: --bind"},
+	} {
+		if code, out, e := run(c.args...); code != 2 || out != "" || !strings.Contains(e, c.err) {
+			t.Errorf("%v: %d %q %q", c.args, code, out, e)
+		}
+	}
+	// native reads its options before and after its word.
+	for _, args := range [][]string{{"import", "--dry-run", "native"}, {"import", "native", "--dry-run"}} {
+		if code, out, e := run(args...); code != 0 || !strings.Contains(out, "nothing changed (--dry-run)") {
+			t.Errorf("%v: %d %q %q", args, code, out, e)
+		}
+	}
+	if backups, _ := os.ReadDir(filepath.Join(h, ".local/state/ctxtra", "backups")); len(backups) != 0 {
+		t.Errorf("backed up: %v", backups)
+	}
+	// The forms need no config: a broken one doesn't hide them.
+	testenv.Write(t, filepath.Join(h, ".config", "ctxtra", "config.yaml"), "schema: ctxtra/config/v1\nbindings: [\n")
+	if code, out, _ := run("import"); code != 0 || !strings.Contains(out, importForms) {
+		t.Errorf("broken config: %d %q", code, out)
+	}
+	if code, _, e := run("import", "--start", "codex"); code != 2 || !strings.Contains(e, "ctxtra import native --start codex") {
+		t.Errorf("broken config, --start: %d %q", code, e)
+	}
+}
+
+// import native without --start only backs the files up and lists them;
+// --start is checked before the backup.
 func TestImportCommand(t *testing.T) {
 	h := testenv.Home(t)
 	f := newFakeAgents(t, "claude-code")
-	if code, _, e := run("import"); code != 1 || !strings.Contains(e, "no agent is set up: run ctxtra setup first") {
+	if code, _, e := run("import", "native"); code != 1 || !strings.Contains(e, "no agent is set up: run ctxtra setup first") {
 		t.Errorf("before setup: %d %q", code, e)
 	}
 	if code, _, e := run("setup", "--agent", "claude-code"); code != 0 {
 		t.Fatalf("setup: %s", e)
 	}
-	if code, out, _ := run("import"); code != 0 || out != "the agents that are set up have no instruction files of their own\n" {
+	if code, out, _ := run("import", "native"); code != 0 || out != "the agents that are set up have no instruction files of their own\n" {
 		t.Errorf("no files: %d %q", code, out)
 	}
 	testenv.Write(t, filepath.Join(h, ".claude", "CLAUDE.md"), "claude rules\n")
-	code, out, e := run("import")
+	code, out, e := run("import", "native")
 	_, backup, ok := strings.Cut(out, "backed up the files to ~/")
 	if code != 0 || !ok || !strings.HasPrefix(out, "Your agents have instruction files of their own:\n  ~/.claude/CLAUDE.md (Claude Code)\n") {
 		t.Fatalf("import: %d %q %q", code, out, e)
@@ -160,7 +211,7 @@ func TestImportCommand(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(h, backup, "claude-code", ".claude", "CLAUDE.md")); string(b) != "claude rules\n" {
 		t.Errorf("backup %q %v", b, err)
 	}
-	if code, out, _ := run("import", "--dry-run", "--start", "claude-code"); code != 1 || strings.Contains(out, "backed up") {
+	if code, out, _ := run("import", "native", "--dry-run", "--start", "claude-code"); code != 1 || strings.Contains(out, "backed up") {
 		t.Errorf("dry run without the skill: %d %q", code, out)
 	}
 	backups, _ := os.ReadDir(filepath.Join(h, ".local/state/ctxtra", "backups"))
@@ -169,11 +220,11 @@ func TestImportCommand(t *testing.T) {
 		code int
 		err  string
 	}{
-		{[]string{"import", "x"}, 2, ""},
-		{[]string{"import", "--start", "nope"}, 2, `no agent "nope"`},
-		{[]string{"import", "--start", "codex"}, 1, "codex isn't set up, or its command isn't in PATH"},
-		{[]string{"import", "--start", "claude-code"}, 1, "install it first with ctxtra skill install ctxtra"},
-		{[]string{"--no-input", "import", "--start", "claude-code"}, 1, "--start needs a terminal"},
+		{[]string{"import", "native", "x"}, 2, ""},
+		{[]string{"import", "native", "--start", "nope"}, 2, `no agent "nope"`},
+		{[]string{"import", "native", "--start", "codex"}, 1, "codex isn't set up, or its command isn't in PATH"},
+		{[]string{"import", "native", "--start", "claude-code"}, 1, "install it first with ctxtra skill install ctxtra"},
+		{[]string{"--no-input", "import", "native", "--start", "claude-code"}, 1, "--start needs a terminal"},
 	} {
 		if code, _, e := run(c.args...); code != c.code || !strings.Contains(e, c.err) {
 			t.Errorf("%v: %d %q", c.args, code, e)
@@ -185,10 +236,10 @@ func TestImportCommand(t *testing.T) {
 	if code, _, e := run("skill", "install", "ctxtra"); code != 0 {
 		t.Fatalf("skill install: %s", e)
 	}
-	if code, out, _ := run("import", "--start", "claude-code", "--dry-run"); code != 0 || !strings.Contains(out, "would back them up and start Claude Code") || len(f.started) != 0 {
+	if code, out, _ := run("import", "native", "--start", "claude-code", "--dry-run"); code != 0 || !strings.Contains(out, "would back them up and start Claude Code") || len(f.started) != 0 {
 		t.Errorf("dry run: %d %q", code, out)
 	}
-	if code, _, _ := run("import", "--start", "claude-code"); code != 0 || len(f.started) != 1 || f.started[0].bin != "/bin/claude" {
+	if code, _, _ := run("import", "native", "--start", "claude-code"); code != 0 || len(f.started) != 1 || f.started[0].bin != "/bin/claude" {
 		t.Errorf("--start: %d %v", code, f.started)
 	}
 	// The prompt names the skill's SKILL.md: import writes the skill again
@@ -196,14 +247,14 @@ func TestImportCommand(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(h, ".local/share/ctxtra", "skills")); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, e := run("import", "--start", "claude-code"); code != 0 {
+	if code, _, e := run("import", "native", "--start", "claude-code"); code != 0 {
 		t.Errorf("without the skill's files: %d %q", code, e)
 	}
 	if _, err := os.Stat(filepath.Join(h, ".local/share/ctxtra", "skills", "ctxtra", "SKILL.md")); err != nil {
 		t.Errorf("the skill wasn't written again: %v", err)
 	}
 	startAgent = func(string, []string, string) error { return errors.New("exited: exit status 1") }
-	if code, _, e := run("import", "--start", "claude-code"); code != 1 || !strings.Contains(e, "ctxtra import: Claude Code: exited: exit status 1; you can give the prompt above to an agent") {
+	if code, _, e := run("import", "native", "--start", "claude-code"); code != 1 || !strings.Contains(e, "ctxtra import native: Claude Code: exited: exit status 1; you can give the prompt above to an agent") {
 		t.Errorf("agent failed: %d %q", code, e)
 	}
 }
@@ -225,7 +276,7 @@ func TestImportRelativeDirs(t *testing.T) {
 	if code, _, e := run("setup", "--agent", "claude-code"); code != 0 {
 		t.Fatalf("setup: %s", e)
 	}
-	code, out, e := run("import")
+	code, out, e := run("import", "native")
 	_, backup, _ := strings.Cut(out, "backed up the files to ~/")
 	backup, _, _ = strings.Cut(backup, "\n")
 	if code != 0 || !strings.Contains(out, "  ~/claude/CLAUDE.md (Claude Code)\n") {

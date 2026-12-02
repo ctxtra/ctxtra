@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changes
+
+- `ctxtra import` takes a first word that says where things come from. Importing your agents' own instruction
+  files is now `ctxtra import native [--start AGENT]`. `ctxtra import` alone lists the forms and changes
+  nothing. `ctxtra import --start AGENT` exits 2 and names `ctxtra import native --start AGENT`.
+- Names of sources, bindings, collections, repo sets and profiles may start with a digit. `source add` keeps
+  the leading digits of a repository's name: `1password-skills` stays `1password-skills`.
+
 ## v0.7.0
 
 ### Breaking changes

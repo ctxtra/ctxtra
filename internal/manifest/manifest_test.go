@@ -167,7 +167,7 @@ func TestUnknownTopLevelKey(t *testing.T) {
 
 func TestDeclaredSkills(t *testing.T) {
 	m := parse("skills:\n  deploy: tools/deploy\n  'odd': 'skills/[x]'\n  twice: a\n  twice: b\n" +
-		"  1bad: c\n  other: 'team:skills/x'\n  up: ../x\n  abs: /x\n  not: '!skills/x'\n  num: 3\n")
+		"  _bad: c\n  other: 'team:skills/x'\n  up: ../x\n  abs: /x\n  not: '!skills/x'\n  num: 3\n")
 	if !m.HasSkills || m.Unreadable {
 		t.Fatalf("has skills %v, unreadable %v", m.HasSkills, m.Unreadable)
 	}
@@ -187,7 +187,7 @@ func TestDeclaredSkills(t *testing.T) {
 		}
 		msgs = append(msgs, e.Error())
 	}
-	for _, want := range []string{"twice is there twice", "1bad", "without a source name", "leaves its source",
+	for _, want := range []string{"twice is there twice", "_bad", "without a source name", "leaves its source",
 		"relative to its top", "a declared skill is one folder", "quote it"} {
 		if !strings.Contains(strings.Join(msgs, "\n"), want) {
 			t.Errorf("no error with %q in:\n%s", want, strings.Join(msgs, "\n"))

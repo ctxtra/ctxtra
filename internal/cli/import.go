@@ -23,6 +23,27 @@ import (
 	"github.com/ctxtra/ctxtra/internal/term"
 )
 
+// importForms lists the forms of ctxtra import, one a line.
+const importForms = "  ctxtra import native [--start AGENT]   your agents' own instruction files\n"
+
+// runImportForms is ctxtra import without a form, or with a word that is
+// none: it prints the forms, or says what's wrong.
+func runImportForms(stdio IO, start string, args []string) int {
+	switch {
+	case start != "":
+		fmt.Fprintf(stdio.Err, "ctxtra import: --start belongs to the native form: ctxtra import native --start %s\n", start)
+		return 2
+	case len(args) == 0:
+		fmt.Fprintf(stdio.Out, "ctxtra import takes a form, a first word that says where things come from:\n%sNothing changed.\n", importForms)
+		return 0
+	case args[0] == "npx" || args[0] == "gh" || args[0] == "plugin":
+		fmt.Fprintf(stdio.Err, "ctxtra import: %s is not supported yet; forms: native\n", args[0])
+		return 2
+	}
+	fmt.Fprintf(stdio.Err, "ctxtra import: no form %q; forms: native\n", args[0])
+	return 2
+}
+
 // importFile is a user-level instruction file of an agent.
 type importFile struct {
 	agent.NativeFile
@@ -46,13 +67,13 @@ var (
 	startAgent = runAgent
 )
 
-// runImport is ctxtra import: it backs up and lists the instruction files
-// that the agents have of their own and, with start, starts that agent to
-// move them into ctxtra with the ctxtra skill.
+// runImport is ctxtra import native: it backs up and lists the instruction
+// files that the agents have of their own and, with start, starts that
+// agent to move them into ctxtra with the ctxtra skill.
 func runImport(stdio IO, start string, dryRun, prompts bool) int {
 	files, launchers, err := importCandidates()
 	if err != nil {
-		fmt.Fprintf(stdio.Err, "ctxtra import: %v\n", err)
+		fmt.Fprintf(stdio.Err, "ctxtra import native: %v\n", err)
 		return 1
 	}
 	// Checked before the backup: a start that can't happen backs up nothing.
@@ -62,19 +83,19 @@ func runImport(stdio IO, start string, dryRun, prompts bool) int {
 		_, launches := a.(agent.Launcher)
 		switch {
 		case !ok:
-			fmt.Fprintf(stdio.Err, "ctxtra import: no agent %q; agents: %s\n", start, strings.Join(registry.Names(), ", "))
+			fmt.Fprintf(stdio.Err, "ctxtra import native: no agent %q; agents: %s\n", start, strings.Join(registry.Names(), ", "))
 			return 2
 		case !launches:
-			fmt.Fprintf(stdio.Err, "ctxtra import: ctxtra can't start %s; give the prompt to it yourself (ctxtra import prints it)\n", start)
+			fmt.Fprintf(stdio.Err, "ctxtra import native: ctxtra can't start %s; give the prompt to it yourself (ctxtra import native prints it)\n", start)
 			return 1
 		case !slices.Contains(launchers, a):
-			fmt.Fprintf(stdio.Err, "ctxtra import: %s isn't set up, or its command isn't in PATH\n", start)
+			fmt.Fprintf(stdio.Err, "ctxtra import native: %s isn't set up, or its command isn't in PATH\n", start)
 			return 1
 		case !prompts:
-			fmt.Fprintln(stdio.Err, "ctxtra import: --start needs a terminal (or leave out --no-input): the agent works with you there")
+			fmt.Fprintln(stdio.Err, "ctxtra import native: --start needs a terminal (or leave out --no-input): the agent works with you there")
 			return 1
 		case skillBound(skill.Base) == "":
-			fmt.Fprintln(stdio.Err, "ctxtra import: the agent follows the ctxtra skill: install it first with ctxtra skill install ctxtra")
+			fmt.Fprintln(stdio.Err, "ctxtra import native: the agent follows the ctxtra skill: install it first with ctxtra skill install ctxtra")
 			return 1
 		}
 		chosen = a
@@ -101,7 +122,7 @@ func runImport(stdio IO, start string, dryRun, prompts bool) int {
 	}
 	backup, err := backupFiles(files)
 	if err != nil {
-		fmt.Fprintf(stdio.Err, "ctxtra import: back up the files: %v\n", err)
+		fmt.Fprintf(stdio.Err, "ctxtra import native: back up the files: %v\n", err)
 		return 1
 	}
 	term.Fprintf(stdio.Out, term.Green, "backed up the files to %s\n", paths.Tilde(backup))
@@ -110,7 +131,7 @@ func runImport(stdio IO, start string, dryRun, prompts bool) int {
 	}
 	// The prompt names the skill's files: write them, also when they are gone.
 	if _, err := skill.Write(skill.Base); err != nil {
-		fmt.Fprintf(stdio.Err, "ctxtra import: write the ctxtra skill: %v\n", err)
+		fmt.Fprintf(stdio.Err, "ctxtra import native: write the ctxtra skill: %v\n", err)
 		return 1
 	}
 	prompt := importPrompt(files, backup)
@@ -125,7 +146,7 @@ func runImport(stdio IO, start string, dryRun, prompts bool) int {
 		err = startAgent(bin, argv[1:], dir)
 	}
 	if err != nil {
-		fmt.Fprintf(stdio.Err, "ctxtra import: %s: %v; you can give the prompt above to an agent\n", chosen.Delivery().Title, err)
+		fmt.Fprintf(stdio.Err, "ctxtra import native: %s: %v; you can give the prompt above to an agent\n", chosen.Delivery().Title, err)
 		return 1
 	}
 	return 0
@@ -145,14 +166,14 @@ the files only if you agree.
 	if len(launchers) > 0 {
 		var cmds []string
 		for _, a := range launchers {
-			cmds = append(cmds, "ctxtra import --start "+a.Name())
+			cmds = append(cmds, "ctxtra import native --start "+a.Name())
 		}
 		fmt.Fprintf(stdio.Out, "To start one: %s\n", strings.Join(cmds, ", or "))
 		return 0
 	}
 	if skillBound(skill.Base) != "" {
 		if _, err := skill.Write(skill.Base); err != nil {
-			fmt.Fprintf(stdio.Err, "ctxtra import: write the ctxtra skill: %v\n", err)
+			fmt.Fprintf(stdio.Err, "ctxtra import native: write the ctxtra skill: %v\n", err)
 			return 1
 		}
 		fmt.Fprintf(stdio.Out, "Start an agent and give it this prompt:\n\n%s\n", importPrompt(files, backup))
@@ -203,7 +224,7 @@ func unreadable(stdio IO, files []importFile) bool {
 	if !slices.ContainsFunc(files, func(f importFile) bool { return f.Err != nil }) {
 		return false
 	}
-	fmt.Fprintln(stdio.Err, "ctxtra import: can't read some of the files above: fix or move them, then run ctxtra import again")
+	fmt.Fprintln(stdio.Err, "ctxtra import native: can't read some of the files above: fix or move them, then run ctxtra import native again")
 	return true
 }
 

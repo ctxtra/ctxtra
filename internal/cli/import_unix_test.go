@@ -41,9 +41,9 @@ func TestNativeFilesFIFO(t *testing.T) {
 	if code, _, e := run("setup", "--agent", "claude-code"); code != 0 {
 		t.Fatalf("setup: %s", e)
 	}
-	code, out, e := run("import")
+	code, out, e := run("import", "native")
 	if code != 1 || !strings.Contains(out, "stuck.md (Claude Code; can't read it: ") ||
-		!strings.Contains(e, "can't read some of the files above: fix or move them, then run ctxtra import") {
+		!strings.Contains(e, "can't read some of the files above: fix or move them, then run ctxtra import native") {
 		t.Errorf("import: %d %q %q", code, out, e)
 	}
 	if _, err := os.Stat(filepath.Join(h, ".local/state/ctxtra", "backups")); err == nil {

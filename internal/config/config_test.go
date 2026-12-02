@@ -134,7 +134,12 @@ func TestSources(t *testing.T) {
 		body string
 		want []string // the error; none when the source is fine
 	}{
-		{name: "a name that starts with a digit", body: "2024-notes: {dir: ~/notes}", want: []string{"doesn't start with a letter"}},
+		{name: "a name that starts with a digit", body: "2024-notes: {dir: ~/notes}"},
+		{name: "a name that is a number", body: "'2024': {dir: ~/notes}"},
+		{name: "a name that YAML reads as a number", body: "2024: {dir: ~/notes}", want: []string{"quote it"}},
+		{name: "a name that starts with -", body: "'-notes': {dir: ~/notes}", want: []string{"doesn't start with a letter or a digit"}},
+		{name: "a name that starts with .", body: "'.notes': {dir: ~/notes}", want: []string{"doesn't start with a letter or a digit"}},
+		{name: "a name that starts with _", body: "_notes: {dir: ~/notes}", want: []string{"doesn't start with a letter or a digit"}},
 		{name: "a name with a space", body: "'my notes': {dir: ~/notes}", want: []string{"names are 1 to 64"}},
 		{name: "a name of 65 characters", body: strings.Repeat("a", 65) + ": {dir: ~/notes}", want: []string{"longer than 64"}},
 		{name: "a short rev", body: "s: {repo: 'git@github.com:acme/x.git', rev: 9f8e7d6}",
@@ -333,7 +338,7 @@ func TestBindings(t *testing.T) {
 			}},
 		{name: "an absolute path in a source", body: "instructions: ['iam-team:/etc/x.md', a.md]", out: yamlx.OutEntry,
 			want: []string{"relative to the top of the source"}},
-		{name: "a bad source name", body: "skills: ['1team:x', a]", out: yamlx.OutEntry, want: []string{"names no source"}},
+		{name: "a bad source name", body: "skills: ['_team:x', a]", out: yamlx.OutEntry, want: []string{"names no source"}},
 		{name: "a bad server name", body: "mcp-servers: [Jira]", out: yamlx.OutEntry, want: []string{`server name "Jira"`}},
 		{name: "servers by pattern", body: "mcp-servers: ['iam-team:*', '!iam-team:deploy']"},
 		{name: "a typo in a key", body: "locaton: {dirs: [~/work/**]}\n    skill-dirs: [a]", out: yamlx.OutPart, want: []string{`unknown key "locaton"`}},
@@ -583,12 +588,12 @@ func TestSettings(t *testing.T) {
 }
 
 func TestCheckName(t *testing.T) {
-	for _, ok := range []string{"a", "iam.essentials", "IAM", "a_b-c.1", strings.Repeat("x", 64)} {
+	for _, ok := range []string{"a", "iam.essentials", "IAM", "a_b-c.1", "1password", "2024", strings.Repeat("x", 64)} {
 		if err := CheckName(ok); err != nil {
 			t.Errorf("CheckName(%q) = %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "1a", "-a", "a b", "a,b", "a:b", "a/b", "!a", "+a", "é", strings.Repeat("x", 65)} {
+	for _, bad := range []string{"", "-a", ".a", "_a", "a b", "a,b", "a:b", "a/b", "!a", "+a", "é", strings.Repeat("x", 65)} {
 		if CheckName(bad) == nil {
 			t.Errorf("CheckName(%q) = nil", bad)
 		}
@@ -596,7 +601,7 @@ func TestCheckName(t *testing.T) {
 }
 
 func TestErrorsInFileOrder(t *testing.T) {
-	c := parse(t, "bindings:\n  - name: b\n    agents: [nope]\n    skill-dirs: [a]\nsources:\n  1x: {dir: ~/x}\nmax-ctx-chars: -1\n")
+	c := parse(t, "bindings:\n  - name: b\n    agents: [nope]\n    skill-dirs: [a]\nsources:\n  _x: {dir: ~/x}\nmax-ctx-chars: -1\n")
 	var lines []int
 	for _, e := range c.Errors {
 		lines = append(lines, e.Pos.Line)

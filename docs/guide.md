@@ -137,10 +137,12 @@ repositories". The skill tells the agent to ask you before every change, and nev
 accept a new commit for you. Before setup, you can paste the output of `ctxtra skill show ctxtra` into an
 agent to start.
 
-When your agents already have instruction files of their own, `ctxtra import` moves them into ctxtra, so that
-all your agents get them; setup names it while no binding adds instructions. It takes the files of the
-agents that are set up: the ones each agent reads at user level, checked against each agent by the e2e
-tests:
+When your agents already have instruction files of their own, `ctxtra import native` moves them into ctxtra, so
+that all your agents get them; setup names it while no binding adds instructions. The first word after `import`
+says where things come from. `ctxtra import` alone lists these words and changes nothing.
+
+`import native` takes the files of the agents that are set up: the ones each agent reads at user level, checked
+against each agent by the e2e tests:
 
 | Agent | Files |
 |---|---|
@@ -154,16 +156,16 @@ tests:
 | DSH | `$DSH_HOME/AGENTS.md` |
 
 Files that replace an agent's own system prompt or persona (Pi's `SYSTEM.md`, Hermes's `SOUL.md`) and files the
-agent writes itself (Hermes's `memories/`) stay where they are. `ctxtra import` copies the files to
-`~/.local/state/ctxtra/backups/import-<time>-<n>/<agent>/` and lists them. `ctxtra import --start claude-code` then starts that
-agent in `~/.local/state/ctxtra/import`, in your terminal, with a prompt that lists the files and the backup. Every agent
-above except DSH, whose app is a web page, can be started, and so can Hermes. The agent follows the skill
+agent writes itself (Hermes's `memories/`) stay where they are. `ctxtra import native` copies the files to
+`~/.local/state/ctxtra/backups/import-<time>-<n>/<agent>/` and lists them. `ctxtra import native --start claude-code`
+then starts that agent in `~/.local/state/ctxtra/import`, in your terminal, with a prompt that lists the files and
+the backup. Every agent above except DSH, whose app is a web page, can be started, and so can Hermes. The agent follows the skill
 (install it first): it merges rules that repeat, asks about rules that fit only one agent, shows you the new
 file, and binds it. Then it recommends removing the moved rules from the old files, so that your agents don't
 get two copies that drift apart, and does it only if you agree. It asks before each change, as usual. Without
 an agent to start, import prints the prompt for you to give an agent. It starts the agent with its normal
 permissions and never with flags that skip them. When you ask an agent to import your instructions, the skill
-runs `ctxtra import` and does the rest itself.
+runs `ctxtra import native` and does the rest itself.
 
 The skill is part of the binary: each version has a fixed text, which `ctxtra skill show ctxtra` shows. When you upgrade
 ctxtra, the hook of the next session writes the new version to `~/.local/share/ctxtra/skills/ctxtra`, and the same for
@@ -203,7 +205,7 @@ in any clone or worktree. Either can match when both are present. To select part
 `repos: [{repo: github.com/acme/mono, subdirs: ['services/billing/**']}]`.
 Quoted `!` entries exclude places from their own list. `~/work/**` includes `~/work` itself.
 Names of bindings, sources, collections, repo sets and profiles are 1 to 64 letters, digits, `.`, `_` and `-`,
-starting with a letter; case counts.
+starting with a letter or a digit; case counts.
 
 The command for the work binding is:
 
