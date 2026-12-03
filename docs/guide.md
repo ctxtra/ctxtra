@@ -137,10 +137,15 @@ repositories". The skill tells the agent to ask you before every change, and nev
 accept a new commit for you. Before setup, you can paste the output of `ctxtra skill show ctxtra` into an
 agent to start.
 
-When your agents already have instruction files of their own, `ctxtra import` moves them into ctxtra, so that
-all your agents get them; setup names it while no binding adds instructions. It takes the files of the
-agents that are set up: the ones each agent reads at user level, checked against each agent by the e2e
-tests:
+When your agents already have instruction files of their own, `ctxtra import native` moves them into ctxtra, so
+that all your agents get them; setup names it while no binding adds instructions. The first word after `import`
+says where things come from. `ctxtra import` alone lists these words and changes nothing. `ctxtra import npx`
+and `ctxtra import gh` add a skill from a pasted install line (see
+[Import a skill from an install line](#import-a-skill-from-an-install-line)), and `ctxtra import plugin` the
+skills of an agent plugin (see [Import a plugin's skills](#import-a-plugins-skills)).
+
+`import native` takes the files of the agents that are set up: the ones each agent reads at user level, checked
+against each agent by the e2e tests:
 
 | Agent | Files |
 |---|---|
@@ -154,16 +159,16 @@ tests:
 | DSH | `$DSH_HOME/AGENTS.md` |
 
 Files that replace an agent's own system prompt or persona (Pi's `SYSTEM.md`, Hermes's `SOUL.md`) and files the
-agent writes itself (Hermes's `memories/`) stay where they are. `ctxtra import` copies the files to
-`~/.local/state/ctxtra/backups/import-<time>-<n>/<agent>/` and lists them. `ctxtra import --start claude-code` then starts that
-agent in `~/.local/state/ctxtra/import`, in your terminal, with a prompt that lists the files and the backup. Every agent
-above except DSH, whose app is a web page, can be started, and so can Hermes. The agent follows the skill
+agent writes itself (Hermes's `memories/`) stay where they are. `ctxtra import native` copies the files to
+`~/.local/state/ctxtra/backups/import-<time>-<n>/<agent>/` and lists them. `ctxtra import native --start claude-code`
+then starts that agent in `~/.local/state/ctxtra/import`, in your terminal, with a prompt that lists the files and
+the backup. Every agent above except DSH, whose app is a web page, can be started, and so can Hermes. The agent follows the skill
 (install it first): it merges rules that repeat, asks about rules that fit only one agent, shows you the new
 file, and binds it. Then it recommends removing the moved rules from the old files, so that your agents don't
 get two copies that drift apart, and does it only if you agree. It asks before each change, as usual. Without
 an agent to start, import prints the prompt for you to give an agent. It starts the agent with its normal
 permissions and never with flags that skip them. When you ask an agent to import your instructions, the skill
-runs `ctxtra import` and does the rest itself.
+runs `ctxtra import native` and does the rest itself.
 
 The skill is part of the binary: each version has a fixed text, which `ctxtra skill show ctxtra` shows. When you upgrade
 ctxtra, the hook of the next session writes the new version to `~/.local/share/ctxtra/skills/ctxtra`, and the same for
@@ -203,7 +208,7 @@ in any clone or worktree. Either can match when both are present. To select part
 `repos: [{repo: github.com/acme/mono, subdirs: ['services/billing/**']}]`.
 Quoted `!` entries exclude places from their own list. `~/work/**` includes `~/work` itself.
 Names of bindings, sources, collections, repo sets and profiles are 1 to 64 letters, digits, `.`, `_` and `-`,
-starting with a letter; case counts.
+starting with a letter or a digit; case counts.
 
 The command for the work binding is:
 
@@ -377,6 +382,119 @@ skills:
 bindings:
   - {name: me, skills: [deploy]}
 ```
+
+### Import a skill from an install line
+
+Skill sites show a line such as `npx skills add vercel-labs/agent-skills --skill frontend-design`. Paste it
+after `ctxtra import`:
+
+```bash
+ctxtra import npx skills add vercel-labs/agent-skills --skill frontend-design
+```
+
+ctxtra reads the line as data and runs nothing in it: it fetches the repository with git. It finds the skills as
+`npx skills add` would and shows the plan: the repository, the commit, the source it adds or reuses, each skill
+with its files, and warnings. Then it asks where the skills apply: this repository (on every clone), this folder,
+everywhere, the active profile when exactly one is, or nowhere yet. It adds the repository as a source and the
+skills in a new binding, and lists the source's other skills. Without a skill on the line, it lists the skills to
+pick from, or takes the only one.
+
+- The source follows the repository's default branch, as `npx` installs from it. `#REF` and a web address's
+  `/tree/REF/` name a branch or a tag; `OWNER/REPO@v1.2.3` names a tag, and `@` with a full commit ID pins it.
+- The source's name is `OWNER-REPO`, with the host in front off github.com and the branch, tag or short commit
+  after it when the line names one. When it is taken, the import fails; choose another with `--name`.
+- An import of a repository and version that a source already follows reuses that source and plans with its
+  accepted commit. A skill that commit doesn't have is refused: review the source's new commits with
+  `ctxtra source update` first. An import whose skills a binding for that place already has changes nothing,
+  also when that binding names them another way, such as `SOURCE:*` or by folder.
+- Each import writes a new binding, named after the source, such as `vercel-labs-agent-skills-k3x9q2`. An
+  import for everywhere adds to the source's binding for everywhere while it holds only that source's skills.
+- `--skill` (several names, patterns, `'*'`) and `--all` choose skills. `--all` or `'*'` without a path binds
+  `SOURCE:*`, so the source's new skills come with its reviewed updates. With a path, it binds the folder's
+  skills as a pattern, such as `SOURCE:PATH/skills/*`, when that gives exactly the skills found. `-g`, `-a`, `-y`,
+  `--copy` and `-q` say where or how `npx` would install, and are dropped. Other flags, such as `--list`, are
+  refused.
+- Sources: `OWNER/REPO`, `OWNER/REPO/PATH`, `github:` and `gitlab:` prefixes, GitHub and GitLab web addresses,
+  and git addresses. A folder on this machine is refused: add it with `ctxtra source add --dir`. When a GitHub
+  repository needs credentials over https and ssh works, the source uses the ssh address.
+- ctxtra's options go before `npx`: `--dry-run` shows the plan with every file and changes nothing but a saved
+  plan; `--bind repo|dir|everywhere|profile|none` answers the where question, and ctxtra still asks yes or no.
+- Lines for `bunx`, `pnpm` and `yarn` are refused. The same line with `npx` works.
+
+GitHub's docs and some READMEs show a `gh skill install` line instead. Paste it the same way:
+
+```bash
+ctxtra import gh skill install github/awesome-copilot git-commit
+```
+
+It works as for `npx`, with gh's rules:
+
+- gh finds skills by their paths, such as `skills/NAME`, `skills/AUTHOR/NAME` or `PREFIX/skills/NAME`, and
+  names them by their folders. The skill argument is a folder's name, `AUTHOR/NAME`, or a path in the
+  repository. ctxtra finds the folder as gh does, and binds the skill by the name sessions know it by, the
+  one in its `SKILL.md`. Without a skill, ctxtra lists what gh finds, as you can put it on the line.
+- The source follows the default branch. gh itself installs the newest release when the repository has one:
+  the plan says so. A pin, `NAME@VERSION` or `--pin VERSION`, is a branch, a tag or a commit, as gh reads it.
+  A tag stays a tag; a branch or a commit becomes that commit, since gh keeps a pinned skill where it is.
+- `--all` takes the skills gh finds, by their folders. Like gh, it refuses two skills whose folders share a name.
+- `--agent`, `--scope`, `--dir` and `-f` say where or how gh would install, and are dropped. Other flags, such as
+  `--allow-hidden-dirs`, are refused. Repositories off github.com are refused.
+- An `npx` line and a `gh` line for one repository, both without a version, share one source.
+
+An agent has no terminal to answer in, so without one an import writes nothing but a plan. Ask your agent to add
+the line, and it does it in two steps. `ctxtra import --dry-run --json npx skills add …` (or `gh skill install …`) saves the plan for a day and
+prints its ID, without any text of the skills. The agent shows you the plan and asks where the skills apply. After
+you answer, it runs `ctxtra import --plan ID --bind PLACE` in the same folder. That writes exactly the plan you saw:
+the same commit, even when the branch has moved on since, and the same source, binding and place. When the config,
+the lock or the folder no longer give what the plan says, it fails, writes nothing, and names the `--dry-run` line
+to plan again. Plans are in `~/.cache/ctxtra/plans`, and only you can read them.
+
+### Import a plugin's skills
+
+Agent plugins are listed in marketplaces: a catalog file in a git repository. Plugin guides show lines for one
+agent, such as `/plugin marketplace add acme/agent-plugins` and `/plugin install deploy@acme-tools`. ctxtra has
+one line for every agent: the plugin's name, `@`, and the repository from the `marketplace add` line.
+
+```bash
+ctxtra import plugin deploy@acme/agent-plugins --all
+```
+
+ctxtra reads the catalog once, with git, to find the plugin's repository, folder and commit. The plugin's
+repository becomes an ordinary source, as for an install line, and its updates come through `ctxtra source update`.
+ctxtra never reads the catalog again for it. The plan shows the plugin, the catalog file it used, and each skill
+with its files, then asks where the skills apply.
+
+- ctxtra adds only the plugin's skills: the folders in its `skills/`, and the ones its `plugin.json` or the
+  catalog lists. The plan names what it doesn't add, such as commands, hooks and MCP servers. A plugin without
+  skills is refused.
+- `--skill NAME` picks a skill, and can repeat. When two of the plugin's skills share a name, pick one by its
+  folder's name, or by its folder in the repository, such as `--skill plugins/deploy/extra/review`; the listing
+  shows what picks each one. `--all` takes all of the plugin's skills, not every skill in its repository.
+  Without either, ctxtra lists the plugin's skills to pick from, or takes the only one.
+- The source starts at the commit the catalog pins, which the catalog's curator checked, and follows the
+  repository's default branch, or the branch the catalog names. Sessions say that the branch has new commits,
+  and the next `ctxtra source update` reviews the commits after the pin. A plugin in the catalog's own repository starts at the catalog's commit.
+- When a source already follows that repository and branch, the import reuses it, at the commit you accepted.
+- Add `#REF` to read the catalog at a branch or tag. GitHub's Copilot catalog keeps its built plugins in a branch:
+  `ctxtra import plugin NAME@github/awesome-copilot#marketplace`.
+- ctxtra reads `.claude-plugin/marketplace.json`, then `.agents/plugins/marketplace.json`, then
+  `.github/plugin/marketplace.json`, and takes the first that lists the plugin. It follows the catalog's renames.
+  Only catalogs in a git repository work: not a URL of a `marketplace.json`, and not entries that come from npm.
+- ctxtra's options can go anywhere: `ctxtra import plugin deploy@acme/agent-plugins --skill deploy --dry-run`.
+  Agents plan and apply as for an install line.
+
+Translate a guide's lines like this:
+
+| The guide says | Run |
+|---|---|
+| `/plugin marketplace add SRC`, then `/plugin install P@M` (Claude Code) | `ctxtra import plugin P@SRC` |
+| `claude plugin marketplace add SRC`, then `claude plugin install P@M` | `ctxtra import plugin P@SRC` |
+| `claude plugin install P --marketplace SRC` | `ctxtra import plugin P@SRC` |
+| `/plugin install P@claude-plugins-official` | `ctxtra import plugin P@anthropics/claude-plugins-official` |
+| `codex plugin marketplace add SRC --ref R`, then the plugin `P` | `ctxtra import plugin 'P@SRC#R'` |
+| `copilot plugin marketplace add SRC`, then `copilot plugin install P@M` | `ctxtra import plugin P@SRC` |
+| `copilot plugin install P@awesome-copilot` | `ctxtra import plugin 'P@github/awesome-copilot#marketplace'` |
+| `copilot plugin install OWNER/REPO:PATH` (no catalog) | `ctxtra import npx skills add https://github.com/OWNER/REPO/tree/BRANCH/PATH` |
 
 ### Collections
 

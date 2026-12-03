@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -17,8 +18,8 @@ import (
 // quiet are the commands after which setupNotices doesn't run: setup and
 // onboard, which just ran setup, doctor, which shows the same lines under each agent,
 // source validate, which reads only the folder it checks, check-updates, which sessions run in
-// the background, and the ones that only print help, the version or a completion script.
-var quiet = []string{"setup", "onboard", "doctor", "validate", "check-updates", "help", "version", "bash", "zsh", "fish", "powershell"}
+// the background, and the ones that only print help, the version, import's forms or a completion script.
+var quiet = []string{"setup", "onboard", "doctor", "validate", "check-updates", "help", "version", "import", "plugin", "bash", "zsh", "fish", "powershell"}
 
 // root is the command tree.
 func (a *app) root() *cobra.Command {
@@ -174,9 +175,157 @@ Agents: ` + strings.Join(registry.Names(), ", ") + `.`,
 
 func (a *app) importCmd() *cobra.Command {
 	var start string
+	var o importOpts
+	c := &cobra.Command{
+		Use:   "import [--dry-run [--json]] [--name NAME] [--bind PLACE] FORM … | import --plan ID --bind PLACE [--json]",
+		Short: "Bring what other tools have into ctxtra, such as your agents' own instruction files",
+		Long: `Bring what other tools have into ctxtra. The first word, the form, says
+where it comes from:
+
+` + importForms + `
+ctxtra import without a form prints the forms and changes nothing.
+
+With npx or gh, paste an install line from a skill site after import. ctxtra
+reads the line as data and runs nothing in it: it fetches the repository with
+git, shows the skills and their files, asks where they apply, and adds the
+repository as a source and the skills in a new binding. Its options go before
+npx or gh:
+
+  --dry-run      show the plan and every file, and save the plan for a day;
+                 change nothing else
+  --json         with --dry-run, the plan as JSON, without the skills' text
+  --name NAME    the new source's name, when the one ctxtra makes is taken
+  --bind PLACE   where the skills apply, instead of the question: repo, dir,
+                 everywhere, profile or none; ctxtra still asks yes or no
+
+Without a terminal, such as in an agent, an import writes nothing but the
+saved plan: show its plan to the user, then apply it with
+ctxtra import --plan ID --bind PLACE, in the same folder. It writes exactly
+that plan, or fails and writes nothing when the plan no longer holds.`,
+		Example: `  ctxtra import native
+  ctxtra import native --start claude-code
+  ctxtra import npx skills add acme/skills --skill review
+  ctxtra import gh skill install acme/skills review
+  ctxtra import --dry-run npx skills add https://github.com/acme/skills/tree/main/skills/review
+  ctxtra import --dry-run --json npx skills add acme/skills --skill review
+  ctxtra import --plan 3f9a0c12b7de --bind repo`,
+		Args:    cobra.ArbitraryArgs,
+		GroupID: "setup",
+		RunE: a.run(func(_ *cobra.Command, args []string) error {
+			if o.bind != "" && !slices.Contains(bindChoices, o.bind) {
+				fmt.Fprintf(a.Err, "ctxtra import: --bind %s: the choices are %s\n", o.bind, strings.Join(bindChoices, ", "))
+				return code(2)
+			}
+			if o.plan != "" {
+				if len(args) > 0 || o.dryRun || o.name != "" || start != "" {
+					fmt.Fprintln(a.Err, "ctxtra import: --plan applies a saved plan, with --bind and --json only: ctxtra import --plan ID --bind PLACE")
+					return code(2)
+				}
+				return code(runImportPlan(a.IO, o))
+			}
+			if len(args) > 0 && (args[0] == "npx" || args[0] == "gh") && start == "" {
+				return code(runImportLine(a.IO, a.prompts(), o, args))
+			}
+			if o.name != "" || o.bind != "" || o.json {
+				fmt.Fprintln(a.Err, "ctxtra import: --name, --bind and --json are for a pasted line: ctxtra import --name NAME npx skills add …")
+				return code(2)
+			}
+			return code(runImportForms(a.IO, start, args))
+		}),
+	}
+	// import's own options end at the form's word: what follows belongs to
+	// the form.
+	c.Flags().SetInterspersed(false)
+	c.Flags().BoolVar(&o.dryRun, "dry-run", false, "show the plan; change nothing")
+	c.Flags().StringVar(&o.name, "name", "", "the new source's name, for a pasted line")
+	c.Flags().StringVar(&o.bind, "bind", "", "where the skills apply: repo, dir, everywhere, profile or none")
+	c.Flags().BoolVar(&o.json, "json", false, "with --dry-run or --plan, print JSON")
+	c.Flags().StringVar(&o.plan, "plan", "", "apply the plan with this ID, which --dry-run saved")
+	// --start is native's: here it only says so.
+	c.Flags().StringVar(&start, "start", "", "")
+	_ = c.Flags().MarkHidden("start")
+	c.AddCommand(a.importNativeCmd(), a.importPluginCmd())
+	return c
+}
+
+func (a *app) importPluginCmd() *cobra.Command {
+	var o importOpts
+	var start string
+	var skills []string
+	var all bool
+	c := &cobra.Command{
+		Use:   "plugin NAME@CATALOG[#REF] [--skill NAME]... [--all] [--dry-run [--json]] [--name NAME] [--bind PLACE]",
+		Short: "Import a plugin's skills, found through its marketplace catalog",
+		Long: `Import the skills of an agent plugin. CATALOG is the git repository that
+holds the marketplace catalog: OWNER/REPO for github.com, or a git address.
+#REF reads the catalog at a branch or tag of that repository.
+
+ctxtra reads the catalog once, now, with git: .claude-plugin/marketplace.json,
+then .agents/plugins/marketplace.json, then .github/plugin/marketplace.json;
+the first that lists the plugin wins. The plugin's repository becomes an
+ordinary source, which starts at the commit the catalog pins and follows the
+repository's branch; its updates are reviewed as for any source. ctxtra adds
+only the plugin's skills, and names the parts it doesn't add.
+
+As for a pasted line, ctxtra shows the plan with every file, asks where the
+skills apply, and writes the source and a new binding. Options go anywhere:
+
+  --skill NAME   import this skill of the plugin (repeatable)
+  --all          import all of the plugin's skills, not every skill of its
+                 repository
+  --dry-run      show the plan and save it for a day; change nothing else
+  --json         with --dry-run, the plan as JSON, without the skills' text
+  --name NAME    the new source's name, when the one ctxtra makes is taken
+  --bind PLACE   where the skills apply, instead of the question: repo, dir,
+                 everywhere, profile or none; ctxtra still asks yes or no
+
+A guide's /plugin marketplace add acme/agent-plugins and /plugin install
+deploy@acme-tools are ctxtra import plugin deploy@acme/agent-plugins.`,
+		Example: `  ctxtra import plugin deploy@acme/agent-plugins --skill deploy
+  ctxtra import plugin skill-creator@anthropics/claude-plugins-official
+  ctxtra import plugin deploy@acme/agent-plugins --all --dry-run --json
+  ctxtra import plugin git-commit@github/awesome-copilot#marketplace`,
+		Args: cobra.ArbitraryArgs,
+		RunE: a.run(func(_ *cobra.Command, args []string) error {
+			switch {
+			case start != "":
+				fmt.Fprintf(a.Err, "ctxtra import plugin: --start belongs to the native form: ctxtra import native --start %s\n", start)
+				return code(2)
+			case o.plan != "":
+				fmt.Fprintln(a.Err, "ctxtra import plugin: --plan applies a saved plan without a form: ctxtra import --plan ID --bind PLACE")
+				return code(2)
+			case o.bind != "" && !slices.Contains(bindChoices, o.bind):
+				fmt.Fprintf(a.Err, "ctxtra import plugin: --bind %s: the choices are %s\n", o.bind, strings.Join(bindChoices, ", "))
+				return code(2)
+			case len(args) == 0:
+				fmt.Fprintln(a.Err, "ctxtra import plugin: name the plugin and its catalog: ctxtra import plugin NAME@CATALOG")
+				return code(2)
+			case len(args) > 1:
+				fmt.Fprintf(a.Err, "ctxtra import plugin: one plugin a line; %q is extra\n", args[1])
+				return code(2)
+			}
+			return code(runImportPlugin(a.IO, a.prompts(), o, args[0], skills, all))
+		}),
+	}
+	c.Flags().StringArrayVarP(&skills, "skill", "s", nil, "import the plugin's skill `NAME` (repeatable)")
+	c.Flags().BoolVar(&all, "all", false, "import all of the plugin's skills")
+	c.Flags().BoolVar(&o.dryRun, "dry-run", false, "show the plan; change nothing")
+	c.Flags().BoolVar(&o.json, "json", false, "with --dry-run, print JSON")
+	c.Flags().StringVar(&o.name, "name", "", "the new source's `NAME`")
+	c.Flags().StringVar(&o.bind, "bind", "", "where the skills apply: repo, dir, everywhere, profile or none")
+	// --start and --plan belong elsewhere: here they only say so.
+	c.Flags().StringVar(&start, "start", "", "")
+	c.Flags().StringVar(&o.plan, "plan", "", "")
+	_ = c.Flags().MarkHidden("start")
+	_ = c.Flags().MarkHidden("plan")
+	return c
+}
+
+func (a *app) importNativeCmd() *cobra.Command {
+	var start string
 	var dryRun bool
 	c := &cobra.Command{
-		Use:   "import",
+		Use:   "native",
 		Short: "Back up your agents' own instruction files, and move them into ctxtra",
 		Long: `Back up the instruction files that your agents have of their own (such as
 ~/.claude/CLAUDE.md) and list them. With --start, then start that agent with
@@ -184,10 +333,9 @@ the ctxtra skill to move them into ctxtra, so that all your agents get them.
 The agent shows you the result and empties the files only if you agree.
 
 --start needs a terminal and the ctxtra skill (ctxtra skill install ctxtra).`,
-		Example: `  ctxtra import
-  ctxtra import --start claude-code`,
-		Args:    noArgs,
-		GroupID: "setup",
+		Example: `  ctxtra import native
+  ctxtra import native --start claude-code`,
+		Args: noArgs,
 		RunE: a.run(func(*cobra.Command, []string) error {
 			return code(runImport(a.IO, start, dryRun, a.prompts()))
 		}),

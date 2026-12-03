@@ -389,7 +389,11 @@ func firstNot(list []config.Entry) *config.Entry {
 
 // dirMatch reports whether the folder pattern p matches one of folders.
 func dirMatch(p string, folders []string, fold bool) bool {
-	p = filepath.ToSlash(filepath.Clean(paths.Expand(p)))
+	// The home folder is literal: its name may have glob characters.
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		p = catalog.EscapeMeta(filepath.ToSlash(paths.Home())) + p[1:]
+	}
+	p = filepath.ToSlash(filepath.Clean(p))
 	pats := []string{p, realPattern(p)}
 	for _, f := range folders {
 		for _, pat := range pats {
@@ -410,8 +414,9 @@ func realPattern(pat string) string {
 	if !strings.ContainsAny(pat, `*?[{\`) {
 		return filepath.ToSlash(paths.Real(filepath.FromSlash(pat)))
 	}
+	// SplitPattern unescapes the base: escape the real one again.
 	base, rest := doublestar.SplitPattern(pat)
-	real := strings.TrimSuffix(filepath.ToSlash(paths.Real(filepath.FromSlash(base))), "/")
+	real := strings.TrimSuffix(catalog.EscapeMeta(filepath.ToSlash(paths.Real(filepath.FromSlash(base)))), "/")
 	return real + "/" + rest
 }
 

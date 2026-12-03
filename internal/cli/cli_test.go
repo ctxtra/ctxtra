@@ -132,7 +132,7 @@ func TestSetupNextSteps(t *testing.T) {
 	if code, _, e := run("skill", "install", "ctxtra"); code != 0 {
 		t.Fatalf("skill install: %s", e)
 	}
-	if next := steps(); strings.Contains(next, "ctxtra skill install ctxtra ") || !strings.Contains(next, "ctxtra import") {
+	if next := steps(); strings.Contains(next, "ctxtra skill install ctxtra ") || !strings.Contains(next, "ctxtra import native") {
 		t.Errorf("skill installed, a file to import:\n%s", next)
 	}
 	testenv.Write(t, filepath.Join(h, "notes.md"), "mine\n")

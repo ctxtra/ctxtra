@@ -168,7 +168,7 @@ func errorTexts(errs []*catalog.Error) []string {
 func sessionDiagnostics(res *resolve.Result) []diagnostic {
 	d := diagnostics("error", errorTexts(res.Errors))
 	for _, h := range res.Dropped {
-		d = append(d, diagnostic{"error", fmt.Sprintf("dropped (over %s): %s", h.Over, h.Path)})
+		d = append(d, diagnostic{Severity: "error", Message: fmt.Sprintf("dropped (over %s): %s", h.Over, h.Path)})
 	}
 	return append(d, diagnostics("notice", oneLine(res.Notices))...)
 }
@@ -873,7 +873,7 @@ func (r report) doctor(dir string, asJSON bool) int {
 			}
 			return out
 		}) {
-			drops = append(drops, diagnostic{"error", d})
+			drops = append(drops, diagnostic{Severity: "error", Message: d})
 		}
 		var setupErrs []string
 		for _, a := range agents {

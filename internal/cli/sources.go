@@ -131,7 +131,7 @@ func defaultName(s string) string {
 	if m == nil {
 		return ""
 	}
-	return strings.TrimLeft(m[1], ".-_0123456789")
+	return strings.TrimLeft(m[1], ".-_")
 }
 
 // sourceName is the name of a new source: o.name, or one from what and the
@@ -605,7 +605,7 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 		if src.State == catalog.NotHere {
 			msg := source.Sanitize(src.Name + ": " + src.Why + "; skipped")
 			fmt.Fprintln(s.Out, msg)
-			s.diags = append(s.diags, diagnostic{"notice", msg})
+			s.diags = append(s.diags, diagnostic{Severity: "notice", Message: msg})
 			continue
 		}
 		res := updateResult{Name: src.Name}
@@ -615,7 +615,7 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 		latest, pending, err := s.sync(env, src, dryRun)
 		if err != nil {
 			fmt.Fprintf(s.Err, "%s: %v\n", src.Name, err)
-			s.diags = append(s.diags, diagnostic{"error", source.Sanitize(src.Name + ": " + err.Error())})
+			s.diags = append(s.diags, diagnostic{Severity: "error", Message: source.Sanitize(src.Name + ": " + err.Error())})
 			n = 1
 			continue
 		}

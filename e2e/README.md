@@ -83,7 +83,7 @@ docker build -f e2e/Dockerfile --build-arg AGENTS=latest -t ctxtra-e2e-latest . 
 | `TestUpgradeFromRelease` | Every agent with each setup that a release wrote (`testdata/clients/<id>/<agent>` at the repository root, with the binary under test linked at `$HOME/bin/ctxtra`), with text below, near and above what that setup can carry from this binary (`carries` in [upgrade_test.go](upgrade_test.go)): every file up to that amount, files over it dropped whole, and the log (and the user message, where the agent shows one) says to run `ctxtra setup` only when a setup now would carry more |
 | `TestCodexTrustTUI` | Interactive Codex in tmux: one "Trust all and continue" in the hook review trusts ctxtra's hooks, which set a finite `additionalContextLimit`; the session gets the text in full; `setup` run again asks for no new trust. Needs tmux |
 | `TestCodexUpgradeKeepsTrust` | Interactive Codex in tmux: after the user trusted ctxtra's hooks, a newer binary at the same path asks for no new trust, and the session gets the text in full. Needs tmux |
-| `TestImportTUI` | `ctxtra import --start AGENT` in tmux, with the ctxtra skill installed: import backs up the agent's own instruction file and starts the agent's interactive app through a shim pointed at the mock (Hermes, which has no such file, moves Claude Code's; DSH, without a terminal app, gets the prompt that `ctxtra import` prints). The first request has the import prompt with the file and its backup, and the ctxtra skill. It doesn't check what a real model does with them. Needs tmux |
+| `TestImportTUI` | `ctxtra import native --start AGENT` in tmux, with the ctxtra skill installed: import backs up the agent's own instruction file and starts the agent's interactive app through a shim pointed at the mock (Hermes, which has no such file, moves Claude Code's; DSH, without a terminal app, gets the prompt that `ctxtra import native` prints). The first request has the import prompt with the file and its backup, and the ctxtra skill. It doesn't check what a real model does with them. Needs tmux |
 | `TestMCPProxy` | MCP servers added after setup, with `XDG_CONFIG_HOME` at a path of its own, including Muse's recorded XDG values after it clears the environment: in each agent that setup gives ctxtra's MCP proxy, a session in a bound folder calls that folder's server, also through a shortened tool name that reaches the server as it lists it; another folder gets its own server; an unbound folder starts none |
 | `TestMCPRemoteCredential` | A remote MCP server on 127.0.0.1 that wants an API key, stored with `ctxtra mcp login` under a file key in the test's home (never the user's keychain): the proxy reaches it from inside each agent |
 | `TestMCPFailingServer` | A bound server that fails to start costs only its own tools |
@@ -91,7 +91,7 @@ docker build -f e2e/Dockerfile --build-arg AGENTS=latest -t ctxtra-e2e-latest . 
 | `TestMCPInstructions` | Claude Code and Codex show the proxy's MCP instructions to the model: how to learn why a tool is missing, and which servers need sign-in |
 | `TestMCPSignInDuringSession` | Claude Code: a server missing at the start because its secret value isn't set gets its tools once the user sets it during the session |
 | `TestMCPOpenCodeService` | OpenCode's shared background service (started explicitly on a port of its own, stopped at the end): a repository's subfolder and a worktree each get their own proxy, in their folder, with their servers |
-| `TestNativeFiles` | The files that `ctxtra import` lists for an agent are the user-level files that reach its model, out of a set of candidates, apart from files it leaves out on purpose (`nativeExcluded`); a file it lists as not read now doesn't reach it |
+| `TestNativeFiles` | The files that `ctxtra import native` lists for an agent are the user-level files that reach its model, out of a set of candidates, apart from files it leaves out on purpose (`nativeExcluded`); a file it lists as not read now doesn't reach it |
 
 A scenario that needs a capability (`driver.Cap`) runs only for agents that declare it, and is skipped
 with the reason for the others. A declared capability that stops working fails the test.
@@ -106,7 +106,7 @@ Not covered here, and checked by hand before a release:
   `/compact`, and resume in Claude, Codex, Pi and OpenCode. OpenCode's `/clear` has an interactive test.
   Also ctxtra's slash commands in
   Claude Code's desktop app and VS Code extension.
-- What a real model makes of the import that `ctxtra import --start` starts: the merged file,
+- What a real model makes of the import that `ctxtra import native --start` starts: the merged file,
   its questions, and the cleanup of the old files.
 - Codex hook trust through `/hooks`. The other tests run Codex with `--dangerously-bypass-hook-trust`;
   `TestCodexTrustTUI` and `TestCodexUpgradeKeepsTrust` cover the startup hook review only.

@@ -225,15 +225,15 @@ func TestSetupRecord(t *testing.T) {
 	}
 }
 
-// The notices follow every command that runs but hook, setup, doctor, help
-// and version, and never change the exit code. doctor shows them under each
+// The notices follow every command that runs but hook, setup, doctor, help,
+// version and import without a form, and never change the exit code. doctor shows them under each
 // agent.
 func TestNoticesFollowCommands(t *testing.T) {
 	h, _ := noticeHome(t)
 	setUp(t, filepath.Join(h, "gone", "ctxtra"), "claude-code")
 	notice := "claude-code: the hooks run ~/gone/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code\n"
 	for _, args := range [][]string{{"version"}, {"help"}, {"--help"}, {"hook", "claude-code", "SessionStart"}, {"nonsense"},
-		{"context", "files", "--help"}, {"source"}, {"completion", "bash"}} {
+		{"context", "files", "--help"}, {"source"}, {"completion", "bash"}, {"import"}, {"import", "--start", "codex"}} {
 		if _, _, errOut := run(args...); strings.Contains(errOut, notice) {
 			t.Errorf("%v: %q", args, errOut)
 		}

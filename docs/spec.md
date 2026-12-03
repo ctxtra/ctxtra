@@ -96,7 +96,7 @@ Every `list` accepts `--json`. Commands exit 0 on success, 1 on a mistake or ref
 on bad flags or arguments.
 
 Names of sources, bindings, collections, repo sets and profiles are 1–64 letters, digits, `.`, `_` or `-`,
-starting with a letter.
+starting with a letter or a digit.
 Case counts. Server names have the stricter rule in [MCP servers](#mcp-servers).
 
 `ctxtra binding add NAME` writes a binding from flags, one per key, each repeatable:
@@ -287,6 +287,128 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 
 `source add`, `source remove` and `source trust` take `--dry-run`. A source removal keeps the user's
 bindings and reports each dangling reference. Source credentials remain until explicitly removed.
+
+### Import from an install line
+
+`ctxtra import [--dry-run [--json]] [--name NAME] [--bind PLACE] npx skills add …` reads a pasted skills CLI line
+as data, and `… gh skill install …` a pasted gh line. It runs only git, and says so on stderr on every run.
+
+- It reads `npx [-y] skills[@V] add SOURCE` with `-s`/`--skill` and `--all`. `-g`, `-a`, `-y`, `--copy` and
+  `-q` are dropped. Any other flag, another runner, another `skills` command, a local path, a download, a website,
+  an Azure Repos or a mirror address exits 2. One of import's own options after the line exits 2 and says to put
+  it before `npx`.
+- It reads `gh skill|skills install|add REPO [SKILL[@V]]` as gh 2.101.0 does, with `--all` and `--pin`. `REPO`
+  is `OWNER/REPO`, `github.com/OWNER/REPO` or a github.com address. `--agent`, `--scope`, `--dir` and `-f` are
+  dropped. Another host, any other flag, `--all` with a skill, `--pin` with `@V`, and another `gh` command exit
+  2.
+- Version: the default branch; `#REF` and `/tree/REF` give `branch:` or `tag:` by the remote's refs, or `rev:` for
+  a full commit ID. A `/tree/` part with `/` takes the longest start that is a branch or tag. `OWNER/REPO@X` gives
+  `tag:` when X looks like a version and `rev:` for a full commit ID; otherwise X is a skill. gh's pin is read
+  as gh reads it: `refs/tags/T` or `refs/heads/B`, else a branch, a tag, then a commit ID, also a short one. A
+  tag gives `tag:`; a branch or a commit gives `rev:` at its commit.
+- A github.com repository from a shorthand or web address is tried over https without asking for credentials,
+  then over ssh; the ssh address is written when only it works.
+- It reuses a source for the same repository (host and path, without user, port or `.git`) and ref, without `subdir`. Else the new name is
+  the repository's path with `/` as `-`, lower case, other characters than `[a-z0-9._-]` as `-`, the host in
+  front off github.com, and `-BRANCH`, `-TAG` or the commit's first 7 characters when the line names a
+  version. A taken name or an invalid one exits 1 and names `--name`.
+- It plans in the cache, at the new ref's commit or the reused source's accepted commit: it finds the skills as
+  skills CLI 1.9.1 does, or by gh 2.101.0's path rules (`skills/*`, `skills/NS/*`, `PREFIX/skills/*`,
+  `PREFIX/skills/NS/*`, `plugins/P/skills/*`, `*` at the top; hidden folders left out; a skill argument with
+  `/SKILL.md`, two `/` or a `skills/` or `plugins/` part is a path that needs only a `SKILL.md`; a name selects
+  the skill gh lists by it, else the one folder of that name), and writes `SOURCE:NAME` when the source's skill
+  map has a name for that folder, else `skill-dirs: [SOURCE:FOLDER]` with the reason. npx's `--all` or `'*'`
+  without a path writes `SOURCE:*` when the map has the same folders; with a path, `skill-dirs: [SOURCE:DIR/*]`
+  when the selected folders share the folder DIR, at or under the path, and `DIR/*` selects exactly them. gh's
+  `--all` writes each folder it finds, and is refused, as gh refuses it, when two
+  folders share a name. A name or path the reused commit lacks, or a reused source whose lock entry was accepted
+  for another address or version, exits 1 and names `ctxtra source update`.
+- The plan shows the repository, commit and date, what the source follows, each skill with its files (all of
+  them for one skill, with `--dry-run`, or for gh skills picked that no gh line selects; else counts and the
+  `--dry-run` line that lists them, with `--name` and the picked skills), warnings (symlinks and submodules in a selected folder,
+  a name that hides others, content warnings), and the config to write.
+- It asks where in a terminal, or takes `--bind` and asks yes or no. Without a terminal and without
+  `--dry-run`, it exits 1, writes nothing, and names `--dry-run` and `--plan ID --bind`. It then writes the source, its lock entry and a new binding
+  `SOURCE-xxxxxx` (6 random `[a-z0-9]`, the source part cut to fit 64) in one change, after the commit is in
+  the store. For everywhere, it appends to a binding with no condition that holds only plain entries of that
+  source in `skills` and `skill-dirs`. A binding for the same place whose plain entries of the source select
+  every selected folder at the planned commit, and that has no `!` entry: nothing is written.
+- A new source that follows a branch or tag gets the plan's fetch as its first update check, at the time the
+  plan fetched: the branch's or tag's commit then, which sessions report as new when it is ahead of the planned
+  commit.
+
+#### Saved plans
+
+- `--dry-run` with skills selected saves the plan in `$XDG_CACHE_HOME/ctxtra/plans/ID.json` (mode 0600) and prints
+  its ID and the apply command. The ID is the first 12 hex digits of the plan's SHA-256. A plan expires after a
+  day; each save deletes the expired ones. A line without a skill gives the listing and saves nothing.
+- The plan holds what the import writes: the address, the commit, the ref, the source to reuse or add, the
+  entries, and for each place this folder offers, the place and the binding: a new name drawn at plan time, or
+  the binding for everywhere it extends. It also holds the words that plan it again: `--name` and the line.
+- `ctxtra import --plan ID --bind PLACE [--json]` applies it without a question, also in a terminal. It checks,
+  and fails (exit 1) and writes nothing when one doesn't hold: the plan exists and hasn't expired; the plan
+  offers PLACE; this folder gives the same place (the same remote for `repo`, the same folder for `dir`, the same
+  single active profile for `profile`); the commit is in the cache; a reused source and its lock entry are
+  unchanged; a new source's name is free and no source for the same repository and ref was added; a new
+  binding's name is free; the binding for everywhere it extends is still one. The error names the `--dry-run` line. It
+  writes the planned commit from the cache, without fetching, under the config lock. Applied twice, the second
+  run writes nothing. Without `--bind` it exits 2 and lists the plan's places.
+- `--json` goes with `--dry-run` or `--plan`; else it exits 2. `--dry-run --json` gives `data`: `plan` and
+  `expires` (null without skills), `form`, `repository`, `version {follows, ref, commit, date}`, `catalog`
+  (null for a pasted line; for a plugin, `{repository, ref, commit, file, plugin, renamed_from, folder}`), `source {name, reused}`, `skills [{name, dir, entry, config_key, files, files_cnt}]`, `other_skills
+  [{name, dir, selector}]` (the installer's skills that the line doesn't select, with the words that select
+  one), `choices [{bind, place, binding, config}]` (empty without skills) and `source_config` ("" for a reused
+  source). It has no text of the skills: a content warning gives the file, the line and the check. `--plan`
+  with `--json` gives `{plan, source {name, added, commit}, binding {name, added} | null, unchanged}`.
+- The plan's diagnostics have a `code`: `symlink_left_out`, `submodule_left_out`, `hidden_duplicate`,
+  `content_warning`, `content_warnings_cut`, `plugin_root` (warnings) and `bound_by_folder`, `plugin_parts_left_out`,
+  `plugin_start` (notices).
+
+### Import a plugin's skills
+
+`ctxtra import plugin NAME@CATALOG[#REF] [--skill NAME]... [--all]` imports the skills of a plugin listed in a
+marketplace catalog. `--dry-run`, `--json`, `--name` and `--bind` work as for a pasted line, and go anywhere after
+`import`. `--all` with `--skill`, `--start`, `--plan` or a second plugin exits 2. Agents' own lines (`claude …`,
+`/plugin …`, `codex …`, `copilot …`) after `import` exit 2 and name the plugin form.
+
+- The line splits at the first `@`. `CATALOG` is a git repository, written as an npx line writes one (`OWNER/REPO`,
+  a GitHub or GitLab web address, a git address), with an optional `#REF`, a branch, tag or full commit ID of it.
+  Any other http(s) address is a git server's, with or without `.git`, as for `source add --repo`. A path in the
+  repository, `@REF`, a catalog file's address (`….json`), a download or a local folder exits 2.
+- It fetches the catalog's repository at `#REF`, else its default branch, and reads
+  `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json` and `.github/plugin/marketplace.json` in
+  that order. The first that lists `NAME` wins; then `renames`, followed to the new name, or refused when it maps to
+  null. A file that isn't valid JSON is skipped. No catalog, or no entry, exits 1; the error lists the catalog's names.
+- An entry's `source`: a path (a bare name joins `metadata.pluginRoot`), Codex's `local`, `github` (`repo`,
+  optional `path`), `url` and `git-subdir` (`url`, `path`), each with optional `ref` and `sha`. Another kind, such as
+  `npm` or `command`, exits 1 for that entry only. A path that leaves the repository exits 1. A `url` or `github`
+  entry for the catalog's own repository without `ref` and `sha` is an entry of the catalog's repository.
+- A plugin in the catalog's repository: the source is the catalog's repository at the catalog's commit, following
+  `#REF` when it is a branch, else the default branch. Another repository: the source starts at the entry's `sha`;
+  without one, at the entry's `ref` (a tag's or a commit's), else the branch's tip. It follows the entry's `ref`
+  when that is a branch, else the default branch. A `ref` the repository doesn't have exits 1, unless the entry has
+  a `sha`. The plan says how the start relates to the branch's tip. https, then ssh, as for an npx line.
+- The source is chosen and named as for an npx line: a source for the same repository and branch is reused, at its
+  accepted commit. ctxtra keeps nothing of the catalog in the config, the lock or the store.
+- The plugin's skills, at the planned commit: the skill folders in `FOLDER/skills/`, plus the folders that
+  `FOLDER/.claude-plugin/plugin.json` and the entry list in `skills` (a skill's folder, or a folder of them). An entry
+  at the catalog's top that lists `skills` has only those. Without any, a `SKILL.md` at `FOLDER` is one skill. No
+  skills exits 1 and names the plugin's other parts. A plugin folder or skill missing at a reused source's accepted
+  commit exits 1 and names `ctxtra source update`.
+- `--skill` with a `/` selects the skill whose folder in the repository it names. Else it selects the skills whose
+  `SKILL.md` names it matches, as npx matches names and patterns, else the ones whose folder has that name. The
+  selector the listing and `other_skills` give selects one folder: the name, else the folder's name, else the
+  folder. Without `--skill` or
+  `--all`: one skill is selected; several are listed in a terminal to pick from, and by `--dry-run` with the
+  `--skill NAME` that selects each.
+- Entries: `--all` of a plugin whose skills are exactly `FOLDER/skills/*` writes `skill-dirs: [SOURCE:FOLDER/skills/*]`.
+  Otherwise each folder is `SOURCE:NAME` when the source's skill map names it, else `skill-dirs: [SOURCE:FOLDER]`.
+- The plan adds `Plugin`, `Catalog` (the file, the repository, the commit and `#REF`), `Folder`, and `Not added`:
+  the plugin's commands, agents, hooks, MCP servers and LSP servers, found by their files (`commands/`, `agents/`,
+  `hooks/`, `.mcp.json`, `mcp.json`, `.lsp.json`) or declared, not empty, in a `plugin.json` (`.claude-plugin/`,
+  the plugin's top, `.codex-plugin/`, `.github/plugin/`) or the entry
+  (`commands`, `agents`, `hooks`, `mcpServers`, `lspServers`). A selected skill with a file that names `${CLAUDE_PLUGIN_ROOT}` or `${PLUGIN_ROOT}` gets the
+  `plugin_root` warning.
 
 ### Source manifests
 
@@ -480,8 +602,8 @@ Accepting it is still your choice.
 - Environment variables that point git at another repository or config are cleared.
 - Every file path in a commit is checked before anything is written: no `..`, no `.git`, no control
   characters, no two file or folder names that a case-insensitive or Unicode-normalizing disk would merge.
-  A commit over the limits (10,000 entries, 10 MiB per file, 100 MiB in total) is refused as a whole. A
-  repository larger than 1 GiB with its history is refused too, and git's output is limited. The limits count
+  A commit over the limits (20,000 entries, 20 MiB per file, 200 MiB in total) is refused as a whole. A
+  repository larger than 2 GiB with its history is refused too, and git's output is limited. The limits count
   the whole repository, also for a source with `subdir`. `source add` and `source update` check them before
   they write anything outside the cache.
 - Control characters in diffs, paths and messages are shown as escapes, so they can't hide lines in your
@@ -1538,7 +1660,7 @@ once every agent is set up again. The earlier state in that folder is not read o
 
 Agent IDs are `claude-code`, `github-copilot` and `hermes-agent`; the earlier names `claude`, `copilot` and
 `hermes` are not aliases. `codex`, `cursor`, `opencode`, `pi`, `antigravity`, `devin`, `muse` and `dsh` keep
-their names. These IDs apply to `--agent`, `ctxtra hook` and `ctxtra mcp proxy`, and to import's `--start`.
+their names. These IDs apply to `--agent`, `ctxtra hook` and `ctxtra mcp proxy`, and to `import native --start`.
 Setup writes `--setup-version=1` in hook and proxy commands and marks managed plugins with that version.
 Commands without the marker add nothing. Contract and upgrade fixtures start with these setups.
 
@@ -1563,13 +1685,13 @@ explains and offers each bundled skill that isn't already bound, then offers ins
 import if no binding adds instructions yet.
 When the ctxtra skill is bound and an installed agent can be started, it asks whether to
 start one and lets the user choose among available agents. Import uses the same backups,
-prompt and launcher as `ctxtra import --start AGENT`. Declining a step leaves it unchanged.
+prompt and launcher as `ctxtra import native --start AGENT`. Declining a step leaves it unchanged.
 Declining hook installation stops onboarding before any changes. Horizontal rules separate
 the remaining steps from the preceding output. EOF never accepts a question. Rerunning
 onboarding skips skills that are already bound.
 
 Onboarding requires terminal input and output and rejects `--no-input` before making changes.
-Scripts and agents use `setup`, `skill install` and `import` separately. `setup` remains
+Scripts and agents use `setup`, `skill install` and `import native` separately. `setup` remains
 non-interactive and prints pending commands plus a pointer to guided onboarding.
 
 ### Setup notices
@@ -1661,8 +1783,9 @@ with its flags and examples. The commands that change the config are grouped by 
   `context explain`, the review of `source update`, `source validate`), its errors and warnings are part of the result, on
   stdout.
 - `--json` (on `doctor`, `context files`, `context explain`, the `list` commands, `source show`,
-  `source skills`, `source update --dry-run` and `source validate`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
-  `{severity, message}` with the severity `error`, `warning` or `notice`. New fields can be added; a field
+  `source skills`, `source update --dry-run`, `source validate`, and `import` with `--dry-run` or `--plan`) prints one JSON object: `schema_version`, `data`, and `diagnostics`, a list of
+  `{severity, message}` with the severity `error`, `warning` or `notice`, and a `code` where the command names
+  the kind of message. New fields can be added; a field
   doesn't change its meaning within a `schema_version`. A command that fails prints the object too, with
   `data` null and the error in `diagnostics`; a usage error (exit 2) is text on stderr, as without `--json`.
 - `data` is the command's result: for a list command, the list itself. A problem of this run, or an item the
@@ -1671,7 +1794,8 @@ with its flags and examples. The commands that change the config are grouped by 
   source's `check_error`, is data. Keys are snake_case, and a count ends in `_cnt`, such as `skills_cnt`. A key
   means one thing, with one type, in every command, and a fact is in one place.
 - ctxtra asks a question only when stdin and stdout are a terminal. `--no-input` turns every question off:
-  a step that needs an answer then fails. No option answers a question for you.
+  a step that needs an answer then fails. No option answers a question for you, except `import`'s `--bind`: in
+  a terminal it answers where, and the import still asks yes or no.
 - `--dry-run` on the commands that change the config, the agents' setup or the installed skills checks the
   change and shows it, and writes nothing. `source update --dry-run` may fetch into the cache and writes
   nothing else; it accepts and dismisses nothing.

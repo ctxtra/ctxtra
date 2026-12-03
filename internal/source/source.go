@@ -43,16 +43,16 @@ import (
 
 // Limits for one commit. Over any of them, the whole commit is refused.
 const (
-	MaxEntries    = 10000 // tree entries, symlinks and submodules included
-	MaxFileBytes  = 10 << 20
-	MaxTotalBytes = 100 << 20
+	MaxEntries    = 20000 // tree entries, symlinks and submodules included
+	MaxFileBytes  = 20 << 20
+	MaxTotalBytes = 200 << 20
 	maxPathBytes  = 1024
 	maxPathDepth  = 64
 )
 
 // maxRepoBytes limits a source's repository, history included. A variable
 // for tests.
-var maxRepoBytes int64 = 1 << 30
+var maxRepoBytes int64 = 2 << 30
 
 // LimitRepoBytes sets the limit of a repository with its history to n, for
 // the tests of other packages, and returns what restores it.
@@ -201,7 +201,10 @@ func writeSkillMap(dir string) error {
 // Repo is the bare repository of one source.
 type Repo struct {
 	URL string // a git URL, or the absolute path of a clone
-	dir string
+	// NoPrompt keeps git from asking for credentials for this repository,
+	// as the package's NoPrompt does for every one.
+	NoPrompt bool
+	dir      string
 }
 
 // Open returns the repository of a source's remote. It is created on the
@@ -264,7 +267,7 @@ func (c *capped) Write(p []byte) (int, error) {
 var NoPrompt bool
 
 // gitEnv is the environment git runs with.
-func gitEnv(protocols string) []string {
+func gitEnv(protocols string, noPrompt bool) []string {
 	env := append(gitrepo.CleanEnv(),
 		"GIT_ALLOW_PROTOCOL="+protocols,
 		"GIT_NO_LAZY_FETCH=1",
@@ -273,7 +276,7 @@ func gitEnv(protocols string) []string {
 		"GIT_PAGER=cat",
 		"GIT_LITERAL_PATHSPECS=1",
 	)
-	if NoPrompt {
+	if NoPrompt || noPrompt {
 		// An askpass program that fails answers every question, also
 		// ssh's when it has a terminal.
 		env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=false", "SSH_ASKPASS=false", "SSH_ASKPASS_REQUIRE=force")
@@ -297,7 +300,7 @@ func (r *Repo) gitMax(ctx context.Context, repo bool, stdin io.Reader, max int, 
 		return nil, err
 	}
 	cmd.Dir = GitDir()
-	cmd.Env = gitEnv(protocols)
+	cmd.Env = gitEnv(protocols, r.NoPrompt)
 	cmd.Stdin = stdin
 	stdout := &capped{max: max}
 	stderr := &capped{max: maxStderr, drop: true}
@@ -445,7 +448,7 @@ func uniq() string {
 
 // errRepoSize is a fetch that makes the repository larger than
 // maxRepoBytes.
-var errRepoSize = errors.New("the repository with its history is over ctxtra's limit of 1 GiB")
+var errRepoSize = errors.New("the repository with its history is over ctxtra's limit of 2 GiB")
 
 // lock keeps other ctxtra processes from fetching into the repository at
 // the same time: git fails on the locks of concurrent ref updates.

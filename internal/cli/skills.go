@@ -60,10 +60,10 @@ func (s *sources) skills(name string, asJSON bool) int {
 	}
 	var diags []diagnostic
 	if m.Declared {
-		diags = append(diags, diagnostic{skillmap.Notice, manifest.FileName + " lists the skills; the source isn't searched"})
+		diags = append(diags, diagnostic{Severity: skillmap.Notice, Message: manifest.FileName + " lists the skills; the source isn't searched"})
 	}
 	for _, d := range m.Diagnostics {
-		diags = append(diags, diagnostic{d.Severity, d.String()})
+		diags = append(diags, diagnostic{Severity: d.Severity, Message: d.String()})
 	}
 	skills := []sourceSkill{}
 	for _, sk := range m.Skills {
