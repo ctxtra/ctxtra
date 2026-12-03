@@ -412,11 +412,19 @@ var pluginParts = []struct {
 	{[]string{".lsp.json"}, "lspServers", "LSP servers"},
 }
 
+// pluginManifests are where a plugin's plugin.json can be: Claude Code's,
+// Agent Plugins' at the plugin's top, Codex's and Copilot's.
+var pluginManifests = []string{".claude-plugin/plugin.json", "plugin.json", ".codex-plugin/plugin.json", ".github/plugin/plugin.json"}
+
 // PluginParts names the parts of the plugin of entry e that aren't skills,
 // in its folder, its plugin.json or the entry: ctxtra doesn't add them.
 func PluginParts(fsys fs.FS, e *PluginEntry) []string {
 	declared := slices.Clone(e.Declares)
-	if data, err := fs.ReadFile(fsys, path.Join(e.Folder, ".claude-plugin/plugin.json")); err == nil {
+	for _, f := range pluginManifests {
+		data, err := fs.ReadFile(fsys, path.Join(e.Folder, f))
+		if err != nil {
+			continue
+		}
 		var m map[string]json.RawMessage
 		if json.Unmarshal(data, &m) == nil {
 			for k, v := range m {
@@ -453,10 +461,16 @@ func PluginSkill(fsys fs.FS, dir string) Skill {
 	return Skill{Name: name, Dir: dir}
 }
 
-// MatchPlugin are the skills of a plugin that --skill sel selects: by their
-// names, as the skills CLI matches names and patterns, else by their
+// MatchPlugin are the skills of a plugin that --skill sel selects: a
+// folder of the repository, written with a /, selects that skill; else by
+// their names, as the skills CLI matches names and patterns, else by their
 // folders' names.
 func MatchPlugin(skills []Skill, sel string) []Skill {
+	if strings.Contains(sel, "/") {
+		if i := slices.IndexFunc(skills, func(s Skill) bool { return s.Dir == path.Clean(sel) }); i >= 0 {
+			return []Skill{skills[i]}
+		}
+	}
 	if m := match(skills, sel); len(m) > 0 {
 		return m
 	}
@@ -467,4 +481,15 @@ func MatchPlugin(skills []Skill, sel string) []Skill {
 		}
 	}
 	return out
+}
+
+// PluginSelector is what --skill takes to select s alone out of a plugin's
+// skills: its name, else its folder's name, else its folder.
+func PluginSelector(skills []Skill, s Skill) string {
+	for _, sel := range []string{s.Name, path.Base(s.Dir)} {
+		if m := MatchPlugin(skills, sel); len(m) == 1 && m[0].Dir == s.Dir {
+			return sel
+		}
+	}
+	return s.Dir
 }

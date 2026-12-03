@@ -243,20 +243,19 @@ func (im *lineImport) entryRef() error {
 
 // fetchPluginStart fetches the commit a new source of the plugin starts
 // at, and the branch's tip to say how the two relate.
-func (im *lineImport) fetchPluginStart() (string, error) {
+func (im *lineImport) fetchPluginStart() (start, tip string, err error) {
 	pl := im.plugin
-	tip := pl.tip
+	tip = pl.tip
 	if tip == "" {
-		var err error
 		if tip, err = im.fetchRef(im.repo, im.ref); err != nil {
-			return "", err
+			return "", "", err
 		}
 	}
 	if pl.start == "" || pl.start == tip {
-		return tip, nil
+		return tip, tip, nil
 	}
 	if err := im.repo.FetchCommit(im.ctx, pl.start); err != nil {
-		return "", fmt.Errorf("%s: %w", pl.startFrom, err)
+		return "", "", fmt.Errorf("%s: %w", pl.startFrom, err)
 	}
 	from, branch := pl.startFrom+" "+source.Short(pl.start), source.Sanitize(im.ref.Name)
 	if im.repo.IsAncestor(im.ctx, pl.start, tip) {
@@ -265,7 +264,7 @@ func (im *lineImport) fetchPluginStart() (string, error) {
 		pl.cat.Notes = append(pl.cat.Notes, fmt.Sprintf("It starts at %s, which isn't on %s (at %s): ctxtra source update reviews %s and warns that it doesn't continue this commit.",
 			from, branch, source.Short(tip), branch))
 	}
-	return pl.start, nil
+	return pl.start, tip, nil
 }
 
 // selectPlugin finds the plugin's skills at the planned commit, and the

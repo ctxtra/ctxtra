@@ -86,6 +86,26 @@ stdout '^The line names no skill; the plugin deploy has 3 skills'
 stdout '^  1\) review  in plugins/deploy/extra/review$'
 stdout 'add --skill NAME to the line for each, or --all'
 
+# Each skill's selector selects it alone: its name, else its folder's name,
+# else its folder.
+exec ctxtra import plugin dupe@acme/plugins --dry-run --json
+stdout '"selector": "--skill a"'
+stdout '"selector": "--skill b"'
+stdout '"selector": "--skill plugins/dupe/skills/c"'
+stdout '"selector": "--skill plugins/dupe/more/c"'
+exec ctxtra import plugin dupe@acme/plugins --skill b --dry-run
+stdout '^Skills \(1\):$'
+stdout '^  shared  in plugins/dupe/extra/b'
+exec ctxtra import plugin dupe@acme/plugins --skill plugins/dupe/more/c --dry-run
+stdout '^Skills \(1\):$'
+stdout '^  twin  in plugins/dupe/more/c'
+
+# Picked at the question, the skills are selected that way to list every
+# file.
+stdin pick-dupe.txt
+exec ctxtra-tty import plugin dupe@acme/plugins
+stdout '^To list every file: ctxtra import --dry-run plugin dupe@acme/plugins --skill a --skill plugins/dupe/skills/c$'
+
 # A pattern selects every skill of the plugin it matches.
 exec ctxtra import plugin web@acme/plugins --skill 'deploy-*' --dry-run
 stdout '^Skills \(2\):$'
@@ -148,6 +168,7 @@ stderr 'the plugin cp has no skills'
 exec ctxtra import plugin 'cp@acme/copilot#marketplace' --all --dry-run
 stdout '^Catalog:    .github/plugin/marketplace.json in https://github.com/acme/copilot.git, at commit [0-9a-f]{7} of marketplace;'
 stdout '^Follows:    the branch marketplace, the catalog''s branch$'
+stdout '^Not added:  its hooks, MCP servers: ctxtra imports only a plugin''s skills$'
 stdout '^Source:     acme-copilot-marketplace, new$'
 stdout '^      - ''acme-copilot-marketplace:plugins/cp/skills/\*''$'
 
@@ -163,6 +184,8 @@ grep '^    branch: main$' .config/ctxtra/config.yaml
 ! grep 'acme/plugins' .config/ctxtra/ctxtra.lock
 exec ctxtra context show --agent claude-code
 stdout 'Box.'
+exec ctxtra doctor
+stdout '^  source box-skills: .*; new commits \(checked .*\)'
 exec ctxtra source update --dry-run box-skills
 stdout '^box-skills: [0-9a-f]{7} -> [0-9a-f]{7} \(main, https://github.com/box/skills.git\)$'
 
@@ -189,6 +212,9 @@ stdout 'Lint.'
 	insteadOf = https://github.com/
 -- everywhere.txt --
 1
+-- pick-dupe.txt --
+3 4
+
 -- new.md --
 ---
 name: box-new
@@ -213,6 +239,7 @@ Built.
     {"name": "discord", "source": "./plugins/discord"},
     {"name": "telegram", "source": "./plugins/telegram"},
     {"name": "commands-only", "source": "./plugins/commands-only"},
+    {"name": "dupe", "source": "./plugins/dupe"},
     {"name": "from-npm", "source": {"source": "npm", "package": "@acme/x"}},
     {"name": "box", "source": {"source": "url", "url": "https://github.com/box/skills.git", "sha": "PIN"}},
     {"name": "tagged", "source": {"source": "github", "repo": "box/skills", "ref": "v1.0.0"}},
@@ -329,4 +356,32 @@ Box.
 -- srv/acme/copilot.git/.github/plugin/marketplace.json --
 {"name": "acme-copilot", "plugins": [{"name": "cp", "source": "plugins/cp"}]}
 -- srv/acme/copilot.git/plugins/cp/plugin.json --
-{"name": "cp"}
+{"name": "cp", "hooks": "./hooks.json"}
+-- srv/acme/copilot.git/plugins/cp/mcp.json --
+{"mcpServers": {"cp": {"type": "streamable-http", "url": "https://example.com/mcp"}}}
+-- srv/acme/plugins.git/plugins/dupe/.claude-plugin/plugin.json --
+{"name": "dupe", "skills": ["./extra/b", "./more"]}
+-- srv/acme/plugins.git/plugins/dupe/skills/a/SKILL.md --
+---
+name: shared
+description: A.
+---
+A.
+-- srv/acme/plugins.git/plugins/dupe/extra/b/SKILL.md --
+---
+name: shared
+description: B.
+---
+B.
+-- srv/acme/plugins.git/plugins/dupe/skills/c/SKILL.md --
+---
+name: twin
+description: C.
+---
+C.
+-- srv/acme/plugins.git/plugins/dupe/more/c/SKILL.md --
+---
+name: twin
+description: More C.
+---
+More C.

@@ -25,7 +25,7 @@
   marketplace catalog, as in the guide's `marketplace add` line, with `#REF` for a branch or tag. ctxtra reads
   Claude Code's, Codex's and Copilot's catalog files once, and adds the plugin's repository as an ordinary source,
   starting at the commit the catalog pins; updates are reviewed as for any source. `--skill` and `--all` choose
-  among the plugin's skills. The plan names the plugin's parts that ctxtra doesn't add, such as MCP servers. The
+  among the plugin's skills; `--skill` also takes a skill's folder. The plan names the plugin's parts that ctxtra doesn't add, such as MCP servers. The
   guide has a table that translates Claude Code, Codex and Copilot plugin lines.
 - Names of sources, bindings, collections, repo sets and profiles may start with a digit. `source add` keeps
   the leading digits of a repository's name: `1password-skills` stays `1password-skills`.
