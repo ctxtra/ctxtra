@@ -20,6 +20,7 @@ stdout '"config_key": "skills"'
 stdout '"files_cnt": 2'
 stdout '"selector": "--skill lint"'
 stdout '"bind": "everywhere"'
+stdout '"already_added": false'
 stdout '"config": "- name: 127.0.0.1-skills-[a-z0-9]{6}\\n  skills:\\n    - 127.0.0.1-skills:review\\n"'
 stdout '"source_config": "127.0.0.1-skills:\\n  repo: https://127.0.0.1:\d+/skills.git\\n  branch: main\\n"'
 stdout '"code": "content_warning"'
@@ -98,6 +99,33 @@ stderr 'the plan no longer holds: this folder doesn''t give the place the plan h
 cd ../proj
 exec sh -c 'ctxtra import --plan $(cat ../id3) --bind repo'
 stdout '^added binding 127.0.0.1-skills-[a-z0-9]{6}: 127.0.0.1-skills:lint, for this repository \(github.com/acme/app, every clone\)$'
+
+# A folder binding can already cover the skills by their folder. The
+# preview reports it by name and offers new config for other places.
+exec ctxtra binding add existing-folder --dir '~/proj/**' --skill-dir 127.0.0.1-skills:skills/lint
+exec ctxtra import --dry-run npx skills add $GITSRV/skills.git --skill lint
+stdout '^This folder \(~/proj/\*\*\): already added in binding existing-folder$'
+stdout '^This repository \(github.com/acme/app, every clone\): already added in binding 127.0.0.1-skills-[a-z0-9]{6}$'
+stdout '^  a binding with these skills, for the place you choose \(everywhere\):$'
+exec sh -c 'ctxtra import --dry-run --json npx skills add $GITSRV/skills.git --skill lint > ../repeat.json && sed -n "s/.*\"plan\": \"\([0-9a-f]*\)\".*/\1/p" ../repeat.json > ../repeat-id'
+grep '(?s)"bind": "dir",\s+"place": "~/proj/\*\*",\s+"binding": "existing-folder",\s+"config": "",\s+"already_added": true' ../repeat.json
+grep '(?s)"bind": "everywhere",\s+"place": "",\s+"binding": "127.0.0.1-skills-[a-z0-9]{6}",\s+"config": "- name: [^\n]+",\s+"already_added": false' ../repeat.json
+cp $HOME/.config/ctxtra/config.yaml ../config.before
+cp $HOME/.config/ctxtra/ctxtra.lock ../lock.before
+exec sh -c 'ctxtra import --plan $(cat ../repeat-id) --bind dir --json'
+stdout '"name": "existing-folder"'
+! stdout '"added": true'
+stdout '"unchanged": true'
+cmp $HOME/.config/ctxtra/config.yaml ../config.before
+cmp $HOME/.config/ctxtra/ctxtra.lock ../lock.before
+
+# If the covering binding goes away, applying a no-op choice cannot add one.
+exec ctxtra binding remove existing-folder
+cp $HOME/.config/ctxtra/config.yaml ../config.before
+! exec sh -c 'ctxtra import --plan $(cat ../repeat-id) --bind dir'
+stderr 'the plan no longer holds: the binding existing-folder no longer has these skills for this folder'
+cmp $HOME/.config/ctxtra/config.yaml ../config.before
+cmp $HOME/.config/ctxtra/ctxtra.lock ../lock.before
 cd $HOME
 
 # Plans last a day; an ID that names no plan fails.

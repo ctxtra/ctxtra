@@ -83,6 +83,15 @@ func (f *sourceFolders) covers(b *config.Binding, dirs []string) bool {
 	return !slices.ContainsFunc(dirs, func(d string) bool { return !has[d] })
 }
 
+func (f *sourceFolders) coveringBinding(bindings []*config.Binding, dirs []string) string {
+	for _, b := range bindings {
+		if f.covers(b, dirs) {
+			return b.Name
+		}
+	}
+	return ""
+}
+
 // dirsPattern is the skill-dirs pattern for the selected folders of an npx
 // --all with a path: their common folder, at or under the line's path, with
 // /*, when that gives exactly those folders.

@@ -67,7 +67,8 @@ the user decides, then you apply exactly that plan.
    - Each skill's name and folder, and its files.
    - Every diagnostic. A `content_warning` names a file, a line and a check: offer to read that file with the
      user. Don't open the skills' files on your own; when you read one, rule 7 applies.
-   - The `choices`: each `bind` with its `place`.
+   - The `choices`: each `bind` with its `place`. When `already_added` is true, say that `binding` already
+     has the selected skills for that place.
 4. Ask where the skills apply, with the choices, and stop. Apply only after the user has seen this plan and
    answered, even when they named the place before you planned.
 5. Apply with the answer, in the same folder:
@@ -79,8 +80,8 @@ the user decides, then you apply exactly that plan.
    It writes exactly the plan you showed, the same commit even when the branch moved on since. When it fails,
    the plan no longer holds: tell the user why, plan again with the command the message names, and show the
    new plan before you apply it. A plan lasts a day.
-6. Tell the user what it added. New sessions get the skills; a running session, also this one, keeps what it got
-   at its start.
+6. Tell the user what it added or which binding already had the skills. New sessions get the skills; a running
+   session, also this one, keeps what it got at its start.
 
 Don't import without `--dry-run` or `--plan`, and don't make the import look like a terminal (`script`,
 `expect`): only the user answers its questions.

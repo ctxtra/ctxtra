@@ -405,8 +405,9 @@ pick from, or takes the only one.
   after it when the line names one. When it is taken, the import fails; choose another with `--name`.
 - An import of a repository and version that a source already follows reuses that source and plans with its
   accepted commit. A skill that commit doesn't have is refused: review the source's new commits with
-  `ctxtra source update` first. An import whose skills a binding for that place already has changes nothing,
-  also when that binding names them another way, such as `SOURCE:*` or by folder.
+  `ctxtra source update` first. When a binding for a place already has the selected skills, the plan names it
+  and says the skills are already added. This also works when the binding selects them with `SOURCE:*` or by
+  folder. Applying that choice for a reused source changes nothing in the config.
 - Each import writes a new binding, named after the source, such as `vercel-labs-agent-skills-k3x9q2`. An
   import for everywhere adds to the source's binding for everywhere while it holds only that source's skills.
 - `--skill` (several names, patterns, `'*'`) and `--all` choose skills. `--all` or `'*'` without a path binds

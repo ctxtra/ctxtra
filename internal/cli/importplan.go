@@ -92,10 +92,11 @@ type planOther struct {
 // there.
 type planChoice struct {
 	importPlace
-	// Binding is the new binding's name, or the binding for everywhere
-	// that the entries join (Extend); "" for none.
+	// Binding names the binding to create, extend, or keep. It is empty for none.
 	Binding string `json:"binding"`
 	Extend  bool   `json:"extend"`
+	// Omitting false preserves the hash of plans saved before this field was added.
+	AlreadyAdded bool `json:"already_added,omitempty"`
 	// HeldSkills and HeldDirs are the entries of the Extend binding when
 	// the plan was made, for the config the plan shows.
 	HeldSkills []string `json:"held_skills"`
@@ -234,6 +235,14 @@ func (p *importPlan) entries() importEntries {
 	return importEntries{skills: p.SkillsKey, skillDirs: p.DirsKey}
 }
 
+func (p *importPlan) skillFolders() []string {
+	dirs := make([]string, 0, len(p.Skills))
+	for _, s := range p.Skills {
+		dirs = append(dirs, s.Dir)
+	}
+	return dirs
+}
+
 // again is the command that plans the line once more.
 func (p *importPlan) again() string {
 	return "ctxtra import --dry-run " + shellLine(p.Line)
@@ -277,10 +286,11 @@ type skillData struct {
 }
 
 type choiceData struct {
-	Bind    string `json:"bind"`
-	Place   string `json:"place"`
-	Binding string `json:"binding"`
-	Config  string `json:"config"`
+	Bind         string `json:"bind"`
+	Place        string `json:"place"`
+	Binding      string `json:"binding"`
+	Config       string `json:"config"`
+	AlreadyAdded bool   `json:"already_added"`
 }
 
 // data is the plan as --dry-run --json gives it. A plan without skills
@@ -310,7 +320,8 @@ func (p *importPlan) data(sourceConfig string, configs map[string]string) planDa
 	}
 	if len(p.Skills) > 0 {
 		for _, c := range p.Choices {
-			d.Choices = append(d.Choices, choiceData{Bind: c.Choice, Place: c.place(), Binding: c.Binding, Config: configs[c.Choice]})
+			d.Choices = append(d.Choices, choiceData{Bind: c.Choice, Place: c.place(), Binding: c.Binding,
+				Config: configs[c.Choice], AlreadyAdded: c.AlreadyAdded})
 		}
 	}
 	return d
