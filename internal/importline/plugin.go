@@ -484,12 +484,16 @@ func MatchPlugin(skills []Skill, sel string) []Skill {
 }
 
 // PluginSelector is what --skill takes to select s alone out of a plugin's
-// skills: its name, else its folder's name, else its folder.
+// skills: its name, else its folder's name, else its folder, with a / so
+// that it isn't read as a name.
 func PluginSelector(skills []Skill, s Skill) string {
 	for _, sel := range []string{s.Name, path.Base(s.Dir)} {
 		if m := MatchPlugin(skills, sel); len(m) == 1 && m[0].Dir == s.Dir {
 			return sel
 		}
+	}
+	if !strings.Contains(s.Dir, "/") {
+		return "./" + s.Dir
 	}
 	return s.Dir
 }

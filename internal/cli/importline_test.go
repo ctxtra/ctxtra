@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/importline"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
@@ -227,5 +228,47 @@ func TestSavedPlanRecordsItsFetch(t *testing.T) {
 	e := state.Load().Get(update.StateKey(&config.Source{Repo: url, Ref: p.Ref}))
 	if e.Head != p.Commit || !e.Checked.Equal(p.Fetched) || !e.Attempt.Equal(p.Fetched) || !e.LastCheck.Equal(p.Fetched) {
 		t.Fatalf("state: %+v, want head %s checked at %v", e, p.Commit, p.Fetched)
+	}
+}
+
+// The words that plan again put the picked skills' options before a -- in
+// the line, where the installer reads them as options.
+func TestAgainWordsBeforeSeparator(t *testing.T) {
+	lint, review := importline.Skill{Name: "lint", Dir: "skills/lint"}, importline.Skill{Name: "review", Dir: "skills/review"}
+	for _, c := range []struct {
+		words    []string
+		selected []importline.Skill
+		want     string
+	}{
+		{[]string{"npx", "skills", "add", "--", "acme/example"}, []importline.Skill{lint, review},
+			"--name n npx skills add --skill lint --skill review -- acme/example"},
+		{[]string{"gh", "skill", "install", "--", "acme/example"}, []importline.Skill{lint, review},
+			"--name n gh skill install --all -- acme/example"},
+		{[]string{"gh", "skill", "install", "--", "acme/example"}, []importline.Skill{lint},
+			"--name n gh skill install -- acme/example lint"},
+	} {
+		parse := importline.ParseNpx
+		if c.words[0] == "gh" {
+			parse = importline.ParseGh
+		}
+		l, err := parse(c.words[1:], importOwnFlags)
+		if err != nil {
+			t.Fatal(err)
+		}
+		im := &lineImport{o: importOpts{name: "n"}, words: c.words, line: l, picked: true,
+			found: []importline.Skill{lint, review}, selected: c.selected}
+		w := im.againWords()
+		if got := strings.Join(w, " "); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+			continue
+		}
+		again, err := parse(w[3:], importOwnFlags)
+		if err != nil {
+			t.Errorf("%v: %v", w, err)
+			continue
+		}
+		if len(again.Skills) == 0 && !again.All {
+			t.Errorf("%v selects no skill", w)
+		}
 	}
 }

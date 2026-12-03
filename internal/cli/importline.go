@@ -511,20 +511,30 @@ func (im *lineImport) againWords() []string {
 		w = append(w, "--name", im.o.name)
 	}
 	w = append(w, im.words...)
+	// Options go before a -- in the line, after which every word is an
+	// argument.
+	flags := func(f ...string) []string {
+		i := slices.Index(w, "--")
+		if i < 0 {
+			i = len(w)
+		}
+		return slices.Insert(w, i, f...)
+	}
 	switch {
 	case !im.picked:
 		return w
 	case im.line.Installer == importline.Gh && len(im.selected) == len(im.found):
-		return append(w, "--all")
+		return flags("--all")
 	case im.line.Installer == importline.Gh && len(im.selected) == 1:
 		return append(w, importline.GhSelector(im.found, im.selected[0]))
 	case im.line.Installer == importline.Gh:
 		return nil
 	}
+	var f []string
 	for _, s := range im.selected {
-		w = append(w, "--skill", im.selector(im.found, s))
+		f = append(f, "--skill", im.selector(im.found, s))
 	}
-	return w
+	return flags(f...)
 }
 
 // pick lists the skills the installer finds and, in a terminal, asks which
