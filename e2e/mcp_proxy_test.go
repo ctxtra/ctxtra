@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -225,7 +224,7 @@ bindings:
 		if _, starts := probeCalls(t, betaLog); starts > 0 {
 			t.Errorf("beta started %d times for a session in dev/a", starts)
 		}
-		checkStartTime(t, s, "dev/a")
+		checkToolListStatus(t, s, "dev/a")
 
 		_, alphaStarts := probeCalls(t, alphaLog)
 		r = s.Run(s.Path("dev/b"), driver.Options{}, mcpScript(a.Name(), "beta__probe_ping")...)
@@ -261,25 +260,19 @@ bindings:
 	})
 }
 
-// startLine is ctxtra mcp status's line about the first tool list.
-var startLine = regexp.MustCompile(`(?m)^  first tool list after ([0-9.]+) s \(waits up to [0-9.]+ s\); ctxtra's own start took ([0-9.]+) s$`)
+var toolListStatusLine = regexp.MustCompile(`(?m)^  first tool list after [0-9.]+ s \(waits up to [0-9.]+ s\); ctxtra's own start took [0-9.]+ s$`)
 
-// checkStartTime checks, from ctxtra mcp status, that the last session in
-// dir had its first tool list within a second, with a fast server. Its
-// share of ctxtra's own start is logged only: the agents starting next to
-// it slow it down. The unit tests check its budget.
-func checkStartTime(t *testing.T, s *Session, dir string) {
+// The reported time includes when the agent asks for tools. TestProxyStartBudget
+// checks proxy performance with a client that asks for tools immediately.
+func checkToolListStatus(t *testing.T, s *Session, dir string) {
 	t.Helper()
 	out := s.Ctxtra("mcp", "status", s.Path(dir))
-	m := startLine.FindStringSubmatch(out)
-	if m == nil {
+	line := toolListStatusLine.FindString(out)
+	if line == "" {
 		t.Errorf("no first tool list in ctxtra mcp status:\n%s", out)
 		return
 	}
-	t.Logf("%s", strings.TrimSpace(m[0]))
-	if list, _ := strconv.ParseFloat(m[1], 64); list >= 1 {
-		t.Errorf("first tool list after %s s, ctxtra's own start %s s", m[1], m[2])
-	}
+	t.Log(strings.TrimSpace(line))
 }
 
 // A bound server that fails to start costs only its own tools: the
