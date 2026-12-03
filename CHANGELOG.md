@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Import plans show which places already have the selected skills and name the existing binding in text and JSON.
-
 ## v0.7.0
 
 ### Breaking changes
@@ -58,6 +56,7 @@ What changed:
 
 ### Changes
 
+- Import plans show which places already have the selected skills and name the existing binding in text and JSON.
 - `ctxtra import` takes a first word that says where things come from. Importing your agents' own instruction
   files is now `ctxtra import native [--start AGENT]`. `ctxtra import` alone lists the forms and changes
   nothing. `ctxtra import --start AGENT` exits 2 and names `ctxtra import native --start AGENT`.
