@@ -642,7 +642,9 @@ The notices go only to you, never to the model, in the agents that show a messag
 
 - The release notice comes first. It compares with the version of the ctxtra that runs, so it goes away
   after an upgrade. Its second line, the upgrade command, is there only when ctxtra was installed with
-  Homebrew or `go install`. Development builds (`dev`, or a version from a commit) aren't checked at session start.
+  Homebrew, `go install`, or the curl installer. The curl installer keeps the binary at
+  `~/.local/lib/ctxtra/ctxtra` and links to it from `~/.local/bin/ctxtra`. The notice recognizes the
+  resolved binary path. Development builds (`dev`, or a version from a commit) aren't checked at session start.
 - A release candidate, such as `v0.6.0-rc.1`, is a version too. It is older than its release: `v0.6.0-rc.2`
   comes before `v0.6.0`. Other prerelease names (`-beta.1`) are development builds.
 - A ctxtra installed with the `ctxtra-rc` formula is told about release candidates too, with

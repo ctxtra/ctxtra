@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Install and upgrade the latest stable release on macOS and Linux with `https://ctxtra.dev/install.sh`.
+  Release notices for this install show the command to run again.
+
 ## v0.7.0
 
 ### Breaking changes

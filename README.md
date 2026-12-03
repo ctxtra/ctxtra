@@ -24,7 +24,7 @@ neatly into either.
 Let's add another layer.
 
 ```bash
-brew install atelpis/tap/ctxtra
+curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
 ctxtra onboard
 ```
 
@@ -153,17 +153,15 @@ You keep running plain `claude` or `codex`.
 
 ## Quick start
 
-Install with Homebrew on macOS or Linux:
+Install the latest stable release on macOS or Linux (Intel or ARM64):
 
 ```bash
-brew install atelpis/tap/ctxtra
+curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
 ```
 
-Or with Go 1.27.3+ (installs into `~/go/bin`):
-
-```bash
-go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest
-```
+The installer checks the archive's SHA-256 checksum and links the binary into `~/.local/bin`.
+Add that directory to your `PATH` if needed. Run the same command to upgrade. You can also
+[install with Homebrew or Go](docs/guide.md#install).
 
 Then run:
 
