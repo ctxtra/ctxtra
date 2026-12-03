@@ -856,11 +856,16 @@ func (im *lineImport) makePlan() *importPlan {
 	}
 	name := importline.BindingName(p.Source, func(n string) bool { return taken[n] })
 	extend := im.everywhereBinding(im.env.Config)
+	folders := sourceFolders{fsys: skillmap.CaseExact(im.snap), m: im.skills, src: p.Source}
+	dirs := p.skillFolders()
 	for _, place := range im.places() {
 		c := planChoice{importPlace: place, Binding: name}
+		has := folders.coveringBinding(place.matchingBindings(im.env.Config), dirs)
 		switch {
 		case place.Choice == "none":
 			c.Binding = ""
+		case has != "":
+			c.Binding, c.AlreadyAdded = has, true
 		case place.Choice == "everywhere" && extend != "":
 			c.Binding, c.Extend = extend, true
 			for _, b := range im.env.Config.Bindings {
@@ -903,7 +908,7 @@ func (im *lineImport) sourceYAML(p *importPlan) string {
 func (im *lineImport) choiceYAML(p *importPlan) map[string]string {
 	out := map[string]string{}
 	for _, c := range p.Choices {
-		if c.Binding == "" {
+		if c.Binding == "" || c.AlreadyAdded {
 			continue
 		}
 		b := c.binding(p.entries())
@@ -977,13 +982,26 @@ func (im *lineImport) showPlan(p *importPlan) {
 			fmt.Fprintf(w, "  %s\n", x)
 		}
 	}
+	var writesBinding []string
+	for _, c := range p.Choices {
+		if c.AlreadyAdded {
+			fmt.Fprintf(w, "\n%s: already added in binding %s\n", c.Label, c.Binding)
+		} else if c.Binding != "" {
+			writesBinding = append(writesBinding, c.Choice)
+		}
+	}
+	if p.Reused && len(writesBinding) == 0 {
+		return
+	}
 	fmt.Fprintln(w, "\nConfig it writes:")
 	if !p.Reused {
 		printYAML(w, "sources", p.sourceNode(), p.Source)
 	}
-	b := newBinding{Skills: p.SkillsKey, SkillDirs: p.DirsKey}
-	fmt.Fprintf(w, "  a binding with these skills, for the place you choose (%s):\n", strings.Join(choiceNames(p), ", "))
-	printYAML(w, "", b.node(), "")
+	if len(writesBinding) > 0 {
+		b := newBinding{Skills: p.SkillsKey, SkillDirs: p.DirsKey}
+		fmt.Fprintf(w, "  a binding with these skills, for the place you choose (%s):\n", strings.Join(writesBinding, ", "))
+		printYAML(w, "", b.node(), "")
+	}
 }
 
 // printYAML prints n indented, under key and name when they are given.
@@ -1092,6 +1110,19 @@ func (p *importPlace) matches(b *config.Binding) bool {
 		return len(l.Dirs) == 0 && len(l.Repos) == 1 && !l.Repos[0].Not && l.Repos[0].Subdirs == nil && config.RepoID(l.Repos[0].Repo) == p.Repo
 	}
 	return p.Dir != "" && len(l.Repos) == 0 && len(l.Dirs) == 1 && !l.Dirs[0].Not && l.Dirs[0].Value == p.Dir
+}
+
+func (p *importPlace) matchingBindings(cfg *config.Config) []*config.Binding {
+	if p.Choice == "none" {
+		return nil
+	}
+	var bindings []*config.Binding
+	for _, b := range cfg.Bindings {
+		if !b.Broken() && p.matches(b) {
+			bindings = append(bindings, b)
+		}
+	}
+	return bindings
 }
 
 // sameEntries reports whether list is exactly one plain entry value, or
@@ -1206,24 +1237,6 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 		return write()
 	}
 	entries := p.entries()
-	var dirs []string
-	for _, s := range p.Skills {
-		dirs = append(dirs, s.Dir)
-	}
-	// What a binding at the place selects is read from the planned
-	// commit, once one is there.
-	var src *sourceFolders
-	folders := func() (*sourceFolders, error) {
-		if src == nil {
-			snap, err := repo.Snapshot(im.ctx, p.Commit, "")
-			if err != nil {
-				return nil, err
-			}
-			fsys := skillmap.CaseExact(snap)
-			src = &sourceFolders{fsys: fsys, m: skillmap.Search(fsys, skillmap.Options{}), src: p.Source}
-		}
-		return src, nil
-	}
 	run := im.writeCommit
 	if im.o.json {
 		// The result is one JSON object: no note that the config was
@@ -1237,20 +1250,17 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 			return err
 		}
 		var has string
-		if c.Choice != "none" {
-			for _, b := range cfg.Bindings {
-				if b.Broken() || !c.matches(b) {
-					continue
-				}
-				f, err := folders()
-				if err != nil {
-					return err
-				}
-				if f.covers(b, dirs) {
-					has = b.Name
-					break
-				}
+		if bindings := c.matchingBindings(cfg); len(bindings) > 0 {
+			snap, err := repo.Snapshot(im.ctx, p.Commit, "")
+			if err != nil {
+				return err
 			}
+			fsys := skillmap.CaseExact(snap)
+			folders := sourceFolders{fsys: fsys, m: skillmap.Search(fsys, skillmap.Options{}), src: p.Source}
+			has = folders.coveringBinding(bindings, p.skillFolders())
+		}
+		if c.AlreadyAdded && has == "" {
+			return stale("the binding %s no longer has these skills for %s", c.Binding, lowerFirst(c.Label))
 		}
 		if has != "" {
 			res.Binding = &appliedBind{Name: has}

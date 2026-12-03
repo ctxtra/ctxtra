@@ -67,6 +67,8 @@ cp .config/ctxtra/config.yaml config.before
 stdin everywhere.txt
 exec ctxtra-tty import npx skills add $GITSRV/skills.git --skill review
 stdout 'Source:     127.0.0.1-skills, added already'
+stdout '^Everywhere: already added in binding 127.0.0.1-skills-[a-z0-9]{6}$'
+! stdout 'Config it writes:'
 stdout '^already added: the binding 127.0.0.1-skills-[a-z0-9]{6} has these skills for everywhere; nothing changed$'
 cmp .config/ctxtra/config.yaml config.before
 
@@ -133,12 +135,14 @@ stdout '^added binding 127.0.0.1-dup-[a-z0-9]{6}: 127.0.0.1-dup:\*, for everywhe
 cp .config/ctxtra/config.yaml config.before
 stdin everywhere.txt
 exec ctxtra-tty import npx skills add $GITSRV/dup.git --skill x
+stdout '^Everywhere: already added in binding 127.0.0.1-dup-[a-z0-9]{6}$'
 stdout '^already added: the binding 127.0.0.1-dup-[a-z0-9]{6} has these skills for everywhere; nothing changed$'
 cmp .config/ctxtra/config.yaml config.before
 exec ctxtra binding add by-folder --profile work --skill-dir 127.0.0.1-dup:skills/y
 env CTXTRA_PROFILES=work
 stdin binding-profile.txt
 exec ctxtra-tty import npx skills add $GITSRV/dup.git --skill y
+stdout '^Profile "work": already added in binding by-folder$'
 stdout '^already added: the binding by-folder has these skills for profile "work"; nothing changed$'
 env CTXTRA_PROFILES=
 

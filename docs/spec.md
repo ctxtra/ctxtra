@@ -332,7 +332,8 @@ as data, and `… gh skill install …` a pasted gh line. It runs only git, and 
   `SOURCE-xxxxxx` (6 random `[a-z0-9]`, the source part cut to fit 64) in one change, after the commit is in
   the store. For everywhere, it appends to a binding with no condition that holds only plain entries of that
   source in `skills` and `skill-dirs`. A binding for the same place whose plain entries of the source select
-  every selected folder at the planned commit, and that has no `!` entry: nothing is written.
+  every selected folder at the planned commit, and that has no `!` entry, already has the skills. The plan
+  names that binding for the place, and applying the choice keeps the binding as it is.
 - A new source that follows a branch or tag gets the plan's fetch as its first update check, at the time the
   plan fetched: the branch's or tag's commit then, which sessions report as new when it is ahead of the planned
   commit.
@@ -350,15 +351,17 @@ as data, and `… gh skill install …` a pasted gh line. It runs only git, and 
   offers PLACE; this folder gives the same place (the same remote for `repo`, the same folder for `dir`, the same
   single active profile for `profile`); the commit is in the cache; a reused source and its lock entry are
   unchanged; a new source's name is free and no source for the same repository and ref was added; a new
-  binding's name is free; the binding for everywhere it extends is still one. The error names the `--dry-run` line. It
+  binding's name is free; the binding for everywhere it extends is still one; a place marked already added
+  still has a binding that covers the skills. The error names the `--dry-run` line. It
   writes the planned commit from the cache, without fetching, under the config lock. Applied twice, the second
   run writes nothing. Without `--bind` it exits 2 and lists the plan's places.
 - `--json` goes with `--dry-run` or `--plan`; else it exits 2. `--dry-run --json` gives `data`: `plan` and
   `expires` (null without skills), `form`, `repository`, `version {follows, ref, commit, date}`, `catalog`
   (null for a pasted line; for a plugin, `{repository, ref, commit, file, plugin, renamed_from, folder}`), `source {name, reused}`, `skills [{name, dir, entry, config_key, files, files_cnt}]`, `other_skills
   [{name, dir, selector}]` (the installer's skills that the line doesn't select, with the words that select
-  one), `choices [{bind, place, binding, config}]` (empty without skills) and `source_config` ("" for a reused
-  source). It has no text of the skills: a content warning gives the file, the line and the check. `--plan`
+  one), `choices [{bind, place, binding, config, already_added}]` (empty without skills) and `source_config`
+  ("" for a reused source). When `already_added` is true, `binding` names the existing binding and `config`
+  is empty. The plan leaves out skill text. A content warning gives the file, the line and the check. `--plan`
   with `--json` gives `{plan, source {name, added, commit}, binding {name, added} | null, unchanged}`.
 - The plan's diagnostics have a `code`: `symlink_left_out`, `submodule_left_out`, `hidden_duplicate`,
   `content_warning`, `content_warnings_cut`, `plugin_root` (warnings) and `bound_by_folder`, `plugin_parts_left_out`,

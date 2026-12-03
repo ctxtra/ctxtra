@@ -97,6 +97,9 @@ func TestPlanSaveLoad(t *testing.T) {
 	// A plan whose file was changed is refused: it writes what it says, or
 	// skills that it doesn't show.
 	saved, _ := os.ReadFile(path)
+	if strings.Contains(string(saved), "already_added") {
+		t.Fatal("a new binding choice must keep the original saved plan format")
+	}
 	for _, change := range []func(q *importPlan){
 		func(q *importPlan) { q.SkillsKey = []string{"acme-skills:*"} },
 		func(q *importPlan) {
@@ -179,6 +182,7 @@ func TestImportPlanJSONKeys(t *testing.T) {
 		"data.skills[].files", "data.skills[].files_cnt",
 		"data.other_skills", "data.other_skills[].name", "data.other_skills[].dir", "data.other_skills[].selector",
 		"data.choices", "data.choices[].bind", "data.choices[].place", "data.choices[].binding", "data.choices[].config",
+		"data.choices[].already_added",
 		"diagnostics[].severity", "diagnostics[].code", "diagnostics[].message",
 	}
 	slices.Sort(got)

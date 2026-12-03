@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import plans show which places already have the selected skills and name the existing binding in text and JSON.
+
 ## v0.7.0
 
 ### Breaking changes
