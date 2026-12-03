@@ -405,11 +405,15 @@ pick from, or takes the only one.
   after it when the line names one. When it is taken, the import fails; choose another with `--name`.
 - An import of a repository and version that a source already follows reuses that source and plans with its
   accepted commit. A skill that commit doesn't have is refused: review the source's new commits with
-  `ctxtra source update` first. The same import twice changes nothing.
+  `ctxtra source update` first. An import whose skills a binding for that place already has changes nothing,
+  also when that binding names them another way, such as `SOURCE:*` or by folder.
 - Each import writes a new binding, named after the source, such as `vercel-labs-agent-skills-k3x9q2`. An
   import for everywhere adds to the source's binding for everywhere while it holds only that source's skills.
-- `--skill` (several names, patterns, `'*'`) and `--all` choose skills. `-g`, `-a`, `-y`, `--copy` and `-q`
-  say where or how `npx` would install, and are dropped. Other flags, such as `--list`, are refused.
+- `--skill` (several names, patterns, `'*'`) and `--all` choose skills. `--all` or `'*'` without a path binds
+  `SOURCE:*`, so the source's new skills come with its reviewed updates. With a path, it binds the folder's
+  skills as a pattern, such as `SOURCE:PATH/skills/*`, when that gives exactly the skills found. `-g`, `-a`, `-y`,
+  `--copy` and `-q` say where or how `npx` would install, and are dropped. Other flags, such as `--list`, are
+  refused.
 - Sources: `OWNER/REPO`, `OWNER/REPO/PATH`, `github:` and `gitlab:` prefixes, GitHub and GitLab web addresses,
   and git addresses. A folder on this machine is refused: add it with `ctxtra source add --dir`. When a GitHub
   repository needs credentials over https and ssh works, the source uses the ssh address.
@@ -463,11 +467,13 @@ with its files, then asks where the skills apply.
 - ctxtra adds only the plugin's skills: the folders in its `skills/`, and the ones its `plugin.json` or the
   catalog lists. The plan names what it doesn't add, such as commands, hooks and MCP servers. A plugin without
   skills is refused.
-- `--skill NAME` picks a skill, and can repeat. `--all` takes all of the plugin's skills, not every skill in its
-  repository. Without either, ctxtra lists the plugin's skills to pick from, or takes the only one.
+- `--skill NAME` picks a skill, and can repeat. When two of the plugin's skills share a name, pick one by its
+  folder's name, or by its folder in the repository, such as `--skill plugins/deploy/extra/review`; the listing
+  shows what picks each one. `--all` takes all of the plugin's skills, not every skill in its repository.
+  Without either, ctxtra lists the plugin's skills to pick from, or takes the only one.
 - The source starts at the commit the catalog pins, which the catalog's curator checked, and follows the
-  repository's default branch, or the branch the catalog names. The next `ctxtra source update` reviews the
-  commits after the pin. A plugin in the catalog's own repository starts at the catalog's commit.
+  repository's default branch, or the branch the catalog names. Sessions say that the branch has new commits,
+  and the next `ctxtra source update` reviews the commits after the pin. A plugin in the catalog's own repository starts at the catalog's commit.
 - When a source already follows that repository and branch, the import reuses it, at the commit you accepted.
 - Add `#REF` to read the catalog at a branch or tag. GitHub's Copilot catalog keeps its built plugins in a branch:
   `ctxtra import plugin NAME@github/awesome-copilot#marketplace`.

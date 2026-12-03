@@ -7,35 +7,62 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/importline"
+	"github.com/ctxtra/ctxtra/internal/skillmap"
+	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
+	"github.com/ctxtra/ctxtra/internal/update"
 )
 
-// A binding with an exclusion doesn't count as having the skills: the
-// exclusion may leave them out.
-func TestImportEntriesIn(t *testing.T) {
-	e := importEntries{skills: []string{"src:x"}}
+// A binding has the import's skills when its entries select their folders,
+// by name, pattern or folder. A binding with an exclusion doesn't count:
+// the exclusion may leave them out.
+func TestSourceFoldersCovers(t *testing.T) {
+	skill := func(name string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte("---\nname: " + name + "\ndescription: d\n---\n")}
+	}
+	fsys := fstest.MapFS{
+		"skills/x/SKILL.md": skill("x"),
+		"skills/y/SKILL.md": skill("y"),
+		"other/x/SKILL.md":  skill("x"),
+	}
+	f := &sourceFolders{fsys: fsys, m: skillmap.Search(fsys, skillmap.Options{}), src: "src"}
 	entry := func(text string) config.Entry {
-		return config.Entry{Text: text, Not: text[0] == '!'}
+		e := config.Entry{Text: text, Not: text[0] == '!'}
+		src, value, _ := strings.Cut(strings.TrimPrefix(text, "!"), ":")
+		e.InSource, e.Source, e.Value = true, src, value
+		return e
 	}
 	for _, c := range []struct {
-		skills []string
-		want   bool
+		skills, dirs []string
+		want         bool
 	}{
-		{[]string{"src:x"}, true},
-		{[]string{"src:x", "src:y"}, true},
-		{[]string{"src:y"}, false},
-		{[]string{"src:x", "!src:x"}, false},
-		{[]string{"src:*", "!src:z"}, false},
+		{[]string{"src:x"}, nil, true},
+		{[]string{"src:x", "src:y"}, nil, true},
+		{[]string{"src:*"}, nil, true},
+		{[]string{"src:?"}, nil, true},
+		{nil, []string{"src:skills/x"}, true},
+		{nil, []string{"src:skills"}, true},
+		{nil, []string{"src:skills/*"}, true},
+		{[]string{"src:y"}, nil, false},
+		{[]string{"other:x"}, nil, false},
+		{nil, []string{"src:other/x"}, false},
+		{[]string{"src:x", "!src:x"}, nil, false},
+		{[]string{"src:*", "!src:y"}, nil, false},
 	} {
 		b := &config.Binding{}
 		for _, s := range c.skills {
 			b.Skills = append(b.Skills, entry(s))
 		}
-		if got := e.in(b); got != c.want {
-			t.Errorf("%v: %v, want %v", c.skills, got, c.want)
+		for _, s := range c.dirs {
+			b.SkillDirs = append(b.SkillDirs, entry(s))
+		}
+		if got := f.covers(b, []string{"skills/x"}); got != c.want {
+			t.Errorf("%v %v: %v, want %v", c.skills, c.dirs, got, c.want)
 		}
 	}
 }
@@ -162,5 +189,86 @@ func TestImportPlanJSONKeys(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "text of the skill") || strings.Contains(out.String(), "a reason") {
 		t.Errorf("the JSON plan has text it leaves out:\n%s", out.String())
+	}
+}
+
+// A saved plan's fetch is the new source's first update check, at the time
+// the plan fetched: applied an hour or more later, the next check is due at
+// once, and the branch's new commits are found then.
+func TestSavedPlanRecordsItsFetch(t *testing.T) {
+	h := testenv.Home(t)
+	url, dir := teamRepo(t, h, "skills.git", map[string]string{"skills/review/SKILL.md": "---\nname: review\ndescription: R.\n---\nR.\n"})
+	testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n")
+	code, out, errOut := run("import", "--dry-run", "--json", "npx", "skills", "add", url, "--skill", "review")
+	if code != 0 {
+		t.Fatalf("plan: %s%s", out, errOut)
+	}
+	var res struct {
+		Data struct{ Plan string }
+	}
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		t.Fatal(err)
+	}
+	p, err := loadPlan(res.Data.Plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Head != p.Commit || p.Fetched.IsZero() {
+		t.Fatalf("the plan's fetch: head %q at %v, commit %q", p.Head, p.Fetched, p.Commit)
+	}
+	p.Fetched = p.Fetched.Add(-2 * time.Hour)
+	if err := p.save(); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Write(t, filepath.Join(dir, "skills/review/new.md"), "new")
+	commitAll(t, dir)
+	if code, out, errOut := run("import", "--plan", p.ID, "--bind", "everywhere"); code != 0 {
+		t.Fatalf("apply: %s%s", out, errOut)
+	}
+	e := state.Load().Get(update.StateKey(&config.Source{Repo: url, Ref: p.Ref}))
+	if e.Head != p.Commit || !e.Checked.Equal(p.Fetched) || !e.Attempt.Equal(p.Fetched) || !e.LastCheck.Equal(p.Fetched) {
+		t.Fatalf("state: %+v, want head %s checked at %v", e, p.Commit, p.Fetched)
+	}
+}
+
+// The words that plan again put the picked skills' options before a -- in
+// the line, where the installer reads them as options.
+func TestAgainWordsBeforeSeparator(t *testing.T) {
+	lint, review := importline.Skill{Name: "lint", Dir: "skills/lint"}, importline.Skill{Name: "review", Dir: "skills/review"}
+	for _, c := range []struct {
+		words    []string
+		selected []importline.Skill
+		want     string
+	}{
+		{[]string{"npx", "skills", "add", "--", "acme/example"}, []importline.Skill{lint, review},
+			"--name n npx skills add --skill lint --skill review -- acme/example"},
+		{[]string{"gh", "skill", "install", "--", "acme/example"}, []importline.Skill{lint, review},
+			"--name n gh skill install --all -- acme/example"},
+		{[]string{"gh", "skill", "install", "--", "acme/example"}, []importline.Skill{lint},
+			"--name n gh skill install -- acme/example lint"},
+	} {
+		parse := importline.ParseNpx
+		if c.words[0] == "gh" {
+			parse = importline.ParseGh
+		}
+		l, err := parse(c.words[1:], importOwnFlags)
+		if err != nil {
+			t.Fatal(err)
+		}
+		im := &lineImport{o: importOpts{name: "n"}, words: c.words, line: l, picked: true,
+			found: []importline.Skill{lint, review}, selected: c.selected}
+		w := im.againWords()
+		if got := strings.Join(w, " "); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+			continue
+		}
+		again, err := parse(w[3:], importOwnFlags)
+		if err != nil {
+			t.Errorf("%v: %v", w, err)
+			continue
+		}
+		if len(again.Skills) == 0 && !again.All {
+			t.Errorf("%v selects no skill", w)
+		}
 	}
 }

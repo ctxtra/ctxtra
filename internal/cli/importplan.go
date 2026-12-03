@@ -26,7 +26,9 @@ type importPlan struct {
 	// ID names a saved plan; "" before it is saved.
 	ID      string    `json:"id"`
 	Expires time.Time `json:"expires"`
-	// Line is the pasted line, to plan again.
+	// Line is what plans the import again after ctxtra import --dry-run:
+	// the pasted line, with --name and the skills picked at the question;
+	// nil when no line selects the picked skills.
 	Line []string `json:"line"`
 	Form string   `json:"form"`
 	// Pinned: gh's line pins the version.
@@ -42,6 +44,10 @@ type importPlan struct {
 	Default    string     `json:"default_branch"`
 	Commit     string     `json:"commit"`
 	Date       string     `json:"date"`
+	// Head is the commit of the branch or tag a new source follows, as the
+	// plan fetched it at Fetched; "" for a reused source or a rev.
+	Head    string    `json:"head"`
+	Fetched time.Time `json:"fetched"`
 
 	Source string `json:"source"`
 	Reused bool   `json:"reused"`

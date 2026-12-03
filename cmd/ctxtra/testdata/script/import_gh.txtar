@@ -81,6 +81,14 @@ stdout '^  1\) monalisa/review  in skills/monalisa/review$'
 stdout '^  3\) react-best-practices  in skills/react-best-practices$'
 stdout 'put it after the repository in the line'
 
+# Several skills picked at the question: no gh line selects them, so the
+# plan lists every file.
+stdin pick-two.txt
+exec ctxtra-tty import gh skill install acme/skills
+stdout '^  review  in skills/monalisa/review  \(1 file\)$'
+stdout '^    SKILL.md$'
+! stdout 'To list every file'
+
 # --all is the folders gh finds now, not every skill of the source; gh
 # refuses folders of one name.
 ! exec ctxtra import --dry-run gh skill install acme/skills --all
@@ -178,6 +186,9 @@ description: Another copy.
 Copy.
 -- everywhere.txt --
 1
+-- pick-two.txt --
+1 3
+
 -- srv/acme/bad.git/skills/odd/SKILL.md --
 ---
 name: odd

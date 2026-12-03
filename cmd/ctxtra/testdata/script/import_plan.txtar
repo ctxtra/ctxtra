@@ -119,6 +119,13 @@ stdout '"choices": \[\]'
 stdout '"selector": "--skill lint"'
 stdout '"selector": "--skill review"'
 
+# Planning again keeps --name.
+gitrepo srv/named.git
+exec sh -c 'ctxtra import --dry-run --json --name mine npx skills add $GITSRV/named.git > plan4.json && sed -n "s/.*\"plan\": \"\([0-9a-f]*\)\".*/\1/p" plan4.json > id4'
+exec ctxtra source add --dir other --name mine
+! exec sh -c 'ctxtra import --plan $(cat id4) --bind everywhere'
+stderr 'a source named mine was added; nothing changed. Plan again: ctxtra import --dry-run --name mine npx skills add https://127.0.0.1:\d+/named.git$'
+
 # --json goes with --dry-run or --plan.
 ! exec ctxtra import --json npx skills add $GITSRV/skills.git
 stderr '--json goes with --dry-run, or with --plan'
@@ -137,6 +144,12 @@ name: lint
 description: Lints code.
 ---
 Lint it.
+-- srv/named.git/skills/solo/SKILL.md --
+---
+name: solo
+description: Solo.
+---
+Solo.
 -- new.md --
 new
 -- yes.txt --

@@ -204,3 +204,36 @@ func TestMatchPlugin(t *testing.T) {
 		}
 	}
 }
+
+// Each skill's selector selects it alone, also a skill directly in a
+// top-level plugin folder whose name another skill has.
+func TestPluginSelector(t *testing.T) {
+	md := func(name string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte("---\nname: " + name + "\ndescription: d\n---\n")}
+	}
+	fsys := fstest.MapFS{
+		"p/SKILL.md":          md("p"),
+		"p/extra/SKILL.md":    md("p"),
+		"q/skills/a/SKILL.md": md("twin"),
+		"q/more/a/SKILL.md":   md("twin"),
+	}
+	for _, e := range []*PluginEntry{
+		{Folder: "p", Skills: []string{"./", "./extra"}},
+		{Folder: "q", Skills: []string{"./more"}},
+	} {
+		dirs, _ := PluginSkills(fsys, e)
+		var skills []Skill
+		for _, d := range dirs {
+			skills = append(skills, PluginSkill(fsys, d))
+		}
+		if len(skills) != 2 {
+			t.Fatalf("%s: skills %v", e.Folder, dirs)
+		}
+		for _, s := range skills {
+			sel := PluginSelector(skills, s)
+			if m := MatchPlugin(skills, sel); len(m) != 1 || m[0].Dir != s.Dir {
+				t.Errorf("%s: the selector %q selects %v", s.Dir, sel, m)
+			}
+		}
+	}
+}

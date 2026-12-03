@@ -318,17 +318,24 @@ as data, and `… gh skill install …` a pasted gh line. It runs only git, and 
   `/SKILL.md`, two `/` or a `skills/` or `plugins/` part is a path that needs only a `SKILL.md`; a name selects
   the skill gh lists by it, else the one folder of that name), and writes `SOURCE:NAME` when the source's skill
   map has a name for that folder, else `skill-dirs: [SOURCE:FOLDER]` with the reason. npx's `--all` or `'*'`
-  without a path writes `SOURCE:*` when the map has the same folders; gh's `--all` writes each folder it finds, and is refused, as gh refuses it, when two
-  folders share a name. A name the reused commit lacks, or a reused source whose lock entry was accepted for
-  another address or version, exits 1 and names `ctxtra source update`.
+  without a path writes `SOURCE:*` when the map has the same folders; with a path, `skill-dirs: [SOURCE:DIR/*]`
+  when the selected folders share the folder DIR, at or under the path, and `DIR/*` selects exactly them. gh's
+  `--all` writes each folder it finds, and is refused, as gh refuses it, when two
+  folders share a name. A name or path the reused commit lacks, or a reused source whose lock entry was accepted
+  for another address or version, exits 1 and names `ctxtra source update`.
 - The plan shows the repository, commit and date, what the source follows, each skill with its files (all of
-  them for one skill or with `--dry-run`, else counts), warnings (symlinks and submodules in a selected folder,
+  them for one skill, with `--dry-run`, or for gh skills picked that no gh line selects; else counts and the
+  `--dry-run` line that lists them, with `--name` and the picked skills), warnings (symlinks and submodules in a selected folder,
   a name that hides others, content warnings), and the config to write.
 - It asks where in a terminal, or takes `--bind` and asks yes or no. Without a terminal and without
   `--dry-run`, it exits 1, writes nothing, and names `--dry-run` and `--plan ID --bind`. It then writes the source, its lock entry and a new binding
   `SOURCE-xxxxxx` (6 random `[a-z0-9]`, the source part cut to fit 64) in one change, after the commit is in
   the store. For everywhere, it appends to a binding with no condition that holds only plain entries of that
-  source in `skills` and `skill-dirs`. A binding with the same place and entries already: nothing is written.
+  source in `skills` and `skill-dirs`. A binding for the same place whose plain entries of the source select
+  every selected folder at the planned commit, and that has no `!` entry: nothing is written.
+- A new source that follows a branch or tag gets the plan's fetch as its first update check, at the time the
+  plan fetched: the branch's or tag's commit then, which sessions report as new when it is ahead of the planned
+  commit.
 
 #### Saved plans
 
@@ -337,7 +344,7 @@ as data, and `… gh skill install …` a pasted gh line. It runs only git, and 
   day; each save deletes the expired ones. A line without a skill gives the listing and saves nothing.
 - The plan holds what the import writes: the address, the commit, the ref, the source to reuse or add, the
   entries, and for each place this folder offers, the place and the binding: a new name drawn at plan time, or
-  the binding for everywhere it extends.
+  the binding for everywhere it extends. It also holds the words that plan it again: `--name` and the line.
 - `ctxtra import --plan ID --bind PLACE [--json]` applies it without a question, also in a terminal. It checks,
   and fails (exit 1) and writes nothing when one doesn't hold: the plan exists and hasn't expired; the plan
   offers PLACE; this folder gives the same place (the same remote for `repo`, the same folder for `dir`, the same
@@ -388,15 +395,18 @@ marketplace catalog. `--dry-run`, `--json`, `--name` and `--bind` work as for a 
   at the catalog's top that lists `skills` has only those. Without any, a `SKILL.md` at `FOLDER` is one skill. No
   skills exits 1 and names the plugin's other parts. A plugin folder or skill missing at a reused source's accepted
   commit exits 1 and names `ctxtra source update`.
-- `--skill` selects the skills whose `SKILL.md` names it matches, as npx matches names and patterns, else the ones
-  whose folder has that name. Without `--skill` or
+- `--skill` with a `/` selects the skill whose folder in the repository it names. Else it selects the skills whose
+  `SKILL.md` names it matches, as npx matches names and patterns, else the ones whose folder has that name. The
+  selector the listing and `other_skills` give selects one folder: the name, else the folder's name, else the
+  folder. Without `--skill` or
   `--all`: one skill is selected; several are listed in a terminal to pick from, and by `--dry-run` with the
   `--skill NAME` that selects each.
 - Entries: `--all` of a plugin whose skills are exactly `FOLDER/skills/*` writes `skill-dirs: [SOURCE:FOLDER/skills/*]`.
   Otherwise each folder is `SOURCE:NAME` when the source's skill map names it, else `skill-dirs: [SOURCE:FOLDER]`.
 - The plan adds `Plugin`, `Catalog` (the file, the repository, the commit and `#REF`), `Folder`, and `Not added`:
   the plugin's commands, agents, hooks, MCP servers and LSP servers, found by their files (`commands/`, `agents/`,
-  `hooks/`, `.mcp.json`, `mcp.json`, `.lsp.json`) or declared, not empty, in `plugin.json` or the entry
+  `hooks/`, `.mcp.json`, `mcp.json`, `.lsp.json`) or declared, not empty, in a `plugin.json` (`.claude-plugin/`,
+  the plugin's top, `.codex-plugin/`, `.github/plugin/`) or the entry
   (`commands`, `agents`, `hooks`, `mcpServers`, `lspServers`). A selected skill with a file that names `${CLAUDE_PLUGIN_ROOT}` or `${PLUGIN_ROOT}` gets the
   `plugin_root` warning.
 

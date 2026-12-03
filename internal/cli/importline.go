@@ -26,7 +26,9 @@ import (
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
 	"github.com/ctxtra/ctxtra/internal/source"
+	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/term"
+	"github.com/ctxtra/ctxtra/internal/update"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
@@ -60,6 +62,10 @@ type lineImport struct {
 	def     string // the default branch
 	commit  string
 	date    string
+	// head is the commit of the branch or tag that a new source follows,
+	// as fetched for the plan at started.
+	head    string
+	started time.Time
 
 	srcName string
 	reused  *config.Source // the source the import reuses; nil for a new one
@@ -70,7 +76,9 @@ type lineImport struct {
 	skills   *skillmap.Map
 
 	found, selected []importline.Skill
-	entries         importEntries
+	// picked: the user picked the selected skills at the question.
+	picked  bool
+	entries importEntries
 	// named are the selected skills' entries, by folder.
 	named map[string]string
 	diags []planDiag
@@ -135,6 +143,7 @@ func (im *lineImport) exit(err error) int {
 }
 
 func (im *lineImport) run() error {
+	im.started = time.Now()
 	var err error
 	if im.env, err = im.load(); err != nil {
 		return err
@@ -380,9 +389,10 @@ func (im *lineImport) fetch() error {
 		im.repo, im.commit, im.accepted = source.Open(resolve.RemoteOf(im.reused)), e.Commit, e
 		err = im.repo.FetchCommit(im.ctx, im.commit)
 	} else if im.plugin != nil {
-		im.commit, err = im.fetchPluginStart()
+		im.commit, im.head, err = im.fetchPluginStart()
 	} else {
 		im.commit, err = im.fetchRef(im.repo, im.ref)
+		im.head = im.commit
 	}
 	if err != nil {
 		return err
@@ -413,8 +423,9 @@ func (im *lineImport) selectSkills() error {
 	var nf *importline.NotFoundError
 	switch {
 	case errors.As(err, &nf) && im.reused != nil:
-		return fmt.Errorf("%s isn't at the accepted commit %s of the source %s; to review newer commits, run ctxtra source update %s, then import again",
-			source.Sanitize(nf.Name), source.Short(im.commit), im.srcName, im.srcName)
+		return im.notAtCommit(source.Sanitize(nf.Name))
+	case errors.Is(err, importline.ErrNoPath) && im.reused != nil:
+		return im.notAtCommit(source.Sanitize(im.line.Path))
 	case errors.As(err, &nf) && im.line.Installer == importline.Gh && importline.IsGhPath(nf.Name):
 		return fmt.Errorf("%s isn't a skill's folder in %s at %s", source.Sanitize(nf.Name), im.address, source.Short(im.commit))
 	case errors.As(err, &nf):
@@ -479,12 +490,51 @@ func (im *lineImport) foundNames(skills []importline.Skill) string {
 }
 
 // selector is what the line takes to select s out of found: its name for
-// npx, what gh selects it by for gh.
+// npx, what gh or --skill of a plugin selects it alone by.
 func (im *lineImport) selector(found []importline.Skill, s importline.Skill) string {
-	if im.line.Installer == importline.Gh {
+	switch im.line.Installer {
+	case importline.Gh:
 		return importline.GhSelector(found, s)
+	case importline.Plugin:
+		return importline.PluginSelector(found, s)
 	}
 	return s.Name
+}
+
+// againWords are the words after ctxtra import --dry-run that plan this
+// import again: --name, the line, and the skills picked at the question
+// as the line selects them. nil when no line selects them: gh takes one
+// skill, or all.
+func (im *lineImport) againWords() []string {
+	var w []string
+	if im.o.name != "" {
+		w = append(w, "--name", im.o.name)
+	}
+	w = append(w, im.words...)
+	// Options go before a -- in the line, after which every word is an
+	// argument.
+	flags := func(f ...string) []string {
+		i := slices.Index(w, "--")
+		if i < 0 {
+			i = len(w)
+		}
+		return slices.Insert(w, i, f...)
+	}
+	switch {
+	case !im.picked:
+		return w
+	case im.line.Installer == importline.Gh && len(im.selected) == len(im.found):
+		return flags("--all")
+	case im.line.Installer == importline.Gh && len(im.selected) == 1:
+		return append(w, importline.GhSelector(im.found, im.selected[0]))
+	case im.line.Installer == importline.Gh:
+		return nil
+	}
+	var f []string
+	for _, s := range im.selected {
+		f = append(f, "--skill", im.selector(im.found, s))
+	}
+	return flags(f...)
 }
 
 // pick lists the skills the installer finds and, in a terminal, asks which
@@ -502,6 +552,7 @@ func (im *lineImport) pick() error {
 		fmt.Fprintln(im.Out, "nothing chosen; nothing changed")
 		return nil
 	}
+	im.picked = true
 	if strings.EqualFold(answer, "all") {
 		im.selected = im.found
 		return im.checkPicked()
@@ -559,6 +610,17 @@ func (im *lineImport) nameSkills() {
 		}
 		im.entries = e
 		return
+	}
+	if im.line.Installer == importline.Npx && im.line.All && im.line.Path != "" {
+		if pattern, ok := dirsPattern(skillmap.CaseExact(im.snap), im.line.Path, im.selected); ok {
+			entry := src + ":" + pattern
+			e.skillDirs = []string{entry}
+			for _, s := range im.selected {
+				im.named[s.Dir] = entry
+			}
+			im.entries = e
+			return
+		}
 	}
 	for _, s := range im.selected {
 		if sk := skillAt(im.skills, s.Dir); sk != nil {
@@ -731,11 +793,14 @@ func (p *importPlan) follows() string {
 // this folder offers.
 func (im *lineImport) makePlan() *importPlan {
 	p := &importPlan{
-		Line: im.words, Form: string(im.line.Installer), Pinned: im.line.RefFrom == importline.Pin,
+		Line: im.againWords(), Form: string(im.line.Installer), Pinned: im.line.RefFrom == importline.Pin,
 		Repository: im.address, Fetch: im.repo.URL, Stored: im.address,
 		Ref: im.ref, Default: im.def, Commit: im.commit, Date: im.date,
 		Source: im.srcName, Reused: im.reused != nil,
 		SkillsKey: im.entries.skills, DirsKey: im.entries.skillDirs,
+	}
+	if im.reused == nil && im.ref.Kind != config.Rev {
+		p.Head, p.Fetched = im.head, im.started.UTC()
 	}
 	if im.accepted != nil {
 		p.Stored = resolve.RemoteOf(&config.Source{Repo: im.accepted.Repo})
@@ -815,7 +880,7 @@ func (im *lineImport) otherSelector(s importline.Skill) string {
 	if im.line.Installer == importline.Gh {
 		return shellLine([]string{importline.GhSelector(im.found, s)})
 	}
-	return shellLine([]string{"--skill", s.Name})
+	return shellLine([]string{"--skill", im.selector(im.found, s)})
 }
 
 func choiceNames(p *importPlan) []string {
@@ -885,7 +950,7 @@ func (im *lineImport) showPlan(p *importPlan) {
 		fmt.Fprintf(w, "Source:     %s, new\n", p.Source)
 	}
 	fmt.Fprintf(w, "\nSkills (%d):\n", len(p.Skills))
-	listAll := im.o.dryRun || len(p.Skills) == 1
+	listAll := im.o.dryRun || len(p.Skills) == 1 || p.Line == nil
 	for _, s := range p.Skills {
 		fmt.Fprintf(w, "  %s  in %s  (%s)\n", source.Sanitize(s.Name), source.Sanitize(s.Dir), plural(len(s.Files), "file"))
 		if s.Why != "" {
@@ -1038,21 +1103,6 @@ func sameEntries(list []config.Entry, value string) bool {
 	return len(list) == 1 && !list[0].Not && list[0].Value == value
 }
 
-// in reports whether binding b has every entry of e as a plain entry, and
-// no exclusion.
-func (e importEntries) in(b *config.Binding) bool {
-	if slices.ContainsFunc(slices.Concat(b.Skills, b.SkillDirs), func(x config.Entry) bool { return x.Not }) {
-		// An exclusion may leave out what the entries add.
-		return false
-	}
-	has := func(list []config.Entry, texts []string) bool {
-		return !slices.ContainsFunc(texts, func(t string) bool {
-			return !slices.ContainsFunc(list, func(x config.Entry) bool { return !x.Not && x.Text == t })
-		})
-	}
-	return has(b.Skills, e.skills) && has(b.SkillDirs, e.skillDirs)
-}
-
 // everywhereBinding is the source's binding for everywhere that an import
 // for everywhere adds to: one with only its name and plain entries of the
 // source in skills and skill-dirs. "" when there is none.
@@ -1137,7 +1187,6 @@ func (im *lineImport) apply(p *importPlan, c *planChoice, saved bool) (applyData
 // write0 is apply's write: the config and the lock in one transaction,
 // with the store written once the plan's checks pass.
 func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error {
-	started := time.Now()
 	repo := source.Open(p.Fetch)
 	if !repo.HasCommit(im.ctx, p.Commit) {
 		return stale("the commit %s is no longer in ctxtra's cache", source.Short(p.Commit))
@@ -1157,6 +1206,24 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 		return write()
 	}
 	entries := p.entries()
+	var dirs []string
+	for _, s := range p.Skills {
+		dirs = append(dirs, s.Dir)
+	}
+	// What a binding at the place selects is read from the planned
+	// commit, once one is there.
+	var src *sourceFolders
+	folders := func() (*sourceFolders, error) {
+		if src == nil {
+			snap, err := repo.Snapshot(im.ctx, p.Commit, "")
+			if err != nil {
+				return nil, err
+			}
+			fsys := skillmap.CaseExact(snap)
+			src = &sourceFolders{fsys: fsys, m: skillmap.Search(fsys, skillmap.Options{}), src: p.Source}
+		}
+		return src, nil
+	}
 	run := im.writeCommit
 	if im.o.json {
 		// The result is one JSON object: no note that the config was
@@ -1172,7 +1239,14 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 		var has string
 		if c.Choice != "none" {
 			for _, b := range cfg.Bindings {
-				if !b.Broken() && c.matches(b) && entries.in(b) {
+				if b.Broken() || !c.matches(b) {
+					continue
+				}
+				f, err := folders()
+				if err != nil {
+					return err
+				}
+				if f.covers(b, dirs) {
 					has = b.Name
 					break
 				}
@@ -1227,8 +1301,15 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 		// missing from the store on this machine.
 		return materialize()
 	}
-	if err == nil && res.Source.Added && p.Ref.Kind != config.Rev {
-		im.checked(&config.Source{Name: p.Source, Repo: p.Repository, Ref: p.Ref}, p.Commit, "", started)
+	if err == nil && res.Source.Added && p.Head != "" {
+		// The plan's fetch is the new source's first update check: what
+		// it found, when it ran. A head ahead of the planned commit is
+		// reported now; a later one, by the next check.
+		im.record(&config.Source{Name: p.Source, Repo: p.Repository, Ref: p.Ref}, func(e *state.Source) {
+			if update.Record(&e.Check, p.Fetched, nil) {
+				e.LastCheck, e.Head, e.Unchanged = p.Fetched, p.Head, ""
+			}
+		})
 	}
 	return err
 }
