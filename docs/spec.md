@@ -194,7 +194,6 @@ in a pattern, in a named path, or at the manifest. Absolute, broken, looping, an
 as are submodules. A match on an omitted link is an error that names its source and path. Other matches still load.
 The store records omitted symlink paths with the accepted files. Sessions use that record offline.
 Checkout validation and update review follow the same rules. Reads through a kept link stay inside the source.
-`source download` rebuilds older generations that left links out from the same accepted commit.
 Repository trust is checked without running git; git config includes are not followed.
 
 A local repo path or dir folder missing on this machine is not an error. Its entries add nothing.

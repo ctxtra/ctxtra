@@ -259,7 +259,6 @@ Live patterns can follow links to your own files and folders. Repo sources follo
 files and folders within the accepted commit, or within its selected `subdir`.
 Absolute, broken, looping, and escaping links are left out. If an entry matches an omitted link,
 ctxtra names the source and path in an error. Other matching files still load.
-Run `ctxtra source download` to refresh an older download that left links out.
 This also applies to downloaded commits, source validation and update review; link targets are never read.
 
 ### Reviewed source content

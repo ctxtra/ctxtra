@@ -19,7 +19,6 @@ import (
 // Source paths cannot contain .git, so the generation's metadata cannot
 // replace a file from the commit.
 const symlinksFile = ".git/ctxtra-symlinks"
-const linkSupportFile = ".git/ctxtra-links-v1"
 
 func writeLink(dir, name, target string) error {
 	file := filepath.Join(dir, filepath.FromSlash(name))
@@ -157,24 +156,7 @@ func writeSymlinks(dir string, skipped []Skipped) error {
 	if len(links) != 0 {
 		data += "\n"
 	}
-	if err := fsutil.WriteFile(filepath.Join(dir, filepath.FromSlash(symlinksFile)), []byte(data), 0o400); err != nil {
-		return err
-	}
-	return fsutil.WriteFile(filepath.Join(dir, filepath.FromSlash(linkSupportFile)), nil, 0o400)
-}
-
-// NeedsLinkRefresh reports whether a download predates support for links
-// and omitted at least one.
-func NeedsLinkRefresh(url, subdir, commit string) bool {
-	return needsLinkRefresh(GenDir(url, subdir, commit))
-}
-
-func needsLinkRefresh(dir string) bool {
-	if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(linkSupportFile))); !errors.Is(err, fs.ErrNotExist) {
-		return false
-	}
-	links, err := StoredSymlinks(dir)
-	return err == nil && len(links) != 0
+	return fsutil.WriteFile(filepath.Join(dir, filepath.FromSlash(symlinksFile)), []byte(data), 0o400)
 }
 
 // StoredSymlinks reads the paths omitted from a generation, without

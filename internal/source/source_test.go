@@ -118,38 +118,6 @@ func TestFetchAndMaterialize(t *testing.T) {
 	}
 }
 
-func TestRefreshLegacyLinks(t *testing.T) {
-	dir, url := team(t)
-	if err := os.Symlink("a.md", filepath.Join(dir, "link.md")); err != nil {
-		t.Fatal(err)
-	}
-	id := commit(t, dir, map[string]string{"a.md": "A"})
-	ctx := context.Background()
-	r := Open(url)
-	if _, err := r.FetchBranch(ctx, "main"); err != nil {
-		t.Fatal(err)
-	}
-	old := GenDir(url, "", id)
-	testenv.Write(t, filepath.Join(old, "a.md"), "A")
-	testenv.Write(t, filepath.Join(old, filepath.FromSlash(symlinksFile)), "link.md\n")
-	if !NeedsLinkRefresh(url, "", id) {
-		t.Fatal("legacy generation with an omitted link needs refreshing")
-	}
-	gen, err := r.Materialize(ctx, id, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if gen == old || gen != GenDir(url, "", id) || NeedsLinkRefresh(url, "", id) {
-		t.Fatalf("old %s, refreshed %s", old, gen)
-	}
-	if target, err := os.Readlink(filepath.Join(gen, "link.md")); err != nil || target != "a.md" {
-		t.Errorf("stored link: %q, %v", target, err)
-	}
-	if _, err := os.Lstat(filepath.Join(old, "link.md")); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("legacy generation was modified: %v", err)
-	}
-}
-
 func TestTreeRefusesBadCommits(t *testing.T) {
 	dir, url := team(t)
 	ctx := context.Background()

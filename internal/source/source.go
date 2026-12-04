@@ -139,16 +139,7 @@ func GitDir() string   { return filepath.Join(paths.CacheDir(), "git") }
 // GenDir is the generation of commit: a folder with the files of the
 // commit's folder subdir ("" for the whole commit), which is its top.
 func GenDir(url, subdir, commit string) string {
-	if dir := linkGenDir(url, subdir, commit); stored(dir) {
-		return dir
-	}
 	return filepath.Join(StoreDir(), storeID(url, subdir), commit)
-}
-
-// A refreshed generation publishes atomically alongside the original,
-// whose paths may still be in use by a session.
-func linkGenDir(url, subdir, commit string) string {
-	return filepath.Join(StoreDir(), storeID(url, subdir)+"-links", commit)
 }
 
 // Has reports whether the generation of commit is in the store with a
@@ -745,9 +736,6 @@ func (r *Repo) Materialize(ctx context.Context, commit, subdir string) (string, 
 // equivalent spelling of the repository: where the lock's address has it.
 func (r *Repo) MaterializeAs(ctx context.Context, commit, subdir, store string) (string, error) {
 	dst := GenDir(store, subdir, commit)
-	if needsLinkRefresh(dst) {
-		dst = linkGenDir(store, subdir, commit)
-	}
 	if stored(dst) {
 		if err := Touch(dst, TouchWait); err != nil { // a fresh time keeps Clean away until the config names it
 			return "", err
