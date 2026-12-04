@@ -293,7 +293,7 @@ func (c *Catalog) mapItem(s *Source, sk *skillmap.Skill) (Item, error) {
 
 // sourceItem is folder rel of source s.
 func (c *Catalog) sourceItem(s *Source, rel string) Item {
-	return Item{Path: filepath.Join(s.Top, filepath.FromSlash(rel)), Source: s.Name, Rel: rel, stored: !s.Live(), fsys: s.fsys}
+	return Item{Path: filepath.Join(s.Top, filepath.FromSlash(rel)), Source: s.Name, Rel: rel, stored: !s.Live()}
 }
 
 // liveFS is a dir source's folder for the search: what the trust rules let

@@ -351,7 +351,7 @@ func (im *lineImport) pluginWarnings() {
 		im.diags = append(im.diags, planDiag{Severity: "notice", Code: "plugin_start", Message: n})
 	}
 	for _, s := range im.selected {
-		for _, f := range im.files(s.Dir) {
+		for _, f := range im.inventory[s.Dir].Files {
 			data, ok := read(im.snap, f)
 			if ok && (strings.Contains(string(data), "${CLAUDE_PLUGIN_ROOT}") || strings.Contains(string(data), "${PLUGIN_ROOT}")) {
 				im.diags = append(im.diags, planDiag{Severity: "warning", Code: "plugin_root",

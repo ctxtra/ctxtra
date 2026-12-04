@@ -13,14 +13,15 @@ import (
 )
 
 // Snapshot is the folder subdir of one commit, read from ctxtra's copy of
-// the repository in the cache: what the update review reads. Reading it
-// writes nothing, and it has what the store would have: regular files only,
-// at the same paths.
+// the repository in the cache: what the update review reads. Its paths
+// and links match the generation that accepting the commit would write.
 type Snapshot struct {
-	r     *Repo
-	ctx   context.Context
-	files map[string]Entry
-	dirs  map[string][]fs.DirEntry
+	r      *Repo
+	ctx    context.Context
+	files  map[string]Entry
+	dirs   map[string][]fs.DirEntry
+	links  map[string]string
+	routes map[string][]string
 	// Skipped are the symlinks and submodules the store leaves out.
 	Skipped []Skipped
 
@@ -36,25 +37,109 @@ func (r *Repo) Snapshot(ctx context.Context, commit, subdir string) (*Snapshot, 
 	if err != nil {
 		return nil, err
 	}
+	links, routes, omitted, err := r.snapshotLinks(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
 	s := &Snapshot{r: r, ctx: ctx, files: map[string]Entry{}, dirs: map[string][]fs.DirEntry{".": nil},
-		Skipped: skipped, blobs: map[string][]byte{}}
+		links: links, routes: routes, Skipped: append(skipped, omitted...), blobs: map[string][]byte{}}
+	slices.SortFunc(s.Skipped, func(a, b Skipped) int { return strings.Compare(a.Path, b.Path) })
 	for _, e := range entries {
-		s.files[e.Path] = e
-		child := fs.DirEntry(entryInfo{name: path.Base(e.Path), size: e.Size, mode: fileMode(e)})
-		for p := e.Path; p != "."; {
-			dir := path.Dir(p)
-			_, known := s.dirs[dir]
-			s.dirs[dir] = append(s.dirs[dir], child)
-			if known {
-				break
-			}
-			child, p = entryInfo{name: path.Base(dir), dir: true}, dir
+		s.addDir(path.Dir(e.Path))
+		if e.Link {
+			continue
 		}
+		s.files[e.Path] = e
+		dir := path.Dir(e.Path)
+		s.dirs[dir] = append(s.dirs[dir], entryInfo{name: path.Base(e.Path), size: e.Size, mode: fileMode(e)})
+	}
+	for name := range links {
+		dir := path.Dir(name)
+		s.dirs[dir] = append(s.dirs[dir], entryInfo{name: path.Base(name), mode: fs.ModeSymlink})
 	}
 	for _, list := range s.dirs {
 		slices.SortFunc(list, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	}
 	return s, nil
+}
+
+func (s *Snapshot) addDir(dir string) {
+	if _, known := s.dirs[dir]; known {
+		return
+	}
+	parent := path.Dir(dir)
+	s.addDir(parent)
+	s.dirs[dir] = nil
+	s.dirs[parent] = append(s.dirs[parent], entryInfo{name: path.Base(dir), dir: true, id: dir})
+}
+
+// CanonicalPath returns the commit path reached through any kept links.
+func (s *Snapshot) CanonicalPath(name string) string {
+	return s.TracePath(name, nil)
+}
+
+// TracePath returns the commit path reached by name and visits each link it uses.
+func (s *Snapshot) TracePath(name string, use func(string)) string {
+	if len(s.links) == 0 {
+		return name
+	}
+	dir := "."
+	for part := range strings.SplitSeq(name, "/") {
+		dir = path.Join(dir, part)
+		if target, ok := s.links[dir]; ok {
+			if use != nil {
+				for _, link := range s.routes[dir] {
+					use(link)
+				}
+			}
+			dir = target
+		}
+	}
+	return dir
+}
+
+// File is the regular entry reached by name.
+func (s *Snapshot) File(name string) (Entry, bool) {
+	e, ok := s.files[s.CanonicalPath(name)]
+	return e, ok
+}
+
+// LinkTargets reports the files and folders reached by links within dirs.
+func (s *Snapshot) LinkTargets(dirs []string, use func(string)) (files, folders []string) {
+	if len(s.links) == 0 || len(dirs) == 0 {
+		return nil, nil
+	}
+	queue := slices.Clone(dirs)
+	seen := map[string]bool{}
+	seenTargets := map[string]bool{}
+	for i := 0; i < len(queue); i++ {
+		dir := s.CanonicalPath(queue[i])
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		for _, child := range s.dirs[dir] {
+			name := path.Join(dir, child.Name())
+			if target, ok := s.links[name]; ok {
+				for _, link := range s.routes[name] {
+					use(link)
+				}
+				if seenTargets[target] {
+					continue
+				}
+				seenTargets[target] = true
+				if _, isDir := s.dirs[target]; isDir {
+					folders = append(folders, target)
+					queue = append(queue, target)
+				} else {
+					files = append(files, target)
+				}
+			} else if child.IsDir() {
+				queue = append(queue, name)
+			}
+		}
+	}
+	return files, folders
 }
 
 // Entries are the regular files of the snapshot, sorted by path.
@@ -81,7 +166,7 @@ func (s *Snapshot) Open(name string) (fs.File, error) {
 		return nil, err
 	}
 	if fi.IsDir() {
-		return &dirFile{info: fi.(entryInfo), entries: s.dirs[name]}, nil
+		return &dirFile{info: fi.(entryInfo), entries: s.dirs[s.CanonicalPath(name)]}, nil
 	}
 	data, err := s.ReadFile(name)
 	if err != nil {
@@ -95,11 +180,12 @@ func (s *Snapshot) Stat(name string) (fs.FileInfo, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrInvalid}
 	}
-	if e, ok := s.files[name]; ok {
+	real := s.CanonicalPath(name)
+	if e, ok := s.files[real]; ok {
 		return entryInfo{name: path.Base(name), size: e.Size, mode: fileMode(e)}, nil
 	}
-	if _, ok := s.dirs[name]; ok {
-		return entryInfo{name: path.Base(name), dir: true}, nil
+	if _, ok := s.dirs[real]; ok {
+		return entryInfo{name: path.Base(name), dir: true, id: real}, nil
 	}
 	return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrNotExist}
 }
@@ -113,14 +199,18 @@ func (s *Snapshot) ReadDir(name string) ([]fs.DirEntry, error) {
 	case !fi.IsDir():
 		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrInvalid}
 	}
-	return slices.Clone(s.dirs[name]), nil
+	return slices.Clone(s.dirs[s.CanonicalPath(name)]), nil
 }
 
 // ReadFile is the content of a file of the snapshot, read from git once.
 func (s *Snapshot) ReadFile(name string) ([]byte, error) {
-	e, ok := s.files[name]
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrInvalid}
+	}
+	real := s.CanonicalPath(name)
+	e, ok := s.files[real]
 	if !ok {
-		if _, dir := s.dirs[name]; dir {
+		if _, dir := s.dirs[real]; dir {
 			return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrInvalid}
 		}
 		return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrNotExist}
@@ -145,6 +235,7 @@ type entryInfo struct {
 	size int64
 	mode fs.FileMode
 	dir  bool
+	id   string
 }
 
 func (i entryInfo) Name() string { return i.name }
@@ -160,6 +251,10 @@ func (i entryInfo) IsDir() bool                { return i.dir }
 func (i entryInfo) Sys() any                   { return nil }
 func (i entryInfo) Type() fs.FileMode          { return i.Mode().Type() }
 func (i entryInfo) Info() (fs.FileInfo, error) { return i, nil }
+func (i entryInfo) SameFile(other fs.FileInfo) bool {
+	o, ok := other.(entryInfo)
+	return ok && i.dir && o.dir && i.id == o.id
+}
 
 type file struct {
 	info entryInfo

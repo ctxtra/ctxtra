@@ -187,6 +187,35 @@ func (c *contentCheck) diag(severity, msg string) {
 
 const notCheckedWhy = "not checked for content warnings: binary or not UTF-8"
 
+func (c *contentCheck) printLinkedFile(name string, prev, next source.Entry, data []byte) {
+	fmt.Fprintf(c.s.Out, "file reached through %s -> %s:\n", source.Sanitize(name), source.Sanitize(next.Path))
+	if next.Exec && !prev.Exec {
+		c.newExecutable(c.s.Out, source.Change{Path: name, NewMode: "100755"}, true)
+	}
+	if !risk.Text(data) {
+		c.diag("notice", name+": "+notCheckedWhy)
+		fmt.Fprintf(c.s.Out, "note: %s\n", notCheckedWhy)
+		return
+	}
+	findings, n := c.scan(name, data, nil)
+	lineNum := 0
+	for line := range strings.SplitAfterSeq(string(data), "\n") {
+		if line == "" {
+			break
+		}
+		lineNum++
+		fmt.Fprintln(c.s.Out, source.Sanitize(strings.TrimSuffix(line, "\n")))
+		for len(findings) > 0 && findings[0].Line == lineNum {
+			f := findings[0]
+			fmt.Fprintf(c.s.Out, "warning: line %d: %s: %s\n", f.Line, f.Check, source.Sanitize(f.Text))
+			findings = findings[1:]
+		}
+	}
+	if n > maxWarnings {
+		fmt.Fprintf(c.s.Out, "note: %d content warnings in this file; the first %d are shown\n", n, maxWarnings)
+	}
+}
+
 // newExecutable warns about a file that the change makes executable. In the
 // text output it is printed only when print is set: a file listed by name
 // says "executable" already.
@@ -258,6 +287,7 @@ func (s *sources) checkAdded(env *resolve.Env, name string, snap *source.Snapsho
 	cat := env.Catalog.WithFiles(name, snap, reviewTop(name))
 	u := usedFrom(env, cat, name)
 	u.addOffered(env, cat, name)
+	u.includeTargets(snap)
 	c := s.contentCheck(name)
 	walkFiles(snap, func(rel string) {
 		if !u.has(rel) {

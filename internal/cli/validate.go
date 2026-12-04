@@ -15,6 +15,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
+	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
@@ -42,14 +43,14 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 	}
 	file := filepath.Join(dir, manifest.FileName)
 	noManifest := false
-	switch st, err := os.Lstat(file); {
+	switch st, err := fs.Stat(source.CheckoutFiles(dir), manifest.FileName); {
 	case errors.Is(err, fs.ErrNotExist):
 		// A source of skills needs no manifest: the search finds them.
 		noManifest = true
 	case err != nil:
-		return fail(err)
+		return fail(fmt.Errorf("%s: %w", manifest.FileName, err))
 	case !st.Mode().IsRegular():
-		return fail(fmt.Errorf("%s is not a regular file: sessions don't read a symlink in a repo source", manifest.FileName))
+		return fail(fmt.Errorf("%s is not a regular file", manifest.FileName))
 	}
 	// One read, with the limits of sessions.
 	top := paths.Real(dir)

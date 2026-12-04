@@ -294,7 +294,7 @@ func downloadErrorTableSymlinks(t *testing.T, h string) {
 		t.Fatal(err)
 	}
 	testenv.Write(t, filepath.Join(repo, "a.md"), "MARKER-team/a.md\n")
-	for name, target := range map[string]string{"link.md": "a.md", "linked": "."} {
+	for name, target := range map[string]string{"link.md": "missing.md", "linked": "../outside"} {
 		if err := os.Symlink(target, filepath.Join(repo, name)); err != nil {
 			t.Fatal(err)
 		}

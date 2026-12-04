@@ -2,6 +2,7 @@ package source
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -212,6 +213,9 @@ func TestSnapshot(t *testing.T) {
 	if err := os.Symlink("a.md", filepath.Join(dir, "teams/billing/link.md")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Symlink("../../other.md", filepath.Join(dir, "teams/billing/outside.md")); err != nil {
+		t.Fatal(err)
+	}
 	c := commit(t, dir, map[string]string{"teams/billing/a.md": "A", "teams/billing/skills/x/SKILL.md": "X", "other.md": "O"})
 	r := Open(url)
 	if _, err := r.FetchBranch(ctx, "main"); err != nil {
@@ -227,14 +231,22 @@ func TestSnapshot(t *testing.T) {
 	if b, err := fs.ReadFile(s, "skills/x/SKILL.md"); err != nil || string(b) != "X" {
 		t.Errorf("SKILL.md: %q, %v", b, err)
 	}
-	if _, err := fs.Stat(s, "link.md"); err == nil || len(s.Skipped) != 1 || s.Skipped[0].Path != "link.md" {
-		t.Errorf("the symlink: %v, skipped %+v", err, s.Skipped)
+	if b, err := fs.ReadFile(s, "link.md"); err != nil || string(b) != "A" ||
+		len(s.Skipped) != 1 || s.Skipped[0].Path != "outside.md" {
+		t.Errorf("the symlink: %q, %v, skipped %+v", b, err, s.Skipped)
 	}
 	if _, err := fs.Stat(s, "other.md"); err == nil {
 		t.Error("a file outside subdir")
 	}
 	if Exists(StoreDir()) {
 		t.Error("a snapshot wrote to the store")
+	}
+	gen, err := r.Materialize(ctx, c, "teams/billing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(gen, "outside.md")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a link outside the subdir was stored: %v", err)
 	}
 }
 

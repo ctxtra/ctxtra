@@ -189,10 +189,12 @@ A link in a trusted folder cannot make an untrusted file readable. Each symlink 
 the check at its own location: outside git, in a repository without remotes, or in another dir source that is
 trusted without it. Trusting the folder a link leads to doesn't cover the link, also in the same repository.
 Otherwise the source is not read, `source trust` refuses it, and the error names the folder the link leads to.
-A repo source leaves symlinks and submodules out, including links in an explicit path or at its manifest.
-A matched symlink is an error that names its source and path. Other files a glob matches still load.
-The store records omitted symlink paths with the accepted files. Sessions use that record offline,
-without reading the links or their targets. Checkout validation and update review use the same matching rule.
+A repo source keeps relative symlinks to files or folders in the selected commit folder. This includes links
+in a pattern, in a named path, or at the manifest. Absolute, broken, looping, and escaping links are left out,
+as are submodules. A match on an omitted link is an error that names its source and path. Other matches still load.
+The store records omitted symlink paths with the accepted files. Sessions use that record offline.
+Checkout validation and update review follow the same rules. Reads through a kept link stay inside the source.
+Each repo-source path by which a session includes a file counts against its read limit.
 Repository trust is checked without running git; git config includes are not followed.
 
 A local repo path or dir folder missing on this machine is not an error. Its entries add nothing.
@@ -325,8 +327,10 @@ as data, and `… gh skill install …` a pasted gh line. It runs only git, and 
   for another address or version, exits 1 and names `ctxtra source update`.
 - The plan shows the repository, commit and date, what the source follows, each skill with its files (all of
   them for one skill, with `--dry-run`, or for gh skills picked that no gh line selects; else counts and the
-  `--dry-run` line that lists them, with `--name` and the picked skills), warnings (symlinks and submodules in a selected folder,
+  `--dry-run` line that lists them, with `--name` and the picked skills), warnings (omitted links and submodules in a selected folder,
   a name that hides others, content warnings), and the config to write.
+  The file list and content checks follow kept links. Listing all selected folders shares the 10,000-entry
+  traversal limit.
 - It asks where in a terminal, or takes `--bind` and asks yes or no. Without a terminal and without
   `--dry-run`, it exits 1, writes nothing, and names `--dry-run` and `--plan ID --bind`. It then writes the source, its lock entry and a new binding
   `SOURCE-xxxxxx` (6 random `[a-z0-9]`, the source part cut to fit 64) in one change, after the commit is in
@@ -448,10 +452,10 @@ collections name, and nothing outside DIR. It
 checks YAML, names, keys, entry shapes and MCP definitions. It reads each collection the way a session reads
 it from an accepted commit, and reports what a session would: a path that matches nothing, a missing nested
 collection, a cycle, a `!` entry that excludes nothing, and a skill whose `SKILL.md` has no valid header.
-A symlink, a file in a nested repository or submodule, and `.git` are not in a commit that ctxtra reads,
-and an entry that names one is an error that says so.
+A link must resolve inside DIR. An entry that names an omitted link, `.git`, or a file in a nested repository
+or submodule reports an error.
 Secret-looking header and environment values are warnings. Errors exit 1.
-It also reports the skills a session would get: the ones the manifest declares, or those the search finds. Without a manifest, it only searches; a folder without a manifest and without skills is an error. A symlinked manifest is refused, as it would be in a repo source.
+It also reports the skills a session would get. Without a manifest, the search must find at least one skill.
 
 ### Review
 
@@ -481,6 +485,9 @@ it before. Paths are relative to the source's top. Other changes are listed
 by filename; `--full` shows their contents too. A branch that no longer continues the accepted commit gets a
 force-push warning, and a moved tag says where it was. Nothing is accepted until the user answers yes in a
 terminal.
+
+The review follows links used by these paths. It shows the new content and checks it for warnings
+when a used link reaches a different file with changed content, even if that file itself did not change.
 
 For each of the source's collections that a binding uses, nested ones included, the review says when the new
 commit removes it. For each that a binding names, directly or through the config's own collections, it lists
@@ -527,6 +534,7 @@ for example.
 
 - `source update` checks only the lines that the files shown in full add, and shows each warning after its
   line: `warning: line 14: remote code: ...`. It reads the whole new file to know where a comment starts.
+  It checks text newly reached through a retargeted link as added text.
 - Files listed by name are not checked. `--full` shows and checks them.
 - `source add --repo` checks the files the source offers: every file of its manifest's collections, nested
   ones and the files of their skills included, and files that config bindings already reference under that
@@ -896,7 +904,7 @@ Where a session's profiles can differ from what you expect:
   a path outside the repo source), are errors, and the binding is skipped: without the exclusion, it
   would add more than intended. `context explain` lists the paths that exclusions left out.
 - Live glob expansion follows symlinks only when each link and destination pass the trust check.
-  An untrusted folder is left out with an error; other matches remain. Repo sources never follow symlinks.
+  Repo-source patterns follow kept links. Directory traversal skips links back to an ancestor folder.
 - Each pattern is limited to 10,000 directory entries and operations, with a maximum traversal depth of
   64. A traversal error or exceeded limit skips the whole pattern, with an error.
   Recorded symlink paths under each visited directory count against this budget before its children
@@ -1019,7 +1027,9 @@ or as a warning when something is wrong with it (marked *warning* below); `skill
 **Where names come from.** A repo source's map is computed when ctxtra writes a commit to the store (`source add`,
 an accepted update, `source download`) and kept with it (see [Store](#store)). Sessions read it offline and
 never search a repo source. Until a stored commit has its map, names from that source are errors that name
-`ctxtra source download`, and its `skill-dirs` paths still work. A `dir` source is searched when a session uses
+`ctxtra source download`, and its `skill-dirs` paths still work. Repo-source skill discovery counts linked
+paths and the folder entries it checks against the same 10,000-entry limit as live searches.
+A `dir` source is searched when a session uses
 its names in a binding whose conditions hold, or a command lists them, with the trust rules of patterns: a link
 is followed only when the link and its destination pass the trust check. A search lists at most 10,000 folder
 entries and reads at most 16 MiB, and a session's searches together list at most 40,000 entries. Over them,

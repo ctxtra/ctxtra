@@ -2,8 +2,8 @@
 // one in ctxtra's store.
 //
 // Each source has a bare repository in ~/.cache/ctxtra/git and, for each accepted
-// commit, a generation in ~/.local/share/ctxtra/store: the commit's regular
-// files and the paths of omitted symlinks, written once and never changed.
+// commit, a generation in ~/.local/share/ctxtra/store: the commit's files, safe
+// symlinks and the paths of omitted symlinks, written once and never changed.
 // Sessions read only generations; only the commands that fetch (add,
 // update, download) run git with network access.
 //
@@ -192,10 +192,9 @@ func repairSkillMap(dir string) error {
 	return writeSkillMap(dir)
 }
 
-// writeSkillMap searches the files of the generation in dir, which has no
-// symlinks, and writes its skill map.
+// writeSkillMap searches the committed files of the generation.
 func writeSkillMap(dir string) error {
-	return skillmap.Write(dir, skillmap.Search(skillmap.CaseExact(os.DirFS(dir)), skillmap.Options{}))
+	return skillmap.Write(dir, skillmap.Search(skillmap.CaseExact(StoredFiles(dir)), skillmap.Options{}))
 }
 
 // Repo is the bare repository of one source.
@@ -614,6 +613,7 @@ type Entry struct {
 	OID  string
 	Size int64
 	Exec bool
+	Link bool
 }
 
 // Skipped is a tree entry that isn't a regular file.
@@ -621,8 +621,8 @@ type Skipped struct {
 	Path, Kind string // Kind: "symlink" or "submodule"
 }
 
-// Tree lists the regular files of commit, checks their paths and the
-// limits, and lists the symlinks and submodules it leaves out.
+// Tree lists the files and symlinks of commit, checks their paths and
+// limits, and lists the submodules.
 func (r *Repo) Tree(ctx context.Context, commit string) ([]Entry, []Skipped, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
@@ -654,13 +654,10 @@ func (r *Repo) Tree(ctx context.Context, commit string) ([]Entry, []Skipped, err
 			return nil, nil, err
 		}
 		switch f[0] {
-		case "120000":
-			skipped = append(skipped, Skipped{path, "symlink"})
-			continue
 		case "160000":
 			skipped = append(skipped, Skipped{path, "submodule"})
 			continue
-		case "100644", "100755", "100664":
+		case "100644", "100755", "100664", "120000":
 		default:
 			return nil, nil, fmt.Errorf("%s: unexpected mode %s", Sanitize(path), f[0])
 		}
@@ -675,7 +672,7 @@ func (r *Repo) Tree(ctx context.Context, commit string) ([]Entry, []Skipped, err
 		case total > MaxTotalBytes:
 			return nil, nil, fmt.Errorf("the files are larger than %d bytes together", MaxTotalBytes)
 		}
-		entries = append(entries, Entry{Path: path, OID: f[2], Size: size, Exec: f[0] == "100755"})
+		entries = append(entries, Entry{Path: path, OID: f[2], Size: size, Exec: f[0] == "100755", Link: f[0] == "120000"})
 	}
 	return entries, skipped, nil
 }
@@ -770,10 +767,19 @@ func (r *Repo) MaterializeAs(ctx context.Context, commit, subdir, store string) 
 		return "", err
 	}
 	defer os.RemoveAll(tmp)
-	if err := r.writeFiles(ctx, tmp, entries); err != nil {
+	if err := r.readBlobs(ctx, entries, func(e Entry, data []byte) error {
+		if e.Link {
+			return writeLink(tmp, e.Path, string(data))
+		}
+		return writeFile(tmp, e, data)
+	}); err != nil {
 		return "", fmt.Errorf("%s at %s: %w", r.URL, Short(commit), err)
 	}
-	if err := writeSymlinks(tmp, skipped); err != nil {
+	_, omitted, err := validateLinks(tmp, entries)
+	if err != nil {
+		return "", err
+	}
+	if err := writeSymlinks(tmp, append(skipped, omitted...)); err != nil {
 		return "", err
 	}
 	if err := writeSkillMap(tmp); err != nil {
@@ -793,10 +799,8 @@ func (r *Repo) keep(ctx context.Context, commit string) error {
 	return err
 }
 
-// writeFiles reads the blobs of entries with one git cat-file process and
-// writes them under dir. Files are created exclusively and never through a
-// symlink: dir is new and ctxtra creates every name in it.
-func (r *Repo) writeFiles(ctx context.Context, dir string, entries []Entry) error {
+// readBlobs reads the blobs of entries with one git cat-file process.
+func (r *Repo) readBlobs(ctx context.Context, entries []Entry, use func(Entry, []byte) error) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -825,7 +829,7 @@ func (r *Repo) writeFiles(ctx context.Context, dir string, entries []Entry) erro
 		if _, err := io.ReadFull(br, data); err != nil || data[e.Size] != '\n' {
 			return errors.New("short cat-file output")
 		}
-		if err := writeFile(dir, e, data[:e.Size]); err != nil {
+		if err := use(e, data[:e.Size]); err != nil {
 			return err
 		}
 	}

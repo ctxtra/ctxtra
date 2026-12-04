@@ -9,6 +9,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
@@ -49,6 +50,23 @@ func (m useMap) add(colls []string, binding string) {
 
 func (u *used) has(p string) bool {
 	return u.files[p] || slices.ContainsFunc(u.dirs, func(d string) bool { return d == "." || strings.HasPrefix(p, d+"/") })
+}
+
+func (u *used) includeTargets(snap *source.Snapshot) {
+	useLink := func(name string) { u.files[name] = true }
+	for file := range maps.Clone(u.files) {
+		u.files[snap.TracePath(file, useLink)] = true
+	}
+	for _, dir := range u.dirs {
+		if target := snap.TracePath(dir, useLink); target != dir {
+			u.dirs = append(u.dirs, target)
+		}
+	}
+	files, dirs := snap.LinkTargets(u.dirs, useLink)
+	for _, file := range files {
+		u.files[file] = true
+	}
+	u.dirs = append(u.dirs, dirs...)
 }
 
 // reviewTop is the folder that the paths of source name start from in the
@@ -226,10 +244,13 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 		// Reviewed from nothing, as source add shows a source.
 		u.addOffered(env, after, name)
 	}
+	logicalFiles, logicalDirs := maps.Clone(u.files), slices.Clone(u.dirs)
+	u.includeTargets(now)
 	var before *catalog.Catalog
 	if old != "" {
 		before = env.Catalog.WithFiles(name, was, top).WithSkillMap(name, storedSkills(cs, old))
 		bu = usedFrom(env, before, name)
+		bu.includeTargets(was)
 	}
 	for f := range bu.files {
 		u.files[f] = true
@@ -253,9 +274,12 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 	s.mcpDefinitionWarnings(name, before, after)
 
 	var shown, other []source.Change
+	changedLink := false
 	for _, c := range changes {
-		if s.full || u.has(c.Path) {
+		used := u.has(c.Path)
+		if s.full || used {
 			shown = append(shown, c)
+			changedLink = changedLink || used && (c.OldMode == "120000" || c.NewMode == "120000")
 		} else {
 			other = append(other, c)
 		}
@@ -284,7 +308,11 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 		inShown[c.Path] = true
 	}
 	if old != "" {
-		cc.known(was, func(p string) bool { return u.has(p) || inShown[p] })
+		known := u
+		if changedLink {
+			known = bu
+		}
+		cc.known(was, func(p string) bool { return known.has(p) || inShown[p] })
 	}
 	// In batches, so that a large skill doesn't run git once per file.
 	for batch := range slices.Chunk(shown, 100) {
@@ -298,12 +326,82 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 		}
 		cc.printDiff(s.Out, d, now, check)
 	}
+	if was != nil && changedLink {
+		if err := cc.showLinkedTargets(was, now, logicalFiles, logicalDirs, changes); err != nil {
+			return err
+		}
+	}
 	if len(other) > 0 {
 		fmt.Fprintln(s.Out, "also changed, not used by you:")
 		for _, c := range other {
 			fmt.Fprintf(s.Out, "  %s\n", describeChange(c))
 		}
 		fmt.Fprintln(s.Out, "Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.")
+	}
+	return nil
+}
+
+// showLinkedTargets shows newly reached content that a Git diff of the
+// link itself cannot show.
+func (c *contentCheck) showLinkedTargets(was, now *source.Snapshot, files map[string]bool, dirs []string, changes []source.Change) error {
+	shown := map[string]bool{}
+	changedLinks := map[string]bool{}
+	for _, change := range changes {
+		if change.Status == 'A' && regular(change.NewMode) {
+			shown[change.Path] = true
+		}
+		if change.NewMode == "120000" || change.OldMode == "120000" {
+			changedLinks[change.Path] = true
+		}
+	}
+	show := func(name string) error {
+		next, ok := now.File(name)
+		if !ok || next.Path == name || shown[next.Path] {
+			return nil
+		}
+		prev, _ := was.File(name)
+		if prev.Path == next.Path || prev.OID == next.OID && prev.Exec == next.Exec {
+			return nil
+		}
+		data, err := now.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		shown[next.Path] = true
+		c.printLinkedFile(name, prev, next, data)
+		return nil
+	}
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		if err := show(file); err != nil {
+			return err
+		}
+	}
+	left := fsutil.MaxTraversalEntries
+	dirs = slices.Compact(slices.Sorted(slices.Values(dirs)))
+	affected := map[string]bool{}
+	for _, dir := range dirs {
+		target := now.CanonicalPath(dir)
+		if was.CanonicalPath(dir) == target {
+			hasChange, known := affected[target]
+			if !known {
+				now.LinkTargets([]string{target}, func(link string) {
+					hasChange = hasChange || changedLinks[link]
+				})
+				affected[target] = hasChange
+			}
+			if !hasChange {
+				continue
+			}
+		}
+		inventory, err := now.Inventory(dir, &left, false)
+		if err != nil {
+			return fmt.Errorf("reviewing linked skill files: %w", err)
+		}
+		for _, file := range inventory.Files {
+			if err := show(file); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

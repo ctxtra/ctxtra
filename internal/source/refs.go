@@ -311,8 +311,8 @@ func (r *Repo) Validate(ctx context.Context, commit string) error {
 	return err
 }
 
-// Files lists the regular files of commit's folder subdir, by their paths
-// from it, and the symlinks and submodules there that the store leaves out.
+// Files lists the files and symlinks of commit's folder subdir, by their
+// paths from it, and the submodules there.
 // It fails as Validate does: the limits apply to the whole repository, also
 // outside subdir.
 func (r *Repo) Files(ctx context.Context, commit, subdir string) ([]Entry, []Skipped, error) {

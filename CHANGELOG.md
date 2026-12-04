@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Repo sources follow relative symlinks within the accepted commit folder. Plugin imports can find skills
+  linked from another folder in the same source. Update review shows newly reached text when a used link
+  changes its target.
+
 ## v0.7.0
 
 ### Breaking changes

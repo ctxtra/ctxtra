@@ -2,7 +2,7 @@
 # repository with git, shows the plan, asks where the skills apply, and
 # writes a source and a binding.
 
-symlink srv/skills.git/skills/review/link -> notes.md
+symlink srv/skills.git/skills/review/link -> missing.md
 gitrepo srv/skills.git
 exec git -C srv/skills.git branch dev
 exec git -C srv/skills.git tag v1.0.0
