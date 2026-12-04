@@ -44,7 +44,7 @@ func (s Section) Kind() string {
 	return string(s)
 }
 
-func (s Section) list() bool { return s == Bindings }
+func (s Section) list() bool { return s == Bindings || s == Section(SystemSkillsKey) }
 
 // topOrder is the order of top-level keys that a new key is written in:
 // before the first key of the file that comes later in it.
@@ -319,7 +319,11 @@ func appendFlow(lines []string, list, v *yaml.Node) (int, int, string, error) {
 	val := strings.TrimSuffix(string(out), "\n")
 	inner := strings.TrimRight(body[:len(body)-1], " \t")
 	if len(list.Content) > 0 {
-		val = ", " + val
+		if strings.HasSuffix(inner, ",") {
+			val = " " + val
+		} else {
+			val = ", " + val
+		}
 	}
 	text := inner + val + body[len(inner):] + content[len(body):] + line[len(content):]
 	return at, at + 1, text, nil

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bundled skills are enabled by name in `system-skills` and apply to every session.
+
 ## v0.7.1
 
 - Repo sources follow relative symlinks within the accepted commit folder. Plugin imports can find skills

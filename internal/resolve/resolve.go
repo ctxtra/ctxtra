@@ -22,7 +22,7 @@ type Hit struct {
 	Path    string // the file, or the skill's SKILL.md
 	Ref     string // a file of a source: SOURCE:PATH
 	Content string // a file's text; a skill's SKILL.md text after the frontmatter
-	Origin  string // the binding that added it
+	Origin  string // the binding that added it, empty for a bundled skill
 	// Source is the source the file or SKILL.md is in, and SourcePath its
 	// slash-separated path in it; both "" outside sources.
 	Source, SourcePath string
@@ -187,16 +187,11 @@ func (r *Result) Fit(fits func(*Result) bool, over string) {
 	// With files left, the search found that they fit; with none, the
 	// skills alone may be over.
 	if c.Files = r.Files; n == 0 && !fits(&c) {
-		var skills []string
-		for _, h := range r.Skills {
-			if !slices.Contains(skills, h.Origin) {
-				skills = append(skills, h.Origin)
-			}
-		}
-		msg = fmt.Sprintf("the text is over %s even without instruction files; the skills of bindings %s are too long", over, strings.Join(skills, ", "))
+		origins := SkillOriginsLabel(r.SkillOrigins())
+		msg = fmt.Sprintf("the text is over %s even without instruction files; the skills from %s are too long", over, origins)
 		if len(dropped) > 0 {
-			msg = fmt.Sprintf("the text is over %s; %d files of bindings %s are left out, and the skills of bindings %s are still too long",
-				over, len(dropped), strings.Join(bindings, ", "), strings.Join(skills, ", "))
+			msg = fmt.Sprintf("the text is over %s; %d files of bindings %s are left out, and the skills from %s are still too long",
+				over, len(dropped), strings.Join(bindings, ", "), origins)
 		}
 	}
 	r.Errors = append(r.Errors, &catalog.Error{Err: &yamlx.Error{Mistake: yamlx.OverCapacity, Msg: msg}})

@@ -79,8 +79,7 @@ func TestFileSizes(t *testing.T) {
 	}
 }
 
-// Each skill's folder name is its name, which is also the name of the
-// binding that skill install adds.
+// Each bundled skill takes its name from its folder.
 func TestNames(t *testing.T) {
 	names := ctxtra.SkillNames()
 	if len(names) < 2 || names[0] != Base {
