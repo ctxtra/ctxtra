@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.7.2
+
 - Bundled skills are enabled by name in `system-skills` and apply to every session.
 
 ## v0.7.1
