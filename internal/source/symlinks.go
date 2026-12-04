@@ -120,13 +120,13 @@ func hasLinks(entries []Entry) bool {
 }
 
 // snapshotLinks validates the layout without reading regular Git blobs.
-func (r *Repo) snapshotLinks(ctx context.Context, entries []Entry) (map[string]string, []Skipped, error) {
+func (r *Repo) snapshotLinks(ctx context.Context, entries []Entry) (map[string]string, map[string][]string, []Skipped, error) {
 	if !hasLinks(entries) {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	dir, err := os.MkdirTemp(filepath.Dir(r.dir), ".links-")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	defer os.RemoveAll(dir)
 	var links []Entry
@@ -134,15 +134,34 @@ func (r *Repo) snapshotLinks(ctx context.Context, entries []Entry) (map[string]s
 		if e.Link {
 			links = append(links, e)
 		} else if err := writeFile(dir, e, nil); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 	if err := r.readBlobs(ctx, links, func(e Entry, data []byte) error {
 		return writeLink(dir, e.Path, string(data))
 	}); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return validateLinks(dir, entries)
+	targets, skipped, err := validateLinks(dir, entries)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	dir = paths.Real(dir)
+	routes := make(map[string][]string, len(targets))
+	for name := range targets {
+		links, err := trust.Links(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for _, link := range links {
+			rel, err := filepath.Rel(dir, link)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			routes[name] = append(routes[name], filepath.ToSlash(rel))
+		}
+	}
+	return targets, routes, skipped, nil
 }
 
 func writeSymlinks(dir string, skipped []Skipped) error {

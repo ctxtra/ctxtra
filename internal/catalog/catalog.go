@@ -477,7 +477,11 @@ func (c *Catalog) ManifestWithin(s *Source, rd *fsutil.Reader) (*manifest.Manife
 	path := filepath.Join(s.Top, manifest.FileName)
 	if s.manifestRead {
 		if rd != nil && s.manifestSize > 0 {
-			if err := rd.Count(path, s.manifestSize); err != nil {
+			count := rd.Count
+			if !s.Live() {
+				count = rd.CountKey
+			}
+			if err := count(path, s.manifestSize); err != nil {
 				return nil, nil, err
 			}
 		}

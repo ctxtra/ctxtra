@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,10 +15,47 @@ import (
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/importline"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
+	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
 	"github.com/ctxtra/ctxtra/internal/update"
 )
+
+func TestImportInventorySharesTraversalBudget(t *testing.T) {
+	h := testenv.Home(t)
+	repo := testenv.Repo(t, filepath.Join(h, "repo"), "")
+	for i := range 100 {
+		testenv.Write(t, filepath.Join(repo, "common", fmt.Sprintf("file-%03d.md", i)), "supporting text")
+	}
+	for _, dir := range []string{"first", "second"} {
+		testenv.Skill(t, filepath.Join(repo, dir), "name: "+dir+"\ndescription: A skill.")
+		for i := range 60 {
+			if err := os.Symlink("../common", filepath.Join(repo, dir, fmt.Sprintf("link-%02d", i))); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	testenv.Run(t, repo, "git", "add", "-A")
+	testenv.Run(t, repo, "git", "commit", "-qm", "add skills")
+	r := source.Open(repo)
+	ctx := context.Background()
+	id, err := r.FetchBranch(ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := r.Snapshot(ctx, id, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	im := &lineImport{snap: snapshot, selected: []importline.Skill{{Dir: "first"}}}
+	if err := im.collectInventory(); err != nil || len(im.inventory["first"].Files) != 6001 {
+		t.Fatalf("first skill inventory: %d files, %v", len(im.inventory["first"].Files), err)
+	}
+	im.selected = append(im.selected, importline.Skill{Dir: "second"})
+	if err := im.collectInventory(); err == nil || !strings.Contains(err.Error(), "more than 10000 folder entries") {
+		t.Fatalf("aggregate inventory limit: %v", err)
+	}
+}
 
 // A binding has the import's skills when its entries select their folders,
 // by name, pattern or folder. A binding with an exclusion doesn't count:

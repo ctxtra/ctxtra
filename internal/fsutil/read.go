@@ -103,8 +103,8 @@ func readLimited(f io.Reader, name string, limit int) ([]byte, int, error) {
 }
 
 // Reader reads files with a limit per file and a limit for all reads
-// together, so one session can't exhaust memory or its time. Each file is
-// read once, by its real path; later reads return the same result.
+// together, so one session can't exhaust memory or its time. Later reads
+// with the same path or cache key return the same result.
 type Reader struct {
 	perFile, total, used int
 	cache                map[string]cached
@@ -140,7 +140,15 @@ func key(name string) string {
 // once for each file. It fails when they don't fit in what is left. A
 // later Read of name reads it without counting it again.
 func (r *Reader) Count(name string, n int) error {
-	k := key(name)
+	return r.count(name, key(name), n)
+}
+
+// CountKey counts content read elsewhere using a caller-supplied cache key.
+func (r *Reader) CountKey(k string, n int) error {
+	return r.count(k, k, n)
+}
+
+func (r *Reader) count(name, k string, n int) error {
 	if c, ok := r.cache[k]; ok {
 		return c.err
 	}

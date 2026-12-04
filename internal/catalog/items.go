@@ -32,7 +32,7 @@ const (
 )
 
 // maxGlobEntries bounds the folder entries one pattern may visit.
-const maxGlobEntries = 10000
+const maxGlobEntries = fsutil.MaxTraversalEntries
 
 var errGlobLimit = errors.New("the pattern visits more than 10,000 folder entries")
 
@@ -187,9 +187,9 @@ func (c *Catalog) readMax(it Item, rd *fsutil.Reader, limit int) ([]byte, string
 			data, err := fsutil.ReadFSBounded(fsys, it.Rel, limit)
 			return data, filepath.Clean(p), err
 		}
-		key := filepath.Join(c.sources[it.Source].Top, filepath.FromSlash(source.CanonicalPath(fsys, it.Rel)))
-		data, err := rd.ReadFSMax(fsys, it.Rel, key, limit)
-		return data, filepath.Clean(p), err
+		p = filepath.Clean(p)
+		data, err := rd.ReadFSMax(fsys, it.Rel, p, limit)
+		return data, p, err
 	}
 	var err error
 	if from, real, ok := c.overlaid(p); ok {

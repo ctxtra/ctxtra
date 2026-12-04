@@ -6,6 +6,9 @@ import (
 	"path"
 )
 
+// MaxTraversalEntries bounds entries visited through directory patterns and links.
+const MaxTraversalEntries = 10000
+
 // FolderCycle reports whether name leads back to one of its ancestors.
 func FolderCycle(name string, stat func(string) (fs.FileInfo, bool)) bool {
 	if name == "." {

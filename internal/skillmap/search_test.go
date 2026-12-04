@@ -3,14 +3,35 @@ package skillmap
 import (
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/testenv"
 )
+
+func TestSearchChargesSkillLinkLookups(t *testing.T) {
+	root := t.TempDir()
+	testenv.Skill(t, filepath.Join(root, "real"), "name: linked\ndescription: Linked skill.")
+	for i := range 40 {
+		testenv.Write(t, filepath.Join(root, "real", fmt.Sprintf("extra-%d.md", i)), "supporting text")
+	}
+	if err := os.Mkdir(filepath.Join(root, "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../real", filepath.Join(root, "skills", "linked")); err != nil {
+		t.Fatal(err)
+	}
+	m := Search(CaseExact(os.DirFS(root)), Options{MaxEntries: 25})
+	if len(m.Skills) != 0 || !strings.Contains(m.Failed(), "more than 25 folder entries") {
+		t.Fatalf("search after exceeding the limit: %+v", m)
+	}
+}
 
 // skill is a SKILL.md with name and a description.
 func skill(name string) *fstest.MapFile {

@@ -18,6 +18,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/edit"
+	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/gitrepo"
 	"github.com/ctxtra/ctxtra/internal/importline"
 	"github.com/ctxtra/ctxtra/internal/lock"
@@ -80,8 +81,9 @@ type lineImport struct {
 	picked  bool
 	entries importEntries
 	// named are the selected skills' entries, by folder.
-	named map[string]string
-	diags []planDiag
+	named     map[string]string
+	diags     []planDiag
+	inventory map[string]source.Inventory
 
 	// plugin is a plugin import's catalog lookup; nil for a pasted line.
 	plugin *pluginImport
@@ -171,6 +173,9 @@ func (im *lineImport) run() error {
 		return nil
 	}
 	im.nameSkills()
+	if err := im.collectInventory(); err != nil {
+		return err
+	}
 	im.collectWarnings()
 	p := im.makePlan()
 	if im.o.dryRun {
@@ -673,18 +678,20 @@ func sameDirs(skills []skillmap.Skill, selected []importline.Skill) bool {
 	return !slices.ContainsFunc(selected, func(s importline.Skill) bool { return !dirs[s.Dir] })
 }
 
-// files are the regular files of the folder dir of the snapshot.
-func (im *lineImport) files(dir string) []string {
-	target := im.snap.CanonicalPath(dir)
-	var out []string
-	for _, e := range im.snap.Entries() {
-		if target == "." {
-			out = append(out, path.Join(dir, e.Path))
-		} else if rel, ok := strings.CutPrefix(e.Path, target+"/"); ok {
-			out = append(out, path.Join(dir, rel))
+func (im *lineImport) collectInventory() error {
+	left := fsutil.MaxTraversalEntries
+	im.inventory = make(map[string]source.Inventory, len(im.selected))
+	for _, skill := range im.selected {
+		if _, ok := im.inventory[skill.Dir]; ok {
+			continue
 		}
+		files, err := im.snap.Inventory(skill.Dir, &left, true)
+		if err != nil {
+			return fmt.Errorf("listing selected skill files: %w", err)
+		}
+		im.inventory[skill.Dir] = files
 	}
-	return out
+	return nil
 }
 
 // collectWarnings gathers what the plan warns about before the question:
@@ -696,16 +703,9 @@ func (im *lineImport) collectWarnings() {
 		im.diags = append(im.diags, planDiag{Severity: "warning", Code: code, Message: fmt.Sprintf(format, a...)})
 	}
 	for _, s := range im.selected {
-		target := im.snap.CanonicalPath(s.Dir)
-		for _, sk := range im.snap.Skipped {
-			rel, within := strings.CutPrefix(sk.Path, target+"/")
-			if target == "." {
-				rel, within = sk.Path, true
-			}
-			if within {
-				add(sk.Kind+"_left_out", "%s: %s is a %s; ctxtra leaves it out, so the skill may miss it",
-					source.Sanitize(s.Name), source.Sanitize(path.Join(s.Dir, rel)), sk.Kind)
-			}
+		for _, sk := range im.inventory[s.Dir].Skipped {
+			add(sk.Kind+"_left_out", "%s: %s is a %s; ctxtra leaves it out, so the skill may miss it",
+				source.Sanitize(s.Name), source.Sanitize(sk.Path), sk.Kind)
 		}
 	}
 	for _, s := range im.selected {
@@ -721,7 +721,7 @@ func (im *lineImport) collectWarnings() {
 	}
 	c := im.contentCheck(im.srcName)
 	for _, s := range im.selected {
-		for _, p := range im.files(s.Dir) {
+		for _, p := range im.inventory[s.Dir].Files {
 			data, ok := read(im.snap, p)
 			if !ok {
 				continue
@@ -828,8 +828,8 @@ func (im *lineImport) makePlan() *importPlan {
 			key = "skill-dirs"
 		}
 		var files []string
-		for _, f := range im.files(s.Dir) {
-			files = append(files, strings.TrimPrefix(f, strings.TrimSuffix(s.Dir, ".")+"/"))
+		for _, f := range im.inventory[s.Dir].Files {
+			files = append(files, strings.TrimPrefix(f, s.Dir+"/"))
 		}
 		p.Skills = append(p.Skills, importSkill{Name: s.Name, Dir: s.Dir, Entry: im.named[s.Dir], ConfigKey: key,
 			Files: files, Why: im.entries.why[s.Dir]})
@@ -1250,7 +1250,7 @@ func (im *lineImport) write0(p *importPlan, c *planChoice, res *applyData) error
 	if im.o.json {
 		// The result is one JSON object: no note that the config was
 		// created.
-		run = im.sources.files.RunCommit
+		run = im.files.RunCommit
 	}
 	err := run(func(tx *edit.Tx) error {
 		cfg := config.Parse(tx.Config.Bytes(), config.Options{Agents: registry.Names()})

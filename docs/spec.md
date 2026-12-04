@@ -194,6 +194,7 @@ in a pattern, in a named path, or at the manifest. Absolute, broken, looping, an
 as are submodules. A match on an omitted link is an error that names its source and path. Other matches still load.
 The store records omitted symlink paths with the accepted files. Sessions use that record offline.
 Checkout validation and update review follow the same rules. Reads through a kept link stay inside the source.
+Each repo-source path by which a session includes a file counts against its read limit.
 Repository trust is checked without running git; git config includes are not followed.
 
 A local repo path or dir folder missing on this machine is not an error. Its entries add nothing.
@@ -326,8 +327,10 @@ as data, and `… gh skill install …` a pasted gh line. It runs only git, and 
   for another address or version, exits 1 and names `ctxtra source update`.
 - The plan shows the repository, commit and date, what the source follows, each skill with its files (all of
   them for one skill, with `--dry-run`, or for gh skills picked that no gh line selects; else counts and the
-  `--dry-run` line that lists them, with `--name` and the picked skills), warnings (symlinks and submodules in a selected folder,
+  `--dry-run` line that lists them, with `--name` and the picked skills), warnings (omitted links and submodules in a selected folder,
   a name that hides others, content warnings), and the config to write.
+  The file list and content checks follow kept links. Listing all selected folders shares the 10,000-entry
+  traversal limit.
 - It asks where in a terminal, or takes `--bind` and asks yes or no. Without a terminal and without
   `--dry-run`, it exits 1, writes nothing, and names `--dry-run` and `--plan ID --bind`. It then writes the source, its lock entry and a new binding
   `SOURCE-xxxxxx` (6 random `[a-z0-9]`, the source part cut to fit 64) in one change, after the commit is in
@@ -483,6 +486,9 @@ by filename; `--full` shows their contents too. A branch that no longer continue
 force-push warning, and a moved tag says where it was. Nothing is accepted until the user answers yes in a
 terminal.
 
+The review follows links used by these paths. It shows the new content and checks it for warnings
+when a used link reaches a different file with changed content, even if that file itself did not change.
+
 For each of the source's collections that a binding uses, nested ones included, the review says when the new
 commit removes it. For each that a binding names, directly or through the config's own collections, it lists
 the MCP servers, skills and files that it newly adds, nested collections included, with the bindings: `collection essentials newly adds MCP server deploy, skill
@@ -528,6 +534,7 @@ for example.
 
 - `source update` checks only the lines that the files shown in full add, and shows each warning after its
   line: `warning: line 14: remote code: ...`. It reads the whole new file to know where a comment starts.
+  It checks text newly reached through a retargeted link as added text.
 - Files listed by name are not checked. `--full` shows and checks them.
 - `source add --repo` checks the files the source offers: every file of its manifest's collections, nested
   ones and the files of their skills included, and files that config bindings already reference under that
@@ -1020,7 +1027,9 @@ or as a warning when something is wrong with it (marked *warning* below); `skill
 **Where names come from.** A repo source's map is computed when ctxtra writes a commit to the store (`source add`,
 an accepted update, `source download`) and kept with it (see [Store](#store)). Sessions read it offline and
 never search a repo source. Until a stored commit has its map, names from that source are errors that name
-`ctxtra source download`, and its `skill-dirs` paths still work. A `dir` source is searched when a session uses
+`ctxtra source download`, and its `skill-dirs` paths still work. Repo-source skill discovery counts linked
+paths and the folder entries it checks against the same 10,000-entry limit as live searches.
+A `dir` source is searched when a session uses
 its names in a binding whose conditions hold, or a command lists them, with the trust rules of patterns: a link
 is followed only when the link and its destination pass the trust check. A search lists at most 10,000 folder
 entries and reads at most 16 MiB, and a session's searches together list at most 40,000 entries. Over them,

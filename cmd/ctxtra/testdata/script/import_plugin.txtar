@@ -22,6 +22,11 @@ mv srv/acme/plugins.git/plugins/tools/skills/lint/SKILL.md srv/acme/plugins.git/
 rm srv/acme/plugins.git/plugins/tools/skills/lint
 symlink srv/acme/plugins.git/plugins/tools/skills/lint -> ../../../skills/shared-lint
 symlink srv/acme/plugins.git/skills/shared-lint/missing.md -> absent.md
+symlink srv/acme/plugins.git/skills/shared-lint/extra -> ../linked-support
+symlink srv/acme/plugins.git/skills/shared-lint/notice.md -> ../linked-support/notice.md
+symlink srv/acme/plugins.git/skills/linked-support/missing.md -> absent.md
+symlink srv/acme/plugins.git/active -> route
+symlink srv/acme/plugins.git/route -> variants/old
 gitrepo srv/acme/plugins.git
 # A self-hosted server's address without .git.
 gitrepo srv/team/plugins
@@ -64,9 +69,15 @@ exec ctxtra import plugin tools@acme/plugins --all --dry-run
 stdout '^Not added:  its commands: ctxtra imports only a plugin''s skills$'
 stdout '^  lint  in plugins/tools/skills/lint'
 stdout 'lint: plugins/tools/skills/lint/missing.md is a symlink'
+stdout 'lint: plugins/tools/skills/lint/extra/missing.md is a symlink'
 stdout '^    skill-dirs:$'
 stdout '^      - ''acme-plugins:plugins/tools/skills/\*''$'
 ! stdout 'acme-plugins:deploy'
+exec ctxtra import plugin tools@acme/plugins --all --dry-run --json
+stdout '"extra/details.md"'
+stdout '"notice.md"'
+stdout 'plugins/tools/skills/lint/extra/details.md:1: HTML comment'
+stdout 'plugins/tools/skills/lint/notice.md:1: HTML comment'
 
 # A catalog-root entry that lists skills has only those.
 exec ctxtra import plugin kit@acme/plugins --all --dry-run
@@ -213,13 +224,47 @@ stdout '^added source acme-plugins: '
 grep 'acme-plugins:plugins/tools/skills/\*' .config/ctxtra/config.yaml
 exec ctxtra context show --agent claude-code
 stdout 'Lint.'
+exec ctxtra binding add linked --instruction acme-plugins:active/notes.md
 
-# Update review shows the changed content of a bound link's target.
+# Update review shows changed target content and follows a retargeted link
+# in the middle of a used path, including text from an unchanged file.
 cp lint-new.md srv/acme/plugins.git/skills/shared-lint/SKILL.md
+rm srv/acme/plugins.git/route
+symlink srv/acme/plugins.git/route -> variants/new
+rm srv/acme/plugins.git/skills/shared-lint/extra
+symlink srv/acme/plugins.git/skills/shared-lint/extra -> ../new-support
 gitcommit srv/acme/plugins.git
 exec ctxtra source update acme-plugins --dry-run
 stdout '^diff --git a/skills/shared-lint/SKILL.md b/skills/shared-lint/SKILL.md$'
 stdout '^\+Updated lint instructions\.$'
+stdout '^diff --git a/route b/route$'
+stdout '^file reached through active/notes.md -> variants/new/notes.md:$'
+stdout '^New linked text\.$'
+stdout '^warning: line 2: HTML comment:'
+stdout '^file reached through plugins/tools/skills/lint/extra/details.md -> skills/new-support/details.md:$'
+stdout '^New skill support text\.$'
+exec ctxtra source update acme-plugins --dry-run --json
+stdout 'acme-plugins: active/notes.md:2: HTML comment'
+stdout 'acme-plugins: active/notes.md:3: new URL'
+stdout 'acme-plugins: plugins/tools/skills/lint/extra/details.md:2: HTML comment'
+
+-- srv/acme/plugins.git/skills/linked-support/details.md --
+<!-- linked details -->
+
+-- srv/acme/plugins.git/skills/linked-support/notice.md --
+<!-- linked notice -->
+
+-- srv/acme/plugins.git/skills/new-support/details.md --
+New skill support text.
+<!-- new support note -->
+
+-- srv/acme/plugins.git/variants/old/notes.md --
+Old linked text.
+
+-- srv/acme/plugins.git/variants/new/notes.md --
+New linked text.
+<!-- new note -->
+See https://example.invalid/retargeted.
 
 -- lint-new.md --
 ---

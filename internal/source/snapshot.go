@@ -16,11 +16,12 @@ import (
 // the repository in the cache: what the update review reads. Its paths
 // and links match the generation that accepting the commit would write.
 type Snapshot struct {
-	r     *Repo
-	ctx   context.Context
-	files map[string]Entry
-	dirs  map[string][]fs.DirEntry
-	links map[string]string
+	r      *Repo
+	ctx    context.Context
+	files  map[string]Entry
+	dirs   map[string][]fs.DirEntry
+	links  map[string]string
+	routes map[string][]string
 	// Skipped are the symlinks and submodules the store leaves out.
 	Skipped []Skipped
 
@@ -36,12 +37,13 @@ func (r *Repo) Snapshot(ctx context.Context, commit, subdir string) (*Snapshot, 
 	if err != nil {
 		return nil, err
 	}
-	links, omitted, err := r.snapshotLinks(ctx, entries)
+	links, routes, omitted, err := r.snapshotLinks(ctx, entries)
 	if err != nil {
 		return nil, err
 	}
 	s := &Snapshot{r: r, ctx: ctx, files: map[string]Entry{}, dirs: map[string][]fs.DirEntry{".": nil},
-		links: links, Skipped: append(skipped, omitted...), blobs: map[string][]byte{}}
+		links: links, routes: routes, Skipped: append(skipped, omitted...), blobs: map[string][]byte{}}
+	slices.SortFunc(s.Skipped, func(a, b Skipped) int { return strings.Compare(a.Path, b.Path) })
 	for _, e := range entries {
 		s.addDir(path.Dir(e.Path))
 		if e.Link {
@@ -73,6 +75,11 @@ func (s *Snapshot) addDir(dir string) {
 
 // CanonicalPath returns the commit path reached through any kept links.
 func (s *Snapshot) CanonicalPath(name string) string {
+	return s.TracePath(name, nil)
+}
+
+// TracePath returns the commit path reached by name and visits each link it uses.
+func (s *Snapshot) TracePath(name string, use func(string)) string {
 	if len(s.links) == 0 {
 		return name
 	}
@@ -80,14 +87,25 @@ func (s *Snapshot) CanonicalPath(name string) string {
 	for part := range strings.SplitSeq(name, "/") {
 		dir = path.Join(dir, part)
 		if target, ok := s.links[dir]; ok {
+			if use != nil {
+				for _, link := range s.routes[dir] {
+					use(link)
+				}
+			}
 			dir = target
 		}
 	}
 	return dir
 }
 
+// File is the regular entry reached by name.
+func (s *Snapshot) File(name string) (Entry, bool) {
+	e, ok := s.files[s.CanonicalPath(name)]
+	return e, ok
+}
+
 // LinkTargets reports the files and folders reached by links within dirs.
-func (s *Snapshot) LinkTargets(dirs []string) (files, folders []string) {
+func (s *Snapshot) LinkTargets(dirs []string, use func(string)) (files, folders []string) {
 	if len(s.links) == 0 || len(dirs) == 0 {
 		return nil, nil
 	}
@@ -103,6 +121,9 @@ func (s *Snapshot) LinkTargets(dirs []string) (files, folders []string) {
 		for _, child := range s.dirs[dir] {
 			name := path.Join(dir, child.Name())
 			if target, ok := s.links[name]; ok {
+				for _, link := range s.routes[name] {
+					use(link)
+				}
 				if seenTargets[target] {
 					continue
 				}

@@ -14,6 +14,7 @@ func CaseExact(fsys fs.FS) fs.FS { return &exactFS{fsys: fsys, dirs: map[string]
 
 type exactFS struct {
 	fsys fs.FS
+	list func(string) ([]fs.DirEntry, error)
 	// dirs are the names in each folder listed, nil for a folder that
 	// can't be listed.
 	dirs map[string]map[string]bool
@@ -29,7 +30,11 @@ func (e *exactFS) check(op, name string) error {
 	}
 	dir := "."
 	for part := range strings.SplitSeq(name, "/") {
-		if !e.names(dir)[part] {
+		names, err := e.names(dir)
+		if err != nil {
+			return err
+		}
+		if !names[part] {
 			return &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
 		}
 		dir = path.Join(dir, part)
@@ -37,19 +42,30 @@ func (e *exactFS) check(op, name string) error {
 	return nil
 }
 
-func (e *exactFS) names(dir string) map[string]bool {
+func (e *exactFS) names(dir string) (map[string]bool, error) {
 	if names, ok := e.dirs[dir]; ok {
-		return names
+		return names, nil
 	}
 	var names map[string]bool
-	if entries, err := fs.ReadDir(e.fsys, dir); err == nil {
+	entries, err := e.readDir(dir)
+	if err == ErrLimit {
+		return nil, err
+	}
+	if err == nil {
 		names = make(map[string]bool, len(entries))
 		for _, entry := range entries {
 			names[entry.Name()] = true
 		}
 	}
 	e.dirs[dir] = names
-	return names
+	return names, nil
+}
+
+func (e *exactFS) readDir(dir string) ([]fs.DirEntry, error) {
+	if e.list != nil {
+		return e.list(dir)
+	}
+	return fs.ReadDir(e.fsys, dir)
 }
 
 func (e *exactFS) Open(name string) (fs.File, error) {
@@ -70,7 +86,7 @@ func (e *exactFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	if err := e.check("readdir", name); err != nil {
 		return nil, err
 	}
-	return fs.ReadDir(e.fsys, name)
+	return e.readDir(name)
 }
 
 func (e *exactFS) ReadFile(name string) ([]byte, error) {
