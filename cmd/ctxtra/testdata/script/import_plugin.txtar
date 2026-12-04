@@ -17,6 +17,11 @@ cp new.md srv/box/skills.git/skills/box-new/SKILL.md
 gitcommit srv/box/skills.git
 mkdir srv/acme/plugins.git/.claude-plugin
 exec sh -c 'sed "s/PIN/$(git -C srv/box/skills.git rev-parse HEAD~1)/; s/TIP/$(git -C srv/box/skills.git rev-parse HEAD)/" catalog.in > srv/acme/plugins.git/.claude-plugin/marketplace.json'
+mkdir srv/acme/plugins.git/skills/shared-lint
+mv srv/acme/plugins.git/plugins/tools/skills/lint/SKILL.md srv/acme/plugins.git/skills/shared-lint/SKILL.md
+rm srv/acme/plugins.git/plugins/tools/skills/lint
+symlink srv/acme/plugins.git/plugins/tools/skills/lint -> ../../../skills/shared-lint
+symlink srv/acme/plugins.git/skills/shared-lint/missing.md -> absent.md
 gitrepo srv/acme/plugins.git
 # A self-hosted server's address without .git.
 gitrepo srv/team/plugins
@@ -57,6 +62,8 @@ stdout '^      - acme-plugins:plugins/deploy/extra/review$'
 # repository.
 exec ctxtra import plugin tools@acme/plugins --all --dry-run
 stdout '^Not added:  its commands: ctxtra imports only a plugin''s skills$'
+stdout '^  lint  in plugins/tools/skills/lint'
+stdout 'lint: plugins/tools/skills/lint/missing.md is a symlink'
 stdout '^    skill-dirs:$'
 stdout '^      - ''acme-plugins:plugins/tools/skills/\*''$'
 ! stdout 'acme-plugins:deploy'
@@ -206,6 +213,20 @@ stdout '^added source acme-plugins: '
 grep 'acme-plugins:plugins/tools/skills/\*' .config/ctxtra/config.yaml
 exec ctxtra context show --agent claude-code
 stdout 'Lint.'
+
+# Update review shows the changed content of a bound link's target.
+cp lint-new.md srv/acme/plugins.git/skills/shared-lint/SKILL.md
+gitcommit srv/acme/plugins.git
+exec ctxtra source update acme-plugins --dry-run
+stdout '^diff --git a/skills/shared-lint/SKILL.md b/skills/shared-lint/SKILL.md$'
+stdout '^\+Updated lint instructions\.$'
+
+-- lint-new.md --
+---
+name: lint
+description: Lint.
+---
+Updated lint instructions.
 
 -- gitconfig.in --
 [url "$GITSRV/"]

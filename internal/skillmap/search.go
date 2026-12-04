@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
@@ -30,6 +31,9 @@ var ErrLimit = errors.New("over the search's limits")
 // maxSmallFile bounds the files that choose folders to search, and the
 // manifest.
 const maxSmallFile = 1 << 20
+
+// Folder aliases can expose the same tree at many paths.
+const maxSearchEntries = 100000
 
 // skipDirs are never entered.
 var skipDirs = []string{"node_modules", ".git", "dist", "build", "__pycache__"}
@@ -113,10 +117,10 @@ func (s *searcher) search() {
 // candidate and isn't entered.
 func (s *searcher) walk(dir string, depth int, k known) {
 	for _, e := range s.readDir(dir) {
-		if !e.IsDir() {
+		child := path.Join(dir, e.Name())
+		if !fsutil.IsDir(s.fsys, child, e) {
 			continue
 		}
-		child := path.Join(dir, e.Name())
 		if ok, err := s.skillFile(child); ok {
 			s.candidate(child, err)
 			continue
@@ -153,8 +157,9 @@ func (s *searcher) fallback(dir string, depth int, beyond bool) {
 		}
 	}
 	for _, e := range s.readDir(dir) {
-		if e.IsDir() && !slices.Contains(skipDirs, e.Name()) {
-			s.fallback(path.Join(dir, e.Name()), depth+1, beyond)
+		child := path.Join(dir, e.Name())
+		if fsutil.IsDir(s.fsys, child, e) && !slices.Contains(skipDirs, e.Name()) {
+			s.fallback(child, depth+1, beyond)
 		}
 	}
 }
@@ -445,7 +450,10 @@ func (s *searcher) declare(d *config.DeclaredSkill) {
 // can't be listed lists nothing; one that isn't there or isn't a folder is
 // no error.
 func (s *searcher) readDir(dir string) []fs.DirEntry {
-	if s.over != "" {
+	if s.over != "" || fsutil.FolderCycle(dir, func(name string) (fs.FileInfo, bool) {
+		fi, err := fs.Stat(s.fsys, name)
+		return fi, err == nil
+	}) {
 		return nil
 	}
 	entries, err := fs.ReadDir(s.fsys, dir)
@@ -460,8 +468,12 @@ func (s *searcher) readDir(dir string) []fs.DirEntry {
 		return nil
 	}
 	s.entries += len(entries) + 1
-	if s.opt.MaxEntries > 0 && s.entries > s.opt.MaxEntries {
-		s.over = fmt.Sprintf("the search lists more than %d folder entries", s.opt.MaxEntries)
+	limit := maxSearchEntries
+	if s.opt.MaxEntries > 0 {
+		limit = min(limit, s.opt.MaxEntries)
+	}
+	if s.entries > limit {
+		s.over = fmt.Sprintf("the search lists more than %d folder entries", limit)
 		return nil
 	}
 	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })

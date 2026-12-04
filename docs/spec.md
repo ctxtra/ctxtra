@@ -189,10 +189,12 @@ A link in a trusted folder cannot make an untrusted file readable. Each symlink 
 the check at its own location: outside git, in a repository without remotes, or in another dir source that is
 trusted without it. Trusting the folder a link leads to doesn't cover the link, also in the same repository.
 Otherwise the source is not read, `source trust` refuses it, and the error names the folder the link leads to.
-A repo source leaves symlinks and submodules out, including links in an explicit path or at its manifest.
-A matched symlink is an error that names its source and path. Other files a glob matches still load.
-The store records omitted symlink paths with the accepted files. Sessions use that record offline,
-without reading the links or their targets. Checkout validation and update review use the same matching rule.
+A repo source keeps relative symlinks to files or folders in the selected commit folder. This includes links
+in a pattern, in a named path, or at the manifest. Absolute, broken, looping, and escaping links are left out,
+as are submodules. A match on an omitted link is an error that names its source and path. Other matches still load.
+The store records omitted symlink paths with the accepted files. Sessions use that record offline.
+Checkout validation and update review follow the same rules. Reads through a kept link stay inside the source.
+`source download` rebuilds older generations that left links out from the same accepted commit.
 Repository trust is checked without running git; git config includes are not followed.
 
 A local repo path or dir folder missing on this machine is not an error. Its entries add nothing.
@@ -448,10 +450,10 @@ collections name, and nothing outside DIR. It
 checks YAML, names, keys, entry shapes and MCP definitions. It reads each collection the way a session reads
 it from an accepted commit, and reports what a session would: a path that matches nothing, a missing nested
 collection, a cycle, a `!` entry that excludes nothing, and a skill whose `SKILL.md` has no valid header.
-A symlink, a file in a nested repository or submodule, and `.git` are not in a commit that ctxtra reads,
-and an entry that names one is an error that says so.
+A link must resolve inside DIR. An entry that names an omitted link, `.git`, or a file in a nested repository
+or submodule reports an error.
 Secret-looking header and environment values are warnings. Errors exit 1.
-It also reports the skills a session would get: the ones the manifest declares, or those the search finds. Without a manifest, it only searches; a folder without a manifest and without skills is an error. A symlinked manifest is refused, as it would be in a repo source.
+It also reports the skills a session would get. Without a manifest, the search must find at least one skill.
 
 ### Review
 
@@ -896,7 +898,7 @@ Where a session's profiles can differ from what you expect:
   a path outside the repo source), are errors, and the binding is skipped: without the exclusion, it
   would add more than intended. `context explain` lists the paths that exclusions left out.
 - Live glob expansion follows symlinks only when each link and destination pass the trust check.
-  An untrusted folder is left out with an error; other matches remain. Repo sources never follow symlinks.
+  Repo-source patterns follow kept links. Directory traversal skips links back to an ancestor folder.
 - Each pattern is limited to 10,000 directory entries and operations, with a maximum traversal depth of
   64. A traversal error or exceeded limit skips the whole pattern, with an error.
   Recorded symlink paths under each visited directory count against this budget before its children

@@ -775,7 +775,7 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 // isn't there, as source download does; its objects are in r's cache.
 func (s *sources) restore(r *source.Repo, e *lock.Entry) error {
 	stored, subdir := resolve.RemoteOf(&config.Source{Repo: e.Repo}), config.CleanSubdir(e.Subdir)
-	if source.Has(stored, subdir, e.Commit) {
+	if source.Has(stored, subdir, e.Commit) && !source.NeedsLinkRefresh(stored, subdir, e.Commit) {
 		return nil
 	}
 	if done, err := s.storedMap(e, stored, subdir); done || err != nil {
@@ -792,7 +792,7 @@ func (s *sources) restore(r *source.Repo, e *lock.Entry) error {
 // downloaded, when its files are in the store, from those files, and
 // reports whether it did.
 func (s *sources) storedMap(e *lock.Entry, stored, subdir string) (bool, error) {
-	if !source.HasFiles(stored, subdir, e.Commit) {
+	if !source.HasFiles(stored, subdir, e.Commit) || source.NeedsLinkRefresh(stored, subdir, e.Commit) {
 		return false, nil
 	}
 	err := source.WriteSkillMap(stored, subdir, e.Commit)
@@ -929,7 +929,8 @@ func (s *sources) download(names []string) int {
 		// The lock's address names the commit's folder in the store; the
 		// config's equivalent address is the one that works for fetching.
 		stored, subdir := resolve.RemoteOf(&config.Source{Repo: e.Repo}), config.CleanSubdir(e.Subdir)
-		if source.Has(stored, subdir, e.Commit) {
+		refreshLinks := source.NeedsLinkRefresh(stored, subdir, e.Commit)
+		if source.Has(stored, subdir, e.Commit) && !refreshLinks {
 			fmt.Fprintf(s.Out, "%s: %s is downloaded\n", cs.Name, source.Short(e.Commit))
 			continue
 		}
@@ -941,7 +942,10 @@ func (s *sources) download(names []string) int {
 			continue
 		}
 		r := source.Open(resolve.RemoteOf(cs.Source))
-		err := r.FetchCommit(s.ctx, e.Commit)
+		var err error
+		if !refreshLinks || !r.HasCommit(s.ctx, e.Commit) {
+			err = r.FetchCommit(s.ctx, e.Commit)
+		}
 		if err == nil {
 			err = r.Validate(s.ctx, e.Commit)
 		}

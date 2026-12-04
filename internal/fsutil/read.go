@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -31,6 +32,24 @@ func OpenRegular(name string, flag int, perm os.FileMode) (*os.File, error) {
 	return f, nil
 }
 
+// OpenFileInRoot opens a regular file or directory without blocking on
+// special files.
+func OpenFileInRoot(root *os.Root, name string) (*os.File, error) {
+	f, err := root.OpenFile(name, os.O_RDONLY|openNonblock, 0)
+	if err != nil {
+		return nil, err
+	}
+	st, err := f.Stat()
+	if err == nil && !st.IsDir() && !st.Mode().IsRegular() {
+		err = fmt.Errorf("%s is not a regular file or directory", name)
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
 // ReadBounded reads a regular file of at most limit bytes.
 func ReadBounded(name string, limit int) ([]byte, error) {
 	b, _, err := readBounded(name, limit)
@@ -45,6 +64,34 @@ func readBounded(name string, limit int) ([]byte, int, error) {
 		return nil, 0, err
 	}
 	defer f.Close()
+	return readLimited(f, name, limit)
+}
+
+// ReadFSBounded reads a regular file of at most limit bytes.
+func ReadFSBounded(fsys fs.FS, name string, limit int) ([]byte, error) {
+	b, _, err := readFSBounded(fsys, name, limit)
+	return b, err
+}
+
+func readFSBounded(fsys fs.FS, name string, limit int) ([]byte, int, error) {
+	st, err := fs.Stat(fsys, name)
+	switch {
+	case err != nil:
+		return nil, 0, err
+	case !st.Mode().IsRegular():
+		return nil, 0, fmt.Errorf("%s is not a regular file", name)
+	case st.Size() > int64(limit):
+		return nil, limit + 1, fmt.Errorf("%s is larger than %d bytes", name, limit)
+	}
+	f, err := fsys.Open(name)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer f.Close()
+	return readLimited(f, name, limit)
+}
+
+func readLimited(f io.Reader, name string, limit int) ([]byte, int, error) {
 	b, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {
 		return nil, len(b), err
@@ -115,7 +162,19 @@ func (r *Reader) Read(name string) ([]byte, error) { return r.ReadMax(name, r.pe
 
 // ReadMax is Read with a smaller limit for this file.
 func (r *Reader) ReadMax(name string, perFile int) ([]byte, error) {
-	k := key(name)
+	return r.readMax(name, key(name), perFile, func(limit int) ([]byte, int, error) {
+		return readBounded(name, limit)
+	})
+}
+
+// ReadFSMax reads from fsys using a caller-supplied cache key.
+func (r *Reader) ReadFSMax(fsys fs.FS, name, cacheKey string, perFile int) ([]byte, error) {
+	return r.readMax(name, cacheKey, perFile, func(limit int) ([]byte, int, error) {
+		return readFSBounded(fsys, name, limit)
+	})
+}
+
+func (r *Reader) readMax(name, k string, perFile int, read func(int) ([]byte, int, error)) ([]byte, error) {
 	if c, ok := r.cache[k]; ok {
 		return c.b, c.err
 	}
@@ -126,7 +185,7 @@ func (r *Reader) ReadMax(name string, perFile int) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w of %d bytes", name, ErrTotalLimit, r.total)
 	}
 	limit := min(perFile, left)
-	b, n, err := readBounded(name, limit)
+	b, n, err := read(limit)
 	r.used += n - credit
 	delete(r.counted, k)
 	if err != nil && n > limit && limit < perFile {

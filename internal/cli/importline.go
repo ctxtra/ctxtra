@@ -675,10 +675,13 @@ func sameDirs(skills []skillmap.Skill, selected []importline.Skill) bool {
 
 // files are the regular files of the folder dir of the snapshot.
 func (im *lineImport) files(dir string) []string {
+	target := im.snap.CanonicalPath(dir)
 	var out []string
 	for _, e := range im.snap.Entries() {
-		if dir == "." || strings.HasPrefix(e.Path, dir+"/") {
-			out = append(out, e.Path)
+		if target == "." {
+			out = append(out, path.Join(dir, e.Path))
+		} else if rel, ok := strings.CutPrefix(e.Path, target+"/"); ok {
+			out = append(out, path.Join(dir, rel))
 		}
 	}
 	return out
@@ -693,9 +696,15 @@ func (im *lineImport) collectWarnings() {
 		im.diags = append(im.diags, planDiag{Severity: "warning", Code: code, Message: fmt.Sprintf(format, a...)})
 	}
 	for _, s := range im.selected {
+		target := im.snap.CanonicalPath(s.Dir)
 		for _, sk := range im.snap.Skipped {
-			if s.Dir == "." || strings.HasPrefix(sk.Path, s.Dir+"/") {
-				add(sk.Kind+"_left_out", "%s: %s is a %s; ctxtra leaves it out, so the skill may miss it", source.Sanitize(s.Name), source.Sanitize(sk.Path), sk.Kind)
+			rel, within := strings.CutPrefix(sk.Path, target+"/")
+			if target == "." {
+				rel, within = sk.Path, true
+			}
+			if within {
+				add(sk.Kind+"_left_out", "%s: %s is a %s; ctxtra leaves it out, so the skill may miss it",
+					source.Sanitize(s.Name), source.Sanitize(path.Join(s.Dir, rel)), sk.Kind)
 			}
 		}
 	}

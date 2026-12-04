@@ -121,7 +121,7 @@ stdout '^error: .*drafts/\*.md.*matches no file'
 stdout '^error: .*instructions/nope.md.*excludes nothing'
 stdout '^2 errors, 0 warnings$'
 cp left-out.yaml team-ctx/ctxtra-source.yaml
-symlink team-ctx/instructions/link.md -> security.md
+symlink team-ctx/instructions/link.md -> no-such-file.md
 cp nested.md team-ctx/nested/a.md
 ! exec ctxtra source validate team-ctx
 stdout '^error: .*instructions/link.md.*symlink'

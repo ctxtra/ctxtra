@@ -258,6 +258,7 @@ func (s *sources) checkAdded(env *resolve.Env, name string, snap *source.Snapsho
 	cat := env.Catalog.WithFiles(name, snap, reviewTop(name))
 	u := usedFrom(env, cat, name)
 	u.addOffered(env, cat, name)
+	u.includeTargets(snap)
 	c := s.contentCheck(name)
 	walkFiles(snap, func(rel string) {
 		if !u.has(rel) {

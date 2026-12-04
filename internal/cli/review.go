@@ -51,6 +51,22 @@ func (u *used) has(p string) bool {
 	return u.files[p] || slices.ContainsFunc(u.dirs, func(d string) bool { return d == "." || strings.HasPrefix(p, d+"/") })
 }
 
+func (u *used) includeTargets(snap *source.Snapshot) {
+	for file := range maps.Clone(u.files) {
+		u.files[snap.CanonicalPath(file)] = true
+	}
+	for _, dir := range u.dirs {
+		if target := snap.CanonicalPath(dir); target != dir {
+			u.dirs = append(u.dirs, target)
+		}
+	}
+	files, dirs := snap.LinkTargets(u.dirs)
+	for _, file := range files {
+		u.files[file] = true
+	}
+	u.dirs = append(u.dirs, dirs...)
+}
+
 // reviewTop is the folder that the paths of source name start from in the
 // review's messages, the same for both commits; it doesn't exist.
 func reviewTop(name string) string {
@@ -226,10 +242,12 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 		// Reviewed from nothing, as source add shows a source.
 		u.addOffered(env, after, name)
 	}
+	u.includeTargets(now)
 	var before *catalog.Catalog
 	if old != "" {
 		before = env.Catalog.WithFiles(name, was, top).WithSkillMap(name, storedSkills(cs, old))
 		bu = usedFrom(env, before, name)
+		bu.includeTargets(was)
 	}
 	for f := range bu.files {
 		u.files[f] = true

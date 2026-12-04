@@ -151,7 +151,7 @@ type Source struct {
 	// there is none, or when the config's own errors say it.
 	Err *Error
 
-	// fsys has the files of a source read from git, not from a folder.
+	// fsys supplies an update snapshot or a checkout under validation.
 	fsys fs.FS
 
 	manifest     *manifest.Manifest
@@ -167,6 +167,13 @@ type Source struct {
 	skillsErr   error
 	skillsRead  bool
 	givenSkills *skillmap.Map
+}
+
+func (s *Source) contentFS() fs.FS {
+	if s.fsys != nil || s.Live() {
+		return s.fsys
+	}
+	return source.StoredFiles(s.Top)
 }
 
 // Live reports whether the source is a folder read as it is on disk.
@@ -476,7 +483,7 @@ func (c *Catalog) ManifestWithin(s *Source, rd *fsutil.Reader) (*manifest.Manife
 		}
 		return s.manifest, s.manifestErrs, nil
 	}
-	it := Item{Path: path, Source: s.Name, Rel: manifest.FileName, stored: !s.Live(), fsys: s.fsys}
+	it := Item{Path: path, Source: s.Name, Rel: manifest.FileName, stored: !s.Live()}
 	file := s.Name + ":" + manifest.FileName
 	data, _, err := c.readMax(it, rd, maxManifestBytes)
 	if errors.Is(err, fsutil.ErrTotalLimit) {

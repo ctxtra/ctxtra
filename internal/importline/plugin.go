@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
 )
 
@@ -342,7 +343,7 @@ func PluginSkills(fsys fs.FS, e *PluginEntry) (dirs []string, onlyDefault bool) 
 		var out []string
 		ents, _ := fs.ReadDir(fsys, d)
 		for _, x := range ents {
-			if c := path.Join(d, x.Name()); x.IsDir() && isSkill(c) {
+			if c := path.Join(d, x.Name()); fsutil.IsDir(fsys, c, x) && isSkill(c) {
 				out = append(out, c)
 			}
 		}

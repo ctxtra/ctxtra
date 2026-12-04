@@ -255,9 +255,11 @@ A symlink is followed only when every link and its destination pass the same tru
 Trust records include fetch and push URLs. Files are read and shown by the destination path that passed the check.
 A dir source's path can lead through a symlink in another repository with remotes only when that folder is a
 trusted dir source too. Otherwise name the folder the link leads to.
-Live patterns can follow links to your own files and folders. Repo sources leave all symlinks out,
-including symlinks in an explicit path or at the manifest.
-A repo source's matched symlink is an error that names its source and path. Other matching files still load.
+Live patterns can follow links to your own files and folders. Repo sources follow relative links to
+files and folders within the accepted commit, or within its selected `subdir`.
+Absolute, broken, looping, and escaping links are left out. If an entry matches an omitted link,
+ctxtra names the source and path in an error. Other matching files still load.
+Run `ctxtra source download` to refresh an older download that left links out.
 This also applies to downloaded commits, source validation and update review; link targets are never read.
 
 ### Reviewed source content
