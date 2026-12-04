@@ -128,11 +128,11 @@ risks of source repositories that other people push to. `ctxtra setup` prints th
 
 ```bash
 ctxtra skill show ctxtra      # the skill's files, exactly as the agents get them
-ctxtra skill install ctxtra   # writes it to ~/.local/share/ctxtra/skills/ctxtra, and binds it in your config
+ctxtra skill install ctxtra   # enables it for every session
 ```
 
-ctxtra's skills go into one ordinary binding, `ctxtra-system`, without conditions. To stop adding a skill,
-remove its folder from that binding's `skill-dirs`; `ctxtra binding remove ctxtra-system` stops adding all of them. Then ask any agent, for example "add my instructions to every session in my work
+The command adds the name to `system-skills` in your config. Remove the name from that list to disable it.
+Once the skill is enabled, you can ask any agent "add my instructions to every session in my work
 repositories". The skill tells the agent to ask you before every change, and never to trust a repository or
 accept a new commit for you. Before setup, you can paste the output of `ctxtra skill show ctxtra` into an
 agent to start.

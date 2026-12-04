@@ -55,16 +55,17 @@ type Catalog struct {
 	over struct{ dir, real, from string }
 }
 
-// WithOverlay is the catalog with the folder dir on disk, as items name it,
-// read from the folder from: what the config gets once from's files are in
-// dir. Items keep dir's path, so they are matched, deduplicated and shown as
-// dir's.
-func (c *Catalog) WithOverlay(dir, from string) *Catalog {
+// WithOverlay previews the staged files in from at their intended location
+// dir. The destination must pass the same trust rules as a live path.
+func (c *Catalog) WithOverlay(dir, from string) (*Catalog, error) {
+	if err := c.trust.Check(dir); err != nil {
+		return nil, err
+	}
 	cp := *c
 	cp.colls, cp.expansions, cp.tooMany = nil, 0, nil
 	cp.over.dir, cp.over.from = filepath.Clean(dir), from
 	cp.over.real = filepath.Join(paths.Real(filepath.Dir(cp.over.dir)), filepath.Base(cp.over.dir))
-	return &cp
+	return &cp, nil
 }
 
 // overlaid is where path p on disk is read from, and its real path: under

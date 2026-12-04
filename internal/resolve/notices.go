@@ -18,8 +18,8 @@ import (
 // binding order is served.
 func (r *Result) sameNames() {
 	for _, s := range r.SameSkills {
-		r.Notices = append(r.Notices, fmt.Sprintf("two skills are named %s: %s (binding %s) and %s (binding %s); the session gets both",
-			s.Name, skillRef(s.First), s.First.Origin, skillRef(s.Other), s.Other.Origin))
+		r.Notices = append(r.Notices, fmt.Sprintf("two skills are named %s: %s (%s) and %s (%s); the session gets both",
+			s.Name, skillRef(s.First), s.First.SkillOrigin(), skillRef(s.Other), s.Other.SkillOrigin()))
 	}
 	for _, c := range r.MCPConflicts {
 		r.Notices = append(r.Notices, c.Notice())

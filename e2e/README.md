@@ -63,7 +63,7 @@ docker build -f e2e/Dockerfile --build-arg AGENTS=latest -t ctxtra-e2e-latest . 
 | `TestSkills` | The skill's name and description are listed, its body isn't, until the agent reads `SKILL.md` (or loads it with OpenCode's `skill` tool); a skill bound to another repo isn't listed |
 | `TestSkillCommand` | Claude Code in tmux: the `/` menu lists the bound skills with their descriptions, not another repo's, and the user's own skill of the same name wins; running `/deploy ARGS` gives the model the skill's body with the arguments and starts a turn. Needs tmux |
 | `TestSkillCommandHeadless` | Claude Code with `-p`: ctxtra adds no commands, and `/deploy ARGS` reaches the model as text, with the skill list |
-| `TestCtxtraSkill` | The ctxtra skill that `ctxtra skill install ctxtra` binds is listed like any other skill, and its body reaches the model only when the agent loads it |
+| `TestCtxtraSkill` | The ctxtra skill enabled by `ctxtra skill install ctxtra` is listed like any other skill, and its body reaches the model only when the agent loads it |
 | `TestCoexist` | Another tool's session-start hook keeps working next to ctxtra's and after `setup --remove` |
 | `TestUntrustedHookAddsNothing` | Codex without hook trust: the session works and gets nothing from ctxtra |
 | `TestUserMessage` | Claude and Muse get the summary message for the user from the hook |

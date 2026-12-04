@@ -124,14 +124,14 @@ func and(names []string) string {
 // moves to.
 const follow = "ctxtra-follow"
 
-// nextSteps says what to run after setup: the commands that install the
-// skills no binding adds, and import while no binding adds instructions.
+// nextSteps suggests installing bundled skills and importing instructions
+// when they haven't been set up.
 func nextSteps(stdio IO) {
 	var steps [][2]string
-	if skillBound(skill.Base) == "" {
+	if !systemSkillReady(skill.Base) {
 		steps = append(steps, [2]string{"ctxtra skill install ctxtra", "let your agents set up and change ctxtra for you"})
 	}
-	if skillBound(follow) == "" {
+	if !systemSkillReady(follow) {
 		steps = append(steps, [2]string{"ctxtra skill install " + follow, "agents get your bindings for other folders they work in"})
 	}
 	if !hasInstructions() {

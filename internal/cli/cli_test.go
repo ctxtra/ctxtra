@@ -109,7 +109,7 @@ func TestSizeWarnings(t *testing.T) {
 	}
 }
 
-// After setup, the next steps name the skills that no binding adds, and
+// After setup, the next steps name the bundled skills that still need setup, and
 // import while there are files to import and no binding adds instructions.
 func TestSetupNextSteps(t *testing.T) {
 	h := testenv.Home(t)

@@ -106,7 +106,7 @@ func runImport(stdio IO, start string, dryRun, prompts bool) int {
 		case !prompts:
 			fmt.Fprintln(stdio.Err, "ctxtra import native: --start needs a terminal (or leave out --no-input): the agent works with you there")
 			return 1
-		case skillBound(skill.Base) == "":
+		case !systemSkillEnabled(skill.Base):
 			fmt.Fprintln(stdio.Err, "ctxtra import native: the agent follows the ctxtra skill: install it first with ctxtra skill install ctxtra")
 			return 1
 		}
@@ -172,7 +172,8 @@ func importNext(stdio IO, files []importFile, launchers []agent.Agent, backup st
 get them: it merges the rules that repeat and shows you the result. It empties
 the files only if you agree.
 `)
-	if skillBound(skill.Base) == "" {
+	enabled := systemSkillEnabled(skill.Base)
+	if !enabled {
 		fmt.Fprintln(stdio.Out, "The agent follows the ctxtra skill; install it first: ctxtra skill install ctxtra")
 	}
 	if len(launchers) > 0 {
@@ -183,7 +184,7 @@ the files only if you agree.
 		fmt.Fprintf(stdio.Out, "To start one: %s\n", strings.Join(cmds, ", or "))
 		return 0
 	}
-	if skillBound(skill.Base) != "" {
+	if enabled {
 		if _, err := skill.Write(skill.Base); err != nil {
 			fmt.Fprintf(stdio.Err, "ctxtra import native: write the ctxtra skill: %v\n", err)
 			return 1

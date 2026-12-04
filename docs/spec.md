@@ -63,6 +63,7 @@ bindings:
   - name: review
     agents: [claude-code, codex]
     skills: ['dotfiles:review']
+system-skills: [ctxtra, ctxtra-follow]
 max-ctx-chars: 40000
 check-releases: false
 session-message:
@@ -941,17 +942,15 @@ Where a session's profiles can differ from what you expect:
   the Agent SDK) gets no commands. The commands are not Claude's own skills: its `Skill` tool can't load them,
   and their frontmatter has no effect. Setup leaves a folder there that isn't ctxtra's alone, with a warning.
 
-`ctxtra skill install NAME` writes one of ctxtra's own skills to `~/.local/share/ctxtra/skills/NAME` and adds
-that folder to the `skill-dirs` of the binding `ctxtra-system`. When the config has no such binding, it adds one
-without conditions, with a comment above it that says to keep it. A `ctxtra-system` binding that the user
-changed stays as written: the folder is added at the end of its `skill-dirs`, or in a new `skill-dirs` key at its
-end, and like any writer, the command keeps all other text. ctxtra's own folders that an earlier version wrote
-to the binding's `skills` are moved to its `skill-dirs`. One with errors, one whose `skill-dirs` it can't edit
-that way, or one that would still leave the skill out, is refused. The command checks the change as a session would
-read it with the new skill files in place, from a temporary folder, in `--dry-run` too. It then replaces the
-skill's folder as a whole and writes the config; when either fails, or the check refuses, the config and the
-installed skills stay as they were. When a binding adds the folder already, the config doesn't
-change. Commands find ctxtra's skills by their folders, not by a binding's name.
+`system-skills` lists bundled skills by name. The available names are `ctxtra` and `ctxtra-follow`.
+An absent or empty list enables neither skill. Each listed skill applies to all sessions, in list order,
+before skills from bindings. If a binding selects the same folder, the session gets it once.
+
+`ctxtra skill install NAME` writes the skill to `~/.local/share/ctxtra/skills/NAME` (under
+`XDG_DATA_HOME` when set) and adds its name to `system-skills`. If the name is already there, the
+config stays as written. The command checks the change with staged skill files, including in
+`--dry-run`. If writing the config fails, it puts the skill folder back as it was. Remove a name
+from the list to disable that skill. If its files are missing, `ctxtra doctor` shows the install command.
 
 ## Skills by name
 
@@ -1694,14 +1693,14 @@ arguments it doesn't know, so an older binary still runs a newer setup.
 
 `ctxtra onboard` is the interactive getting-started flow. It previews the hook file changes
 and asks before installing hooks (with the same backups and agent detection as `ctxtra setup`),
-explains and offers each bundled skill that isn't already bound, then offers instruction
+explains and offers each bundled skill that isn't installed and enabled, then offers instruction
 import if no binding adds instructions yet.
-When the ctxtra skill is bound and an installed agent can be started, it asks whether to
+When the ctxtra skill is installed and enabled and an installed agent can be started, it asks whether to
 start one and lets the user choose among available agents. Import uses the same backups,
 prompt and launcher as `ctxtra import native --start AGENT`. Declining a step leaves it unchanged.
 Declining hook installation stops onboarding before any changes. Horizontal rules separate
 the remaining steps from the preceding output. EOF never accepts a question. Rerunning
-onboarding skips skills that are already bound.
+onboarding skips skills that are already installed and enabled.
 
 Onboarding requires terminal input and output and rejects `--no-input` before making changes.
 Scripts and agents use `setup`, `skill install` and `import native` separately. `setup` remains

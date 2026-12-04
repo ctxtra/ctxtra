@@ -63,6 +63,7 @@ func (env *Env) Resolve(in Input) *Result {
 		manifests: map[string]bool{}}
 	r.res = &Result{Dir: dir, Agent: in.Agent, Summary: summary(env.Config.SessionMessage), Profiles: in.Profiles}
 	r.res.Errors = slices.Concat(r.res.Errors, env.Errors, in.Profiles.Errors, env.unusedProfiles(in.Profiles.Names))
+	r.addSystemSkills()
 	for _, b := range env.Config.Bindings {
 		t := Trace{Origin: b.Name}
 		if b.Broken() {
@@ -681,31 +682,15 @@ func (r *session) add(b *config.Binding, t *Trace) {
 	}
 	t.Names = append(t.Names, x.Names...)
 	for _, it := range r.skillItems(b, t, b.Content, x.Skills) {
-		md := it.Child("SKILL.md")
-		content, real, ok := r.read(b, t, md, r.skills)
-		if !ok {
-			continue
-		}
-		h := r.hit(b, md, real, content)
-		name, desc, body, err := parseSkill(string(content))
-		if err != nil {
-			r.fail(t, b, yamlx.Pos{}, yamlx.UnreadableFile, "%s: %v", md.Ref(), err)
-			continue
-		}
+		p, err := r.addSkill(it, r.hit(b, it.Child("SKILL.md"), "", nil))
 		switch {
-		case name != "":
-		case it.Source != "" && it.Rel == ".":
-			// The top of a source: its folder in the store is a commit ID.
-			name = it.Source
-		default:
-			name = filepath.Base(it.Path)
+		case catalog.IsUntrusted(err):
+			r.fail(t, b, yamlx.Pos{}, yamlx.UntrustedFile, "%v", err)
+		case err != nil:
+			r.fail(t, b, yamlx.Pos{}, yamlx.UnreadableFile, "%v", err)
+		case p != "":
+			t.Skills = append(t.Skills, p)
 		}
-		h.Name, h.Description, h.Content = name, desc, body
-		if i := slices.IndexFunc(r.res.Skills, func(o Hit) bool { return o.Name == name }); i >= 0 {
-			r.res.SameSkills = append(r.res.SameSkills, SameSkill{Name: name, First: r.res.Skills[i], Other: h})
-		}
-		r.res.Skills = append(r.res.Skills, h)
-		t.Skills = append(t.Skills, h.Path)
 	}
 	r.addServers(b, t, x.Servers)
 }
