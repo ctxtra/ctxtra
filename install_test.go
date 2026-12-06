@@ -74,7 +74,7 @@ esac
 		cmd := exec.Command("/bin/sh")
 		cmd.Stdin = bytes.NewReader(script)
 		cmd.Env = append(os.Environ(),
-			"HOME="+home, "PATH="+strings.Join([]string{fixtures, binDir, "/usr/bin", "/bin"}, ":"),
+			"HOME="+home, "PATH="+fixtures+":/usr/bin:/bin",
 			"TEST_FIXTURES="+fixtures, "TEST_TAG="+tag, "TEST_FAILURE="+failure,
 			"TEST_UNAME_OS="+osName, "TEST_UNAME_ARCH="+arch, "TEST_OS="+strings.ToLower(osName),
 			"TEST_ARCH="+map[string]string{"x86_64": "amd64", "arm64": "arm64"}[arch])
@@ -94,6 +94,8 @@ esac
 	}
 	if out, err := run("v1.0.0", "Darwin", "arm64", ""); err != nil {
 		t.Fatalf("fresh install: %v\n%s", err, out)
+	} else if !strings.Contains(out, `export PATH="$HOME/.local/bin:$PATH"`) {
+		t.Fatalf("installer did not show how to add ctxtra to PATH:\n%s", out)
 	}
 	assertVersion("v1.0.0")
 	for _, tc := range []struct{ tag, arch, failure, message string }{

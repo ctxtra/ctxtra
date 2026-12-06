@@ -84,7 +84,8 @@ main() {
     printf 'Installed ctxtra %s at %s\n' "$tag" "$link"
     found=$(command -v ctxtra || true)
     if [ "$found" != "$link" ]; then
-        printf 'Put %s first on your PATH to use this install.\n' "$bin_dir"
+        printf '\n%s\n' 'Run this in your shell to use this install.' \
+            '  export PATH="$HOME/.local/bin:$PATH"'
     fi
 }
 

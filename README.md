@@ -25,6 +25,7 @@ Let's add another layer.
 
 ```bash
 curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 ctxtra onboard
 ```
 
@@ -157,11 +158,12 @@ Install the latest stable release on macOS or Linux (Intel or ARM64):
 
 ```bash
 curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 The installer checks the archive's SHA-256 checksum and links the binary into `~/.local/bin`.
-Add that directory to your `PATH` if needed. Run the same command to upgrade. You can also
-[install with Homebrew or Go](docs/guide.md#install).
+Add the `export` line to your shell's startup file if needed in new terminals. Run the installer
+again to upgrade. You can also [install with Homebrew or Go](docs/guide.md#install).
 
 Then run:
 
