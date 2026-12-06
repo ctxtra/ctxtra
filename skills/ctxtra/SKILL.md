@@ -1,6 +1,6 @@
 ---
 name: ctxtra
-description: Set up and change ctxtra, which adds the user's instruction files and skills to agent sessions by folder and repository. Use when the user mentions ctxtra, wants their instructions or skills in sessions, adds a repository of agent context, or asks why a session did or didn't get a file.
+description: Set up and change ctxtra, which adds the user's instruction files and skills to agent sessions by folder and repository. Use when the user mentions ctxtra, wants their instructions or skills in sessions, adds a repo of agent context, an install line or a plugin, or asks why a session did or didn't get a file.
 ---
 
 # ctxtra
@@ -99,8 +99,8 @@ How ctxtra lowers the risk:
   terminal. Sessions never fetch.
 - The review shows in full every file the user uses. It warns about easy-to-miss text (`curl | sh`).
 - A source manifest can only reference files in that source. It cannot define bindings, select the user's
-  own files or declare other sources. The user's config chooses where content applies. Symlinks and
-  submodules in reviewed sources are left out. ctxtra runs no git hooks or `.gitattributes` filters from it.
+  own files or declare other sources. Repo sources follow relative links inside the accepted commit folder.
+  ctxtra skips submodules and runs no git hooks or `.gitattributes` filters.
 - A server that a source declares starts only after the user approves it with `ctxtra mcp approve`, and
   again after any change to its command, URL or environment.
 

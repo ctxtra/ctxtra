@@ -2,8 +2,8 @@
 // one in ctxtra's store.
 //
 // Each source has a bare repository in ~/.cache/ctxtra/git and, for each accepted
-// commit, a generation in ~/.local/share/ctxtra/store: the commit's regular
-// files and the paths of omitted symlinks, written once and never changed.
+// commit, a generation in ~/.local/share/ctxtra/store: the commit's files, safe
+// symlinks and the paths of omitted symlinks, written once and never changed.
 // Sessions read only generations; only the commands that fetch (add,
 // update, download) run git with network access.
 //
@@ -43,16 +43,16 @@ import (
 
 // Limits for one commit. Over any of them, the whole commit is refused.
 const (
-	MaxEntries    = 10000 // tree entries, symlinks and submodules included
-	MaxFileBytes  = 10 << 20
-	MaxTotalBytes = 100 << 20
+	MaxEntries    = 20000 // tree entries, symlinks and submodules included
+	MaxFileBytes  = 20 << 20
+	MaxTotalBytes = 200 << 20
 	maxPathBytes  = 1024
 	maxPathDepth  = 64
 )
 
 // maxRepoBytes limits a source's repository, history included. A variable
 // for tests.
-var maxRepoBytes int64 = 1 << 30
+var maxRepoBytes int64 = 2 << 30
 
 // LimitRepoBytes sets the limit of a repository with its history to n, for
 // the tests of other packages, and returns what restores it.
@@ -192,16 +192,18 @@ func repairSkillMap(dir string) error {
 	return writeSkillMap(dir)
 }
 
-// writeSkillMap searches the files of the generation in dir, which has no
-// symlinks, and writes its skill map.
+// writeSkillMap searches the committed files of the generation.
 func writeSkillMap(dir string) error {
-	return skillmap.Write(dir, skillmap.Search(skillmap.CaseExact(os.DirFS(dir)), skillmap.Options{}))
+	return skillmap.Write(dir, skillmap.Search(skillmap.CaseExact(StoredFiles(dir)), skillmap.Options{}))
 }
 
 // Repo is the bare repository of one source.
 type Repo struct {
 	URL string // a git URL, or the absolute path of a clone
-	dir string
+	// NoPrompt keeps git from asking for credentials for this repository,
+	// as the package's NoPrompt does for every one.
+	NoPrompt bool
+	dir      string
 }
 
 // Open returns the repository of a source's remote. It is created on the
@@ -264,7 +266,7 @@ func (c *capped) Write(p []byte) (int, error) {
 var NoPrompt bool
 
 // gitEnv is the environment git runs with.
-func gitEnv(protocols string) []string {
+func gitEnv(protocols string, noPrompt bool) []string {
 	env := append(gitrepo.CleanEnv(),
 		"GIT_ALLOW_PROTOCOL="+protocols,
 		"GIT_NO_LAZY_FETCH=1",
@@ -273,7 +275,7 @@ func gitEnv(protocols string) []string {
 		"GIT_PAGER=cat",
 		"GIT_LITERAL_PATHSPECS=1",
 	)
-	if NoPrompt {
+	if NoPrompt || noPrompt {
 		// An askpass program that fails answers every question, also
 		// ssh's when it has a terminal.
 		env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=false", "SSH_ASKPASS=false", "SSH_ASKPASS_REQUIRE=force")
@@ -297,7 +299,7 @@ func (r *Repo) gitMax(ctx context.Context, repo bool, stdin io.Reader, max int, 
 		return nil, err
 	}
 	cmd.Dir = GitDir()
-	cmd.Env = gitEnv(protocols)
+	cmd.Env = gitEnv(protocols, r.NoPrompt)
 	cmd.Stdin = stdin
 	stdout := &capped{max: max}
 	stderr := &capped{max: maxStderr, drop: true}
@@ -445,7 +447,7 @@ func uniq() string {
 
 // errRepoSize is a fetch that makes the repository larger than
 // maxRepoBytes.
-var errRepoSize = errors.New("the repository with its history is over ctxtra's limit of 1 GiB")
+var errRepoSize = errors.New("the repository with its history is over ctxtra's limit of 2 GiB")
 
 // lock keeps other ctxtra processes from fetching into the repository at
 // the same time: git fails on the locks of concurrent ref updates.
@@ -611,6 +613,7 @@ type Entry struct {
 	OID  string
 	Size int64
 	Exec bool
+	Link bool
 }
 
 // Skipped is a tree entry that isn't a regular file.
@@ -618,8 +621,8 @@ type Skipped struct {
 	Path, Kind string // Kind: "symlink" or "submodule"
 }
 
-// Tree lists the regular files of commit, checks their paths and the
-// limits, and lists the symlinks and submodules it leaves out.
+// Tree lists the files and symlinks of commit, checks their paths and
+// limits, and lists the submodules.
 func (r *Repo) Tree(ctx context.Context, commit string) ([]Entry, []Skipped, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
@@ -651,13 +654,10 @@ func (r *Repo) Tree(ctx context.Context, commit string) ([]Entry, []Skipped, err
 			return nil, nil, err
 		}
 		switch f[0] {
-		case "120000":
-			skipped = append(skipped, Skipped{path, "symlink"})
-			continue
 		case "160000":
 			skipped = append(skipped, Skipped{path, "submodule"})
 			continue
-		case "100644", "100755", "100664":
+		case "100644", "100755", "100664", "120000":
 		default:
 			return nil, nil, fmt.Errorf("%s: unexpected mode %s", Sanitize(path), f[0])
 		}
@@ -672,7 +672,7 @@ func (r *Repo) Tree(ctx context.Context, commit string) ([]Entry, []Skipped, err
 		case total > MaxTotalBytes:
 			return nil, nil, fmt.Errorf("the files are larger than %d bytes together", MaxTotalBytes)
 		}
-		entries = append(entries, Entry{Path: path, OID: f[2], Size: size, Exec: f[0] == "100755"})
+		entries = append(entries, Entry{Path: path, OID: f[2], Size: size, Exec: f[0] == "100755", Link: f[0] == "120000"})
 	}
 	return entries, skipped, nil
 }
@@ -767,10 +767,19 @@ func (r *Repo) MaterializeAs(ctx context.Context, commit, subdir, store string) 
 		return "", err
 	}
 	defer os.RemoveAll(tmp)
-	if err := r.writeFiles(ctx, tmp, entries); err != nil {
+	if err := r.readBlobs(ctx, entries, func(e Entry, data []byte) error {
+		if e.Link {
+			return writeLink(tmp, e.Path, string(data))
+		}
+		return writeFile(tmp, e, data)
+	}); err != nil {
 		return "", fmt.Errorf("%s at %s: %w", r.URL, Short(commit), err)
 	}
-	if err := writeSymlinks(tmp, skipped); err != nil {
+	_, omitted, err := validateLinks(tmp, entries)
+	if err != nil {
+		return "", err
+	}
+	if err := writeSymlinks(tmp, append(skipped, omitted...)); err != nil {
 		return "", err
 	}
 	if err := writeSkillMap(tmp); err != nil {
@@ -790,10 +799,8 @@ func (r *Repo) keep(ctx context.Context, commit string) error {
 	return err
 }
 
-// writeFiles reads the blobs of entries with one git cat-file process and
-// writes them under dir. Files are created exclusively and never through a
-// symlink: dir is new and ctxtra creates every name in it.
-func (r *Repo) writeFiles(ctx context.Context, dir string, entries []Entry) error {
+// readBlobs reads the blobs of entries with one git cat-file process.
+func (r *Repo) readBlobs(ctx context.Context, entries []Entry, use func(Entry, []byte) error) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -822,7 +829,7 @@ func (r *Repo) writeFiles(ctx context.Context, dir string, entries []Entry) erro
 		if _, err := io.ReadFull(br, data); err != nil || data[e.Size] != '\n' {
 			return errors.New("short cat-file output")
 		}
-		if err := writeFile(dir, e, data[:e.Size]); err != nil {
+		if err := use(e, data[:e.Size]); err != nil {
 			return err
 		}
 	}

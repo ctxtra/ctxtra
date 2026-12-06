@@ -42,7 +42,7 @@ func TestOnboardImport(t *testing.T) {
 					t.Errorf("missing %q:\n%s", text, out)
 				}
 			}
-			if strings.Contains(out, "Next:") || skillBound("ctxtra") == "" || skillBound(follow) == "" {
+			if strings.Contains(out, "Next:") || !systemSkillReady("ctxtra") || !systemSkillReady(follow) {
 				t.Fatalf("skills or flow:\n%s", out)
 			}
 			if tc.started == "" {
@@ -80,7 +80,7 @@ func TestOnboardDeclineSkills(t *testing.T) {
 			if code, _, errOut := runOnboard("y\n"+input, "--agent", "claude-code"); code != 0 {
 				t.Fatalf("onboard: %d %s", code, errOut)
 			}
-			if skillBound("ctxtra") != "" || skillBound(follow) != "" || len(f.started) != 0 {
+			if systemSkillReady("ctxtra") || systemSkillReady(follow) || len(f.started) != 0 {
 				t.Fatal("declined skills installed or agent started")
 			}
 		})
@@ -123,7 +123,7 @@ func TestOnboardNeedsTerminal(t *testing.T) {
 			if _, err := os.Stat(state.SetupsPath()); !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("setup changed: %v", err)
 			}
-			if skillBound("ctxtra") != "" {
+			if systemSkillReady("ctxtra") {
 				t.Fatal("skill installed")
 			}
 		})
@@ -148,7 +148,7 @@ func TestOnboardImportAvailability(t *testing.T) {
 			if code != 0 || len(f.started) != tc.started || strings.Contains(out+errOut, "Which agent?") {
 				t.Fatalf("onboard: %d %s, started %+v\n%s", code, errOut, f.started, out)
 			}
-			if tc.started == 0 && !strings.Contains(out, "run ctxtra import") {
+			if tc.started == 0 && !strings.Contains(out, "run ctxtra import native") {
 				t.Fatalf("no import instructions:\n%s", out)
 			}
 		})
@@ -168,7 +168,7 @@ func TestOnboardFailure(t *testing.T) {
 				args = []string{"--agent", "nonexistent"}
 			case "skill":
 				testenv.Write(t, filepath.Join(h, "notes.md"), "notes")
-				testenv.Config(t, h, "schema: ctxtra/config/v1\nbindings:\n  - name: ctxtra-system\n    typo: true\n    instructions: [~/notes.md]\n")
+				testenv.Config(t, h, "schema: ctxtra/config/v1\nsystem-skills: true\n")
 			case "choice":
 				input = "\n\ny\n99\n"
 			case "start":
@@ -178,7 +178,7 @@ func TestOnboardFailure(t *testing.T) {
 			if code == 0 || errOut == "" || len(f.started) != 0 {
 				t.Fatalf("onboard: %d %s, started %+v", code, errOut, f.started)
 			}
-			if mode == "setup" && skillBound("ctxtra") != "" {
+			if mode == "setup" && systemSkillReady("ctxtra") {
 				t.Fatal("installed skill after failed setup")
 			}
 			if mode == "choice" {
@@ -208,7 +208,7 @@ func TestOnboardDeclineHooks(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(h, ".local/state/ctxtra")); !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("onboarding wrote state: %v", err)
 			}
-			if skillBound("ctxtra") != "" || skillBound(follow) != "" || len(f.started) != 0 || strings.Contains(out, "Your agents can set up") {
+			if systemSkillReady("ctxtra") || systemSkillReady(follow) || len(f.started) != 0 || strings.Contains(out, "Your agents can set up") {
 				t.Fatal("continued after declining hooks")
 			}
 		})

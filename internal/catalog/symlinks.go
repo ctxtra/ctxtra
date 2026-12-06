@@ -35,12 +35,15 @@ func (s *Source) repoPathError(rel string) error {
 	if _, err := s.symlinkPaths(); err != nil {
 		return err
 	}
+	if s.linkTree != nil {
+		rel = source.CanonicalPath(s.contentFS(), rel)
+	}
 	for p := rel; p != "."; p = path.Dir(p) {
 		switch {
 		case strings.EqualFold(path.Base(p), ".git"):
-			return errGit
+			return source.ErrGit
 		case s.linkTree != nil && s.linkTree.links[p]:
-			return fmt.Errorf("%s:%s is %w", s.Name, p, errSymlink)
+			return fmt.Errorf("%s:%s is %w", s.Name, p, source.ErrSymlink)
 		}
 	}
 	return nil
@@ -70,10 +73,10 @@ func (t *tree) virtualDirectory(name string) (bool, error) {
 	if exists, ok := t.virtualDirs[name]; ok {
 		return exists, nil
 	}
-	prefix := name + "/"
 	if err := t.spend(1); err != nil {
 		return false, err
 	}
+	prefix := source.CanonicalPath(t.FS, name) + "/"
 	start, _ := slices.BinarySearch(t.linkPaths, prefix)
 	if start < len(t.linkPaths) && strings.HasPrefix(t.linkPaths[start], prefix) {
 		if t.virtualDirs == nil {
@@ -100,7 +103,9 @@ func (t *tree) linkChildren(name string) (map[string]fs.DirEntry, error) {
 	children := map[string]fs.DirEntry{}
 	prefix := ""
 	if name != "." {
-		prefix = name + "/"
+		if dir := source.CanonicalPath(t.FS, name); dir != "." {
+			prefix = dir + "/"
+		}
 	}
 	start, _ := slices.BinarySearch(t.linkPaths, prefix)
 	for _, link := range t.linkPaths[start:] {
@@ -117,7 +122,7 @@ func (t *tree) linkChildren(name string) (map[string]fs.DirEntry, error) {
 			if t.virtualDirs == nil {
 				t.virtualDirs = map[string]bool{}
 			}
-			t.virtualDirs[prefix+child] = true
+			t.virtualDirs[path.Join(name, child)] = true
 		}
 	}
 	if t.extraDirs == nil {
@@ -134,9 +139,16 @@ func (t *tree) repoPathError(rel string) error {
 	for p := rel; p != "."; p = path.Dir(p) {
 		switch {
 		case strings.EqualFold(path.Base(p), ".git"):
-			return errGit
+			return source.ErrGit
 		case t.links[p]:
-			return errSymlink
+			return source.ErrSymlink
+		}
+	}
+	if len(t.links) > 0 {
+		for p := source.CanonicalPath(t.FS, rel); p != rel && p != "."; p = path.Dir(p) {
+			if t.links[p] {
+				return source.ErrSymlink
+			}
 		}
 	}
 	return nil

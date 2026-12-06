@@ -28,6 +28,8 @@ type Config struct {
 	// folders, in file order.
 	Skills   []*DeclaredSkill
 	RepoSets []*RepoSet
+	// SystemSkills are the bundled skills enabled for every session.
+	SystemSkills []string
 	// Bindings are in list order: the order of their text in a session.
 	Bindings []*Binding
 	// MaxCtxChars is the most text added at session start; nil when unset.
@@ -47,7 +49,9 @@ type SessionMessage struct {
 	MaxInstructions *int
 }
 
-var topKeys = []string{"schema", "sources", "mcp-servers", "collections", "skills", "repo-sets", "bindings", "max-ctx-chars", "check-releases", "session-message"}
+const SystemSkillsKey = "system-skills"
+
+var topKeys = []string{"schema", "sources", "mcp-servers", "collections", "skills", SystemSkillsKey, "repo-sets", "bindings", "max-ctx-chars", "check-releases", "session-message"}
 
 // Parse reads a config file. It always returns a config: parts with errors
 // are left out as the errors say, and the rest is there.
@@ -83,6 +87,9 @@ func Parse(data []byte, opts Options) *Config {
 		case "skills":
 			skills, errs := DecodeSkills(d, p, InConfig)
 			c.Skills = skills
+			c.Errors = append(c.Errors, errs...)
+		case SystemSkillsKey:
+			c.SystemSkills, errs = decodeSystemSkills(d, p)
 			c.Errors = append(c.Errors, errs...)
 		case "repo-sets":
 			for _, e := range named(p, "repo set") {

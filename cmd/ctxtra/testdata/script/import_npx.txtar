@@ -1,0 +1,321 @@
+# ctxtra import npx reads a pasted skills CLI line as data: it fetches the
+# repository with git, shows the plan, asks where the skills apply, and
+# writes a source and a binding.
+
+symlink srv/skills.git/skills/review/link -> missing.md
+gitrepo srv/skills.git
+exec git -C srv/skills.git branch dev
+exec git -C srv/skills.git tag v1.0.0
+exec ctxtra setup --agent claude-code
+
+# Without a terminal it writes nothing and names --dry-run.
+! exec ctxtra import npx skills add $GITSRV/skills.git --skill review
+stderr 'reads this line as a shortcut for a skill install. It runs nothing in it'
+stderr 'without a terminal, an import writes only a saved plan; nothing changed. Plan with ctxtra import --dry-run npx …, then apply it with ctxtra import --plan ID --bind CHOICE'
+! exists .config/ctxtra/ctxtra.lock
+
+# --dry-run shows the plan and every file.
+exec ctxtra import --dry-run npx -y skills add $GITSRV/skills.git --skill review -g -a claude-code
+stdout '^Repository: https://127.0.0.1:\d+/skills.git$'
+stdout '^Version:    commit [0-9a-f]{7} of \d{4}-\d\d-\d\d$'
+stdout '^Follows:    the branch main: npx installs from the default branch$'
+stdout '^Source:     127.0.0.1-skills, new$'
+stdout '^  review  in skills/review  \(2 files\)$'
+stdout '^    SKILL.md$'
+stdout '^    notes.md$'
+stdout '^Warnings:$'
+stdout '^  review: skills/review/link is a symlink; ctxtra leaves it out'
+stdout '^    sources:$'
+stdout '^      127.0.0.1-skills:$'
+stdout '^        branch: main$'
+stdout '^    skills:$'
+stdout '^      - 127.0.0.1-skills:review$'
+stdout '^nothing changed \(--dry-run\)$'
+! exists .config/ctxtra/ctxtra.lock
+
+# A name the skills CLI doesn't find lists the ones it does.
+! exec ctxtra import --dry-run npx skills add $GITSRV/skills.git --skill nope
+stderr 'finds no skill nope in .*; it finds lint, review'
+
+# Skills picked at the question: the command that lists every file
+# selects them, and keeps --name.
+stdin pick-both.txt
+exec ctxtra-tty import --name picked npx skills add $GITSRV/skills.git
+stdout '^To list every file: ctxtra import --dry-run --name picked npx skills add https://127.0.0.1:\d+/skills.git --skill lint --skill review$'
+stdout '^nothing changed$'
+! exists .config/ctxtra/ctxtra.lock
+
+# No skill on the line and several: the user picks. Everywhere is 1 here.
+stdin pick-review.txt
+exec ctxtra-tty import npx skills add $GITSRV/skills.git
+stdout '^  1\) lint  in skills/lint$'
+stdout '^  2\) review  in skills/review$'
+stderr 'Where should these skills apply\?'
+stderr '1\) Everywhere'
+stdout '^added source 127.0.0.1-skills: '
+stdout '^added binding 127.0.0.1-skills-[a-z0-9]{6}: 127.0.0.1-skills:review, for everywhere$'
+stdout '^the source''s other skills, not bound: lint$'
+grep '^  127.0.0.1-skills:$' .config/ctxtra/config.yaml
+grep '^    branch: main$' .config/ctxtra/config.yaml
+grep '^  - name: 127.0.0.1-skills-[a-z0-9]{6}$' .config/ctxtra/config.yaml
+grep '127.0.0.1-skills' .config/ctxtra/ctxtra.lock
+exec ctxtra context show --agent claude-code
+stdout 'review'
+
+# The same import again changes nothing.
+cp .config/ctxtra/config.yaml config.before
+stdin everywhere.txt
+exec ctxtra-tty import npx skills add $GITSRV/skills.git --skill review
+stdout 'Source:     127.0.0.1-skills, added already'
+stdout '^Everywhere: already added in binding 127.0.0.1-skills-[a-z0-9]{6}$'
+! stdout 'Config it writes:'
+stdout '^already added: the binding 127.0.0.1-skills-[a-z0-9]{6} has these skills for everywhere; nothing changed$'
+cmp .config/ctxtra/config.yaml config.before
+
+# Another skill for everywhere joins the source's binding for everywhere.
+stdin everywhere.txt
+exec ctxtra-tty import npx skills add $GITSRV/skills.git --skill lint
+stdout '^added 127.0.0.1-skills:lint to the binding 127.0.0.1-skills-[a-z0-9]{6}, for every session$'
+grep -count=1 '^  - name: ' .config/ctxtra/config.yaml
+
+# In a repository, --bind repo skips the question but asks yes or no.
+gitrepo proj https://github.com/Acme/App.git
+cd proj
+stdin $HOME/yes.txt
+exec ctxtra-tty import --bind repo npx skills add $GITSRV/skills.git --skill lint
+stderr 'Import for this repository \(github.com/acme/app, every clone\)\? \[y/N\]'
+stdout '^added binding 127.0.0.1-skills-[a-z0-9]{6}: 127.0.0.1-skills:lint, for this repository'
+grep '^        - github.com/acme/app$' $HOME/.config/ctxtra/config.yaml
+cd $HOME
+
+# #REF names a branch or a tag: a source of its own, with the version in
+# its name.
+stdin none.txt
+exec ctxtra-tty import npx skills add $GITSRV/skills.git'#dev' --skill lint
+stdout '^Follows:    the branch dev$'
+stdout '^added source 127.0.0.1-skills-dev: '
+stdout '^no binding: '
+grep '^    branch: dev$' .config/ctxtra/config.yaml
+exec ctxtra import --dry-run npx skills add $GITSRV/skills.git'#v1.0.0' --skill lint
+stdout '^Source:     127.0.0.1-skills-v1.0.0, new$'
+stdout '^        tag: v1.0.0$'
+
+# --all binds SOURCE:*.
+exec ctxtra import --dry-run npx skills add $GITSRV/skills.git'#v1.0.0' --all
+stdout '^      - ''127.0.0.1-skills-v1.0.0:\*''$'
+
+# A taken name fails and names --name.
+gitrepo srv/other.git
+exec ctxtra source add --repo $GITSRV/other.git --name 127.0.0.1-skills-v1.0.0
+! exec ctxtra import --dry-run npx skills add $GITSRV/skills.git'#v1.0.0' --skill lint
+stderr 'the name 127.0.0.1-skills-v1.0.0 is taken .*--name before npx'
+exec ctxtra import --dry-run --name tagged npx skills add $GITSRV/skills.git'#v1.0.0' --skill lint
+stdout '^Source:     tagged, new$'
+
+# A removed source whose binding stays: the import adds the source again and
+# keeps the binding.
+gitrepo srv/solo.git
+stdin everywhere.txt
+exec ctxtra-tty import npx skills add $GITSRV/solo.git
+stdout '^added binding 127.0.0.1-solo-[a-z0-9]{6}: '
+exec ctxtra source remove 127.0.0.1-solo
+stdin everywhere.txt
+exec ctxtra-tty import npx skills add $GITSRV/solo.git
+stdout '^added source 127.0.0.1-solo: '
+stdout '^the binding 127.0.0.1-solo-[a-z0-9]{6} has these skills for everywhere already$'
+grep -count=1 '127.0.0.1-solo:solo' .config/ctxtra/config.yaml
+grep '127.0.0.1-solo' .config/ctxtra/ctxtra.lock
+
+# A binding that selects the skills' folders has them already, whatever its
+# entries: SOURCE:*, or the folder.
+gitrepo srv/dup.git
+stdin everywhere.txt
+exec ctxtra-tty import npx skills add $GITSRV/dup.git --all
+stdout '^added binding 127.0.0.1-dup-[a-z0-9]{6}: 127.0.0.1-dup:\*, for everywhere$'
+cp .config/ctxtra/config.yaml config.before
+stdin everywhere.txt
+exec ctxtra-tty import npx skills add $GITSRV/dup.git --skill x
+stdout '^Everywhere: already added in binding 127.0.0.1-dup-[a-z0-9]{6}$'
+stdout '^already added: the binding 127.0.0.1-dup-[a-z0-9]{6} has these skills for everywhere; nothing changed$'
+cmp .config/ctxtra/config.yaml config.before
+exec ctxtra binding add by-folder --profile work --skill-dir 127.0.0.1-dup:skills/y
+env CTXTRA_PROFILES=work
+stdin binding-profile.txt
+exec ctxtra-tty import npx skills add $GITSRV/dup.git --skill y
+stdout '^Profile "work": already added in binding by-folder$'
+stdout '^already added: the binding by-folder has these skills for profile "work"; nothing changed$'
+env CTXTRA_PROFILES=
+
+# npx --all with a path: a pattern under the path when it gives exactly the
+# skills the skills CLI finds there, else each folder. github.com reaches
+# the test server through the user's own git config.
+expand gitconfig.in gitconfig
+env GIT_CONFIG_GLOBAL=$HOME/gitconfig
+gitrepo srv/acme/azure.git
+exec ctxtra import --dry-run npx skills add https://github.com/acme/azure/tree/main/.github/plugins/azure-skills/skills --all
+stdout '^      - ''acme-azure:.github/plugins/azure-skills/skills/\*''$'
+exec ctxtra import --dry-run npx skills add acme/azure/.github/plugins/azure-skills --skill '*'
+stdout '^      - ''acme-azure:.github/plugins/azure-skills/skills/\*''$'
+exec ctxtra import --dry-run npx skills add acme/azure/.github/plugins/other/skills --all
+stdout '^      - acme-azure:.github/plugins/other/skills/c$'
+! stdout 'other/skills/\*'
+
+# A path that only commits after the reused source's accepted one have:
+# the error names ctxtra source update.
+stdin none.txt
+exec ctxtra-tty import npx skills add acme/azure --skill a
+stdout '^added source acme-azure: '
+mkdir srv/acme/azure.git/later/n
+cp srv/acme/azure.git/skills/a/SKILL.md srv/acme/azure.git/later/n/SKILL.md
+gitcommit srv/acme/azure.git
+! exec ctxtra import --dry-run npx skills add acme/azure/later
+stderr 'later isn''t at the accepted commit [0-9a-f]{7} of the source acme-azure; to review newer commits, run ctxtra source update acme-azure, then import again'
+
+# An unknown ref.
+! exec ctxtra import --dry-run npx skills add $GITSRV/skills.git'#nope'
+stderr '#nope is no branch, tag or full commit ID'
+
+# A skill that takes no name is bound by its folder, whose glob characters
+# stay literal: the binding doesn't reach skills/r.
+gitrepo srv/brk.git
+exec ctxtra import --dry-run npx skills add $GITSRV/brk.git --skill review
+stdout '^    bound by its folder: '
+stdout '127.0.0.1-brk:skills/\\\[review\\\]'
+stdin everywhere.txt
+exec ctxtra-tty import npx skills add $GITSRV/brk.git --skill review
+exec ctxtra context show --agent claude-code
+stdout 'Bracketed.'
+! stdout 'Unrelated.'
+
+# This folder's glob characters stay literal too.
+mkdir 'app[1]' app1
+cd 'app[1]'
+stdin $HOME/yes.txt
+exec ctxtra-tty import --bind dir npx skills add $GITSRV/brk.git --skill other
+stdout 'for this folder'
+cd $HOME
+exec ctxtra context show 'app[1]' --agent claude-code
+stdout 'Unrelated.'
+exec ctxtra context show app1 --agent claude-code
+! stdout 'Unrelated.'
+
+# An import from a source whose files aren't in the store on this machine
+# puts them back.
+# The store keys them by the lock's address, which can be another spelling
+# of the config's.
+exec sed -i.bak 's|/solo.git$|/solo|' .config/ctxtra/config.yaml
+exec sh -c 'chmod -R u+w .local/share/ctxtra/store && rm -rf .local/share/ctxtra/store'
+stdin none.txt
+exec ctxtra-tty import npx skills add $GITSRV/skills.git --skill review
+stdout 'the source 127.0.0.1-skills is added already; nothing changed'
+stdin none.txt
+exec ctxtra-tty import npx skills add $GITSRV/solo.git
+stdout 'the source 127.0.0.1-solo is added already; nothing changed'
+! exec ctxtra context show --agent claude-code
+stdout '<name>review</name>'
+stdout '<name>solo</name>'
+! stderr 'source 127.0.0.1-skills: '
+! stderr 'source 127.0.0.1-solo: '
+
+# A source edited to another version without a review isn't reused for it.
+exec sed -i.bak 's/^    branch: main$/    branch: dev/' .config/ctxtra/config.yaml
+! exec ctxtra import --dry-run npx skills add $GITSRV/skills.git'#dev' --skill review
+stderr 'has no commit accepted for its address and version; review one with ctxtra source update'
+
+-- gitconfig.in --
+[url "$GITSRV/"]
+	insteadOf = https://github.com/
+-- pick-both.txt --
+1 2
+
+-- binding-profile.txt --
+2
+-- srv/dup.git/skills/x/SKILL.md --
+---
+name: x
+description: X.
+---
+X.
+-- srv/dup.git/skills/y/SKILL.md --
+---
+name: y
+description: Y.
+---
+Y.
+-- srv/acme/azure.git/skills/a/SKILL.md --
+---
+name: a
+description: A.
+---
+A.
+-- srv/acme/azure.git/.github/plugins/azure-skills/skills/a/SKILL.md --
+---
+name: a
+description: A copy.
+---
+A copy.
+-- srv/acme/azure.git/.github/plugins/azure-skills/skills/b/SKILL.md --
+---
+name: b
+description: B.
+---
+B.
+-- srv/acme/azure.git/.github/plugins/other/skills/c/SKILL.md --
+---
+name: c
+description: C.
+---
+C.
+-- srv/acme/azure.git/.github/plugins/other/skills/d/SKILL.md --
+---
+name: d
+description: Internal.
+metadata:
+  internal: true
+---
+D.
+-- srv/skills.git/skills/review/SKILL.md --
+---
+name: review
+description: Reviews code.
+---
+Review it.
+-- srv/skills.git/skills/review/notes.md --
+notes
+-- srv/skills.git/skills/lint/SKILL.md --
+---
+name: lint
+description: Lints code.
+---
+Lint it.
+-- srv/other.git/README.md --
+other
+-- srv/solo.git/skills/solo/SKILL.md --
+---
+name: solo
+description: The only skill.
+---
+Solo.
+-- srv/brk.git/skills/[review]/SKILL.md --
+---
+name: review
+description: Bracketed.
+metadata:
+  internal: true
+---
+Bracketed.
+-- srv/brk.git/skills/r/SKILL.md --
+---
+name: other
+description: Unrelated.
+---
+Unrelated.
+-- pick-review.txt --
+2
+1
+-- everywhere.txt --
+1
+-- yes.txt --
+y
+-- none.txt --
+2

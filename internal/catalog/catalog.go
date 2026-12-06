@@ -55,16 +55,17 @@ type Catalog struct {
 	over struct{ dir, real, from string }
 }
 
-// WithOverlay is the catalog with the folder dir on disk, as items name it,
-// read from the folder from: what the config gets once from's files are in
-// dir. Items keep dir's path, so they are matched, deduplicated and shown as
-// dir's.
-func (c *Catalog) WithOverlay(dir, from string) *Catalog {
+// WithOverlay previews the staged files in from at their intended location
+// dir. The destination must pass the same trust rules as a live path.
+func (c *Catalog) WithOverlay(dir, from string) (*Catalog, error) {
+	if err := c.trust.Check(dir); err != nil {
+		return nil, err
+	}
 	cp := *c
 	cp.colls, cp.expansions, cp.tooMany = nil, 0, nil
 	cp.over.dir, cp.over.from = filepath.Clean(dir), from
 	cp.over.real = filepath.Join(paths.Real(filepath.Dir(cp.over.dir)), filepath.Base(cp.over.dir))
-	return &cp
+	return &cp, nil
 }
 
 // overlaid is where path p on disk is read from, and its real path: under
@@ -151,7 +152,7 @@ type Source struct {
 	// there is none, or when the config's own errors say it.
 	Err *Error
 
-	// fsys has the files of a source read from git, not from a folder.
+	// fsys supplies an update snapshot or a checkout under validation.
 	fsys fs.FS
 
 	manifest     *manifest.Manifest
@@ -167,6 +168,13 @@ type Source struct {
 	skillsErr   error
 	skillsRead  bool
 	givenSkills *skillmap.Map
+}
+
+func (s *Source) contentFS() fs.FS {
+	if s.fsys != nil || s.Live() {
+		return s.fsys
+	}
+	return source.StoredFiles(s.Top)
 }
 
 // Live reports whether the source is a folder read as it is on disk.
@@ -470,13 +478,17 @@ func (c *Catalog) ManifestWithin(s *Source, rd *fsutil.Reader) (*manifest.Manife
 	path := filepath.Join(s.Top, manifest.FileName)
 	if s.manifestRead {
 		if rd != nil && s.manifestSize > 0 {
-			if err := rd.Count(path, s.manifestSize); err != nil {
+			count := rd.Count
+			if !s.Live() {
+				count = rd.CountKey
+			}
+			if err := count(path, s.manifestSize); err != nil {
 				return nil, nil, err
 			}
 		}
 		return s.manifest, s.manifestErrs, nil
 	}
-	it := Item{Path: path, Source: s.Name, Rel: manifest.FileName, stored: !s.Live(), fsys: s.fsys}
+	it := Item{Path: path, Source: s.Name, Rel: manifest.FileName, stored: !s.Live()}
 	file := s.Name + ":" + manifest.FileName
 	data, _, err := c.readMax(it, rd, maxManifestBytes)
 	if errors.Is(err, fsutil.ErrTotalLimit) {

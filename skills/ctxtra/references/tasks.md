@@ -57,6 +57,10 @@ Read and follow `import.md` in this folder.
 
 ## Add a source repository
 
+For a skill site's install line, such as `npx skills add OWNER/REPO --skill NAME`, follow "Add skills from
+an install line" in `import.md` instead. For a plugin's skills, such as a guide's `/plugin install P@M`, follow
+"Add a plugin's skills" there.
+
 1. Give the warning from "Remote repositories" in `SKILL.md`, and offer to read the repository first.
 2. Tell the user that sessions check for new commits by default (`references/updates.md`).
    With their OK, run `ctxtra source add --repo URL`, with `--check-updates=false` if they want checks off.
@@ -105,8 +109,7 @@ Read and follow `import.md` in this folder.
 - `ctxtra binding remove NAME`, `ctxtra collection remove NAME`, `ctxtra repo-set remove NAME` and
   `ctxtra mcp remove NAME` remove one entry of the config. `ctxtra profile clear` empties the stored
   profile selection.
-- The binding `ctxtra-system` adds ctxtra's own skills, this one included. Remove it, or a skill from it,
-  only when the user asks for that.
+- Remove a bundled skill's name from `system-skills` in the config when the user asks to disable it.
 - To stop ctxtra in all agents: `ctxtra setup --remove`.
 
 ## Write an instruction file or a skill for the user

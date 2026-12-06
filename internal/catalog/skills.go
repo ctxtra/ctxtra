@@ -246,7 +246,7 @@ func (c *Catalog) Folder(f config.Entry) (Item, error) {
 	if !f.InSource {
 		base, rest := c.diskBase(f.Value)
 		dir := filepath.Join(base, filepath.FromSlash(rest))
-		found, errs := c.glob(nil, filepath.Dir(dir), escapeMeta(filepath.Base(dir)), f.Value, Skills, true, nil)
+		found, errs := c.glob(nil, filepath.Dir(dir), EscapeMeta(filepath.Base(dir)), f.Value, Skills, true, nil)
 		switch {
 		case len(found) == 0:
 			return Item{}, firstErr(errs, f.Value)
@@ -264,7 +264,7 @@ func (c *Catalog) Folder(f config.Entry) (Item, error) {
 		return Item{}, &Unavailable{s}
 	}
 	rel := path.Clean(f.Value)
-	found, errs := c.Paths(config.Entry{Text: f.Text, InSource: true, Source: s.Name, Value: escapeMeta(rel)}, Skills)
+	found, errs := c.Paths(config.Entry{Text: f.Text, InSource: true, Source: s.Name, Value: EscapeMeta(rel)}, Skills)
 	if len(found) != 1 || found[0].Rel != rel {
 		return Item{}, firstErr(errs, f.Text)
 	}
@@ -284,7 +284,7 @@ func (c *Catalog) mapItem(s *Source, sk *skillmap.Skill) (Item, error) {
 	if sk.Dir == "." {
 		return c.sourceItem(s, "."), nil
 	}
-	found, errs := c.Paths(config.Entry{Text: s.Name + ":" + sk.Dir, InSource: true, Source: s.Name, Value: escapeMeta(sk.Dir)}, Skills)
+	found, errs := c.Paths(config.Entry{Text: s.Name + ":" + sk.Dir, InSource: true, Source: s.Name, Value: EscapeMeta(sk.Dir)}, Skills)
 	if len(found) != 1 {
 		return Item{}, firstErr(errs, s.Name+":"+sk.Dir)
 	}
@@ -293,7 +293,7 @@ func (c *Catalog) mapItem(s *Source, sk *skillmap.Skill) (Item, error) {
 
 // sourceItem is folder rel of source s.
 func (c *Catalog) sourceItem(s *Source, rel string) Item {
-	return Item{Path: filepath.Join(s.Top, filepath.FromSlash(rel)), Source: s.Name, Rel: rel, stored: !s.Live(), fsys: s.fsys}
+	return Item{Path: filepath.Join(s.Top, filepath.FromSlash(rel)), Source: s.Name, Rel: rel, stored: !s.Live()}
 }
 
 // liveFS is a dir source's folder for the search: what the trust rules let

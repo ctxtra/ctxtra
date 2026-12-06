@@ -89,9 +89,9 @@ func TestErrorTable(t *testing.T) {
 				}
 			}},
 		{name: "an unknown top-level key in the config", top: "include: [x.yaml]\n", mistake: yamlx.UnknownTopKey, out: yamlx.OutPart},
-		{name: "a broken source: a bad name", sources: "  9s: {dir: ~/a}\n", mistake: yamlx.BrokenSource, out: yamlx.OutPart,
+		{name: "a broken source: a bad name", sources: "  _s: {dir: ~/a}\n", mistake: yamlx.BrokenSource, out: yamlx.OutPart,
 			check: func(t *testing.T, c *Config) {
-				if !c.Source("9s").Broken() {
+				if !c.Source("_s").Broken() {
 					t.Error("the source is used")
 				}
 			}},

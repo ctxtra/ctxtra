@@ -18,13 +18,19 @@ func TestCommittedSymlinks(t *testing.T) {
 	h := testenv.Home(t)
 	repo := testenv.Repo(t, filepath.Join(h, "repo"), "")
 	testenv.Write(t, filepath.Join(repo, "docs", "a.md"), "REGULAR")
+	testenv.Write(t, filepath.Join(repo, "manifest.yaml"), "schema: ctxtra/source/v1\n")
 	testenv.Skill(t, filepath.Join(repo, "skills", "good"), "name: good\ndescription: A healthy skill.")
 	testenv.Write(t, filepath.Join(h, "outside", "hidden.md"), "TARGET-MUST-NOT-BE-READ")
 	for name, target := range map[string]string{
 		"docs/link.md":           "a.md",
+		"docs/chain.md":          "link.md",
+		"docs/escape.md":         "../../outside/hidden.md",
+		"docs/git.md":            "../.git/../docs/a.md",
+		"docs/loop.md":           "loop.md",
+		"docs/up":                "..",
 		"docs/linked":            filepath.Join(h, "outside"),
 		"only/children/link.md":  "/missing-target",
-		"ctxtra-source.yaml":     "docs/a.md",
+		"ctxtra-source.yaml":     "manifest.yaml",
 		"skills/linked/SKILL.md": "../good/SKILL.md",
 		"skills/alias":           "good",
 	} {
@@ -67,10 +73,12 @@ func TestCommittedSymlinks(t *testing.T) {
 				want    []string
 				links   []string
 			}{
-				{"docs/*.md", []string{"team:docs/a.md"}, []string{"team:docs/link.md"}},
-				{"docs/link.md", nil, []string{"team:docs/link.md"}},
+				{"docs/*.md", []string{"team:docs/a.md", "team:docs/chain.md", "team:docs/link.md"}, []string{"team:docs/escape.md", "team:docs/git.md", "team:docs/loop.md"}},
+				{"docs/link.md", []string{"team:docs/link.md"}, nil},
+				{"docs/chain.md", []string{"team:docs/chain.md"}, nil},
+				{"docs/escape.md", nil, []string{"team:docs/escape.md"}},
+				{"docs/loop.md", nil, []string{"team:docs/loop.md"}},
 				{"docs/linked/*.md", nil, []string{"team:docs/linked"}},
-				{"docs/**/*.md", []string{"team:docs/a.md"}, []string{"team:docs/link.md", "team:docs/linked"}},
 				{"only/**/*.md", nil, []string{"team:only/children/link.md"}},
 			} {
 				t.Run(tc.pattern, func(t *testing.T) {
@@ -87,19 +95,26 @@ func TestCommittedSymlinks(t *testing.T) {
 			}
 			items, _ := expand(cat, "team:**/*", Files)
 			for _, item := range items {
-				if strings.Contains(item.Rel, ".git") || strings.Contains(item.Rel, "hidden.md") {
+				if strings.Contains(item.Rel, ".git") || strings.Contains(item.Rel, "hidden.md") || strings.Contains(item.Rel, "/up/") {
 					t.Errorf("private metadata or link target is exposed: %s", item.Ref())
 				}
 			}
 			if items, err := expand(cat, "team:.git/ctxtra-symlinks", Files); err == nil || len(items) != 0 {
 				t.Errorf("metadata is readable as source content: %v, %v", refs(items), err)
 			}
-			if m, errs := cat.Manifest(cat.Source("team")); m != nil || len(errs) != 1 || !strings.Contains(errs[0].Error(), "symlink") {
-				t.Errorf("symlinked manifest: %v, %v", m, errs)
+			if m, errs := cat.Manifest(cat.Source("team")); m == nil || len(errs) != 0 {
+				t.Errorf("inside manifest: %v, %v", m, errs)
 			}
 			items, err := expand(cat, "team:skills/*", Skills)
-			if !slices.Equal(refs(items), []string{"team:skills/good"}) || err == nil || !strings.Contains(err.Error(), "symlink") || !strings.Contains(err.Error(), "team:skills/linked/SKILL.md") || !strings.Contains(err.Error(), "team:skills/alias") {
+			if !slices.Equal(refs(items), []string{"team:skills/alias", "team:skills/good", "team:skills/linked"}) || err != nil {
 				t.Errorf("symlinked skill-dirs: %v, %v", refs(items), err)
+			}
+			items, err = expand(cat, "team:docs/chain.md", Files)
+			if len(items) != 1 || err != nil {
+				t.Fatalf("chain: %v, %v", refs(items), err)
+			}
+			if data, _, err := cat.Read(items[0], nil); err != nil || string(data) != "REGULAR" {
+				t.Errorf("read chain: %q, %v", data, err)
 			}
 		})
 	}
@@ -108,7 +123,7 @@ func TestCommittedSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored = New(config.Parse([]byte(conf), config.Options{}), l, path)
-	if _, err := expand(stored, "team:docs/*.md", Files); err == nil || !strings.Contains(err.Error(), "team:docs/link.md") {
+	if _, err := expand(stored, "team:docs/*.md", Files); err == nil || !strings.Contains(err.Error(), "team:docs/escape.md") {
 		t.Errorf("offline symlink error: %v", err)
 	}
 }

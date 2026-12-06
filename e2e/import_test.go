@@ -21,7 +21,7 @@ var importFile = map[string]string{
 	"hermes-agent": ".claude/CLAUDE.md",
 }
 
-// ctxtra import --start in a terminal starts the agent's interactive app
+// ctxtra import native --start in a terminal starts the agent's interactive app
 // with the import prompt (DSH has none: import prints the prompt, which the
 // test gives to its headless app). The agent's first request has the prompt, with the agent's
 // own instruction file and its backup, and the ctxtra skill. The mock
@@ -96,7 +96,7 @@ func TestImportTUI(t *testing.T) {
 	})
 }
 
-// importScript writes a script that runs ctxtra import in the fixture's
+// importScript writes a script that runs ctxtra import native in the fixture's
 // environment: with --start for an agent with an interactive app, which a
 // shim in PATH runs against the mock; import starts it with the prompt only.
 func importScript(t *testing.T, s *Session, a Agent, mockURL string) string {
@@ -134,7 +134,7 @@ func importScript(t *testing.T, s *Session, a Agent, mockURL string) string {
 		}
 		b.WriteString(" " + q(e))
 	}
-	b.WriteString(" " + q(ctxtraBin) + " import")
+	b.WriteString(" " + q(ctxtraBin) + " import native")
 	if _, ok := a.Driver.(driver.TUI); ok {
 		b.WriteString(" --start " + a.Name())
 	}

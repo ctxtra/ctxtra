@@ -17,6 +17,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/paths"
+	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/trust"
 )
 
@@ -31,7 +32,7 @@ const (
 )
 
 // maxGlobEntries bounds the folder entries one pattern may visit.
-const maxGlobEntries = 10000
+const maxGlobEntries = fsutil.MaxTraversalEntries
 
 var errGlobLimit = errors.New("the pattern visits more than 10,000 folder entries")
 
@@ -48,11 +49,8 @@ type Item struct {
 	// Source is the source it is in, and Rel its slash-separated path from
 	// the source's top; both "" for a path on disk.
 	Source, Rel string
-	// stored: in ctxtra's store; read only through paths without symlinks.
+	// stored: in ctxtra's store, an update snapshot, or a checkout check.
 	stored bool
-	// fsys has it at Rel when the source is read from git; Path is then
-	// only its name in messages.
-	fsys fs.FS
 }
 
 // Child is the file name in folder it.
@@ -110,7 +108,7 @@ func (c *Catalog) Paths(e config.Entry, kind Kind) ([]Item, []error) {
 	if err != nil {
 		return nil, []error{fmt.Errorf("%s: %w", e.Text, err)}
 	}
-	found, errs := c.glob(s.fsys, s.Top, pattern, s.Name+":"+pattern, kind, s.Live(), s.linkTree)
+	found, errs := c.glob(s.contentFS(), s.Top, pattern, s.Name+":"+pattern, kind, s.Live(), s.linkTree)
 	if !s.Live() {
 		for _, err := range errs {
 			var u *Unreadable
@@ -123,7 +121,7 @@ func (c *Catalog) Paths(e config.Entry, kind Kind) ([]Item, []error) {
 	}
 	items := make([]Item, len(found))
 	for i, rel := range found {
-		items[i] = Item{Path: filepath.Join(s.Top, filepath.FromSlash(rel)), Source: s.Name, Rel: rel, stored: !s.Live(), fsys: s.fsys}
+		items[i] = c.sourceItem(s, rel)
 	}
 	return items, errs
 }
@@ -148,10 +146,12 @@ func (c *Catalog) diskBase(p string) (base, rest string) {
 // writes it, with glob characters of the folder it starts from escaped.
 func (c *Catalog) DiskPattern(p string) string {
 	base, rest := c.diskBase(p)
-	return path.Join(escapeMeta(filepath.ToSlash(base)), rest)
+	return path.Join(EscapeMeta(filepath.ToSlash(base)), rest)
 }
 
-func escapeMeta(s string) string {
+// EscapeMeta is s with glob characters escaped, so that a pattern matches
+// it literally.
+func EscapeMeta(s string) string {
 	var b strings.Builder
 	for _, r := range s {
 		if strings.ContainsRune(`*?[]{}\`, r) {
@@ -181,12 +181,18 @@ func (c *Catalog) readMax(it Item, rd *fsutil.Reader, limit int) ([]byte, string
 			return nil, "", err
 		}
 	}
-	if it.fsys != nil {
-		data, err := readFS(it, rd, limit)
+	if it.stored {
+		fsys := c.sources[it.Source].contentFS()
+		if rd == nil {
+			data, err := fsutil.ReadFSBounded(fsys, it.Rel, limit)
+			return data, filepath.Clean(p), err
+		}
+		p = filepath.Clean(p)
+		data, err := rd.ReadFSMax(fsys, it.Rel, p, limit)
 		return data, p, err
 	}
 	var err error
-	if from, real, ok := c.overlaid(p); ok && !it.stored {
+	if from, real, ok := c.overlaid(p); ok {
 		if from, err = c.trust.Resolve(from); err != nil {
 			return nil, "", &Untrusted{err}
 		}
@@ -198,16 +204,9 @@ func (c *Catalog) readMax(it Item, rd *fsutil.Reader, limit int) ([]byte, string
 		}
 		return data, real, err
 	}
-	if !it.stored {
-		p, err = c.trust.Resolve(p)
-		if err != nil {
-			return nil, "", &Untrusted{err}
-		}
-	} else {
-		p, err = trust.Stored(c.sources[it.Source].Top, p)
-		if err != nil {
-			return nil, "", err
-		}
+	p, err = c.trust.Resolve(p)
+	if err != nil {
+		return nil, "", &Untrusted{err}
 	}
 	var data []byte
 	if rd == nil {
@@ -216,28 +215,6 @@ func (c *Catalog) readMax(it Item, rd *fsutil.Reader, limit int) ([]byte, string
 		data, err = rd.ReadMax(p, limit)
 	}
 	return data, p, err
-}
-
-// readFS reads it from its source's files in git, with at most limit bytes
-// and rd's limits.
-func readFS(it Item, rd *fsutil.Reader, limit int) ([]byte, error) {
-	fi, err := fs.Stat(it.fsys, it.Rel)
-	switch {
-	case err != nil:
-		return nil, err
-	case !fi.Mode().IsRegular():
-		return nil, fmt.Errorf("%s is not a regular file", it.Path)
-	case fi.Size() > int64(limit):
-		return nil, fmt.Errorf("%s is larger than %d bytes", it.Path, limit)
-	}
-	data, err := fs.ReadFile(it.fsys, it.Rel)
-	if err == nil && rd != nil {
-		err = rd.Count(it.Path, len(data))
-	}
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
 }
 
 // Untrusted is the error of a file that others can change, outside a
@@ -263,18 +240,18 @@ func hasMeta(p string) bool { return strings.ContainsAny(p, `*?[{\`) }
 // folders after it. A folder the trust rules refuse isn't listed, and an
 // entry that can't be read, such as a symlink to itself, is left out: their
 // errors come with what the rest of the pattern found. Going over the
-// traversal limits fails the whole pattern. In ctxtra's store
-// there are no symlinks, and none is followed. With fsys, the files are
-// there, not in root, which only names them in messages. ref is the pattern
-// as the config names it.
+// traversal limits fails the whole pattern. ref is the pattern as the
+// config names it.
 func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bool, links *symlinkTree) ([]string, []error) {
-	t := &tree{FS: fsys, root: root, trust: c.trust, live: live, virtual: fsys != nil, left: maxGlobEntries,
+	t := &tree{FS: fsys, root: root, trust: c.trust, live: live, left: maxGlobEntries,
 		ids: map[string]fileID{}, skippedPaths: map[string]bool{}, pattern: hasMeta(pattern), overlaid: c.overlaid}
 	if links != nil {
 		t.links, t.linkPaths = links.links, links.paths
 	}
-	if fsys == nil {
+	if live {
 		t.FS = os.DirFS(root)
+	} else if t.FS == nil {
+		t.FS = source.StoredFiles(root)
 	}
 	what := map[Kind]string{Files: "file", Skills: "skill folder with a SKILL.md"}[kind]
 	if !t.pattern {
@@ -288,7 +265,7 @@ func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bo
 		if kind == Skills && t.isDir(pattern) {
 			// A folder without a SKILL.md is the parent of the skill
 			// folders in it.
-			found, errs := c.glob(fsys, root, path.Join(escapeMeta(pattern), "*"), ref, kind, live, links)
+			found, errs := c.glob(fsys, root, path.Join(EscapeMeta(pattern), "*"), ref, kind, live, links)
 			if len(found) == 0 && len(errs) == 1 && strings.Contains(errs[0].Error(), " matches no ") {
 				errs = []error{fmt.Errorf("%s has no SKILL.md, and no folder in it has one", full)}
 			}
@@ -329,11 +306,9 @@ func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bo
 // tree is a folder for glob, with a bound on the entries it visits.
 type tree struct {
 	fs.FS
-	root  string
-	trust *trust.Policy
-	live  bool
-	// virtual: the files are in FS only, not under root.
-	virtual     bool
+	root        string
+	trust       *trust.Policy
+	live        bool
 	pattern     bool
 	links       map[string]bool
 	linkPaths   []string
@@ -369,7 +344,7 @@ func (t *tree) id(name string) (os.FileInfo, bool) {
 	if id, ok := t.ids[name]; ok {
 		return id.fi, id.fi != nil
 	}
-	fi, err := os.Stat(filepath.Join(t.root, filepath.FromSlash(name)))
+	fi, err := t.stat(filepath.Join(t.root, filepath.FromSlash(name)))
 	if err != nil {
 		fi = nil
 	}
@@ -377,36 +352,10 @@ func (t *tree) id(name string) (os.FileInfo, bool) {
 	return fi, fi != nil
 }
 
-// cycle reports whether folder name is one of the folders it is in, which
-// a symlink can make: listing it would go round without end.
-func (t *tree) cycle(name string) bool {
-	fi, ok := t.id(name)
-	if !ok || name == "." {
-		return false
-	}
-	for dir := path.Dir(name); ; dir = path.Dir(dir) {
-		if up, ok := t.id(dir); ok && os.SameFile(fi, up) {
-			return true
-		}
-		if dir == "." {
-			return false
-		}
-	}
-}
-
-// match reports whether p is an item of kind: a file, or a folder with a
-// SKILL.md file. Outside ctxtra's store a symlink counts by what it leads
-// to.
+// match reports whether p is a file or a folder with a SKILL.md file.
 func (t *tree) match(p string, kind Kind) bool {
 	full := filepath.Join(t.root, filepath.FromSlash(p))
-	stat := t.statStored
-	switch {
-	case t.virtual:
-		stat = t.statFS
-	case t.live:
-		stat = t.statLive
-	}
-	fi, err := stat(full)
+	fi, err := t.stat(full)
 	if err != nil {
 		if kind == Skills && !t.live && os.IsNotExist(err) {
 			if linkErr := t.repoPathError(path.Join(p, "SKILL.md")); linkErr != nil {
@@ -424,7 +373,7 @@ func (t *tree) match(p string, kind Kind) bool {
 		return false
 	}
 	md := filepath.Join(full, "SKILL.md")
-	skill, err := stat(md)
+	skill, err := t.stat(md)
 	if err != nil {
 		t.skip(md, err)
 		return false
@@ -435,19 +384,14 @@ func (t *tree) match(p string, kind Kind) bool {
 // isDir reports whether p, relative to the tree's root, is a folder.
 func (t *tree) isDir(p string) bool {
 	full := filepath.Join(t.root, filepath.FromSlash(p))
-	stat := t.statStored
-	switch {
-	case t.virtual:
-		stat = t.statFS
-	case t.live:
-		stat = t.statLive
-	}
-	fi, err := stat(full)
+	fi, err := t.stat(full)
 	return err == nil && fi.IsDir()
 }
 
-// statFS stats full, a path under root, in the tree's FS.
-func (t *tree) statFS(full string) (fs.FileInfo, error) {
+func (t *tree) stat(full string) (fs.FileInfo, error) {
+	if t.live {
+		return t.statLive(full)
+	}
 	rel, err := filepath.Rel(t.root, full)
 	if err != nil {
 		return nil, err
@@ -463,40 +407,6 @@ func (t *tree) statFS(full string) (fs.FileInfo, error) {
 		} else if exists {
 			return virtualDir(path.Base(rel)), nil
 		}
-	}
-	return fi, err
-}
-
-func (t *tree) statStored(full string) (fs.FileInfo, error) {
-	rel, _ := filepath.Rel(t.root, full)
-	rel = filepath.ToSlash(rel)
-	if err := t.repoPathError(rel); err != nil {
-		return nil, err
-	}
-	parent := t.root
-	if full != t.root {
-		parent = filepath.Dir(full)
-	}
-	if _, err := trust.Stored(t.root, parent); err != nil {
-		if os.IsNotExist(err) {
-			if exists, lookupErr := t.virtualDirectory(rel); lookupErr != nil {
-				return nil, lookupErr
-			} else if exists {
-				return virtualDir(path.Base(rel)), nil
-			}
-		}
-		return nil, err
-	}
-	fi, err := os.Lstat(full)
-	if os.IsNotExist(err) {
-		if exists, lookupErr := t.virtualDirectory(rel); lookupErr != nil {
-			return nil, lookupErr
-		} else if exists {
-			return virtualDir(path.Base(rel)), nil
-		}
-	}
-	if err == nil && fi.Mode()&fs.ModeSymlink != 0 {
-		return nil, errSymlink
 	}
 	return fi, err
 }
@@ -524,14 +434,7 @@ func (t *tree) Stat(name string) (fs.FileInfo, error) {
 		return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrInvalid}
 	}
 	full := filepath.Join(t.root, filepath.FromSlash(name))
-	stat := t.statStored
-	switch {
-	case t.virtual:
-		stat = t.statFS
-	case t.live:
-		stat = t.statLive
-	}
-	fi, err := stat(full)
+	fi, err := t.stat(full)
 	if err != nil {
 		t.skip(full, err)
 		return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrNotExist}
@@ -594,9 +497,6 @@ func (t *tree) ReadDir(name string) ([]fs.DirEntry, error) {
 			}
 			return nil, nil
 		}
-		if t.cycle(name) {
-			return nil, nil
-		}
 	}
 	full := filepath.Join(t.root, filepath.FromSlash(name))
 	if err := t.repoPathError(name); err != nil {
@@ -607,13 +507,8 @@ func (t *tree) ReadDir(name string) ([]fs.DirEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !t.live && !t.virtual {
-		if _, err := trust.Stored(t.root, full); err != nil {
-			if !os.IsNotExist(err) || len(children) == 0 {
-				t.skip(full, err)
-				return nil, nil
-			}
-		}
+	if fsutil.FolderCycle(name, t.id) {
+		return nil, nil
 	}
 	f, err := t.FS.Open(name)
 	var entries []fs.DirEntry
@@ -641,7 +536,14 @@ func (t *tree) ReadDir(name string) ([]fs.DirEntry, error) {
 	for i, entry := range entries {
 		seen[entry.Name()] = true
 		if !t.live && entry.Type()&fs.ModeSymlink != 0 {
-			entries[i] = virtualDir(entry.Name())
+			if err := t.spend(1); err != nil {
+				return nil, err
+			}
+			if fi, err := fs.Stat(t.FS, path.Join(name, entry.Name())); err == nil {
+				entries[i] = fs.FileInfoToDirEntry(fi)
+			} else {
+				entries[i] = virtualDir(entry.Name())
+			}
 		}
 	}
 	for child, entry := range children {

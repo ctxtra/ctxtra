@@ -109,7 +109,7 @@ func TestSizeWarnings(t *testing.T) {
 	}
 }
 
-// After setup, the next steps name the skills that no binding adds, and
+// After setup, the next steps name the bundled skills that still need setup, and
 // import while there are files to import and no binding adds instructions.
 func TestSetupNextSteps(t *testing.T) {
 	h := testenv.Home(t)
@@ -132,7 +132,7 @@ func TestSetupNextSteps(t *testing.T) {
 	if code, _, e := run("skill", "install", "ctxtra"); code != 0 {
 		t.Fatalf("skill install: %s", e)
 	}
-	if next := steps(); strings.Contains(next, "ctxtra skill install ctxtra ") || !strings.Contains(next, "ctxtra import") {
+	if next := steps(); strings.Contains(next, "ctxtra skill install ctxtra ") || !strings.Contains(next, "ctxtra import native") {
 		t.Errorf("skill installed, a file to import:\n%s", next)
 	}
 	testenv.Write(t, filepath.Join(h, "notes.md"), "mine\n")

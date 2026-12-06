@@ -135,8 +135,8 @@ func TestSourceAddSizeLimits(t *testing.T) {
 		name, want string
 		repoBytes  int64
 	}{
-		{"a file over the limit outside subdir", "larger than 10485760 bytes", 0},
-		{"a repository over the limit", "over ctxtra's limit of 1 GiB", 1 << 10},
+		{"a file over the limit outside subdir", "larger than 20971520 bytes", 0},
+		{"a repository over the limit", "over ctxtra's limit of 2 GiB", 1 << 10},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if c.repoBytes > 0 {
@@ -218,7 +218,7 @@ func TestSourceAddRevChecksTheCachedRepository(t *testing.T) {
 	before, _ := os.ReadFile(cfg)
 	t.Cleanup(source.LimitRepoBytes(1))
 	code, out, errOut := run("source", "add", "--repo", url, "--rev", strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD")), "--name", "pinned")
-	if code != 1 || !strings.Contains(errOut, "over ctxtra's limit of 1 GiB") {
+	if code != 1 || !strings.Contains(errOut, "over ctxtra's limit of 2 GiB") {
 		t.Errorf("exit %d\n%s%s", code, out, errOut)
 	}
 	if after, _ := os.ReadFile(cfg); string(after) != string(before) {

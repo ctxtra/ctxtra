@@ -1,0 +1,199 @@
+# ctxtra import gh reads a pasted gh skill install line as data: gh's path
+# rules find the skill by its folder, and the binding names it by the name
+# sessions know it by. github.com reaches the test server through the
+# user's own git config.
+
+expand gitconfig.in gitconfig
+env GIT_CONFIG_GLOBAL=$HOME/gitconfig
+# Fixed dates make the commit IDs fixed, for the short ID below.
+env GIT_AUTHOR_DATE=2026-01-01T00:00:00Z
+env GIT_COMMITTER_DATE=2026-01-01T00:00:00Z
+exec git -C srv/acme/skills.git init -q -b main
+exec git -C srv/acme/skills.git add -A
+exec git -C srv/acme/skills.git commit -q -m init
+exec git -C srv/acme/skills.git tag v1.0.0
+exec git -C srv/acme/skills.git branch dev
+exec git -C srv/acme/skills.git rev-parse HEAD
+stdout '^cc3031cdedece6cd493cc5a026f4dab03395a20b$'
+# A branch named like the commit's start, at another commit, and a branch
+# whose name git takes but a source can't follow.
+exec git -C srv/acme/skills.git checkout -q -b cc3031c
+exec git -C srv/acme/skills.git commit -q --allow-empty -m other
+exec git -C srv/acme/skills.git checkout -q main
+exec git -C srv/acme/skills.git branch release+hotfix
+gitrepo srv/acme/decl.git
+gitrepo srv/acme/bad.git
+exec ctxtra setup --agent claude-code
+
+# Without a terminal it writes nothing and names --dry-run.
+! exec ctxtra import gh skill install acme/skills react-best-practices
+stderr 'reads this line as a shortcut for a skill install. It runs nothing in it'
+stderr 'Plan with ctxtra import --dry-run gh …, then apply it with ctxtra import --plan ID --bind CHOICE$'
+
+# The skill's folder is react-best-practices; sessions know it by its
+# frontmatter's name.
+exec ctxtra import --dry-run gh skill install acme/skills react-best-practices --agent claude-code --scope user
+stdout '^Repository: https://github.com/acme/skills.git$'
+stdout '^Follows:    the branch main: gh itself would install the newest release, if the repository has one; ctxtra follows the default branch until it can follow releases$'
+stdout '^Source:     acme-skills, new$'
+stdout '^  react-best-practices  in skills/react-best-practices  \(1 file\)$'
+stdout '^      - acme-skills:vercel-react-best-practices$'
+! exists .config/ctxtra/ctxtra.lock
+
+# A name gh doesn't find lists what it does, as the line takes them.
+! exec ctxtra import --dry-run gh skill install acme/skills vercel-react-best-practices
+stderr 'gh finds no skill vercel-react-best-practices in .*; it finds monalisa/review, octocat/review, react-best-practices, style'
+
+# A name that two namespaces share needs the namespace.
+! exec ctxtra import --dry-run gh skill install acme/skills review
+stderr 'gh finds several skills named review: monalisa/review, octocat/review'
+exec ctxtra import --dry-run gh skill install acme/skills octocat/review
+stdout '^  review  in skills/octocat/review'
+stdout '^      - acme-skills:octo-review$'
+
+# A path takes any folder with a SKILL.md, also off gh's paths.
+exec ctxtra import --dry-run gh skill install acme/skills docs/extra/SKILL.md
+stdout '^  extra  in docs/extra'
+! exec ctxtra import --dry-run gh skill install acme/skills skills/nope/x
+stderr 'skills/nope/x isn''t a skill''s folder'
+
+# The JSON plan for an agent: the other skills by what gh selects them by.
+exec ctxtra import --dry-run --json gh skill install acme/skills style
+stdout '"form": "gh"'
+stdout '"plan": "[0-9a-f]{12}"'
+stdout '"selector": "octocat/review"'
+stdout '"selector": "react-best-practices"'
+
+# A skill bound by its folder because its SKILL.md doesn't parse: the
+# terminal plan gives the parser's reason, the JSON plan none of its text.
+exec ctxtra import --dry-run gh skill install acme/bad odd
+stdout '^    bound by its folder: .*MARKER_KEY'
+exec ctxtra import --dry-run --json gh skill install acme/bad odd
+stdout '"code": "bound_by_folder"'
+stdout 'gives the folder no skill name'
+! stdout MARKER_KEY
+! stderr MARKER_KEY
+
+# No skill on the line: the listing shows what to put after the repository.
+exec ctxtra import --dry-run gh skill install acme/skills
+stdout '^The line names no skill; gh finds 4 skills'
+stdout '^  1\) monalisa/review  in skills/monalisa/review$'
+stdout '^  3\) react-best-practices  in skills/react-best-practices$'
+stdout 'put it after the repository in the line'
+
+# Several skills picked at the question: no gh line selects them, so the
+# plan lists every file.
+stdin pick-two.txt
+exec ctxtra-tty import gh skill install acme/skills
+stdout '^  review  in skills/monalisa/review  \(1 file\)$'
+stdout '^    SKILL.md$'
+! stdout 'To list every file'
+
+# --all is the folders gh finds now, not every skill of the source; gh
+# refuses folders of one name.
+! exec ctxtra import --dry-run gh skill install acme/skills --all
+stderr 'gh refuses to install these together, since they share a name: review \(monalisa/review, octocat/review\)'
+
+# Pins: a tag stays a tag; a branch or a commit, also a short one, becomes
+# the commit.
+exec ctxtra import --dry-run gh skill install acme/skills style@v1.0.0
+stdout '^Source:     acme-skills-v1.0.0, new$'
+stdout '^        tag: v1.0.0$'
+exec ctxtra import --dry-run gh skill install acme/skills style --pin dev
+stdout '^Follows:    nothing: it stays at this commit, as gh keeps a pinned skill$'
+stdout '^Source:     acme-skills-cc3031c, new$'
+stdout '^        rev: cc3031cdedece6cd493cc5a026f4dab03395a20b$'
+exec ctxtra import --dry-run gh skill install acme/skills style --pin CC3031C
+stdout '^Source:     acme-skills-cc3031c, new$'
+stdout '^        rev: cc3031cdedece6cd493cc5a026f4dab03395a20b$'
+# gh tries a branch of the pin's name first, in its own case.
+exec ctxtra import --dry-run gh skill install acme/skills style --pin cc3031c
+stdout '^        rev: [0-9a-f]{40}$'
+! stdout 'rev: cc3031cdedece6cd493cc5a026f4dab03395a20b'
+exec ctxtra import --dry-run gh skill install acme/skills style --pin release+hotfix
+stdout '^        rev: cc3031cdedece6cd493cc5a026f4dab03395a20b$'
+exec ctxtra import --dry-run gh skill install acme/skills style --pin refs/tags/v1.0.0
+stdout '^        tag: v1.0.0$'
+! exec ctxtra import --dry-run gh skill install acme/skills style --pin refs/heads/v1.0.0
+stderr 'has no refs/heads/v1.0.0'
+! exec ctxtra import --dry-run gh skill install acme/skills style --pin nope
+stderr 'nope is no branch, tag or commit of https://github.com/acme/skills.git'
+
+# The import writes the source and a binding; an npx line for the same
+# repository and the default branch reuses the source.
+stdin everywhere.txt
+exec ctxtra-tty import gh skill install acme/skills react-best-practices
+stdout '^added source acme-skills: '
+stdout '^added binding acme-skills-[a-z0-9]{6}: acme-skills:vercel-react-best-practices, for everywhere$'
+grep '^    repo: https://github.com/acme/skills.git$' .config/ctxtra/config.yaml
+exec ctxtra context show --agent claude-code
+stdout 'vercel-react-best-practices'
+exec ctxtra import --dry-run npx skills add acme/skills --skill style
+stdout '^Source:     acme-skills, added already'
+
+# A skill that its source's manifest names otherwise is bound by that name.
+exec ctxtra import --dry-run gh skill install acme/decl review
+stdout '^      - acme-decl:alias$'
+
+-- gitconfig.in --
+[url "$GITSRV/"]
+	insteadOf = https://github.com/
+-- srv/acme/skills.git/skills/react-best-practices/SKILL.md --
+---
+name: vercel-react-best-practices
+description: React rules.
+---
+React.
+-- srv/acme/skills.git/skills/monalisa/review/SKILL.md --
+---
+name: mona-review
+description: Reviews.
+---
+Mona.
+-- srv/acme/skills.git/skills/octocat/review/SKILL.md --
+---
+name: octo-review
+description: Reviews.
+---
+Octo.
+-- srv/acme/skills.git/terraform/skills/style/SKILL.md --
+---
+name: style
+description: Style.
+---
+Style.
+-- srv/acme/skills.git/docs/extra/SKILL.md --
+---
+name: extra
+description: Extra.
+---
+Extra.
+-- srv/acme/skills.git/.claude/skills/hidden/SKILL.md --
+---
+name: hidden
+description: Hidden.
+---
+Hidden.
+-- srv/acme/decl.git/ctxtra-source.yaml --
+schema: ctxtra/source/v1
+skills:
+  alias: skills/review
+-- srv/acme/decl.git/skills/review/SKILL.md --
+---
+name: vercel-react-best-practices
+description: Another copy.
+---
+Copy.
+-- everywhere.txt --
+1
+-- pick-two.txt --
+1 3
+
+-- srv/acme/bad.git/skills/odd/SKILL.md --
+---
+name: odd
+description: Odd.
+MARKER_KEY: a
+MARKER_KEY: b
+---
+Odd.

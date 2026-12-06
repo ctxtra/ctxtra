@@ -4,18 +4,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path"
 	"slices"
 	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
-// Options are the limits of one search; zero is no limit. The search's own
-// depths come from the finding rules.
+// Options give limits for one search. Zero uses the traversal limit for
+// entries and leaves bytes unlimited.
 type Options struct {
 	// MaxEntries bounds the folder entries the search lists.
 	MaxEntries int
@@ -48,8 +50,21 @@ const (
 // rules refuse; its errors are reported for the folder or skill they are
 // in.
 func Search(fsys fs.FS, opt Options) *Map {
-	s := &searcher{fsys: fsys, opt: opt, m: &Map{Version: Version, Skills: []Skill{}}, seen: map[string]bool{}, names: map[string]string{}}
+	limit := fsutil.MaxTraversalEntries
+	if opt.MaxEntries > 0 {
+		limit = min(limit, opt.MaxEntries)
+	}
+	s := &searcher{fsys: fsys, opt: opt, limit: limit, m: &Map{Version: Version, Skills: []Skill{}},
+		seen: map[string]bool{}, names: map[string]string{}}
+	var exact *exactFS
+	if f, ok := fsys.(*exactFS); ok {
+		exact = &exactFS{fsys: f.fsys, dirs: map[string]map[string]bool{}}
+		s.fsys = exact
+	}
 	if !s.declared() {
+		if exact != nil {
+			exact.list = func(dir string) ([]fs.DirEntry, error) { return s.listExact(exact.fsys, dir) }
+		}
 		s.search()
 	}
 	if s.over != "" {
@@ -60,9 +75,10 @@ func Search(fsys fs.FS, opt Options) *Map {
 }
 
 type searcher struct {
-	fsys fs.FS
-	opt  Options
-	m    *Map
+	fsys  fs.FS
+	opt   Options
+	m     *Map
+	limit int
 	// entries and bytes are what the search has spent; over says why it
 	// stopped, "" until it does.
 	entries, bytes int
@@ -113,10 +129,13 @@ func (s *searcher) search() {
 // candidate and isn't entered.
 func (s *searcher) walk(dir string, depth int, k known) {
 	for _, e := range s.readDir(dir) {
-		if !e.IsDir() {
-			continue
+		if s.over != "" {
+			return
 		}
 		child := path.Join(dir, e.Name())
+		if !fsutil.IsDir(s.fsys, child, e) {
+			continue
+		}
 		if ok, err := s.skillFile(child); ok {
 			s.candidate(child, err)
 			continue
@@ -153,8 +172,12 @@ func (s *searcher) fallback(dir string, depth int, beyond bool) {
 		}
 	}
 	for _, e := range s.readDir(dir) {
-		if e.IsDir() && !slices.Contains(skipDirs, e.Name()) {
-			s.fallback(path.Join(dir, e.Name()), depth+1, beyond)
+		if s.over != "" {
+			return
+		}
+		child := path.Join(dir, e.Name())
+		if fsutil.IsDir(s.fsys, child, e) && !slices.Contains(skipDirs, e.Name()) {
+			s.fallback(child, depth+1, beyond)
 		}
 	}
 }
@@ -445,12 +468,17 @@ func (s *searcher) declare(d *config.DeclaredSkill) {
 // can't be listed lists nothing; one that isn't there or isn't a folder is
 // no error.
 func (s *searcher) readDir(dir string) []fs.DirEntry {
-	if s.over != "" {
+	if s.over != "" || fsutil.FolderCycle(dir, func(name string) (fs.FileInfo, bool) {
+		fi, err := fs.Stat(s.fsys, name)
+		return fi, err == nil
+	}) {
 		return nil
 	}
 	entries, err := fs.ReadDir(s.fsys, dir)
 	if errors.Is(err, ErrLimit) {
-		s.over = strings.TrimSuffix(err.Error(), ": "+ErrLimit.Error())
+		if s.over == "" {
+			s.over = strings.TrimSuffix(err.Error(), ": "+ErrLimit.Error())
+		}
 		return nil
 	}
 	if err != nil {
@@ -459,13 +487,58 @@ func (s *searcher) readDir(dir string) []fs.DirEntry {
 		}
 		return nil
 	}
-	s.entries += len(entries) + 1
-	if s.opt.MaxEntries > 0 && s.entries > s.opt.MaxEntries {
-		s.over = fmt.Sprintf("the search lists more than %d folder entries", s.opt.MaxEntries)
+	if _, exact := s.fsys.(*exactFS); !exact && s.spend(len(entries)+1) != nil {
 		return nil
 	}
 	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	return entries
+}
+
+func (s *searcher) spend(n int) error {
+	s.entries += n
+	if s.entries > s.limit {
+		s.over = fmt.Sprintf("the search lists more than %d folder entries", s.limit)
+		return ErrLimit
+	}
+	return nil
+}
+
+// listExact charges the directory entries that a case-sensitive lookup
+// reads, even when the search doesn't enter that directory.
+func (s *searcher) listExact(fsys fs.FS, dir string) ([]fs.DirEntry, error) {
+	if err := s.spend(1); err != nil {
+		return nil, err
+	}
+	info, err := fs.Stat(fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, &fs.PathError{Op: "readdir", Path: dir, Err: fs.ErrInvalid}
+	}
+	f, err := fsys.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	d, ok := f.(fs.ReadDirFile)
+	if !ok {
+		return nil, &fs.PathError{Op: "readdir", Path: dir, Err: fs.ErrInvalid}
+	}
+	var entries []fs.DirEntry
+	for {
+		batch, err := d.ReadDir(s.limit - s.entries + 1)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, err
+		}
+		if limitErr := s.spend(len(batch)); limitErr != nil {
+			return nil, limitErr
+		}
+		entries = append(entries, batch...)
+		if errors.Is(err, io.EOF) {
+			return entries, nil
+		}
+	}
 }
 
 // isNotDir reports whether dir is there and isn't a folder.

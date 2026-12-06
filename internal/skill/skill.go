@@ -1,6 +1,5 @@
 // Package skill writes ctxtra's skills of this binary to
-// ~/.local/share/ctxtra/skills/<name>, where a binding in the user's config adds them to
-// sessions like any other skill.
+// ~/.local/share/ctxtra/skills/<name>.
 package skill
 
 import (
@@ -18,13 +17,6 @@ import (
 
 // Base is the ctxtra skill, which lets agents set up and change ctxtra.
 const Base = "ctxtra"
-
-// Binding is the binding of the config that skill install adds ctxtra's
-// skills to.
-const Binding = "ctxtra-system"
-
-// Comment is the comment above the binding that skill install adds.
-const Comment = "# ctxtra's own skills (ctxtra skill install). Agents use them to work with ctxtra; keep this binding."
 
 // Write writes every file of the skill name that differs from this
 // binary's, and reports whether it changed any. The folder is ctxtra's:

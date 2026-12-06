@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,25 @@ import (
 	"github.com/ctxtra/ctxtra/internal/testenv"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
+
+func TestRepoLinkAliasesSpendSessionBudget(t *testing.T) {
+	h := newHome(t)
+	const remote = "https://example.invalid/team.git"
+	data := strings.Repeat("x", 3<<20)
+	id := commit("a")
+	entry := h.accept("team", remote, "branch: main", "", id, map[string]string{"target.md": data})
+	gen := source.GenDir(remote, "", id)
+	for i := range 6 {
+		if err := os.Symlink("target.md", filepath.Join(gen, fmt.Sprintf("alias-%d.md", i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := h.load("sources: {team: {repo: '"+remote+"', branch: main}}\n"+
+		"bindings: [{name: team, instructions: ['team:alias-*.md']}]\n", entry)
+	res := start(env, h.dir, "")
+	oneError(t, res, "team:alias-5.md", "over the total read limit")
+	eq(t, "files", bases(res.Files), "alias-0.md", "alias-1.md", "alias-2.md", "alias-3.md", "alias-4.md")
+}
 
 // Where a source's files come from, and what a session gets when they can't
 // be read.

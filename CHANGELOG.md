@@ -6,6 +6,16 @@
   The installer sets up PATH for Bash, Zsh, and Fish when needed. Release notices for this install show
   the command to run again.
 
+## v0.7.2
+
+- Bundled skills are enabled by name in `system-skills` and apply to every session.
+
+## v0.7.1
+
+- Repo sources follow relative symlinks within the accepted commit folder. Plugin imports can find skills
+  linked from another folder in the same source. Update review shows newly reached text when a used link
+  changes its target.
+
 ## v0.7.0
 
 ### Breaking changes
@@ -59,6 +69,36 @@ What changed:
   folders of the `ctxtra-system` binding to `skill-dirs` by itself.
 
 ### Changes
+
+- Import plans show which places already have the selected skills and name the existing binding in text and JSON.
+- `ctxtra import` takes a first word that says where things come from. Importing your agents' own instruction
+  files is now `ctxtra import native [--start AGENT]`. `ctxtra import` alone lists the forms and changes
+  nothing. `ctxtra import --start AGENT` exits 2 and names `ctxtra import native --start AGENT`.
+- `ctxtra import npx skills add …` adds skills from an install line pasted from a skill site. ctxtra reads the
+  line as data and fetches the repository with git, finds the skills as `npx skills add` does, shows the plan
+  with the files and warnings, asks where the skills apply, and writes a source and a binding. It reuses a
+  source that follows the same repository and version. `--dry-run`, `--name` and `--bind` go before `npx`.
+- `ctxtra import gh skill install …` does the same for a pasted `gh skill install` line. ctxtra finds the
+  skill by gh's path rules and binds it by the name in its `SKILL.md`. The source follows the default branch;
+  a pin is resolved as gh resolves it.
+- A source's commit may have up to 20,000 entries, 20 MiB per file and 200 MiB in total, and its repository up
+  to 2 GiB with history: double the earlier limits. Larger skill repositories, such as `github/awesome-copilot`,
+  can now be added.
+- Without a terminal, such as in an agent, `ctxtra import --dry-run npx …` or `gh …` saves the plan for a day and prints its
+  ID; `--json` gives it as JSON, without any text of the skills. `ctxtra import --plan ID --bind PLACE` applies
+  exactly that plan, or fails and writes nothing when it no longer holds. The ctxtra skill tells agents to show
+  the plan and ask before they apply it. `--json` diagnostics can have a `code`.
+- `ctxtra import plugin NAME@CATALOG` adds the skills of an agent plugin. CATALOG is the git repository with the
+  marketplace catalog, as in the guide's `marketplace add` line, with `#REF` for a branch or tag. ctxtra reads
+  Claude Code's, Codex's and Copilot's catalog files once, and adds the plugin's repository as an ordinary source,
+  starting at the commit the catalog pins; updates are reviewed as for any source. `--skill` and `--all` choose
+  among the plugin's skills; `--skill` also takes a skill's folder. The plan names the plugin's parts that ctxtra doesn't add, such as MCP servers. The
+  guide has a table that translates Claude Code, Codex and Copilot plugin lines.
+- Names of sources, bindings, collections, repo sets and profiles may start with a digit. `source add` keeps
+  the leading digits of a repository's name: `1password-skills` stays `1password-skills`.
+- A `dirs` pattern with an escaped glob character, such as `~/app\[1\]/**`, matches only that folder: it no
+  longer also matches `~/app1`. `~` in a `dirs` pattern is literal too when the home folder's name has glob
+  characters.
 
 - `ctxtra source skills` lists each skill's name and folder; `--json` adds its description. A skill that takes
   no name is a notice that says why, or a warning when something is wrong with it. It exits 1 only when it

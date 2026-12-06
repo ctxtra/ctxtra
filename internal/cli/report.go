@@ -168,7 +168,7 @@ func errorTexts(errs []*catalog.Error) []string {
 func sessionDiagnostics(res *resolve.Result) []diagnostic {
 	d := diagnostics("error", errorTexts(res.Errors))
 	for _, h := range res.Dropped {
-		d = append(d, diagnostic{"error", fmt.Sprintf("dropped (over %s): %s", h.Over, h.Path)})
+		d = append(d, diagnostic{Severity: "error", Message: fmt.Sprintf("dropped (over %s): %s", h.Over, h.Path)})
 	}
 	return append(d, diagnostics("notice", oneLine(res.Notices))...)
 }
@@ -552,20 +552,8 @@ func (r report) capacityErrors(res *resolve.Result) []string {
 			out = append(out, fmt.Sprintf("over %s, %s sessions don't get %s", d.Over, d.Agent, agent.Names(d.Dropped)))
 		}
 		if len(d.Still) > 0 {
-			out = append(out, fmt.Sprintf("over %s even without instruction files: the skills of bindings %s are too long for %s sessions",
-				d.Over, strings.Join(d.Still, ", "), d.Agent))
-		}
-	}
-	return out
-}
-
-// stillOver are the bindings whose skills res has: what is left over
-// capacity when no file can be dropped.
-func stillOver(res *resolve.Result) []string {
-	var out []string
-	for _, h := range res.Skills {
-		if !slices.Contains(out, h.Origin) {
-			out = append(out, h.Origin)
+			out = append(out, fmt.Sprintf("over %s even without instruction files: the skills from %s are too long for %s sessions",
+				d.Over, resolve.SkillOriginsLabel(d.Still), d.Agent))
 		}
 	}
 	return out
@@ -596,7 +584,7 @@ func (r report) agentDrops(res *resolve.Result) []agentDrop {
 			drop.Dropped[i] = name(h)
 		}
 		if !d.Fits(&c) {
-			drop.Still = stillOver(&c)
+			drop.Still = c.SkillOrigins()
 		}
 		out = append(out, drop)
 	}
@@ -610,12 +598,22 @@ func (r report) explain(dir string, asJSON bool) int {
 	}
 	res, env := r.resolve(dir)
 	total := resolve.Chars(res.Render())
+	var systemSkills []resolve.Hit
+	for _, h := range res.Skills {
+		if h.Origin == "" {
+			systemSkills = append(systemSkills, h)
+		}
+	}
 	if asJSON {
-		writeJSON(r.Out, map[string]any{
+		data := map[string]any{
 			"config": configInfo(env), "profiles": profilesInfo(r.profiles), "session": r.sessionInfo(res), "bindings": traces(res),
 			"total":         map[string]int{"files_cnt": len(res.Files), "skills_cnt": len(res.Skills), "chars_cnt": total, "tokens_cnt": total / 4},
 			"max_ctx_chars": res.MaxChars, "agents_over": r.agentDrops(res),
-		}, slices.Concat(sessionDiagnostics(res), diagnostics("error", r.capacityErrors(res))))
+		}
+		if len(systemSkills) > 0 {
+			data["system_skills"] = hits(systemSkills, true)
+		}
+		writeJSON(r.Out, data, slices.Concat(sessionDiagnostics(res), diagnostics("error", r.capacityErrors(res))))
 		return max(status(res), r.overCapacity(res))
 	}
 	fmt.Fprintf(r.Out, "config: %s\n", env.Path)
@@ -624,6 +622,9 @@ func (r report) explain(dir string, asJSON bool) int {
 	fmt.Fprintln(r.Out)
 	if len(res.Trace) == 0 {
 		fmt.Fprintln(r.Out, "no bindings")
+	}
+	for _, h := range systemSkills {
+		fmt.Fprintf(r.Out, "system skill %s (%s)\n", h.Name, h.Path)
 	}
 	for i, t := range traces(res) {
 		mark := "-"
@@ -766,7 +767,11 @@ func sessionLines(res *resolve.Result) []string {
 		out = append(out, fmt.Sprintf("file: %s (%d chars, %s)", h.Path, resolve.Chars(h.Content), h.Origin))
 	}
 	for _, h := range res.Skills {
-		out = append(out, fmt.Sprintf("skill: %s (%s, %s)", h.Name, h.Path, h.Origin))
+		origin := h.Origin
+		if origin == "" {
+			origin = h.SkillOrigin()
+		}
+		out = append(out, fmt.Sprintf("skill: %s (%s, %s)", h.Name, h.Path, origin))
 	}
 	for _, s := range res.MCPServers {
 		out = append(out, fmt.Sprintf("mcp: %s (%s)", s.ID, s.Origin))
@@ -873,7 +878,7 @@ func (r report) doctor(dir string, asJSON bool) int {
 			}
 			return out
 		}) {
-			drops = append(drops, diagnostic{"error", d})
+			drops = append(drops, diagnostic{Severity: "error", Message: d})
 		}
 		var setupErrs []string
 		for _, a := range agents {

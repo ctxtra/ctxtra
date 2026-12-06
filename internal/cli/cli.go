@@ -130,11 +130,11 @@ func (a *app) global(cmd *cobra.Command, _ []string) error {
 }
 
 // ownErrors are the commands that don't need the config, or that report
-// a config they can't use in their own output: help and the version, a
-// manifest's check, and the reports of what sessions get, which are how a
-// broken config is found. check-updates fails on its own, and stays quiet
+// a config they can't use in their own output: help, the version, import's
+// forms, a manifest's check, and the reports of what sessions get, which
+// are how a broken config is found. check-updates fails on its own, and stays quiet
 // in the background.
-var ownErrors = []string{"ctxtra", "ctxtra version", "ctxtra help", "ctxtra source validate", "ctxtra skill show",
+var ownErrors = []string{"ctxtra", "ctxtra version", "ctxtra help", "ctxtra import", "ctxtra source validate", "ctxtra skill show",
 	"ctxtra doctor", "ctxtra context files", "ctxtra context show", "ctxtra context explain", "ctxtra check-updates"}
 
 // readsConfig reports whether cmd reads the config.
@@ -170,13 +170,15 @@ type jsonDoc struct {
 type diagnostic struct {
 	Severity string `json:"severity"` // error, warning or notice
 	Message  string `json:"message"`
+	// Code names the kind of message where a command gives one.
+	Code string `json:"code,omitempty"`
 }
 
 // diagnostics are messages of one severity.
 func diagnostics(severity string, msgs []string) []diagnostic {
 	out := make([]diagnostic, len(msgs))
 	for i, m := range msgs {
-		out[i] = diagnostic{severity, m}
+		out[i] = diagnostic{Severity: severity, Message: m}
 	}
 	return out
 }
