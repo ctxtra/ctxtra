@@ -82,13 +82,21 @@ On macOS and Linux (Intel or ARM64), install the latest stable release:
 
 ```bash
 curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
 ```
 
 The installer downloads the GitHub release archive, checks its SHA-256 checksum, and links
-`~/.local/bin/ctxtra` to the binary in `~/.local/lib/ctxtra`. Add the `export` line to your shell's
-startup file if needed in new terminals. Run the installer again to upgrade in place. You can fetch
-the script without `| sh` to read it first. To verify the signed release provenance, see [Releasing](../RELEASING.md).
+`~/.local/bin/ctxtra` to the binary in `~/.local/lib/ctxtra`. If the directory is missing from `PATH`,
+the installer adds it to the startup files for Bash, Zsh, or Fish and prints the files it changed.
+Open a new terminal to use `ctxtra` by name or run `~/.local/bin/ctxtra` in your current terminal.
+For other shells, configure `PATH` in the shell's startup file. To leave startup files alone,
+pass `CTXTRA_NO_MODIFY_PATH=1` to the installer.
+
+```bash
+curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | CTXTRA_NO_MODIFY_PATH=1 sh
+```
+
+Run the installer again to upgrade in place. You can fetch the script without `| sh` to read it first.
+To verify the signed release provenance, see [Releasing](../RELEASING.md).
 
 You can also install with Homebrew (`brew install atelpis/tap/ctxtra`) or Go 1.27.3+
 (`go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest`). To upgrade, run
