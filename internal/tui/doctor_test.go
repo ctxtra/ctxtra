@@ -210,3 +210,39 @@ func TestDoctorRun(t *testing.T) {
 	tm.Send(kQ)
 	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 }
+
+// esc while a fix runs closes its dialog; the fix's end still reads the
+// state again, and no other fix starts meanwhile.
+func TestDoctorCloseRunningFix(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, false)
+	open(m, Doctor)
+	_, cmd := m.Update(kEnter)
+	run(m, cmd)
+	_, fixCmd := m.Update(kEnter)
+	if fixCmd == nil {
+		t.Fatal("enter runs no fix")
+	}
+	press(m, kEsc)
+	if len(m.dialogs) != 0 {
+		t.Fatal("esc doesn't close the dialog")
+	}
+	// The same fix again while it runs: the dialog offers no enter.
+	press(m, kEnter, kEnter)
+	if len(f.fixes) != 0 || !strings.Contains(ansi.Strip(m.render()), "Another fix is running") {
+		t.Errorf("a second fix while one runs: %d fixes run\n%s", len(f.fixes), ansi.Strip(m.render()))
+	}
+	press(m, kEsc)
+	reads := f.readCount()
+	run(m, fixCmd)
+	if len(f.fixes) != 1 || f.readCount() != reads+1 {
+		t.Errorf("%d fixes, %d reads after the fix ended, want 1 and %d", len(f.fixes), f.readCount(), reads+1)
+	}
+	if strings.Contains(ansi.Strip(m.render()), "~/.config/ctxtra/config.yaml: line 9") {
+		t.Error("the fixed issue is still listed")
+	}
+	press(m, kEnter)
+	if s := ansi.Strip(m.render()); strings.Contains(s, "Another fix is running") || !strings.Contains(s, "Run the fix") {
+		t.Errorf("after the fix ended, the next one can't run:\n%s", s)
+	}
+}

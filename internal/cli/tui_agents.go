@@ -8,58 +8,49 @@ import (
 	"github.com/ctxtra/ctxtra/internal/agent"
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/paths"
-	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/setup"
-	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
 
-// agentsData is the app's Agents part of the snapshot: the agents found on
-// this machine, with their setup.
-func (b tuiBackend) agentsData(*resolve.Env) tui.AgentsData {
-	setups, readable, _ := state.LoadSetups()
-	bin := running()
-	// A config that can't be used is reported where it is read.
-	mcp, _ := setup.LoadMCP()
+// agentsData is the agents found on this machine, with their setup as
+// doctor's report found it, for Agents.
+func agentsData(rep *doctorReport) tui.AgentsData {
 	var d tui.AgentsData
-	if bin != "" {
+	if bin := running(); bin != "" {
 		d.Binary = tui.NewLine(paths.Tilde(bin))
 	}
-	for _, a := range registry.All() {
-		if !a.Detect() {
+	for _, h := range rep.hooks {
+		a, ok := registry.Get(h.Agent)
+		if !ok || !a.Detect() {
 			continue
 		}
-		known := setups.Known(a.Name(), a.ConfigPath())
-		st := a.Status(bin, known)
-		notices := a.Check(bin, known)
-		ag := tui.Agent{Name: tui.NewLine(a.Name()), ID: a.Name()}
-		if m, ok := a.(agent.MCPAgent); ok {
-			host := m.MCP()
-			ms := host.MCPStatus(bin, agent.MCPCheck{Known: setups.Known(setup.MCPKey(a.Name()), host.MCPPath()), Want: known, EnvPass: mcp.EnvPass})
-			notices = append(notices, mcpNotices(a, bin, known, setups, mcp)...)
+		ag := tui.Agent{Name: tui.NewLine(h.Agent), ID: h.Agent}
+		if h.mcp {
 			switch {
-			case !known:
+			case !h.known:
 				ag.MCP = tui.NewLine("—")
-			case ms.OK:
+			case h.mcpOK:
 				ag.MCP, ag.MCPOK = tui.NewLine("✓"), true
 			default:
 				ag.MCP = tui.NewLine("!")
 			}
 		}
 		switch {
-		case !known:
+		case !h.known && rep.setupsErr != nil:
+			ag.State, ag.Note = tui.AgentUnknown, tui.NewLine("setup.json can't be read: see Doctor")
+		case !h.known:
 			ag.State = tui.AgentNotSetUp
-			if readable && !setups.Seen(a.Name()) {
+			if rep.readable && !rep.records.Seen(h.Agent) {
 				ag.New, ag.Note = true, tui.NewLine("found since the last setup")
 			}
-		case len(notices) > 0:
+		case len(h.notices) > 0:
 			// Setup repairs what its checks find.
-			ag.State, ag.Note = tui.AgentBroken, tui.NewLine(notices[0])
+			ag.State, ag.Note = tui.AgentBroken, tui.NewLine(h.notices[0])
 		default:
 			ag.State = tui.AgentSetUp
 			// Set up, but the agent doesn't run the hooks yet: Codex asks
 			// to trust them.
-			if r, ok := a.(agent.Retrust); ok && !st.OK {
+			if r, ok := a.(agent.Retrust); ok && !h.OK {
 				ag.Note = tui.NewLine(r.TrustNote())
 			}
 		}

@@ -30,6 +30,9 @@ type hookInfo struct {
 	// notices are what the agent's setup checks tell the user to do: each
 	// says to run setup for the agent, unless the user changed its files.
 	notices []string
+	known   bool
+	// mcp is set for an agent with an MCP entry; mcpOK when it works.
+	mcp, mcpOK bool
 }
 
 // agentRun is what a session of one agent gets in doctor's folder; agent
@@ -103,9 +106,16 @@ type doctorReport struct {
 	hooks   []hookInfo
 	// setups are the agents whose setup can't work as it is, and an
 	// unreadable setup.json.
-	setups   []issue
-	hookRuns []hook.Entry
-	ok       bool
+	setups []issue
+	// warnings are the warnings in the details of agents whose setup
+	// works, for the app; doctor prints them under hooks:.
+	warnings []issue
+	// records is setup.json; readable when it could be read.
+	records   state.Setups
+	readable  bool
+	setupsErr error
+	hookRuns  []hook.Entry
+	ok        bool
 }
 
 // issues are every error and notice of the report, errors first, as
@@ -117,7 +127,8 @@ func (d *doctorReport) issues() []issue {
 // doctorData finds what doctor reports for a session in dir.
 func (r report) doctorData(dir string) *doctorReport {
 	d := &doctorReport{ok: true}
-	setups, _, setupsErr := state.LoadSetups()
+	setups, readable, setupsErr := state.LoadSetups()
+	d.records, d.readable, d.setupsErr = setups, readable, setupsErr
 	runs, env := r.agentRuns(dir, setups)
 	d.env, d.runs = env, runs
 	res := runs[0].res
@@ -145,16 +156,26 @@ func (r report) doctorData(dir string) *doctorReport {
 		st := a.Status(bin, known)
 		details := append([]string{}, st.Details...)
 		notices := a.Check(bin, known)
+		info := hookInfo{Agent: a.Name(), State: st.State, Config: a.ConfigPath(), known: known}
 		if m, isMCP := a.(agent.MCPAgent); isMCP {
 			host := m.MCP()
 			ms := host.MCPStatus(bin, agent.MCPCheck{Known: setups.Known(setup.MCPKey(a.Name()), host.MCPPath()), Want: known, EnvPass: mcp.EnvPass})
 			details = append(details, "MCP: "+ms.State+" ("+paths.Tilde(host.MCPPath())+")")
 			details = append(details, ms.Details...)
+			info.mcp, info.mcpOK = true, ms.OK
 			st.OK = st.OK && ms.OK
 			notices = append(notices, mcpNotices(a, bin, known, setups, mcp)...)
 		}
 		d.ok = d.ok && st.OK
-		d.hooks = append(d.hooks, hookInfo{a.Name(), st.State, st.OK, a.ConfigPath(), details, notices})
+		info.OK, info.Details, info.notices = st.OK, details, notices
+		d.hooks = append(d.hooks, info)
+		if st.OK {
+			for _, l := range details {
+				if w, ok := strings.CutPrefix(l, "WARNING: "); ok {
+					d.warnings = append(d.warnings, plain("notice", a.Name()+": "+w, fix.Fix{}))
+				}
+			}
+		}
 	}
 	d.checkSetups(setupsErr)
 	repo := ""

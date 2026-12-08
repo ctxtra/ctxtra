@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,10 +21,17 @@ import (
 // recentRuns is how many hook runs Doctor gets.
 const recentRuns = 20
 
-// doctorData is the app's Doctor part of the snapshot: what ctxtra doctor
-// reports for the folder ctxtra started in.
-func (b tuiBackend) doctorData(env *resolve.Env) tui.DoctorData {
+// healthData is the app's Doctor and Agents parts of the snapshot, from
+// one doctor report: each agent's setup is checked once.
+func (b tuiBackend) healthData(env *resolve.Env) (tui.DoctorData, tui.AgentsData) {
 	r := report{version: b.version, profiles: profile.Current()}
+	rep := r.doctorData(b.dir)
+	return doctorData(env, rep), agentsData(rep)
+}
+
+// doctorData is what ctxtra doctor reports for the folder ctxtra started
+// in, for Doctor.
+func doctorData(env *resolve.Env, rep *doctorReport) tui.DoctorData {
 	d := tui.DoctorData{
 		Log:    tui.NewLine(paths.Tilde(paths.LogPath())),
 		Config: tui.NewLine(paths.Tilde(env.Path)),
@@ -38,7 +46,7 @@ func (b tuiBackend) doctorData(env *resolve.Env) tui.DoctorData {
 	if _, err := os.Stat(env.Path); err != nil {
 		d.ConfigMissing = true
 	}
-	for _, it := range r.doctorData(b.dir).issues() {
+	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
 		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(it.Message), Fix: tuiFix(it.Fix)}
 		for _, a := range it.Agents {
 			ti.Agents = append(ti.Agents, tui.NewLine(a))
@@ -121,9 +129,11 @@ func hookRuns() []tui.HookRun {
 			last = last[1:]
 		}
 	})
+	// Hooks log a run when it ends: the latest started first.
+	slices.Reverse(last)
+	slices.SortStableFunc(last, func(a, b hook.Entry) int { return strings.Compare(startedAt(b), startedAt(a)) })
 	out := make([]tui.HookRun, 0, len(last))
-	for i := len(last) - 1; i >= 0; i-- {
-		e := last[i]
+	for _, e := range last {
 		when, _ := time.Parse(time.RFC3339, e.Ts)
 		r := tui.HookRun{When: when, Agent: tui.NewLine(e.Harness), Event: tui.NewLine(e.Event), Folder: tui.NewLine(paths.Tilde(e.Dir))}
 		switch {
@@ -143,6 +153,16 @@ func hookRuns() []tui.HookRun {
 		out = append(out, r)
 	}
 	return out
+}
+
+// startedAt is when e started, comparable as text; "" when the log doesn't
+// say.
+func startedAt(e hook.Entry) string {
+	t, err := time.Parse(time.RFC3339, e.Ts)
+	if err != nil {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339Nano)
 }
 
 // added is what a session got: files and skills.

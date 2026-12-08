@@ -125,6 +125,9 @@ type doctor struct {
 	app  *app
 	data DoctorData
 	sel  int
+	// running is set while a fix runs, also after its dialog closed: one
+	// runs at a time.
+	running bool
 }
 
 func (d *doctor) Load(s *Snapshot) {
@@ -164,6 +167,12 @@ func plural(n int, one, many string) string {
 }
 
 func (d *doctor) Update(msg tea.Msg) (tea.Cmd, bool) {
+	if _, ok := msg.(fixDoneMsg); ok {
+		// Doctor reads the state again, whether the dialog is still open
+		// or not.
+		d.running = false
+		return reload, false
+	}
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok || len(d.data.Issues) == 0 {
 		return nil, false
@@ -174,7 +183,7 @@ func (d *doctor) Update(msg tea.Msg) (tea.Cmd, bool) {
 	case key.Matches(k, keyUp):
 		d.sel = max(d.sel-1, 0)
 	case key.Matches(k, keyOpen):
-		return openDialog(&issueDialog{app: d.app, it: d.data.Issues[d.sel]}), true
+		return openDialog(&issueDialog{app: d.app, screen: d, it: d.data.Issues[d.sel]}), true
 	default:
 		return nil, false
 	}
@@ -284,6 +293,7 @@ type goToMsg struct {
 // opens.
 type issueDialog struct {
 	app     *app
+	screen  *doctor
 	it      Issue
 	running bool
 	done    bool
@@ -313,6 +323,9 @@ func (d *issueDialog) enter() string {
 	}
 	switch d.it.Fix.Action {
 	case FixRun:
+		if d.screen.running {
+			return ""
+		}
 		return "Run the fix"
 	case FixReview:
 		return "Review it"
@@ -341,7 +354,7 @@ func (d *issueDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		d.running, d.done, d.out, d.err = false, true, msg.out, msg.err
-		return reload, true
+		return nil, true
 	case tea.KeyPressMsg:
 		switch {
 		case key.Matches(msg, keyDown):
@@ -365,7 +378,7 @@ func (d *issueDialog) open() tea.Cmd {
 	case d.done:
 		return closeDialog(d)
 	case f.Action == FixRun:
-		d.running = true
+		d.running, d.screen.running = true, true
 		b, ctx := d.app.backend, d.app.ctx
 		return func() tea.Msg {
 			out, err := b.RunFix(ctx, f)
@@ -410,6 +423,8 @@ func (d *issueDialog) View(p theme.Palette, w, h int) []string {
 	switch {
 	case d.running:
 		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Running "+f.Command.String()+"…", p.Sub, bg, false)))
+	case f.Action == FixRun && d.screen.running:
+		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Another fix is running. Wait for it to end.", p.Sub, bg, false)))
 	case d.done:
 		body = append(body, theme.Space(w, bg))
 		for _, l := range d.out.Lines() {

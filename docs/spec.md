@@ -1814,8 +1814,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - The app saves no UI state between runs: no screen, selection, size or order.
 - Doctor shows what `ctxtra doctor` reports for the folder ctxtra started in: its errors and notices, each with
   the agents it affects and its fix; the latest hook runs in any folder, from the current and the rotated log;
-  and the config, data, state and cache folders with the config file. Home has one item for its errors, with
-  their count. `enter` shows an issue in full. There, `enter` runs the fix when it is `ctxtra setup --agent
+  and the config, data, state and cache folders with the config file. The warnings of an agent whose setup
+  works, such as an old Codex, are notices. Doctor's errors are one item for Home, with their count. `enter` shows an issue in full. There, `enter` runs the fix when it is `ctxtra setup --agent
   NAME`, `ctxtra source download`, `ctxtra skill install NAME` or `ctxtra profile clear`, with the code of that
   command, and shows what it printed. Doctor gives each fix as a kind with its name, and the app chooses by the
   kind, never by the text. A fix that is a decision opens where it is made: reviewing and accepting a commit or
@@ -1824,12 +1824,12 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   `ctxtra profile clear` for a stored profile that no binding uses, not for one in `CTXTRA_PROFILES`. It gives
   `ctxtra setup --agent NAME` for an agent whose setup checks find something; Codex's trust of its hooks is
   the user's to give in Codex.
-- Agents lists the agents found on this machine, each with its setup (`set up`, `not set up`, or `needs setup`
-  when setup's checks find something), its MCP entry and a note: found since the last setup, what is wrong, or
+- Agents lists the agents found on this machine, each with its setup (`set up`, `not set up`, `needs setup`
+  when setup's checks find something, or `unknown` while `setup.json` can't be read), its MCP entry and a note: found since the last setup, what is wrong, or
   that Codex will ask to trust the hooks. It doesn't show what setup writes. `enter` sets the agent up, or
   repairs its setup, as `ctxtra setup --agent NAME` does, with no dialog, and the row shows the result or the
-  error. Home lists the agents found since the last setup that aren't set up. The app doesn't record them as
-  found, as the setup notices do.
+  error. The agents found since the last setup that aren't set up are items for Home. The app doesn't record
+  them as found, as the setup notices do. One snapshot checks each agent's setup once, for Doctor and Agents.
 
 ## Command line
 

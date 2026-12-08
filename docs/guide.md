@@ -698,8 +698,10 @@ it. Other fixes are shown as commands to run in a terminal.
 
 Agents lists the agents found on this machine, with their setup, their MCP entry and a note. Press `enter` on
 an agent to set it up, or to repair its setup, as `ctxtra setup --agent NAME` does. There is no dialog: the
-row shows the result. Codex then asks you to trust the hooks once, in Codex. Home lists agents found since the
-last setup that aren't set up yet.
+row shows the result. Codex then asks you to trust the hooks once, in Codex.
+
+The menu counts what needs you: doctor's errors on Doctor, and agents found since the last setup that aren't
+set up on Agents. Home's count adds them up.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.

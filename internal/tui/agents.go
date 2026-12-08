@@ -33,6 +33,8 @@ const (
 	AgentSetUp
 	// AgentBroken is set up, but its setup can't work as it is.
 	AgentBroken
+	// AgentUnknown: the record of setups can't be read.
+	AgentUnknown
 )
 
 // Agent is an agent found on this machine.
@@ -100,7 +102,7 @@ func (s *agents) Keys() []key.Binding {
 func (s *agents) Status(p theme.Palette) (string, string) {
 	set := 0
 	for _, a := range s.data.Agents {
-		if a.State != AgentNotSetUp {
+		if a.State == AgentSetUp || a.State == AgentBroken {
 			set++
 		}
 	}
@@ -165,6 +167,8 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 			}
 		case AgentBroken:
 			icon, ic, state, sc = "✕", p.Err, "needs setup", p.Err
+		case AgentUnknown:
+			icon, ic, state, sc = "?", p.Warn, "unknown", p.Warn
 		}
 		mc := p.Ok
 		if !a.MCPOK {

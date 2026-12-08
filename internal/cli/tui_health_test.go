@@ -93,10 +93,14 @@ func TestTUIRunFix(t *testing.T) {
 	}
 }
 
+func doctor(b tuiBackend) tui.DoctorData { d, _ := b.healthData(loadEnv()); return d }
+
+func agentsOf(b tuiBackend) []tui.Agent { _, a := b.healthData(loadEnv()); return a.Agents }
+
 func profileIssues(t *testing.T, b tuiBackend) int {
 	t.Helper()
 	n := 0
-	for _, it := range b.doctorData(loadEnv()).Issues {
+	for _, it := range doctor(b).Issues {
 		if it.Fix.Kind == string(fix.ProfileClear) {
 			n++
 		}
@@ -114,7 +118,7 @@ bindings:
   - name: infra
     instructions: [~/infra.md]
 `)
-	d := tuiBackend{version: "test", dir: h}.doctorData(loadEnv())
+	d := doctor(tuiBackend{version: "test", dir: h})
 	var missing, skill bool
 	for _, it := range d.Issues {
 		switch {
@@ -141,7 +145,9 @@ func TestTUIHookRuns(t *testing.T) {
 	testenv.Write(t, log+".1", line(hook.Entry{Ts: "2026-12-07T10:00:00Z", Harness: "pi", Event: "SessionStart", Dir: filepath.Join(h, "a"), Files: []string{"x"}})+"{broken\n")
 	testenv.Write(t, log, line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "codex", Event: "SessionStart", Dir: filepath.Join(h, "b"), Errors: []string{"binding x: gone", "y"}})+
 		`{"ts":"2026-12-07T11:30:00Z","kind":"mcp","harness":"codex"}`+"\n"+
-		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: filepath.Join(h, "a"), Error: "can't read the config"}))
+		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: filepath.Join(h, "a"), Error: "can't read the config"})+
+		// A slow run that started first and ended last.
+		line(hook.Entry{Ts: "2026-12-07T09:00:00Z", Harness: "muse", Event: "SessionStart", Dir: filepath.Join(h, "c"), Skipped: "resume"}))
 	runs := hookRuns()
 	var got []string
 	for _, r := range runs {
@@ -151,6 +157,7 @@ func TestTUIHookRuns(t *testing.T) {
 		"12:00 | claude-code | SubagentStart | ~/a | can't read the config",
 		"11:00 | codex | SessionStart | ~/b | 2 errors: binding x: gone",
 		"10:00 | pi | SessionStart | ~/a | 1 file",
+		"09:00 | muse | SessionStart | ~/c | skipped: resume",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") || !runs[0].Failed || runs[2].Failed {
 		t.Errorf("runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -173,7 +180,7 @@ func TestTUIAgents(t *testing.T) {
 	b := tuiBackend{version: "test", dir: h}
 	cursor := func() tui.Agent {
 		t.Helper()
-		for _, a := range b.agentsData(nil).Agents {
+		for _, a := range agentsOf(b) {
 			if a.ID == "cursor" {
 				return a
 			}
@@ -184,7 +191,7 @@ func TestTUIAgents(t *testing.T) {
 	if a := cursor(); a.State != tui.AgentNotSetUp || !a.New || a.Note.String() != "found since the last setup" {
 		t.Errorf("cursor before setup: %+v", a)
 	}
-	for _, a := range b.agentsData(nil).Agents {
+	for _, a := range agentsOf(b) {
 		if a.ID == "claude-code" {
 			t.Error("an agent that isn't on this machine is listed")
 		}
@@ -199,9 +206,36 @@ func TestTUIAgents(t *testing.T) {
 		t.Errorf("cursor after setup: %+v", a)
 	}
 
+	// An unreadable setup.json: the setup isn't known, not missing.
+	testenv.Write(t, state.SetupsPath(), "{not json")
+	if a := cursor(); a.State != tui.AgentUnknown || a.New || !strings.Contains(a.Note.String(), "setup.json can't be read") {
+		t.Errorf("cursor with an unreadable setup.json: %+v", a)
+	}
+
 	// A failed setup returns its error.
 	binary = func() (string, []string, error) { return "", nil, os.ErrPermission }
 	if _, err := b.SetupAgent(t.Context(), "cursor"); err == nil || !strings.Contains(err.Error(), "permission denied") {
 		t.Errorf("a failed setup: %v", err)
+	}
+}
+
+// A snapshot checks each agent's setup once: Codex's check runs codex
+// --version.
+func TestTUIChecksAgentsOnce(t *testing.T) {
+	h := testenv.Home(t)
+	bin := t.TempDir()
+	calls := filepath.Join(h, "calls")
+	testenv.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\necho \"$*\" >> '"+calls+"'\necho codex-cli 0.200.0\n")
+	if err := os.Chmod(filepath.Join(bin, "codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	snapshot(t, h)
+	b, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(b), "--version"); n != 1 {
+		t.Errorf("codex --version ran %d times for one snapshot", n)
 	}
 }
