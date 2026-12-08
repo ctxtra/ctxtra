@@ -302,6 +302,10 @@ bindings:
 		t.Errorf("snapshot header %+v, agent %q", s.Header, s.Agent)
 	}
 	runApp(t, dir, "q")
+	// Context's pickers read another session.
+	if _, err := (tuiBackend{version: "v0.7.0", dir: dir}).Context(t.Context(), "codex", nil); err != nil {
+		t.Error(err)
+	}
 	time.Sleep(100 * time.Millisecond) // a connection the proxy is still accepting
 	if b, err := os.ReadFile(log); err == nil {
 		t.Errorf("the app used the network:\n%s", b)

@@ -68,7 +68,8 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	taken := time.Now()
 	env := loadEnv()
 	setups, _, _ := state.LoadSetups()
-	s := &tui.Snapshot{Taken: taken, NotUsed: notUsed(setups), Agent: tui.NewLine(defaultAgent(b.dir, setups))}
+	agent := defaultAgent(b.dir, setups)
+	s := &tui.Snapshot{Taken: taken, NotUsed: notUsed(setups), Agent: tui.NewLine(agent)}
 	h := &s.Header
 	h.Folder, h.Version = tui.NewLine(paths.Tilde(b.dir)), tui.NewLine(b.version)
 	if _, remote, err := gitrepo.MainRemote(b.dir); err == nil {
@@ -82,7 +83,7 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 
 	s.Doctor = b.doctorData(env)
 	s.Sources = b.sourcesData(env)
-	s.Context = b.contextData(env)
+	s.Context = b.contextData(env, agent)
 	s.Agents = b.agentsData(env)
 	s.MCP = b.mcpData(env)
 	s.Profiles = b.profilesData(env)

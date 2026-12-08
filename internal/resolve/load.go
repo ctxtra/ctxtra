@@ -45,6 +45,9 @@ type Input struct {
 	Agent string
 	// Profiles are the active profiles, with their origin and errors.
 	Profiles profile.Active
+	// NoLimit leaves max-ctx-chars out: the result has everything the
+	// bindings add, for a view of what the limit drops.
+	NoLimit bool
 }
 
 // Load reads the config at path and its lock. agents are the names the

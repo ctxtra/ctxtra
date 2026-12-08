@@ -142,11 +142,20 @@ func (r *Result) skillBlock() string {
 		"When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. " +
 		"When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n")
 	for _, h := range r.Skills {
-		fmt.Fprintf(&b, "  <skill>\n    <name>%s</name>\n    <description>%s</description>\n    <location>%s</location>\n  </skill>\n",
-			xmlEscape(h.Name), xmlEscape(h.Description), xmlEscape(h.Path))
+		b.WriteString(skillEntry(h))
 	}
 	b.WriteString("</available_skills>")
 	return b.String()
 }
+
+// skillEntry is skill h in the list of skills.
+func skillEntry(h Hit) string {
+	return fmt.Sprintf("  <skill>\n    <name>%s</name>\n    <description>%s</description>\n    <location>%s</location>\n  </skill>\n",
+		xmlEscape(h.Name), xmlEscape(h.Description), xmlEscape(h.Path))
+}
+
+// SkillChars is the length of skill h's entry in the list of skills, in
+// characters: what the skill adds to the text.
+func SkillChars(h Hit) int { return Chars(skillEntry(h)) }
 
 var xmlEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;").Replace

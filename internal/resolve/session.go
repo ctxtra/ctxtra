@@ -95,9 +95,8 @@ func (env *Env) Resolve(in Input) *Result {
 	r.res.Repo, r.res.RepoErr = r.repo, r.repoErr
 	r.res.sameNames()
 	r.res.updateNotices(env)
-	if m := env.Config.MaxCtxChars; m != nil && *m > 0 {
-		r.res.MaxChars = *m
-		r.res.Fit(func(res *Result) bool { return Chars(res.Render()) <= res.MaxChars }, "max-ctx-chars")
+	if !in.NoLimit {
+		r.res.FitMaxChars(env.Config.MaxCtxChars)
 	}
 	return r.res
 }

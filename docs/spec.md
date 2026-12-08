@@ -1810,6 +1810,22 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Network: opening the app and moving between screens read only local files. The app starts no background
   checks, and git and ssh never ask for input in its terminal.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- Context: what a new session in the folder ctxtra started in gets, as `context explain --agent ID --profile
+  NAME...` shows it: each instruction file, skill and MCP server with its source and binding, and the characters
+  of each file and of each skill's entry in the list of skills. A bar shows the characters of the whole text,
+  headers included, before `max-ctx-chars` or the agent's capacity leaves anything out, against `max-ctx-chars`;
+  unset or zero is no limit. The screen names the files that `max-ctx-chars` leaves out, and those that the
+  agent's capacity leaves out after it, in the agent's unit. "Not here" lists each binding that doesn't apply,
+  with its entries as written and its conditions that fail; such bindings are never resolved. The agent is the
+  agent of the latest hook run in the folder, else the first set-up agent, else none; the profiles are the active
+  ones. `a` and `p` show the session as another agent or with other profiles, none included. They change only
+  this screen, and store nothing.
+- Profiles: the profiles that bindings name, then stored names that no binding uses, each with a checkbox for
+  the selection in `profiles.json` (read from the file also while `CTXTRA_PROFILES` is set), the bindings that
+  use it, and the entries of the bindings that need it. `space` toggles, `c` unchecks all, and `enter` saves as
+  `profile set` does, or clears as `profile clear` does when nothing is checked. `esc` or `tab` leaves the screen
+  and drops an unsaved change, and the screen says so. A selection file that can't be read is not overwritten.
+  The screen says where the active profiles come from.
 
 ## Command line
 
