@@ -124,10 +124,17 @@ func Overlay(base, box []string, x, y int, bg color.Color) []string {
 			continue
 		}
 		b := out[y+i]
+		// The part of the box outside the row is cut off.
+		bw := Width(b)
+		if x < 0 {
+			l = ansi.TruncateLeft(l, -x, "")
+		}
+		l = ansi.Truncate(l, max(bw-max(x, 0), 0), "")
+		x := min(max(x, 0), bw)
 		// A wide character cut at either edge becomes spaces on bg, so the
 		// row keeps its width.
 		left := ansi.Truncate(b, x, "")
-		rw := Width(b) - x - Width(l)
+		rw := bw - x - Width(l)
 		right := ansi.TruncateLeft(b, x+Width(l), "")
 		for cut := x + Width(l) + 1; Width(right) > rw; cut++ {
 			right = ansi.TruncateLeft(b, cut, "")

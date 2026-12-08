@@ -452,6 +452,34 @@ func TestMCPApproveOnce(t *testing.T) {
 	}
 }
 
+// A key pressed before the dialog's data comes, such as esc to leave the
+// screen or a move to another row, cancels the dialog.
+func TestMCPApproveCanceled(t *testing.T) {
+	for _, k := range []tea.KeyPressMsg{kEsc, kDown, kV} {
+		f := newFake().withMCP()
+		m := testModel(f, 120, 34, false)
+		press(m, toMCP...)
+		_, c := m.Update(kA)
+		press(m, k)
+		dialogs := len(m.dialogs)
+		run(m, c)
+		if len(m.dialogs) != dialogs {
+			t.Errorf("%s: the approve dialog opened after it", k)
+		}
+	}
+}
+
+// Signing out of a remote server says what stays.
+func TestMCPSignOutSaysWhatStays(t *testing.T) {
+	f := newFake().withMCP()
+	m := testModel(f, 120, 34, false)
+	press(m, toMCP...)
+	press(m, kDown, kO)
+	if sc := strings.Join(strings.Fields(screenText(m)), " "); !strings.Contains(sc, "client registration and callback port stay") {
+		t.Errorf("the dialog doesn't say what stays:\n%s", screenText(m))
+	}
+}
+
 // A long server ID fits the dialogs' titles at 90×26.
 func TestMCPLongID(t *testing.T) {
 	f := newFake().withMCP()

@@ -204,8 +204,9 @@ type mcpScreen struct {
 	// more is how far the lines below the table are scrolled: down on the
 	// last row scrolls them.
 	more int
-	// reading is set while the approve dialog's data is read.
-	reading bool
+	// reading is the number of the approve dialog whose data is being
+	// read, 0 for none.
+	reading, asked int
 }
 
 func newMCP(a *app) Screen { return &mcpScreen{a: a} }
@@ -240,6 +241,7 @@ func canSignOut(r *MCPServer) bool { return r.SignIn != SignInNotNeeded }
 
 // mcpViewMsg is the approve dialog's data, read in the background.
 type mcpViewMsg struct {
+	n    int
 	view *MCPApproval
 	ref  string
 	err  error
@@ -262,7 +264,12 @@ type mcpLoginMsg struct {
 func (s *mcpScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case mcpViewMsg:
-		s.reading = false
+		// A key pressed since a asked for it, such as esc, cancels the
+		// dialog.
+		if msg.n != s.reading {
+			return nil, true
+		}
+		s.reading = 0
 		if msg.err != nil {
 			s.note, s.failed = msg.err.Error(), true
 			return nil, true
@@ -283,6 +290,9 @@ func (s *mcpScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		return reload, true
 	case tea.KeyPressMsg:
+		if !key.Matches(msg, keyApprove) {
+			s.reading = 0
+		}
 		return s.key(msg)
 	}
 	return nil, false
@@ -310,13 +320,15 @@ func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	b, ctx, id, ref := s.a.backend, s.a.ctx, r.ID.String(), r.Ref
 	switch {
 	case key.Matches(k, keyApprove) && canApprove(r):
-		if s.reading {
+		if s.reading != 0 {
 			return nil, true
 		}
-		s.note, s.reading = "", true
+		s.asked++
+		s.note, s.reading = "", s.asked
+		n := s.asked
 		return func() tea.Msg {
 			v, err := b.MCPApproval(ctx, ref)
-			return mcpViewMsg{v, ref, err}
+			return mcpViewMsg{n, v, ref, err}
 		}, true
 	case key.Matches(k, keyRevoke) && canRevoke(r):
 		s.note = ""
@@ -335,7 +347,9 @@ func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		s.note = ""
 		text := []string{"Signing out deletes the tokens and secret values of " + id + " on this machine, for every agent. The server stays in the config."}
 		if r.Remote {
-			text = append(text, "The provider isn't told: the sign-in stays valid there until it expires or you remove it in the provider's settings.")
+			text = append(text,
+				"Its client registration and callback port stay, so signing in again reuses them.",
+				"The provider isn't told: the sign-in stays valid there until it expires or you remove it in the provider's settings.")
 		}
 		return openDialog(&confirmDialog{
 			title: "Sign out of " + short(id), text: text, key: keySignOut, label: "Sign out",
