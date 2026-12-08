@@ -30,7 +30,7 @@ import (
 var update = flag.Bool("update", false, "rewrite the goldens of the review, source and update-check scripts")
 
 // goldenScripts are the scripts whose ctxtra commands are recorded.
-var goldenScripts = []string{"review_*.txtar", "sources_*.txtar", "check_updates.txtar"}
+var goldenScripts = []string{"review_*.txtar", "sources_*.txtar", "check_updates.txtar", "doctor_*.txtar", "errors.txtar"}
 
 // recordGoldens guards what the review, source and update-check commands
 // print and write. In the review_*, sources_* and check_updates scripts, it
