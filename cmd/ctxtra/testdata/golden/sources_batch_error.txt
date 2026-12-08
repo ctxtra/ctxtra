@@ -1,0 +1,180 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/alpha
+[stdout]
+fetched alpha: main at {commit 1:7} (https://127.0.0.1:{port}/alpha)
+created ~/.config/ctxtra/config.yaml
+added source alpha: new commits apply after you accept them in ctxtra source update alpha
+it has no ctxtra-source.yaml; its files:
+  a.md
+sessions check alpha for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add alpha --source alpha --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  alpha:
+    repo: https://127.0.0.1:{port}/alpha
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id alpha}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/alpha"
+    }
+  }
+}
+[store]
+{id alpha}/{commit 1}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/beta
+[stdout]
+fetched beta: main at {commit 2:7} (https://127.0.0.1:{port}/beta)
+added source beta: new commits apply after you accept them in ctxtra source update beta
+it has no ctxtra-source.yaml; its files:
+  b.md
+sessions check beta for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add beta --source beta --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  alpha:
+    repo: https://127.0.0.1:{port}/alpha
+    branch: main
+    commit: {commit 1}
+  beta:
+    repo: https://127.0.0.1:{port}/beta
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id alpha}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/alpha"
+    },
+    "{id beta}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/beta"
+    }
+  }
+}
+[store]
+{id alpha}/{commit 1}
+{id beta}/{commit 2}
+
+$ ctxtra binding add notes --instruction alpha:a.md --instruction beta:b.md
+[stdout]
+added binding notes to ~/.config/ctxtra/config.yaml:
+  - name: notes
+    instructions:
+      - alpha:a.md
+      - beta:b.md
+it applies in every session
+a session there gets:
+  file        alpha:a.md
+  file        beta:b.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra source update --dry-run
+[exit 1]
+[stdout]
+alpha: {commit 1:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/alpha)
+diff --git a/a.md b/a.md
+index 949f9ad..a000cf4 100644
+--- a/a.md
++++ b/a.md
+@@ -1 +1 @@
+-A v1
++A v2
+alpha: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update alpha
+[stderr]
+beta: git fetch: fatal: repository 'https://127.0.0.1:{port}/beta/' not found
+
+$ ctxtra source update --dry-run --json
+[exit 1]
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "alpha",
+      "accepted": "{commit 1}",
+      "latest": "{commit 3}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "beta: git fetch: fatal: repository 'https://127.0.0.1:{port}/beta/' not found"
+    }
+  ]
+}
+[stderr]
+beta: git fetch: fatal: repository 'https://127.0.0.1:{port}/beta/' not found
+
+$ ctxtra-tty source update
+[exit 1]
+[stdout]
+alpha: {commit 1:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/alpha)
+diff --git a/a.md b/a.md
+index 949f9ad..a000cf4 100644
+--- a/a.md
++++ b/a.md
+@@ -1 +1 @@
+-A v1
++A v2
+accepted alpha {commit 3:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] beta: git fetch: fatal: repository 'https://127.0.0.1:{port}/beta/' not found
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  alpha:
+    repo: https://127.0.0.1:{port}/alpha
+    branch: main
+    commit: {commit 3}
+  beta:
+    repo: https://127.0.0.1:{port}/beta
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id alpha}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/alpha"
+    },
+    "{id beta}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/beta"
+    }
+  }
+}
+[store]
+{id alpha}/{commit 1}
+{id alpha}/{commit 3}
+{id beta}/{commit 2}

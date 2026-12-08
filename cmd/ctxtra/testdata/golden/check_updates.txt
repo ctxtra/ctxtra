@@ -1,0 +1,385 @@
+
+$ ctxtra setup --agent claude-code
+[stdout]
+ctxtra is set up for Claude Code:
+  Claude Code   ~/.claude/settings.json
+                ~/.claude/skills/ctxtra/.claude-plugin/plugin.json
+                ~/.claude/skills/ctxtra/hooks/hooks.json
+                ~/.claude/skills/ctxtra/hooks/ctxtra.js
+                ~/.claude.json
+
+For guided setup, run ctxtra onboard.
+Next:
+  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
+  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/plain --check-updates=false
+[stdout]
+fetched plain: main at {commit 1:7} (https://127.0.0.1:{port}/plain)
+added source plain: new commits apply after you accept them in ctxtra source update plain
+it has no ctxtra-source.yaml; its files:
+  README.md
+update checks are off for plain (check-updates: false)
+bind it, for example: ctxtra binding add plain --source plain --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  plain:
+    repo: https://127.0.0.1:{port}/plain
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id plain}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/plain"
+    }
+  }
+}
+[store]
+{id plain}/{commit 1}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team-ctx
+[stdout]
+fetched team-ctx: main at {commit 2:7} (https://127.0.0.1:{port}/team-ctx)
+added source team-ctx: new commits apply after you accept them in ctxtra source update team-ctx
+it has no ctxtra-source.yaml; its files:
+  services-overview.md
+sessions check team-ctx for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add team-ctx --source team-ctx --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  plain:
+    repo: https://127.0.0.1:{port}/plain
+    branch: main
+    commit: {commit 1}
+  team-ctx:
+    repo: https://127.0.0.1:{port}/team-ctx
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id plain}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/plain"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team-ctx"
+    }
+  }
+}
+[store]
+{id plain}/{commit 1}
+{id team-ctx}/{commit 2}
+
+$ ctxtra binding add billing --instruction team-ctx:services-overview.md
+[stdout]
+added binding billing to ~/.config/ctxtra/config.yaml:
+  - name: billing
+    instructions:
+      - team-ctx:services-overview.md
+it applies in every session
+a session there gets:
+  file        team-ctx:services-overview.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra source show team-ctx --json
+[stdout]
+{
+  "schema_version": 1,
+  "data": {
+    "name": "team-ctx",
+    "kind": "repo",
+    "location": "https://127.0.0.1:{port}/team-ctx",
+    "branch": "main",
+    "state": "active",
+    "commit": "{commit 2}",
+    "downloaded": true,
+    "last_check": "{time}",
+    "check_updates": true,
+    "head": "{commit 2}",
+    "checked": "{time}"
+  },
+  "diagnostics": []
+}
+
+$ ctxtra source show plain --json
+[stdout]
+{
+  "schema_version": 1,
+  "data": {
+    "name": "plain",
+    "kind": "repo",
+    "location": "https://127.0.0.1:{port}/plain",
+    "branch": "main",
+    "state": "active",
+    "commit": "{commit 1}",
+    "downloaded": true,
+    "last_check": "{time}",
+    "check_updates": false,
+    "head": "{commit 1}",
+    "checked": "{time}"
+  },
+  "diagnostics": []
+}
+
+$ ctxtra check-updates
+[stdout]
+team-ctx: no new commits (checked {time})
+[state.json]
+{
+  "sources": {
+    "{id plain}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/plain"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team-ctx"
+    }
+  }
+}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
+
+$ ctxtra check-updates
+[stdout]
+team-ctx: new commits (checked {time}); run `ctxtra source update team-ctx` to review them
+[state.json]
+{
+  "sources": {
+    "{id plain}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/plain"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team-ctx"
+    }
+  }
+}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md\n\nℹ team-ctx has new commits on main\n  run `ctxtra source update team-ctx` to review them."}
+
+$ ctxtra doctor notes
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 2
+  source plain: repo https://127.0.0.1:{port}/plain, branch main, at {commit 1:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; update checks off (remove check-updates: false to turn them on)
+  source team-ctx: repo https://127.0.0.1:{port}/team-ctx, branch main, at {commit 2:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; new commits (checked {time}); run `ctxtra source update team-ctx` to review them
+
+session folder: $WORK/notes
+  agents: claude-code
+  file: $WORK/notes/me.md (5 chars, me)
+  file: $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (17 chars, billing)
+  NOTICE: team-ctx has new commits on main; run `ctxtra source update team-ctx` to review them.
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=2 skills=0 errors=0
+
+$ ctxtra-tty source update team-ctx
+[stdout]
+team-ctx: {commit 2:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/team-ctx)
+diff --git a/services-overview.md b/services-overview.md
+index 0094382..9285786 100644
+--- a/services-overview.md
++++ b/services-overview.md
+@@ -1 +1 @@
+-CTXMARK-OVERVIEW
++CTXMARK-NEW
+accepted team-ctx {commit 3:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  plain:
+    repo: https://127.0.0.1:{port}/plain
+    branch: main
+    commit: {commit 1}
+  team-ctx:
+    repo: https://127.0.0.1:{port}/team-ctx
+    branch: main
+    commit: {commit 3}
+[state.json]
+{
+  "sources": {
+    "{id plain}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/plain"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team-ctx"
+    }
+  }
+}
+[store]
+{id plain}/{commit 1}
+{id team-ctx}/{commit 2}
+{id team-ctx}/{commit 3}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 3}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-NEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
+
+$ ctxtra check-updates
+[exit 1]
+[stdout]
+team-ctx: no new commits (checked {time})
+[stderr]
+ctxtra check-updates: can't save the results in ~/.local/state/ctxtra/state.json, so sessions won't show them: open $WORK/.local/state/ctxtra/state.lock: is a directory
+
+$ ctxtra check-updates
+[exit 1]
+[stdout]
+team-ctx: can't check: git ls-remote: fatal: repository 'https://127.0.0.1:{port}/team-ctx/' not found
+[state.json]
+{
+  "sources": {
+    "{id plain}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/plain"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checkError": "git ls-remote: fatal: repository 'https://127.0.0.1:{port}/team-ctx/' not found",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team-ctx"
+    }
+  }
+}
+
+$ ctxtra doctor notes
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 2
+  source plain: repo https://127.0.0.1:{port}/plain, branch main, at {commit 1:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; update checks off (remove check-updates: false to turn them on)
+  source team-ctx: repo https://127.0.0.1:{port}/team-ctx, branch main, at {commit 3:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; the last check for new commits failed: git ls-remote: fatal: repository 'https://127.0.0.1:{port}/team-ctx/' not found (the last one that worked, {time}, found no new commits)
+
+session folder: $WORK/notes
+  agents: claude-code
+  file: $WORK/notes/me.md (5 chars, me)
+  file: $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 3}/services-overview.md (12 chars, billing)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=2 skills=0 errors=0
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 3}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-NEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
+
+$ ctxtra check-updates
+[stdout]
+nothing to check: the config has check-releases: false, and no repo source has update checks on

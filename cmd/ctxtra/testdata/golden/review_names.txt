@@ -1,0 +1,266 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team --name team
+[stdout]
+fetched team: main at {commit 1:7} (https://127.0.0.1:{port}/team)
+created ~/.config/ctxtra/config.yaml
+added source team: new commits apply after you accept them in ctxtra source update team
+it has no ctxtra-source.yaml; its files:
+  skills/deploy/SKILL.md
+  skills/deploy/run.sh
+  skills/orca-cli/SKILL.md
+  skills/review/SKILL.md
+sessions check team for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+skills: 3 skills; ctxtra source skills team lists them
+bind it, for example: ctxtra binding add team --source team --skill deploy
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+
+$ ctxtra context files notes
+[stdout]
+$WORK/.local/share/ctxtra/store/{id team}/{commit 1}/skills/orca-cli/SKILL.md
+$WORK/.local/share/ctxtra/store/{id team}/{commit 1}/skills/review/SKILL.md
+
+$ ctxtra source update --dry-run
+[stdout]
+team: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/team)
+diff --git a/skills/deploy/run.sh b/skills/deploy/run.sh
+index 9ee9c93..44e4901 100644
+--- a/skills/deploy/run.sh
++++ b/skills/deploy/run.sh
+@@ -1 +1 @@
+-echo v1
++echo v2
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team
+
+$ ctxtra-tty source update team
+[stdout]
+team: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/team)
+diff --git a/skills/deploy/run.sh b/skills/deploy/run.sh
+index 9ee9c93..44e4901 100644
+--- a/skills/deploy/run.sh
++++ b/skills/deploy/run.sh
+@@ -1 +1 @@
+-echo v1
++echo v2
+accepted team {commit 2:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+{id team}/{commit 2}
+
+$ ctxtra source update --dry-run
+[stdout]
+team: {commit 2:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/team)
+diff --git a/skills/orca-cli/SKILL.md b/skills/tools/orca-cli/SKILL.md
+similarity index 100%
+rename from skills/orca-cli/SKILL.md
+rename to skills/tools/orca-cli/SKILL.md
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team
+
+$ ctxtra-tty source update team
+[stdout]
+team: {commit 2:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/team)
+diff --git a/skills/orca-cli/SKILL.md b/skills/tools/orca-cli/SKILL.md
+similarity index 100%
+rename from skills/orca-cli/SKILL.md
+rename to skills/tools/orca-cli/SKILL.md
+accepted team {commit 3:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 3}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+{id team}/{commit 2}
+{id team}/{commit 3}
+
+$ ctxtra context files notes
+[stdout]
+$WORK/.local/share/ctxtra/store/{id team}/{commit 3}/skills/tools/orca-cli/SKILL.md
+$WORK/.local/share/ctxtra/store/{id team}/{commit 3}/skills/review/SKILL.md
+
+$ ctxtra source update --dry-run
+[stdout]
+team: {commit 3:7} -> {commit 4:7} (main, https://127.0.0.1:{port}/team)
+  error: line 9: binding notes: team:orca-cli: source team has no skill orca-cli; did you mean team:orca?; the entry is left out
+  error: line 11: binding other: team:orca-cli: source team has no skill orca-cli; did you mean team:orca?; the entry is left out
+diff --git a/skills/tools/orca-cli/SKILL.md b/skills/tools/orca-cli/SKILL.md
+index 0e58e4c..65648a5 100644
+--- a/skills/tools/orca-cli/SKILL.md
++++ b/skills/tools/orca-cli/SKILL.md
+@@ -1,4 +1,4 @@
+ ---
+-name: orca-cli
+-description: Orca
++name: orca
++description: Orca, renamed
+ ---
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team
+
+$ ctxtra-tty source update team
+[stdout]
+team: {commit 3:7} -> {commit 4:7} (main, https://127.0.0.1:{port}/team)
+  error: line 9: binding notes: team:orca-cli: source team has no skill orca-cli; did you mean team:orca?; the entry is left out
+  error: line 11: binding other: team:orca-cli: source team has no skill orca-cli; did you mean team:orca?; the entry is left out
+diff --git a/skills/tools/orca-cli/SKILL.md b/skills/tools/orca-cli/SKILL.md
+index 0e58e4c..65648a5 100644
+--- a/skills/tools/orca-cli/SKILL.md
++++ b/skills/tools/orca-cli/SKILL.md
+@@ -1,4 +1,4 @@
+ ---
+-name: orca-cli
+-description: Orca
++name: orca
++description: Orca, renamed
+ ---
+accepted team {commit 4:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 4}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 4}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+{id team}/{commit 2}
+{id team}/{commit 3}
+{id team}/{commit 4}
+
+$ ctxtra doctor notes
+[exit 1]
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 3
+  source team: repo https://127.0.0.1:{port}/team, branch main, at {commit 4:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; no new commits (checked {time})
+  skill name team:review -> team:skills/review (binding notes)
+  ERROR: ~/.config/ctxtra/config.yaml: line 9: binding notes: team:orca-cli: source team has no skill orca-cli; did you mean team:orca?; the entry is left out
+  ERROR: ~/.config/ctxtra/config.yaml: line 11: binding other: team:orca-cli: source team has no skill orca-cli; did you mean team:orca?; the entry is left out
+
+session folder: $WORK/notes
+  agent: none set up: bindings with agents don't apply
+  skill: review ($WORK/.local/share/ctxtra/store/{id team}/{commit 4}/skills/review/SKILL.md, notes)
+
+hooks:
+  claude-code: not set up  ($WORK/.claude/settings.json)
+    MCP: no MCP entry (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  none yet
+
+$ ctxtra source update --dry-run
+[stdout]
+team: {commit 4:7} -> {commit 5:7} (main, https://127.0.0.1:{port}/team)
+  error: line 9: binding notes: team:review: source team has no skill review; the entry is left out
+diff --git a/skills/review/SKILL.md b/skills/review/SKILL.md
+deleted file mode 100644
+index 0deff2a..0000000
+--- a/skills/review/SKILL.md
++++ /dev/null
+@@ -1,4 +0,0 @@
+----
+-name: review
+-description: Reviews
+----
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team

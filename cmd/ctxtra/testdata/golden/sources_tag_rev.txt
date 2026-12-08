@@ -1,0 +1,414 @@
+
+$ ctxtra setup --agent claude-code
+[stdout]
+ctxtra is set up for Claude Code:
+  Claude Code   ~/.claude/settings.json
+                ~/.claude/skills/ctxtra/.claude-plugin/plugin.json
+                ~/.claude/skills/ctxtra/hooks/hooks.json
+                ~/.claude/skills/ctxtra/hooks/ctxtra.js
+                ~/.claude.json
+
+For guided setup, run ctxtra onboard.
+Next:
+  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
+  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --tag v1.4.0
+[stdout]
+fetched obs: tag v1.4.0 at {commit 1:7} (https://127.0.0.1:{port}/obs)
+added source obs: if the tag moves, its new commit applies after you accept it in ctxtra source update obs
+it has no ctxtra-source.yaml; its files:
+  conventions.md
+sessions check obs for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add obs --source obs --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  obs:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v1.4.0
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id obs}@tag v1.4.0": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1.4.0",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    }
+  }
+}
+[store]
+{id obs}/{commit 1}
+
+$ ctxtra binding add obs --instruction obs:conventions.md
+[stdout]
+added binding obs to ~/.config/ctxtra/config.yaml:
+  - name: obs
+    instructions:
+      - obs:conventions.md
+it applies in every session
+a session there gets:
+  file        obs:conventions.md
+new sessions get it; a running session keeps what it got at its start
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 1}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md"}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --tag v2 --name obs-two
+[stdout]
+fetched obs-two: tag v2 at {commit 1:7} (https://127.0.0.1:{port}/obs)
+added source obs-two: if the tag moves, its new commit applies after you accept it in ctxtra source update obs-two
+it has no ctxtra-source.yaml; its files:
+  conventions.md
+sessions check obs-two for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add obs-two --source obs-two --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  obs:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v1.4.0
+    commit: {commit 1}
+  obs-two:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v2
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id obs}@tag v1.4.0": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1.4.0",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    },
+    "{id obs}@tag v2": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v2",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    }
+  }
+}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --tag v1.4.0 --name again
+[stdout]
+https://127.0.0.1:{port}/obs, tag v1.4.0, is the source obs already
+
+$ ctxtra source update obs --dry-run
+[stdout]
+obs: up to date (v1.4.0 at {commit 1:7})
+
+$ ctxtra check-updates
+[stdout]
+obs: the tag has not moved (checked {time})
+obs-two: the tag has not moved (checked {time})
+[state.json]
+{
+  "sources": {
+    "{id obs}@tag v1.4.0": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1.4.0",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    },
+    "{id obs}@tag v2": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v2",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    }
+  }
+}
+
+$ ctxtra check-updates
+[stdout]
+obs: the tag moved (checked {time}); run `ctxtra source update obs` to review it
+obs-two: the tag has not moved (checked {time})
+[state.json]
+{
+  "sources": {
+    "{id obs}@tag v1.4.0": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1.4.0",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    },
+    "{id obs}@tag v2": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v2",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    }
+  }
+}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 1}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md\n\nℹ obs: the tag v1.4.0 moved to another commit\n  run `ctxtra source update obs` to review it."}
+
+$ ctxtra source update obs --dry-run
+[stdout]
+obs: {commit 1:7} -> {commit 2:7} (v1.4.0, https://127.0.0.1:{port}/obs)
+the tag v1.4.0 moved: it was at {commit 1:7}, it is at {commit 2:7} now
+diff --git a/conventions.md b/conventions.md
+index 30cc2cf..1ad2059 100644
+--- a/conventions.md
++++ b/conventions.md
+@@ -1 +1 @@
+-CONVENTIONS_V1
++CONVENTIONS_V2
+obs: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update obs
+
+$ ctxtra-tty source update obs
+[stdout]
+obs: {commit 1:7} -> {commit 2:7} (v1.4.0, https://127.0.0.1:{port}/obs)
+the tag v1.4.0 moved: it was at {commit 1:7}, it is at {commit 2:7} now
+diff --git a/conventions.md b/conventions.md
+index 30cc2cf..1ad2059 100644
+--- a/conventions.md
++++ b/conventions.md
+@@ -1 +1 @@
+-CONVENTIONS_V1
++CONVENTIONS_V2
+accepted obs {commit 2:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  obs:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v1.4.0
+    commit: {commit 2}
+  obs-two:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v2
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id obs}@tag v1.4.0": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1.4.0",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    },
+    "{id obs}@tag v2": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v2",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    }
+  }
+}
+[store]
+{id obs}/{commit 1}
+{id obs}/{commit 2}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 2}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V2","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md"}
+
+$ ctxtra source update obs --dry-run
+[exit 1]
+[stderr]
+obs: can't fetch the tag v1.4.0 of https://127.0.0.1:{port}/obs: git fetch: fatal: couldn't find remote ref refs/tags/v1.4.0
+
+$ ctxtra source update obs --dry-run --json
+[exit 1]
+[stdout]
+{
+  "schema_version": 1,
+  "data": [],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "obs: can't fetch the tag v1.4.0 of https://127.0.0.1:{port}/obs: git fetch: fatal: couldn't find remote ref refs/tags/v1.4.0"
+    }
+  ]
+}
+[stderr]
+obs: can't fetch the tag v1.4.0 of https://127.0.0.1:{port}/obs: git fetch: fatal: couldn't find remote ref refs/tags/v1.4.0
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --rev v2 --name pinned
+[stdout]
+fetched pinned: rev {commit 1} at {commit 1:7} (https://127.0.0.1:{port}/obs)
+added source pinned: it stays at this commit until you change rev
+it has no ctxtra-source.yaml; its files:
+  conventions.md
+bind it, for example: ctxtra binding add pinned --source pinned --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  obs:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v1.4.0
+    commit: {commit 2}
+  obs-two:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v2
+    commit: {commit 1}
+  pinned:
+    repo: https://127.0.0.1:{port}/obs
+    rev: {commit 1}
+    commit: {commit 1}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --rev main~1 --name older
+[stdout]
+https://127.0.0.1:{port}/obs, rev {commit 1}, is the source pinned already
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --rev HEAD~1 --name same
+[stdout]
+https://127.0.0.1:{port}/obs, rev {commit 1}, is the source pinned already
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --rev v1+build --name built
+[stdout]
+fetched built: rev {commit 2} at {commit 2:7} (https://127.0.0.1:{port}/obs)
+added source built: it stays at this commit until you change rev
+it has no ctxtra-source.yaml; its files:
+  conventions.md
+bind it, for example: ctxtra binding add built --source built --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  built:
+    repo: https://127.0.0.1:{port}/obs
+    rev: {commit 2}
+    commit: {commit 2}
+  obs:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v1.4.0
+    commit: {commit 2}
+  obs-two:
+    repo: https://127.0.0.1:{port}/obs
+    tag: v2
+    commit: {commit 1}
+  pinned:
+    repo: https://127.0.0.1:{port}/obs
+    rev: {commit 1}
+    commit: {commit 1}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --rev=--upload-pack=x --name bad
+[exit 1]
+[stderr]
+ctxtra source add: "--upload-pack=x" is not a revision ctxtra accepts: give a commit ID, a tag, a branch or HEAD, with ~N or ^N after it if you like
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/obs --rev main:conventions.md --name bad
+[exit 1]
+[stderr]
+ctxtra source add: "main:conventions.md" is not a revision ctxtra accepts: give a commit ID, a tag, a branch or HEAD, with ~N or ^N after it if you like
+
+$ ctxtra source update pinned --dry-run
+[stdout]
+pinned: up to date (rev {commit 1:7}); it changes only when you edit rev
+
+$ ctxtra check-updates
+[stdout]
+obs: the tag has not moved (checked {time})
+obs-two: the tag has not moved (checked {time})
+[state.json]
+{
+  "sources": {
+    "{id obs}@tag v1.4.0": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1.4.0",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    },
+    "{id obs}@tag v2": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v2",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/obs"
+    }
+  }
+}
+
+$ ctxtra source show pinned
+[stdout]
+source pinned: repo https://127.0.0.1:{port}/obs, rev {commit 1}, at {commit 1:7} (it changes only when you edit rev)
+
+$ ctxtra source update pinned --dry-run
+[stdout]
+pinned: {commit 1:7} -> {commit 2:7} ({commit 2}, https://127.0.0.1:{port}/obs)
+ctxtra.lock has {commit 1:7} accepted for rev {commit 1}; the config now says rev {commit 2}
+no changes in files you use
+also changed, not used by you:
+  changed  conventions.md
+Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.
+pinned: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update pinned
+
+$ ctxtra doctor notes
+[exit 1]
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 1
+  source obs: repo https://127.0.0.1:{port}/obs, tag v1.4.0, at {commit 2:7} (a moved tag applies after you accept it in ctxtra source update), last fetched {time}; the tag has not moved (checked {time})
+  source obs-two: repo https://127.0.0.1:{port}/obs, tag v2, at {commit 1:7} (a moved tag applies after you accept it in ctxtra source update), last fetched {time}; the tag has not moved (checked {time})
+  source pinned: repo https://127.0.0.1:{port}/obs, rev 9f8e7d6: the source has errors in the config (see ctxtra doctor)
+  source built: repo https://127.0.0.1:{port}/obs, rev 9f8e7d6: the source has errors in the config (see ctxtra doctor)
+  ERROR: ~/.config/ctxtra/config.yaml: line 11: source pinned: rev 9f8e7d6 is not a full commit ID: 40 hex characters, or 64 in a SHA-256 repository; ctxtra source add --rev writes it from any revision; source pinned is left out (claude-code)
+  ERROR: ~/.config/ctxtra/config.yaml: line 14: source built: rev 9f8e7d6 is not a full commit ID: 40 hex characters, or 64 in a SHA-256 repository; ctxtra source add --rev writes it from any revision; source built is left out (claude-code)
+
+session folder: $WORK/notes
+  agents: claude-code
+  file: $WORK/.local/share/ctxtra/store/{id obs}/{commit 2}/conventions.md (15 chars, obs)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=0

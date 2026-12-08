@@ -1,0 +1,67 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team
+[stdout]
+fetched team: main at {commit 1:7} (https://127.0.0.1:{port}/team)
+created ~/.config/ctxtra/config.yaml
+added source team: new commits apply after you accept them in ctxtra source update team
+it has no ctxtra-source.yaml; its files:
+  a.md
+  b.md
+sessions check team for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add team --source team --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+
+$ ctxtra binding add team --instruction team:*.md
+[stdout]
+added binding team to ~/.config/ctxtra/config.yaml:
+  - name: team
+    instructions:
+      - 'team:*.md'
+it applies in every session
+a session there gets:
+  file        team:a.md
+  file        team:b.md
+warning: team:b.md:1: new URL: https://known.example/u
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra context files notes
+[stdout]
+$WORK/.local/share/ctxtra/store/{id team}/{commit 1}/a.md
+
+$ ctxtra source update --dry-run
+[stdout]
+team: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/team)
+diff --git a/a.md b/a.md
+index f70f10e..af46d74 100644
+--- a/a.md
++++ b/a.md
+@@ -1 +1,2 @@
+ A
++See https://known.example/u
+warning: line 2: new URL: https://known.example/u
+also changed, not used by you:
+  changed  b.md
+Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team

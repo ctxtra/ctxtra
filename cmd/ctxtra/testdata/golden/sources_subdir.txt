@@ -1,0 +1,347 @@
+
+$ ctxtra setup --agent claude-code
+[stdout]
+ctxtra is set up for Claude Code:
+  Claude Code   ~/.claude/settings.json
+                ~/.claude/skills/ctxtra/.claude-plugin/plugin.json
+                ~/.claude/skills/ctxtra/hooks/hooks.json
+                ~/.claude/skills/ctxtra/hooks/ctxtra.js
+                ~/.claude.json
+
+For guided setup, run ctxtra onboard.
+Next:
+  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
+  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/agent-context --subdir teams/billing
+[stdout]
+fetched agent-context-billing: main at {commit 1:7} (https://127.0.0.1:{port}/agent-context)
+added source agent-context-billing: new commits apply after you accept them in ctxtra source update agent-context-billing
+warning: new MCP server agent-context-billing:ledger (approval needed); declaring it does not bind or connect it
+MCP definition agent-context-billing:ledger:
+{
+  "ID": "agent-context-billing:ledger",
+  "Name": "ledger",
+  "Source": "agent-context-billing",
+  "Origin": "repo:127.0.0.1/agent-context//teams/billing",
+  "Pinned": true,
+  "URL": "https://ledger.example/mcp",
+  "Command": null,
+  "Env": null,
+  "EnvPass": null,
+  "SecretEnv": null,
+  "Headers": null,
+  "SecretHeaders": null,
+  "ClientID": "",
+  "Scopes": null,
+  "Notes": ""
+}
+warning: ctxtra-source.yaml:3: new URL: https://ledger.example/mcp
+sessions check agent-context-billing for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+skills: 1 skill; ctxtra source skills agent-context-billing lists them
+bind it, for example: ctxtra binding add agent-context-billing --source agent-context-billing --skill invoice
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  agent-context-billing:
+    repo: https://127.0.0.1:{port}/agent-context
+    branch: main
+    subdir: teams/billing
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id agent-context-billing}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    }
+  }
+}
+[store]
+{id agent-context-billing:teams/billing}/{commit 1}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/agent-context --subdir teams/obs/
+[stdout]
+fetched agent-context-obs: main at {commit 1:7} (https://127.0.0.1:{port}/agent-context)
+added source agent-context-obs: new commits apply after you accept them in ctxtra source update agent-context-obs
+it has no ctxtra-source.yaml; its files:
+  rules.md
+sessions check agent-context-obs for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add agent-context-obs --source agent-context-obs --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  agent-context-billing:
+    repo: https://127.0.0.1:{port}/agent-context
+    branch: main
+    subdir: teams/billing
+    commit: {commit 1}
+  agent-context-obs:
+    repo: https://127.0.0.1:{port}/agent-context
+    branch: main
+    subdir: teams/obs
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id agent-context-billing}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    },
+    "{id agent-context-billing}@branch main subdir teams/obs": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/obs",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    }
+  }
+}
+[store]
+{id agent-context-billing:teams/billing}/{commit 1}
+{id agent-context-obs:teams/obs}/{commit 1}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/agent-context --subdir teams/billing --name other
+[stdout]
+https://127.0.0.1:{port}/agent-context, branch main, subdir teams/billing, is the source agent-context-billing already
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/agent-context --subdir teams/iam --name agent-context-obs
+[exit 1]
+[stderr]
+ctxtra source add: the name agent-context-obs is taken by the source for repo https://127.0.0.1:{port}/agent-context, branch main, subdir teams/obs; choose another name with --name
+
+$ ctxtra binding add billing --skill-dir agent-context-billing:skills/* --instruction agent-context-obs:rules.md
+[stdout]
+added binding billing to ~/.config/ctxtra/config.yaml:
+  - name: billing
+    instructions:
+      - agent-context-obs:rules.md
+    skill-dirs:
+      - 'agent-context-billing:skills/*'
+it applies in every session
+a session there gets:
+  file        agent-context-obs:rules.md
+  skill       invoice (agent-context-billing:skills/invoice/SKILL.md)
+new sessions get it; a running session keeps what it got at its start
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id agent-context-obs:teams/obs}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: billing):\n\nOBS_RULES\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction and 1 skill\nInstructions:\n  agent-context-obs\n  - rules.md\nSkills:\n  agent-context-billing\n  - invoice"}
+
+$ ctxtra check-updates
+[stdout]
+agent-context-billing: no new commits (checked {time})
+agent-context-obs: no new commits (checked {time})
+[state.json]
+{
+  "sources": {
+    "{id agent-context-billing}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "unchanged": "{commit 1}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    },
+    "{id agent-context-billing}@branch main subdir teams/obs": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/obs",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "unchanged": "{commit 1}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    }
+  }
+}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id agent-context-obs:teams/obs}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: billing):\n\nOBS_RULES\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction and 1 skill\nInstructions:\n  agent-context-obs\n  - rules.md\nSkills:\n  agent-context-billing\n  - invoice"}
+
+$ ctxtra source update agent-context-billing --dry-run
+[stdout]
+agent-context-billing: up to date: main at {commit 2:7} changes nothing under teams/billing since {commit 1:7}
+
+$ ctxtra check-updates
+[stdout]
+agent-context-billing: new commits (checked {time}); run `ctxtra source update agent-context-billing` to review them
+agent-context-obs: no new commits (checked {time})
+[state.json]
+{
+  "sources": {
+    "{id agent-context-billing}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    },
+    "{id agent-context-billing}@branch main subdir teams/obs": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/obs",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "unchanged": "{commit 1}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    }
+  }
+}
+
+$ ctxtra source update agent-context-billing --dry-run
+[stdout]
+agent-context-billing: {commit 1:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/agent-context)
+MCP definition agent-context-billing:ledger:
+{
+  "ID": "agent-context-billing:ledger",
+  "Name": "ledger",
+  "Source": "agent-context-billing",
+  "Origin": "repo:127.0.0.1/agent-context//teams/billing",
+  "Pinned": true,
+  "URL": "https://ledger.example/mcp",
+  "Command": null,
+  "Env": null,
+  "EnvPass": null,
+  "SecretEnv": null,
+  "Headers": null,
+  "SecretHeaders": null,
+  "ClientID": "",
+  "Scopes": null,
+  "Notes": ""
+}
+diff --git a/skills/invoice/SKILL.md b/skills/invoice/SKILL.md
+index e95bc95..1628b4e 100644
+--- a/skills/invoice/SKILL.md
++++ b/skills/invoice/SKILL.md
+@@ -1,4 +1,4 @@
+ ---
+-description: Invoices.
++description: Invoices, twice.
+ ---
+ Run invoices.
+agent-context-billing: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update agent-context-billing
+
+$ ctxtra context files notes
+[exit 1]
+[stderr]
+error: ~/.config/ctxtra/config.yaml: line 3: source agent-context-billing: ctxtra.lock has a commit accepted for another branch, tag or rev; run `ctxtra source update agent-context-billing` to review it; source agent-context-billing is left out
+error: ~/.config/ctxtra/config.yaml: line 7: source agent-context-obs: ctxtra.lock has a commit accepted for another branch, tag or rev; run `ctxtra source update agent-context-obs` to review it; source agent-context-obs is left out
+
+$ ctxtra-tty source update agent-context-billing
+[stdout]
+agent-context-billing: {commit 1:7} -> {commit 1:7} (next, https://127.0.0.1:{port}/agent-context)
+ctxtra.lock has {commit 1:7} accepted for branch main; the config now says branch next
+MCP definition agent-context-billing:ledger:
+{
+  "ID": "agent-context-billing:ledger",
+  "Name": "ledger",
+  "Source": "agent-context-billing",
+  "Origin": "repo:127.0.0.1/agent-context//teams/billing",
+  "Pinned": true,
+  "URL": "https://ledger.example/mcp",
+  "Command": null,
+  "Env": null,
+  "EnvPass": null,
+  "SecretEnv": null,
+  "Headers": null,
+  "SecretHeaders": null,
+  "ClientID": "",
+  "Scopes": null,
+  "Notes": ""
+}
+nothing changed under teams/billing
+accepted agent-context-billing {commit 1:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  agent-context-billing:
+    repo: https://127.0.0.1:{port}/agent-context
+    branch: next
+    subdir: teams/billing
+    commit: {commit 1}
+  agent-context-obs:
+    repo: https://127.0.0.1:{port}/agent-context
+    branch: main
+    subdir: teams/obs
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id agent-context-billing}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    },
+    "{id agent-context-billing}@branch main subdir teams/obs": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/obs",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "unchanged": "{commit 1}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    },
+    "{id agent-context-billing}@branch next subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch next subdir teams/billing",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/agent-context"
+    }
+  }
+}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Skills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 skill; 1 error (run ctxtra doctor)\nSkills:\n  agent-context-billing\n  - invoice\n\n⚠ source agent-context-obs: ctxtra.lock has a commit accepted for another branch, tag or rev; run ctxtra source update agent-context-obs to review it"}
+
+$ ctxtra context files notes
+[exit 1]
+[stderr]
+error: ~/.config/ctxtra/config.yaml: line 3: source agent-context-billing: ctxtra.lock has a commit accepted for another subdir; run `ctxtra source update agent-context-billing` to review it; source agent-context-billing is left out
+error: ~/.config/ctxtra/config.yaml: line 7: source agent-context-obs: ctxtra.lock has a commit accepted for another branch, tag or rev; run `ctxtra source update agent-context-obs` to review it; source agent-context-obs is left out
+
+$ ctxtra source update agent-context-billing --dry-run
+[stdout]
+agent-context-billing: a new source: repo https://127.0.0.1:{port}/agent-context, branch next, subdir teams at {commit 1:7}; ctxtra.lock has {commit 1:7} accepted for repo https://127.0.0.1:{port}/agent-context, branch next, subdir teams/billing
+its MCP servers need approval and sign-in again
+  error: line 16: binding billing: agent-context-billing:skills/* matches no skill folder with a SKILL.md; the entry is left out
+no changes in files you use
+also changed, not used by you:
+  added    billing/ctxtra-source.yaml
+  added    billing/skills/invoice/SKILL.md
+  added    iam/skills/login/SKILL.md
+  added    obs/rules.md
+Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.
+agent-context-billing: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update agent-context-billing
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/agent-context --subdir linked
+[exit 1]
+[stderr]
+ctxtra source add: https://127.0.0.1:{port}/agent-context at {commit 4:7}: subdir linked is a blob, not a folder
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/agent-context --subdir teams/none
+[exit 1]
+[stderr]
+ctxtra source add: https://127.0.0.1:{port}/agent-context at {commit 4:7} has no folder teams/none

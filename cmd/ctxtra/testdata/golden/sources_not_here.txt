@@ -1,0 +1,193 @@
+
+$ ctxtra setup --agent claude-code
+[stdout]
+ctxtra is set up for Claude Code:
+  Claude Code   ~/.claude/settings.json
+                ~/.claude/skills/ctxtra/.claude-plugin/plugin.json
+                ~/.claude/skills/ctxtra/hooks/hooks.json
+                ~/.claude/skills/ctxtra/hooks/ctxtra.js
+                ~/.claude.json
+
+For guided setup, run ctxtra onboard.
+Next:
+  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
+  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+
+$ ctxtra source add --repo ~/dev/iam-ctx --name iam-dev
+[stdout]
+fetched iam-dev: my-change at {commit 1:7} (~/dev/iam-ctx)
+created ~/.config/ctxtra/config.yaml
+added source iam-dev: new commits apply after you accept them in ctxtra source update iam-dev
+it has no ctxtra-source.yaml; its files:
+  rules.md
+sessions check iam-dev for new commits at most once an hour and tell you when there are some
+bind it, for example: ctxtra binding add iam-dev --source iam-dev --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  iam-dev:
+    repo: ~/dev/iam-ctx
+    branch: my-change
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id iam-dev}@branch my-change": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch my-change",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/iam-ctx"
+    }
+  }
+}
+[store]
+{id iam-dev}/{commit 1}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id iam-dev}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: me):\n\nIAM_RULES\n\nContents of $WORK/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  iam-dev\n  - rules.md\n  local\n  - ~/me.md"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  local\n  - ~/me.md"}
+
+$ ctxtra doctor notes
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 1
+  source iam-dev: repo ~/dev/iam-ctx, branch my-change: ~/dev/iam-ctx is not on this machine
+  source dotfiles: dir ~/dev/dotfiles: ~/dev/dotfiles is not on this machine
+
+session folder: $WORK/notes
+  agents: claude-code
+  file: $WORK/me.md (9 chars, me)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=0
+
+$ ctxtra context explain notes
+[stdout]
+config: $WORK/.config/ctxtra/config.yaml
+profiles: none
+session folder: $WORK/notes
+  agent: none given (--agent): bindings with agents don't apply
+
++ me: no conditions: every session
+    file     $WORK/me.md (9 chars)
+    unavailable source iam-dev: ~/dev/iam-ctx is not on this machine
+    unavailable source dotfiles: ~/dev/dotfiles is not on this machine
+
+total: 1 files, 0 skills, {size}
+
+$ ctxtra source download
+[stdout]
+iam-dev: ~/dev/iam-ctx is not on this machine; skipped
+
+$ ctxtra source update --dry-run
+[stdout]
+iam-dev: ~/dev/iam-ctx is not on this machine; skipped
+
+$ ctxtra check-updates
+[stdout]
+nothing to check: the config has check-releases: false, and no repo source has update checks on
+
+$ ctxtra doctor notes
+[exit 1]
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 1
+  source iam-dev: repo ~/dev/iam-ctx, branch my-change: repo ~/dev/iam-ctx is not a git repository (see ctxtra doctor)
+  source dotfiles: dir ~/dev/dotfiles: ~/dev/dotfiles is not on this machine
+  ERROR: ~/.config/ctxtra/config.yaml: line 4: source iam-dev: repo ~/dev/iam-ctx is not a git repository; source iam-dev is left out (claude-code)
+
+session folder: $WORK/notes
+  agents: claude-code
+  file: $WORK/me.md (9 chars, me)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=0
+
+$ ctxtra check-updates
+[exit 1]
+[stdout]
+iam-dev: can't check: git ls-remote: fatal: '$WORK/dev/iam-ctx' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+[stderr]
+warning: ~/.config/ctxtra/config.yaml: line 4: source iam-dev: repo ~/dev/iam-ctx is not a git repository; source iam-dev is left out
+[state.json]
+{
+  "sources": {
+    "{id iam-dev}@branch my-change": {
+      "checkAttempt": "{time}",
+      "checkError": "git ls-remote: fatal: '$WORK/dev/iam-ctx' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
+      "checked": "{time}",
+      "follows": "branch my-change",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/iam-ctx"
+    }
+  }
+}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id iam-dev}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: me):\n\nIAM_RULES\n\nContents of $WORK/dev/dotfiles/agents/a.md (instructions added by ctxtra for every session; binding: me):\n\nDOT_AGENT\n\nContents of $WORK/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 3 instructions\nInstructions:\n  iam-dev\n  - rules.md\n  dotfiles\n  - agents/a.md\n  local\n  - ~/me.md"}

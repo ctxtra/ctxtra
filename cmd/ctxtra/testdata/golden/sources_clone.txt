@@ -1,0 +1,360 @@
+
+$ ctxtra setup --agent claude-code
+[stdout]
+ctxtra is set up for Claude Code:
+  Claude Code   ~/.claude/settings.json
+                ~/.claude/skills/ctxtra/.claude-plugin/plugin.json
+                ~/.claude/skills/ctxtra/hooks/hooks.json
+                ~/.claude/skills/ctxtra/hooks/ctxtra.js
+                ~/.claude.json
+
+For guided setup, run ctxtra onboard.
+Next:
+  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
+  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+
+$ ctxtra source add --repo $WORK/dev/team-ctx
+[stdout]
+fetched team-ctx: main at {commit 1:7} (~/dev/team-ctx)
+created ~/.config/ctxtra/config.yaml
+added source team-ctx: new commits apply after you accept them in ctxtra source update team-ctx
+executable files: tool.sh
+it has no ctxtra-source.yaml; its files:
+  jira-ticket.md
+  services-overview.md
+  tool.sh
+sessions check team-ctx for new commits at most once an hour and tell you when there are some
+bind it, for example: ctxtra binding add team-ctx --source team-ctx --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team-ctx:
+    repo: ~/dev/team-ctx
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/team-ctx"
+    }
+  }
+}
+[store]
+{id team-ctx}/{commit 1}
+
+$ ctxtra source show team-ctx --json
+[stdout]
+{
+  "schema_version": 1,
+  "data": {
+    "name": "team-ctx",
+    "kind": "repo",
+    "location": "~/dev/team-ctx",
+    "branch": "main",
+    "state": "active",
+    "commit": "{commit 1}",
+    "downloaded": true,
+    "last_check": "{time}",
+    "check_updates": true,
+    "head": "{commit 1}",
+    "checked": "{time}"
+  },
+  "diagnostics": []
+}
+
+$ ctxtra binding add me --instruction team-ctx:jira-ticket.md
+[stdout]
+added binding me to ~/.config/ctxtra/config.yaml:
+  - name: me
+    instructions:
+      - team-ctx:jira-ticket.md
+it applies in every session
+a session there gets:
+  file        team-ctx:jira-ticket.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra binding add team --dir ~/nowhere --instruction team-ctx:services-overview.md
+[stdout]
+added binding team to ~/.config/ctxtra/config.yaml:
+  - name: team
+    location:
+      dirs:
+        - ~/nowhere
+    instructions:
+      - team-ctx:services-overview.md
+it applies in sessions where its location matches
+a session there gets:
+  file        team-ctx:services-overview.md
+new sessions get it; a running session keeps what it got at its start
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/jira-ticket.md (instructions added by ctxtra for every session; binding: me):\n\nLOCAL-COMMIT","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  team-ctx\n  - jira-ticket.md"}
+
+$ ctxtra doctor notes
+[stdout]
+ctxtra dev: a dev build, which sessions don't check for new releases
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 2
+  source team-ctx: repo ~/dev/team-ctx, branch main, at {commit 1:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; no new commits (checked {time})
+
+session folder: $WORK/notes
+  agents: claude-code
+  file: $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/jira-ticket.md (13 chars, me)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=0
+
+$ ctxtra source add --repo $WORK/dev/team-ctx --name another
+[stdout]
+~/dev/team-ctx, branch main, is the source team-ctx already
+
+$ ctxtra source add --repo $WORK/dev/team-ctx --check-updates=false
+[stdout]
+~/dev/team-ctx, branch main, is the source team-ctx already
+
+$ ctxtra source show team-ctx --json
+[stdout]
+{
+  "schema_version": 1,
+  "data": {
+    "name": "team-ctx",
+    "kind": "repo",
+    "location": "~/dev/team-ctx",
+    "branch": "main",
+    "state": "active",
+    "commit": "{commit 1}",
+    "downloaded": true,
+    "last_check": "{time}",
+    "check_updates": true,
+    "head": "{commit 1}",
+    "checked": "{time}"
+  },
+  "diagnostics": []
+}
+
+$ ctxtra source add --repo $WORK/dev/quiet --name quiet-dev --check-updates=false
+[stdout]
+fetched quiet-dev: main at {commit 1:7} (~/dev/quiet)
+added source quiet-dev: new commits apply after you accept them in ctxtra source update quiet-dev
+executable files: tool.sh
+it has no ctxtra-source.yaml; its files:
+  jira-ticket.md
+  services-overview.md
+  tool.sh
+update checks are off for quiet-dev (check-updates: false)
+bind it, for example: ctxtra binding add quiet-dev --source quiet-dev --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  quiet-dev:
+    repo: ~/dev/quiet
+    branch: main
+    commit: {commit 1}
+  team-ctx:
+    repo: ~/dev/team-ctx
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id quiet-dev}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/quiet"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/team-ctx"
+    }
+  }
+}
+[store]
+{id quiet-dev}/{commit 1}
+{id team-ctx}/{commit 1}
+
+$ ctxtra source show quiet-dev --json
+[stdout]
+{
+  "schema_version": 1,
+  "data": {
+    "name": "quiet-dev",
+    "kind": "repo",
+    "location": "~/dev/quiet",
+    "branch": "main",
+    "state": "active",
+    "commit": "{commit 1}",
+    "downloaded": true,
+    "last_check": "{time}",
+    "check_updates": false,
+    "head": "{commit 1}",
+    "checked": "{time}"
+  },
+  "diagnostics": []
+}
+
+$ ctxtra source remove quiet-dev
+[stdout]
+removed source quiet-dev from ~/.config/ctxtra/config.yaml
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team-ctx:
+    repo: ~/dev/team-ctx
+    branch: main
+    commit: {commit 1}
+
+$ ctxtra-tty source update team-ctx
+[stdout]
+team-ctx: {commit 1:7} -> {commit 2:7} (main, ~/dev/team-ctx)
+diff --git a/jira-ticket.md b/jira-ticket.md
+index 03f47da..04aec5f 100644
+--- a/jira-ticket.md
++++ b/jira-ticket.md
+@@ -1 +1 @@
+-LOCAL-COMMIT
++UNCOMMITTED
+diff --git a/services-overview.md b/services-overview.md
+index 4663c6a..00d7bdd 100644
+--- a/services-overview.md
++++ b/services-overview.md
+@@ -1 +1 @@
+-overview
++WIP
+accepted team-ctx {commit 2:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team-ctx:
+    repo: ~/dev/team-ctx
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id quiet-dev}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/quiet"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/team-ctx"
+    }
+  }
+}
+[store]
+{id quiet-dev}/{commit 1}
+{id team-ctx}/{commit 1}
+{id team-ctx}/{commit 2}
+
+$ ctxtra doctor notes
+[stdout]
+ctxtra dev: a dev build, which sessions don't check for new releases
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 2
+  source team-ctx: repo ~/dev/team-ctx, branch main, at {commit 2:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; no new commits (checked {time})
+
+session folder: $WORK/notes
+  agents: claude-code
+  file: $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/jira-ticket.md (12 chars, me)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=0
+
+$ ctxtra source remove team-ctx --dry-run
+[stdout]
+would remove source team-ctx from ~/.config/ctxtra/config.yaml
+nothing changed (--dry-run)
+[stderr]
+warning: binding me still uses team-ctx:jira-ticket.md; that entry is an error until you remove it
+warning: binding team still uses team-ctx:services-overview.md; that entry is an error until you remove it
+
+$ ctxtra source remove team-ctx
+[stdout]
+removed source team-ctx from ~/.config/ctxtra/config.yaml
+[stderr]
+warning: binding me still uses team-ctx:jira-ticket.md; that entry is an error until you remove it
+warning: binding team still uses team-ctx:services-overview.md; that entry is an error until you remove it
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+
+$ ctxtra context files notes
+[exit 1]
+[stderr]
+error: ~/.config/ctxtra/config.yaml: line 5: binding me: team-ctx:jira-ticket.md: the config has no source team-ctx; the entry is left out
