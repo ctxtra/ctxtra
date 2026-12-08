@@ -55,7 +55,9 @@ type Agent struct {
 }
 
 // newAgents is Agents: the agents on this machine and their setup.
-func newAgents(a *app) Screen { return &agents{app: a, errs: map[string]error{}} }
+func newAgents(a *app) Screen {
+	return &agents{app: a, errs: map[string]error{}, outs: map[string]Text{}}
+}
 
 // agentsAttention are the agents found since the last setup that aren't
 // set up.
@@ -79,11 +81,15 @@ type agents struct {
 	busy string
 	// errs are the errors of the last setup of each agent, until the next.
 	errs map[string]error
+	// outs are what the last setup of each agent said when it worked, such
+	// as that Codex asks to review the changed hooks.
+	outs map[string]Text
 }
 
 // setupDoneMsg is the result of setting up an agent.
 type setupDoneMsg struct {
 	id  string
+	out Text
 	err error
 }
 
@@ -120,6 +126,8 @@ func (s *agents) Update(msg tea.Msg) (tea.Cmd, bool) {
 		s.busy = ""
 		if msg.err != nil {
 			s.errs[msg.id] = msg.err
+		} else {
+			s.outs[msg.id] = msg.out
 		}
 		return reload, true
 	case tea.KeyPressMsg:
@@ -138,10 +146,11 @@ func (s *agents) Update(msg tea.Msg) (tea.Cmd, bool) {
 			id := s.data.Agents[s.sel].ID
 			s.busy = id
 			delete(s.errs, id)
+			delete(s.outs, id)
 			b, ctx := s.app.backend, s.app.ctx
 			return func() tea.Msg {
-				_, err := b.SetupAgent(ctx, id)
-				return setupDoneMsg{id, err}
+				out, err := b.SetupAgent(ctx, id)
+				return setupDoneMsg{id, out, err}
 			}, true
 		default:
 			return nil, false
@@ -197,6 +206,14 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, bg))
 		for _, l := range theme.Wrap(a.Name.String()+": "+text, w-4) {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, c, bg, false)))
+		}
+	}
+	if res := s.outs[a.ID].Lines(); len(res) > 0 {
+		out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(2, bg), theme.Paint("Setup said:", p.Dim, bg, true)))
+		for _, r := range res {
+			for _, l := range theme.Wrap(r, w-4) {
+				out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Sub, bg, false)))
+			}
 		}
 	}
 	return theme.Block(out, w, h, bg)

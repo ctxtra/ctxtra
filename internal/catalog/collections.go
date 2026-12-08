@@ -193,10 +193,13 @@ func (k *coll) entryFailed(e config.Entry, err error) {
 		k.fail(e.Pos, m, "%s: %v", e.Text, err)
 		return
 	}
-	k.fail(e.Pos, yamlx.BrokenEntry, "%v", err)
-	if errors.Is(err, ErrNoSkillMap) {
-		k.errs[len(k.errs)-1].Err.Fix = fix.Fix{Kind: fix.Download}
-	}
+	k.failFix(e.Pos, EntryFix(err), "%v", err)
+}
+
+// failFix records a broken entry at pos with its fix f.
+func (k *coll) failFix(pos yamlx.Pos, f fix.Fix, format string, args ...any) {
+	k.fail(pos, yamlx.BrokenEntry, format, args...)
+	k.errs[len(k.errs)-1].Err.Fix = f
 }
 
 // EntryMistake is the mistake of what a content entry couldn't add: a
@@ -482,7 +485,7 @@ func (c *Catalog) readOwn(k *coll) {
 	k.own.Names = append(k.own.Names, uses...)
 	not, errs, closed := c.SkillExclusions(names, dirs)
 	for _, e := range errs {
-		k.fail(e.Entry.Pos, yamlx.BrokenEntry, "%v", e.Err)
+		k.failFix(e.Entry.Pos, EntryFix(e.Err), "%v", e.Err)
 	}
 	k.notSkills, k.skillsClosed = not, closed
 	for _, e := range k.def.MCPServers {

@@ -241,7 +241,9 @@ func (d *doctorReport) checkSetups(setupsErr error) {
 		msg := fmt.Sprintf("%s: %s (%s)", a.Agent, a.State, paths.Tilde(a.Config))
 		it := plain("error", msg, fix.Fix{})
 		it.Details = a.Details
-		if len(a.notices) > 0 {
+		// Setup is the fix only when a check says so: Hermes, for one, asks
+		// the user to enable its plugin in Hermes.
+		if slices.ContainsFunc(a.notices, func(n string) bool { return strings.Contains(n, "ctxtra setup --agent "+a.Agent) }) {
 			it.Fix = fix.Fix{Kind: fix.Setup, Arg: a.Agent}
 		}
 		d.setups = append(d.setups, it)

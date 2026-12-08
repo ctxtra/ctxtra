@@ -126,3 +126,28 @@ func checkFix(t *testing.T, it issue) {
 		}
 	}
 }
+
+// An agent's setup is its fix only when a check says to run it.
+func TestDoctorSetupFix(t *testing.T) {
+	d := &doctorReport{ok: true, hooks: []hookInfo{
+		{Agent: "hermes-agent", State: "set up", notices: []string{"the ctxtra plugin is installed but not enabled; run hermes plugins enable ctxtra"}},
+		{Agent: "cursor", State: "set up", notices: []string{"sessionStart hook 0:0 in ~/.cursor/hooks.json is from an earlier ctxtra; run ctxtra setup --agent cursor"}},
+	}}
+	d.checkSetups(nil)
+	got := map[string]fix.Fix{}
+	for _, it := range d.setups {
+		got[it.Message] = it.Fix
+	}
+	want := map[string]fix.Fix{
+		"hermes-agent: set up ()": {},
+		"cursor: set up ()":       {Kind: fix.Setup, Arg: "cursor"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("issues %v", got)
+	}
+	for m, f := range want {
+		if got[m] != f {
+			t.Errorf("%s: fix %+v, want %+v", m, got[m], f)
+		}
+	}
+}

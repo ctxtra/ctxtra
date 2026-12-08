@@ -128,9 +128,14 @@ type doctor struct {
 	// running is set while a fix runs, also after its dialog closed: one
 	// runs at a time.
 	running bool
+	// loads counts the snapshots Doctor got: a dialog opened before the
+	// last one shows an issue that may be fixed already.
+	loads int
 }
 
 func (d *doctor) Load(s *Snapshot) {
+	d.loads++
+	d.running = false
 	d.data = s.Doctor
 	d.sel = max(min(d.sel, len(d.data.Issues)-1), 0)
 }
@@ -169,8 +174,7 @@ func plural(n int, one, many string) string {
 func (d *doctor) Update(msg tea.Msg) (tea.Cmd, bool) {
 	if _, ok := msg.(fixDoneMsg); ok {
 		// Doctor reads the state again, whether the dialog is still open
-		// or not.
-		d.running = false
+		// or not. The next fix waits for that state.
 		return reload, false
 	}
 	k, ok := msg.(tea.KeyPressMsg)
@@ -183,7 +187,7 @@ func (d *doctor) Update(msg tea.Msg) (tea.Cmd, bool) {
 	case key.Matches(k, keyUp):
 		d.sel = max(d.sel-1, 0)
 	case key.Matches(k, keyOpen):
-		return openDialog(&issueDialog{app: d.app, screen: d, it: d.data.Issues[d.sel]}), true
+		return openDialog(&issueDialog{app: d.app, screen: d, loads: d.loads, it: d.data.Issues[d.sel]}), true
 	default:
 		return nil, false
 	}
@@ -292,8 +296,10 @@ type goToMsg struct {
 // issueDialog is an issue's full text and its fix, which enter runs or
 // opens.
 type issueDialog struct {
-	app     *app
-	screen  *doctor
+	app    *app
+	screen *doctor
+	// loads is the screen's count of snapshots when the dialog opened.
+	loads   int
 	it      Issue
 	running bool
 	done    bool
@@ -323,7 +329,7 @@ func (d *issueDialog) enter() string {
 	}
 	switch d.it.Fix.Action {
 	case FixRun:
-		if d.screen.running {
+		if d.screen.running || d.stale() {
 			return ""
 		}
 		return "Run the fix"
@@ -370,6 +376,10 @@ func (d *issueDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	}
 	return nil, false
 }
+
+// stale reports whether Doctor got a snapshot since the dialog opened, and
+// it ran no fix.
+func (d *issueDialog) stale() bool { return !d.running && !d.done && d.loads != d.screen.loads }
 
 // open runs the fix, or opens where its decision is made.
 func (d *issueDialog) open() tea.Cmd {
@@ -423,6 +433,8 @@ func (d *issueDialog) View(p theme.Palette, w, h int) []string {
 	switch {
 	case d.running:
 		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Running "+f.Command.String()+"…", p.Sub, bg, false)))
+	case f.Action == FixRun && d.stale():
+		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Doctor read ctxtra's state again: open the issue again to run its fix.", p.Sub, bg, false)))
 	case f.Action == FixRun && d.screen.running:
 		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Another fix is running. Wait for it to end.", p.Sub, bg, false)))
 	case d.done:

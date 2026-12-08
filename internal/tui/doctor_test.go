@@ -246,3 +246,46 @@ func TestDoctorCloseRunningFix(t *testing.T) {
 		t.Errorf("after the fix ended, the next one can't run:\n%s", s)
 	}
 }
+
+// A dialog opened while a fix runs doesn't run its fix after Doctor read
+// the state again: the issue may be fixed.
+func TestDoctorStaleDialog(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, false)
+	open(m, Doctor)
+	press(m, kEnter)
+	_, fixCmd := m.Update(kEnter)
+	press(m, kEsc, kEnter)
+	run(m, fixCmd)
+	press(m, kEnter)
+	if s := ansi.Strip(m.render()); len(f.fixes) != 1 || !strings.Contains(s, "open the issue again") || strings.Contains(s, "Run the fix") {
+		t.Errorf("%d fixes run; the stale dialog:\n%s", len(f.fixes), s)
+	}
+	press(m, kEsc, kEnter)
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "Run the fix") {
+		t.Errorf("a dialog opened after the reload can't run its fix:\n%s", s)
+	}
+}
+
+// A fix that ended keeps the next one waiting until Doctor read the state
+// again: until then, an open issue may be fixed already.
+func TestDoctorFixWaitsForReload(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, false)
+	open(m, Doctor)
+	press(m, kEnter)
+	_, fixCmd := m.Update(kEnter)
+	press(m, kEsc)
+	m.Update(fixCmd()) // the reload it returns doesn't run
+	press(m, kEnter)
+	if s := ansi.Strip(m.render()); strings.Contains(s, "Run the fix") {
+		t.Errorf("a fix can run before Doctor read the state again:\n%s", s)
+	}
+	press(m, kEsc)
+	_, read := m.Update(reload())
+	run(m, read)
+	press(m, kEnter)
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "Run the fix") {
+		t.Errorf("after the reload, no fix can run:\n%s", s)
+	}
+}

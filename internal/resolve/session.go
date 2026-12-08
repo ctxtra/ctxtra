@@ -793,7 +793,7 @@ func (r *session) skillItems(b *config.Binding, t *Trace, c config.Content, from
 	}
 	not, errs, closed := cat.SkillExclusions(c.Skills, c.SkillDirs)
 	for _, e := range errs {
-		r.fail(t, b, e.Entry.Pos, yamlx.BrokenEntry, "%v", e.Err)
+		r.failFix(t, b, e.Entry.Pos, yamlx.BrokenEntry, catalog.EntryFix(e.Err), "%v", e.Err)
 	}
 	if closed {
 		return nil
@@ -825,10 +825,8 @@ func (r *session) entryErrors(b *config.Binding, t *Trace, e config.Entry, errs 
 			}
 		case catalog.EntryMistake(err) != yamlx.BrokenEntry:
 			r.fail(t, b, e.Pos, catalog.EntryMistake(err), "%s: %v", e.Text, err)
-		case errors.Is(err, catalog.ErrNoSkillMap):
-			r.failFix(t, b, e.Pos, yamlx.BrokenEntry, fix.Fix{Kind: fix.Download}, "%v", err)
 		default:
-			r.fail(t, b, e.Pos, yamlx.BrokenEntry, "%v", err)
+			r.failFix(t, b, e.Pos, yamlx.BrokenEntry, catalog.EntryFix(err), "%v", err)
 		}
 	}
 }

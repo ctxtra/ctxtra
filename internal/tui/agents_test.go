@@ -64,6 +64,14 @@ func TestAgentsSetUp(t *testing.T) {
 	if got := agentsAttention(m.snap); len(got) != 0 || m.counts[Agents] != 0 {
 		t.Errorf("Home items after setup %+v", got)
 	}
+	// What setup said stays below the list for that agent.
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "Setup said:") || !strings.Contains(s, "ctxtra is set up for cursor") {
+		t.Errorf("setup's output isn't shown:\n%s", s)
+	}
+	press(m, kDown)
+	if s := ansi.Strip(m.render()); strings.Contains(s, "ctxtra is set up for cursor") {
+		t.Errorf("another agent shows cursor's setup output:\n%s", s)
+	}
 }
 
 // Codex trust note: after setup, codex's row says that Codex asks to trust
