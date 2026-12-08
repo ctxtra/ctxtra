@@ -657,8 +657,12 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 	switch {
 	case p.same() && commit == old:
 		if !dryRun {
-			// Back at the accepted commit: nothing is dismissed.
-			s.record(src, func(e *state.Source) { e.Dismissed = "" })
+			// Back at the accepted commit: nothing is dismissed, unless a
+			// check found a commit since.
+			id, remote, follows := update.StateKey(src)
+			if err := state.ClearDismissed(id, remote, follows, old); err != nil {
+				s.warnState(err)
+			}
 		}
 		fmt.Fprintf(s.Out, "%s: up to date (%s at %s)\n", src.Name, src.Ref.Name, source.Short(commit))
 		return commit, false, nil
@@ -704,7 +708,14 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 		}
 		fmt.Fprintf(s.Out, "not accepted; you keep %s\n", source.Short(old))
 		if p.ch.Same() {
-			s.record(src, func(e *state.Source) { e.Dismissed = commit })
+			newer, err := dismissCommit(src, commit, old)
+			switch {
+			case err != nil:
+				s.warnState(err)
+			case newer != "":
+				fmt.Fprintf(s.Out, "%s is not dismissed: a check found a newer commit of %s, %s; ctxtra source update %s reviews it\n",
+					source.Short(commit), src.Name, source.Short(newer), src.Name)
+			}
 		}
 		return commit, true, nil
 	}
@@ -713,7 +724,7 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 		return commit, true, err
 	}
 	if stateErr != nil {
-		fmt.Fprintf(s.Err, "warning: can't write %s: %v\n", paths.Tilde(state.Path()), stateErr)
+		s.warnState(stateErr)
 	}
 	fmt.Fprintf(s.Out, "accepted %s %s (%s updated)\n", src.Name, source.Short(commit), lock.FileName)
 	return commit, false, nil
@@ -792,8 +803,13 @@ func (s *sources) ask(q string) (bool, error) {
 func (s *sources) record(src *config.Source, change func(*state.Source)) {
 	id, remote, follows := update.StateKey(src)
 	if err := state.Update(id, remote, follows, change); err != nil {
-		fmt.Fprintf(s.Err, "warning: can't write %s: %v\n", paths.Tilde(state.Path()), err)
+		s.warnState(err)
 	}
+}
+
+// warnState warns about a failed write of the state.
+func (s *sources) warnState(err error) {
+	fmt.Fprintf(s.Err, "warning: can't write %s: %v\n", paths.Tilde(state.Path()), err)
 }
 
 // checked records a fetch of what src follows that worked, and the commit

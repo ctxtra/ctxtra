@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -319,5 +321,141 @@ func TestAcceptClearsItsDismissal(t *testing.T) {
 	}
 	if e := teamState(t); e.Dismissed != "" {
 		t.Errorf("dismissed %s", e.Dismissed)
+	}
+}
+
+// hookReader runs before when it is first read, then reads r.
+type hookReader struct {
+	before func()
+	r      io.Reader
+}
+
+func (h *hookReader) Read(p []byte) (int, error) {
+	if h.before != nil {
+		h.before()
+		h.before = nil
+	}
+	return h.r.Read(p)
+}
+
+// The review shows B; a check then finds C, which another terminal
+// dismisses. Dismissing B (the review's d, Home's d, the CLI's no) dismisses
+// nothing and says C was found; dismissing B before C was found and
+// dismissed ends the same. The lock doesn't change.
+func TestDismissGuarded(t *testing.T) {
+	for _, by := range []string{"review", "home", "cli"} {
+		for _, first := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s first %v", by, first), func(t *testing.T) {
+				_, dir := reviewSetup(t, nil)
+				accepted := lockedCommit(t)
+				testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+				commitAll(t, dir)
+				b := head(t, dir)
+				src := loadEnv().Config.Source("team")
+				id, remote, follows := update.StateKey(src)
+				var c string
+				other := func() {
+					testenv.Write(t, filepath.Join(dir, "a.md"), "A3")
+					commitAll(t, dir)
+					c = head(t, dir)
+					if err := state.Update(id, remote, follows, func(e *state.Source) { e.Head = c }); err != nil {
+						t.Fatal(err)
+					}
+					if newer, err := dismissCommit(src, c, accepted); err != nil || newer != "" {
+						t.Fatalf("dismiss C: %q %v", newer, err)
+					}
+				}
+				lk := readLock(t)
+				var newer, out string
+				switch by {
+				case "cli":
+					var o, e bytes.Buffer
+					s := newSources(IO{In: strings.NewReader("n\n"), Out: &o, Err: &e})
+					if !first {
+						s.in = bufio.NewReader(&hookReader{before: other, r: strings.NewReader("n\n")})
+					}
+					s.prompt = true
+					if code := s.update([]string{"team"}, false, false); code != 0 {
+						t.Fatalf("update: %s%s", &o, &e)
+					}
+					out = o.String()
+				default:
+					if err := state.Update(id, remote, follows, func(e *state.Source) { e.Head = b }); err != nil {
+						t.Fatal(err)
+					}
+					doc := reviewTeam(t)
+					if !doc.CanDismiss() {
+						t.Fatal("no dismiss")
+					}
+					if !first {
+						other()
+					}
+					var err error
+					if by == "review" {
+						newer, err = dismissReview(doc)
+					} else {
+						newer, err = dismissHead("team", b)
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				if first {
+					if got := teamState(t).Dismissed; got != b {
+						t.Fatalf("dismissed %s, want B %s", got, b)
+					}
+					other()
+				} else {
+					wantNewer := c
+					if by == "cli" {
+						wantNewer = ""
+						if !strings.Contains(out, source.Short(b)+" is not dismissed: a check found a newer commit of team, "+source.Short(c)) {
+							t.Errorf("output:\n%s", out)
+						}
+					}
+					if newer != wantNewer {
+						t.Errorf("newer %q, want %q", newer, wantNewer)
+					}
+				}
+				if got := teamState(t).Dismissed; got != c {
+					t.Errorf("dismissed %s, want C %s", got, c)
+				}
+				if readLock(t) != lk {
+					t.Error("the lock changed")
+				}
+			})
+		}
+	}
+}
+
+// With the head at the accepted commit, Home's d dismisses the commit
+// shown; a new source or a changed ref has no dismissal.
+func TestDismissUpToDateAndNoDismiss(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	accepted := lockedCommit(t)
+	src := loadEnv().Config.Source("team")
+	id, remote, follows := update.StateKey(src)
+	if err := state.Update(id, remote, follows, func(e *state.Source) { e.Head = accepted }); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	b := head(t, dir)
+	if newer, err := dismissHead("team", b); err != nil || newer != "" || teamState(t).Dismissed != b {
+		t.Fatalf("dismiss: %q %v, state %+v", newer, err, teamState(t))
+	}
+	testenv.Run(t, dir, "git", "branch", "next")
+	cfg := paths.ConfigPath()
+	text, _ := os.ReadFile(cfg)
+	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "branch: next", 1))
+	doc := reviewTeam(t)
+	if !doc.RefChanged || doc.CanDismiss() {
+		t.Fatalf("changed ref: can dismiss %v", doc.CanDismiss())
+	}
+	if _, err := dismissReview(doc); err == nil {
+		t.Error("dismissed a changed ref's review")
+	}
+	if _, err := dismissHead("team", b); err == nil {
+		t.Error("Home dismissed for a changed ref")
 	}
 }

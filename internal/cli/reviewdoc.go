@@ -502,3 +502,35 @@ func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateE
 		}
 	}), nil
 }
+
+// dismissCommit records commit of source src, whose accepted commit is
+// accepted, as dismissed, unless a check found a newer commit since: then
+// it returns that commit and changes nothing.
+func dismissCommit(src *config.Source, commit, accepted string) (newer string, err error) {
+	id, remote, follows := update.StateKey(src)
+	return state.Dismiss(id, remote, follows, commit, accepted)
+}
+
+// CanDismiss reports whether the review's commit can be dismissed: a new
+// commit of the source and ref the lock entry is about, as source update
+// records a dismissal.
+func (doc *reviewDoc) CanDismiss() bool { return doc.Kind == reviewUpdate && !doc.RefChanged }
+
+// dismissReview dismisses the commit that doc reviewed; see dismissCommit.
+func dismissReview(doc *reviewDoc) (newer string, err error) {
+	if !doc.CanDismiss() {
+		return "", errors.New("only a new commit of the accepted source and ref can be dismissed")
+	}
+	return dismissCommit(doc.Source, doc.Commit, doc.Old)
+}
+
+// dismissHead dismisses commit, which a check found for source name: Home's
+// dismissal; see dismissCommit.
+func dismissHead(name, commit string) (newer string, err error) {
+	env := loadEnv()
+	src, e := env.Config.Source(name), env.Lock.Entry(name)
+	if src == nil || src.Repo == "" || e == nil || !lock.Compare(e, src).Same() {
+		return "", fmt.Errorf("%s has no accepted commit of what the config says it follows; review it", name)
+	}
+	return dismissCommit(src, commit, e.Commit)
+}
