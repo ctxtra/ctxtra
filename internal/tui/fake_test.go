@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -17,6 +18,11 @@ type fake struct {
 	snap  Snapshot
 	err   error
 	reads int
+	// fixes and setups are the fixes run and the agents set up, in order.
+	fixes  []Fix
+	setups []string
+	// fixErr and setupErr are what RunFix and SetupAgent return.
+	fixErr, setupErr error
 }
 
 func newFake() *fake {
@@ -28,9 +34,92 @@ func newFake() *fake {
 			Version:  NewLine("v0.7.0"),
 			Release:  NewLine("0.7.1"),
 		},
-		Agent: NewLine("claude-code"),
-		Taken: now,
+		Agent:  NewLine("claude-code"),
+		Taken:  now,
+		Doctor: fakeDoctor(),
+		Agents: fakeAgents(),
 	}}
+}
+
+// fakeDoctor is the previews' Doctor.
+func fakeDoctor() DoctorData {
+	return DoctorData{
+		Issues: []Issue{
+			{Error: true, Message: NewLine("~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted commit 9f8e7d6 is not downloaded on this machine; run `ctxtra source download`; it is left out"),
+				Agents: []Line{NewLine("claude-code"), NewLine("codex")}, Fix: Fix{Action: FixRun, Kind: "source-download", Command: NewLine("ctxtra source download")}},
+			{Error: true, Message: NewLine("codex: SessionStart has 3 of the 40 ctxtra hooks (~/.codex/hooks.json)"),
+				Details: []Line{NewLine("~/.codex/hooks.json: SessionStart has 3 of the 40 ctxtra hooks; run ctxtra setup --agent codex")},
+				Fix:     Fix{Action: FixRun, Kind: "setup", Name: "codex", Command: NewLine("ctxtra setup --agent codex")}},
+			{Error: true, Message: NewLine("~/.config/ctxtra/config.yaml: binding x: MCP server obs:grafana: it isn't approved on this machine; run `ctxtra mcp approve obs:grafana`; it is left out"),
+				Agents: []Line{NewLine("claude-code")}, Fix: Fix{Action: FixApprove, Kind: "mcp-approve", Name: "obs:grafana", Command: NewLine("ctxtra mcp approve obs:grafana")}},
+			{Message: NewLine("team-ctx has new commits on main; run `ctxtra source update team-ctx` to review them."),
+				Fix: Fix{Action: FixReview, Kind: "source-update", Name: "team-ctx", Command: NewLine("ctxtra source update team-ctx")}},
+		},
+		Runs: []HookRun{
+			{When: now.Add(-4 * time.Minute), Agent: NewLine("claude-code"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/api"), Result: NewLine("4 files, 3 skills")},
+			{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/api"), Result: NewLine("2 errors: binding infra: security-kit:infra.md not found"), Failed: true},
+			{When: now.Add(-3 * time.Hour), Agent: NewLine("pi"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/dotfiles"), Result: NewLine("1 file")},
+			{When: now.Add(-26 * time.Hour), Agent: NewLine("claude-code"), Event: NewLine("SubagentStart"), Folder: NewLine("~/dev/acme/web"), Result: NewLine("3 files, 2 skills")},
+		},
+		Log: NewLine("~/.local/state/ctxtra/log.jsonl"),
+		Folders: []Folder{{"config", NewLine("~/.config/ctxtra")}, {"data", NewLine("~/.local/share/ctxtra")},
+			{"state", NewLine("~/.local/state/ctxtra")}, {"cache", NewLine("~/.cache/ctxtra")}},
+		Config: NewLine("~/.config/ctxtra/config.yaml"),
+	}
+}
+
+// fakeAgents is the previews' Agents.
+func fakeAgents() AgentsData {
+	set := func(name, note string) Agent {
+		return Agent{Name: NewLine(name), ID: name, State: AgentSetUp, MCP: NewLine("✓"), MCPOK: true, Note: NewLine(note)}
+	}
+	return AgentsData{
+		Agents: []Agent{
+			{Name: NewLine("cursor"), ID: "cursor", MCP: NewLine("—"), Note: NewLine("found since the last setup"), New: true},
+			set("claude-code", ""),
+			set("codex", "Codex asks to trust the hooks once, in /hooks"),
+			set("opencode", ""),
+			set("pi", ""),
+		},
+		Binary: NewLine("/opt/homebrew/bin/ctxtra"),
+	}
+}
+
+func (f *fake) RunFix(_ context.Context, fx Fix) (Text, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fixes = append(f.fixes, fx)
+	if f.fixErr != nil {
+		return Text{}, f.fixErr
+	}
+	f.snap.Doctor.Issues = slices.DeleteFunc(slices.Clone(f.snap.Doctor.Issues), func(it Issue) bool { return it.Fix == fx })
+	return NewText("ran " + fx.Command.String()), nil
+}
+
+func (f *fake) SetupAgent(_ context.Context, name string) (Text, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.setups = append(f.setups, name)
+	if f.setupErr != nil {
+		return Text{}, f.setupErr
+	}
+	as := slices.Clone(f.snap.Agents.Agents)
+	for i := range as {
+		if as[i].ID == name {
+			as[i].State, as[i].New, as[i].Note = AgentSetUp, false, Line{}
+			if name == "codex" {
+				as[i].Note = NewLine("Codex asks to trust the hooks once, in /hooks")
+			}
+		}
+	}
+	f.snap.Agents.Agents = as
+	return NewText("ctxtra is set up for " + name), nil
+}
+
+// bare is f without any screen's part: only the header.
+func (f *fake) bare() *fake {
+	f.snap = Snapshot{Header: f.snap.Header, Agent: f.snap.Agent, Taken: f.snap.Taken}
+	return f
 }
 
 // notUsed is the fake of a machine where ctxtra isn't used yet.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/caserule"
 	"github.com/ctxtra/ctxtra/internal/catalog"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/gitrepo"
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/profile"
@@ -128,10 +129,13 @@ type Result struct {
 	// Notices are for the user, not the model: new commits of the sources
 	// the session uses, same names. A notice's command to run, if any, is on
 	// its second line.
-	Notices  []string
-	Trace    []Trace
-	MaxChars int
-	Summary  SessionMessage
+	Notices []string
+	// NoticeFixes are the fixes of the notices that name a command, by the
+	// notice.
+	NoticeFixes map[string]fix.Fix
+	Trace       []Trace
+	MaxChars    int
+	Summary     SessionMessage
 	// Errors are every error the session reports: in the config, the lock,
 	// the sources and their manifests, and in what the bindings add.
 	Errors []*catalog.Error

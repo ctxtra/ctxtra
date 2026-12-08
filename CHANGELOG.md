@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+- `ctxtra doctor` reports an unreadable `setup.json` as an error.
+
 ### Experimental
 
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
-  repository, the active profiles and the version, and keyboard navigation. The screens are still empty. Without a
+  repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
   open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+- The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
+  issue and runs its fix when it needs no decision: setting up an agent, downloading sources, enabling a skill or
+  clearing the stored profiles. Agents lists the agents on this machine with their setup; `enter` sets one up.
 
 ## v0.7.2
 

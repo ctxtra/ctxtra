@@ -11,6 +11,7 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
@@ -193,6 +194,9 @@ func (k *coll) entryFailed(e config.Entry, err error) {
 		return
 	}
 	k.fail(e.Pos, yamlx.BrokenEntry, "%v", err)
+	if errors.Is(err, ErrNoSkillMap) {
+		k.errs[len(k.errs)-1].Err.Fix = fix.Fix{Kind: fix.Download}
+	}
 }
 
 // EntryMistake is the mistake of what a content entry couldn't add: a

@@ -1,0 +1,207 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/ctxtra/ctxtra/internal/fix"
+	"github.com/ctxtra/ctxtra/internal/hook"
+	"github.com/ctxtra/ctxtra/internal/paths"
+	"github.com/ctxtra/ctxtra/internal/profile"
+	"github.com/ctxtra/ctxtra/internal/setup"
+	"github.com/ctxtra/ctxtra/internal/state"
+	"github.com/ctxtra/ctxtra/internal/testenv"
+	"github.com/ctxtra/ctxtra/internal/tui"
+)
+
+// The app runs only setup, download, enabling a skill and profile clear;
+// decisions open their dialog or flow; the rest are commands to run.
+func TestTUIFixKinds(t *testing.T) {
+	for _, tc := range []struct {
+		fix  fix.Fix
+		want tui.FixAction
+	}{
+		{fix.Fix{Kind: fix.Setup, Arg: "codex"}, tui.FixRun},
+		{fix.Fix{Kind: fix.Download}, tui.FixRun},
+		{fix.Fix{Kind: fix.SkillInstall, Arg: "ctxtra"}, tui.FixRun},
+		{fix.Fix{Kind: fix.ProfileClear}, tui.FixRun},
+		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixReview},
+		{fix.Fix{Kind: fix.Trust, Arg: "notes"}, tui.FixTrust},
+		{fix.Fix{Kind: fix.Approve, Arg: "obs:grafana"}, tui.FixApprove},
+		{fix.Fix{Kind: fix.SignIn, Arg: "obs:grafana"}, tui.FixSignIn},
+		{fix.Fix{Kind: fix.SetupAll}, tui.FixCommand},
+		{fix.Fix{Kind: "something-new"}, tui.FixCommand},
+		{fix.Fix{}, tui.FixNone},
+	} {
+		got := tuiFix(tc.fix)
+		if got.Action != tc.want || got.Kind != string(tc.fix.Kind) || got.Name != tc.fix.Arg || got.Command.String() != tc.fix.Command() {
+			t.Errorf("tuiFix(%+v) = %+v, want action %v", tc.fix, got, tc.want)
+		}
+		if tc.fix.Kind != "" && tc.fix.Kind != "something-new" && tc.fix.Command() == "" {
+			t.Errorf("%s has no command", tc.fix.Kind)
+		}
+	}
+
+	// RunFix refuses every kind that the app doesn't run, whatever the
+	// action says.
+	testenv.Home(t)
+	b := tuiBackend{version: "test", dir: t.TempDir()}
+	for _, k := range []fix.Kind{fix.Review, fix.Trust, fix.Approve, fix.SignIn, fix.SetupAll, "something-new"} {
+		f := tuiFix(fix.Fix{Kind: k, Arg: "x"})
+		f.Action = tui.FixRun
+		if _, err := b.RunFix(t.Context(), f); err == nil || !strings.Contains(err.Error(), "run it in a terminal") {
+			t.Errorf("RunFix ran %s: %v", k, err)
+		}
+	}
+}
+
+// Fixes that the app runs use the CLI's code: profile clear empties the
+// stored selection, and skill install enables the skill.
+func TestTUIRunFix(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, "schema: ctxtra/config/v1\n")
+	b := tuiBackend{version: "test", dir: h}
+	if err := profile.Store([]string{"oncal"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := profileIssues(t, b); got != 1 {
+		t.Errorf("%d issues about the stored profile oncal, want 1", got)
+	}
+	if _, err := b.RunFix(t.Context(), tuiFix(fix.Fix{Kind: fix.ProfileClear})); err != nil {
+		t.Fatal(err)
+	}
+	if got := profileIssues(t, b); got != 0 {
+		t.Errorf("%d issues about the profile selection after profile clear", got)
+	}
+	// CTXTRA_PROFILES isn't the stored selection: profile clear doesn't fix it.
+	t.Setenv("CTXTRA_PROFILES", "oncal")
+	if got := profileIssues(t, b); got != 0 {
+		t.Errorf("profile clear is the fix of a profile in CTXTRA_PROFILES")
+	}
+	out, err := b.RunFix(t.Context(), tuiFix(fix.Fix{Kind: fix.SkillInstall, Arg: "ctxtra"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ := os.ReadFile(filepath.Join(h, ".config/ctxtra/config.yaml")); !strings.Contains(string(cfg), "ctxtra") || len(out.Lines()) == 0 {
+		t.Errorf("skill install: config %q, output %q", cfg, out.Lines())
+	}
+	if _, err := b.RunFix(t.Context(), tuiFix(fix.Fix{Kind: fix.SkillInstall, Arg: "nope"})); err == nil {
+		t.Error("installing an unknown skill doesn't fail")
+	}
+}
+
+func profileIssues(t *testing.T, b tuiBackend) int {
+	t.Helper()
+	n := 0
+	for _, it := range b.doctorData(loadEnv()).Issues {
+		if it.Fix.Kind == string(fix.ProfileClear) {
+			n++
+		}
+	}
+	return n
+}
+
+// Doctor's data: issues with their agents and fixes, the folders and the
+// config file.
+func TestTUIDoctorData(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+system-skills: [ctxtra]
+bindings:
+  - name: infra
+    instructions: [~/infra.md]
+`)
+	d := tuiBackend{version: "test", dir: h}.doctorData(loadEnv())
+	var missing, skill bool
+	for _, it := range d.Issues {
+		switch {
+		case strings.Contains(it.Message.String(), "binding infra: ~/infra.md is not a file") && strings.Contains(it.Message.String(), "line 5"):
+			missing = it.Error && it.Fix.Action == tui.FixNone
+		case it.Fix.Kind == string(fix.SkillInstall):
+			skill = it.Error && it.Fix.Action == tui.FixRun && it.Fix.Name == "ctxtra"
+		}
+	}
+	if !missing || !skill {
+		t.Errorf("issues %+v", d.Issues)
+	}
+	if len(d.Folders) != 4 || d.Folders[0].Path.String() != "~/.config/ctxtra" || d.Config.String() != "~/.config/ctxtra/config.yaml" || d.ConfigMissing {
+		t.Errorf("folders %+v, config %v", d.Folders, d.Config)
+	}
+}
+
+// Recent runs: the rotated log first, the latest run first, broken lines
+// and other records skipped, every folder.
+func TestTUIHookRuns(t *testing.T) {
+	h := testenv.Home(t)
+	log := paths.LogPath()
+	line := func(e hook.Entry) string { b, _ := json.Marshal(e); return string(b) + "\n" }
+	testenv.Write(t, log+".1", line(hook.Entry{Ts: "2026-12-07T10:00:00Z", Harness: "pi", Event: "SessionStart", Dir: filepath.Join(h, "a"), Files: []string{"x"}})+"{broken\n")
+	testenv.Write(t, log, line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "codex", Event: "SessionStart", Dir: filepath.Join(h, "b"), Errors: []string{"binding x: gone", "y"}})+
+		`{"ts":"2026-12-07T11:30:00Z","kind":"mcp","harness":"codex"}`+"\n"+
+		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: filepath.Join(h, "a"), Error: "can't read the config"}))
+	runs := hookRuns()
+	var got []string
+	for _, r := range runs {
+		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), r.Result.String()}, " | "))
+	}
+	want := []string{
+		"12:00 | claude-code | SubagentStart | ~/a | can't read the config",
+		"11:00 | codex | SessionStart | ~/b | 2 errors: binding x: gone",
+		"10:00 | pi | SessionStart | ~/a | 1 file",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") || !runs[0].Failed || runs[2].Failed {
+		t.Errorf("runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Agents in a fake home: cursor is found and not set up; setting it up
+// records it in setup.json, and its row says set up.
+func TestTUIAgents(t *testing.T) {
+	h := testenv.Home(t)
+	t.Setenv("PATH", t.TempDir())
+	bin := fakeBin(t, filepath.Join(h, "bin", "ctxtra"))
+	binary = func() (string, []string, error) { return bin, nil, nil }
+	running = func() string { return bin }
+	t.Cleanup(func() { running, binary = setup.Running, setup.Binary })
+	if err := os.MkdirAll(filepath.Join(h, ".cursor"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Write(t, state.SetupsPath(), `{"installed": {}}`)
+	b := tuiBackend{version: "test", dir: h}
+	cursor := func() tui.Agent {
+		t.Helper()
+		for _, a := range b.agentsData(nil).Agents {
+			if a.ID == "cursor" {
+				return a
+			}
+		}
+		t.Fatal("cursor isn't listed")
+		return tui.Agent{}
+	}
+	if a := cursor(); a.State != tui.AgentNotSetUp || !a.New || a.Note.String() != "found since the last setup" {
+		t.Errorf("cursor before setup: %+v", a)
+	}
+	for _, a := range b.agentsData(nil).Agents {
+		if a.ID == "claude-code" {
+			t.Error("an agent that isn't on this machine is listed")
+		}
+	}
+	if _, err := b.SetupAgent(t.Context(), "cursor"); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, _ := state.LoadSetups(); !s.Known("cursor", filepath.Join(h, ".cursor", "hooks.json")) {
+		t.Errorf("setup.json %+v", s)
+	}
+	if a := cursor(); a.State != tui.AgentSetUp || a.New || a.MCP.String() != "✓" {
+		t.Errorf("cursor after setup: %+v", a)
+	}
+
+	// A failed setup returns its error.
+	binary = func() (string, []string, error) { return "", nil, os.ErrPermission }
+	if _, err := b.SetupAgent(t.Context(), "cursor"); err == nil || !strings.Contains(err.Error(), "permission denied") {
+		t.Errorf("a failed setup: %v", err)
+	}
+}

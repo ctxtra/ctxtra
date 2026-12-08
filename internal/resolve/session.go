@@ -13,6 +13,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/caserule"
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/gitrepo"
 	"github.com/ctxtra/ctxtra/internal/manifest"
@@ -62,7 +63,7 @@ func (env *Env) Resolve(in Input) *Result {
 		files: map[string]bool{}, skills: map[string]bool{}, servers: map[string]bool{},
 		manifests: map[string]bool{}}
 	r.res = &Result{Dir: dir, Agent: in.Agent, Summary: summary(env.Config.SessionMessage), Profiles: in.Profiles}
-	r.res.Errors = slices.Concat(r.res.Errors, env.Errors, in.Profiles.Errors, env.unusedProfiles(in.Profiles.Names))
+	r.res.Errors = slices.Concat(r.res.Errors, env.Errors, in.Profiles.Errors, env.unusedProfiles(in.Profiles))
 	r.addSystemSkills()
 	for _, b := range env.Config.Bindings {
 		t := Trace{Origin: b.Name}
@@ -104,16 +105,22 @@ func (env *Env) Resolve(in Input) *Result {
 
 // unusedProfiles are the errors of active profiles that no binding uses:
 // likely typos. A config that can't be read has no bindings to tell.
-func (env *Env) unusedProfiles(active []string) []*catalog.Error {
+func (env *Env) unusedProfiles(active profile.Active) []*catalog.Error {
 	if slices.ContainsFunc(env.Config.Errors, func(e *yamlx.Error) bool { return e.Out() == yamlx.OutFile }) {
 		return nil
 	}
 	used := profile.Used(env.Config)
 	var out []*catalog.Error
-	for _, n := range active {
+	// profile clear empties a stored selection; CTXTRA_PROFILES and
+	// --profile are the user's to change.
+	var f fix.Fix
+	if active.Origin == profile.FromStored {
+		f = fix.Fix{Kind: fix.ProfileClear}
+	}
+	for _, n := range active.Names {
 		if used[n] == nil {
 			out = append(out, &catalog.Error{Err: &yamlx.Error{Mistake: yamlx.UnusedProfile, Part: yamlx.Part{Kind: "profile", Name: n},
-				Msg: "no binding uses it; check the name for a typo"}})
+				Msg: "no binding uses it; check the name for a typo", Fix: f}})
 		}
 	}
 	return out
@@ -182,8 +189,13 @@ func (r *session) caseRule() caserule.Rule {
 
 // fail adds an error of binding b's entry at pos.
 func (r *session) fail(t *Trace, b *config.Binding, pos yamlx.Pos, m yamlx.Mistake, format string, args ...any) {
+	r.failFix(t, b, pos, m, fix.Fix{}, format, args...)
+}
+
+// failFix is fail for an error that names its fix f.
+func (r *session) failFix(t *Trace, b *config.Binding, pos yamlx.Pos, m yamlx.Mistake, f fix.Fix, format string, args ...any) {
 	t.Errors = append(t.Errors, &catalog.Error{File: r.env.Path, Err: &yamlx.Error{
-		Pos: pos, Mistake: m, Part: yamlx.Part{Kind: "binding", Name: b.Name}, Msg: fmt.Sprintf(format, args...)}})
+		Pos: pos, Mistake: m, Part: yamlx.Part{Kind: "binding", Name: b.Name}, Msg: fmt.Sprintf(format, args...), Fix: f}})
 }
 
 // conditions checks each condition that b has, the cheap ones first.
@@ -813,6 +825,8 @@ func (r *session) entryErrors(b *config.Binding, t *Trace, e config.Entry, errs 
 			}
 		case catalog.EntryMistake(err) != yamlx.BrokenEntry:
 			r.fail(t, b, e.Pos, catalog.EntryMistake(err), "%s: %v", e.Text, err)
+		case errors.Is(err, catalog.ErrNoSkillMap):
+			r.failFix(t, b, e.Pos, yamlx.BrokenEntry, fix.Fix{Kind: fix.Download}, "%v", err)
 		default:
 			r.fail(t, b, e.Pos, yamlx.BrokenEntry, "%v", err)
 		}
@@ -895,7 +909,7 @@ func (r *session) addServers(b *config.Binding, t *Trace, from []catalog.Server)
 		m := MCPServer{Server: s.Server, Origin: b.Name}
 		if s.Pinned {
 			if m.Unapproved = creds.Open().Unapproved(s.Server); m.Unapproved != "" {
-				r.fail(t, b, yamlx.Pos{}, yamlx.NotApproved, "MCP server %s: %s; run `ctxtra mcp approve %s`", s.ID, m.Unapproved, s.ID)
+				r.failFix(t, b, yamlx.Pos{}, yamlx.NotApproved, fix.Fix{Kind: fix.Approve, Arg: s.ID}, "MCP server %s: %s; run `ctxtra mcp approve %s`", s.ID, m.Unapproved, s.ID)
 			}
 		}
 		r.res.MCPServers = append(r.res.MCPServers, m)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
@@ -58,15 +59,17 @@ func (r *session) addSystemSkills() {
 			continue
 		}
 		msg := fmt.Sprintf("%s: %v", name, err)
+		var f fix.Fix
 		if errors.Is(err, fs.ErrNotExist) {
 			msg += "; run ctxtra skill install " + name
+			f = fix.Fix{Kind: fix.SkillInstall, Arg: name}
 		}
 		mistake := yamlx.UnreadableFile
 		if catalog.IsUntrusted(err) {
 			mistake = yamlx.UntrustedFile
 		}
 		r.res.Errors = append(r.res.Errors, &catalog.Error{File: r.env.Path, Err: &yamlx.Error{
-			Part: yamlx.Part{Kind: "key", Name: config.SystemSkillsKey}, Mistake: mistake, Msg: msg,
+			Part: yamlx.Part{Kind: "key", Name: config.SystemSkillsKey}, Mistake: mistake, Msg: msg, Fix: f,
 		}})
 	}
 }

@@ -100,6 +100,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.app.load()
 	case tickMsg:
 		return m, tick()
+	case goToMsg:
+		m.cur, m.onScreen = msg.screen, true
+		cmd, _ := m.screens[msg.screen].Update(msg)
+		return m, cmd
 	case openDialogMsg:
 		m.dialogs = append(m.dialogs, msg.d)
 		return m, nil

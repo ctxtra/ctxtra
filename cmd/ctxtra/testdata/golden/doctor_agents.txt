@@ -346,3 +346,190 @@ hooks:
 
 last hook runs here:
   none yet
+
+$ ctxtra doctor dev/app
+[exit 1]
+[stdout]
+ctxtra dev: a dev build, which sessions don't check for new releases
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 1
+
+session folder: $WORK/dev/app
+  agent: none set up: bindings with agents don't apply
+  file: $WORK/me.md (3 chars, me)
+
+hooks:
+  ERROR: ~/.local/state/ctxtra/setup.json: invalid character 'n' looking for beginning of object key string: which agents ctxtra set up isn't known; ctxtra setup writes it again
+  claude-code: not set up  ($WORK/.claude/settings.json)
+    MCP: no MCP entry (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  none yet
+
+$ ctxtra doctor --json dev/app
+[exit 1]
+[stdout]
+{
+  "schema_version": 1,
+  "data": {
+    "agents_over": [],
+    "config": {
+      "bindings_cnt": 1,
+      "exists": true,
+      "file": "$WORK/.config/ctxtra/config.yaml"
+    },
+    "ctxtra": {
+      "check_releases": true,
+      "version": "dev"
+    },
+    "folders": {
+      "cache_dir": "$WORK/.cache/ctxtra",
+      "config_dir": "$WORK/.config/ctxtra",
+      "data_dir": "$WORK/.local/share/ctxtra",
+      "state_dir": "$WORK/.local/state/ctxtra"
+    },
+    "hooks": [
+      {
+        "agent": "claude-code",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.claude/settings.json",
+        "details": [
+          "MCP: no MCP entry (~/.claude.json)"
+        ]
+      },
+      {
+        "agent": "codex",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.codex/hooks.json",
+        "details": [
+          "MCP: no MCP entry (~/.codex/config.toml)"
+        ]
+      },
+      {
+        "agent": "pi",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.pi/agent/extensions/ctxtra.ts",
+        "details": [
+          "MCP: no MCP entry (~/.pi/agent/mcp.json)"
+        ]
+      },
+      {
+        "agent": "opencode",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.config/opencode/plugins/ctxtra.ts",
+        "details": [
+          "MCP: no MCP entry (~/.config/opencode/opencode.json)"
+        ]
+      },
+      {
+        "agent": "muse",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.config/muse/settings.json",
+        "details": [
+          "MCP: no MCP entry (~/.config/muse/settings.json)"
+        ]
+      },
+      {
+        "agent": "hermes-agent",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.hermes/plugins/ctxtra/__init__.py",
+        "details": []
+      },
+      {
+        "agent": "dsh",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.dsh/cordis.patch.yml",
+        "details": []
+      },
+      {
+        "agent": "cursor",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.cursor/hooks.json",
+        "details": [
+          "MCP: no MCP entry (~/.cursor/mcp.json)"
+        ]
+      },
+      {
+        "agent": "github-copilot",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.copilot/hooks/ctxtra.json",
+        "details": []
+      },
+      {
+        "agent": "antigravity",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.gemini/config/hooks.json",
+        "details": [
+          "MCP: no MCP entry (~/.gemini/config/mcp_config.json)"
+        ]
+      },
+      {
+        "agent": "devin",
+        "state": "not set up",
+        "ok": true,
+        "file": "$WORK/.config/devin/config.json",
+        "details": []
+      }
+    ],
+    "last_hook_runs": [],
+    "profiles": {
+      "from": "",
+      "names": []
+    },
+    "session": {
+      "dir": "$WORK/dev/app"
+    },
+    "sessions": [
+      {
+        "agent": "",
+        "files": [
+          {
+            "path": "$WORK/me.md",
+            "binding": "me",
+            "chars_cnt": 3
+          }
+        ],
+        "skills": []
+      }
+    ],
+    "sources": []
+  },
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "~/.local/state/ctxtra/setup.json: invalid character 'n' looking for beginning of object key string: which agents ctxtra set up isn't known; ctxtra setup writes it again"
+    }
+  ]
+}

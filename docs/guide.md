@@ -687,7 +687,19 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version the screens are still empty: they say so.
+Screens that aren't built yet say so.
+
+Doctor shows what `ctxtra doctor` finds for the folder you started the app in: errors and notices with the
+agents they affect and their fix, the latest hook runs, and ctxtra's folders and config file. Press `enter` on
+an issue to read it in full, and `enter` again to run its fix. The app runs only fixes that need no decision:
+`ctxtra setup --agent NAME`, `ctxtra source download`, `ctxtra skill install NAME` and `ctxtra profile clear`.
+A fix that is a decision, such as accepting a commit or approving a server, opens the screen where you make
+it. Other fixes are shown as commands to run in a terminal.
+
+Agents lists the agents found on this machine, with their setup, their MCP entry and a note. Press `enter` on
+an agent to set it up, or to repair its setup, as `ctxtra setup --agent NAME` does. There is no dialog: the
+row shows the result. Codex then asks you to trust the hooks once, in Codex. Home lists agents found since the
+last setup that aren't set up yet.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.

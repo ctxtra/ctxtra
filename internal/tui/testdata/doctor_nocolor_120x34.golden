@@ -1,0 +1,34 @@
+                                                                                                                        
+   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
+                                                                                                                        
+   Home          [1m2 [m    [1mDoctor[m   3 errors · 1 notice                   checks every binding, for each agent you set up   
+ > Doctor        1                                                                                                      
+                            [1mISSUE[m                                      [1mAGENTS[m            [1mFIX[m                            
+   Sources             ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Context             [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: sou… claude-code, cod… ctxtra source download      [m   
+   Agents        [1m1 [m      [1m✕[m  codex: SessionStart has 3 of the 40 ctxtr…                   ctxtra setup --agent codex     
+   MCP servers           [1m✕[m  ~/.config/ctxtra/config.yaml: binding x: … claude-code       ctxtra mcp approve obs:gra…    
+   Profiles              [1m![m  team-ctx has new commits on main; run `ct…                   ctxtra source update team-…    
+                                                                                                                        
+   Settings              [1mRECENT HOOK RUNS[m  ~/.local/state/ctxtra/log.jsonl                                              
+   About                 [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
+   Get started         ──────────────────────────────────────────────────────────────────────────────────────────────   
+                         4m     claude-code   SessionStart   ~/dev/acme/api         4 files, 3 skills                   
+                         1h     codex         SessionStart   ~/dev/acme/api         2 errors: binding infra: securi…    
+                         3h     pi            SessionStart   ~/dev/dotfiles         1 file                              
+                         26h    claude-code   SubagentStart  ~/dev/acme/web         3 files, 2 skills                   
+                                                                                                                        
+                         [1mFOLDERS[m                                                                                        
+                         config  ~/.config/ctxtra                      data    ~/.local/share/ctxtra                    
+                         state   ~/.local/state/ctxtra                 cache   ~/.cache/ctxtra                          
+                         file    ~/.config/ctxtra/config.yaml                                                           
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                       [1m↑↓[m move    [1menter[m details    [1mesc[m menu    [1m?[m keys    [1mq[m quit                                         
+                                                                                                                        

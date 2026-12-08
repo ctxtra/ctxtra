@@ -26,6 +26,10 @@ const (
 	maxSearchTotal   = 4 * maxGlobEntries
 )
 
+// ErrNoSkillMap is a downloaded commit without the skill map that source
+// download writes.
+var ErrNoSkillMap = errors.New("the accepted commit has no skill map yet")
+
 // SkillMap is the skill map of active source s: the stored one of its
 // accepted commit, the one given for another commit in a review, or a
 // search of a dir source, read once. A source that offers no names, such
@@ -67,7 +71,7 @@ func (c *Catalog) readSkillMap(s *Source) (*skillmap.Map, error) {
 		var err error
 		if m, err = skillmap.Read(s.Top); err != nil {
 			if errors.Is(err, skillmap.ErrNoMap) {
-				return nil, fmt.Errorf("source %s: the accepted commit has no skill map yet; run `ctxtra source download`", s.Name)
+				return nil, fmt.Errorf("source %s: %w; run `ctxtra source download`", s.Name, ErrNoSkillMap)
 			}
 			return nil, fmt.Errorf("source %s: its skill map can't be read: %v", s.Name, err)
 		}

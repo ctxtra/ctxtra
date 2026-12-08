@@ -1740,7 +1740,9 @@ that hangs.
 `setup --remove` removes it), and every agent it found (`detected`, also those left out with `--agent`). The
 notices use it to tell a setup that is gone from one that never was, and to find new agents (and add the ones
 they told about to `detected`): without the file there are no such notices, and a broken one is one notice, `~/.local/state/ctxtra/setup.json is unreadable: notices
-about new or removed setups are off until the next ctxtra setup`. The file never decides a change of an
+about new or removed setups are off until the next ctxtra setup`. `doctor` reports a broken one as an error under
+`hooks:`, `ERROR: ~/.local/state/ctxtra/setup.json: …: which agents ctxtra set up isn't known; ctxtra setup writes it again`, and exits 1.
+The file never decides a change of an
 agent config. One setup runs at a time (`~/.local/state/ctxtra/setup.lock`); `--dry-run` doesn't write the file. When
 setup can't write it, setup fails with exit code 1, and the config changes it made stay.
 
@@ -1810,6 +1812,24 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Network: opening the app and moving between screens read only local files. The app starts no background
   checks, and git and ssh never ask for input in its terminal.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- Doctor shows what `ctxtra doctor` reports for the folder ctxtra started in: its errors and notices, each with
+  the agents it affects and its fix; the latest hook runs in any folder, from the current and the rotated log;
+  and the config, data, state and cache folders with the config file. Home has one item for its errors, with
+  their count. `enter` shows an issue in full. There, `enter` runs the fix when it is `ctxtra setup --agent
+  NAME`, `ctxtra source download`, `ctxtra skill install NAME` or `ctxtra profile clear`, with the code of that
+  command, and shows what it printed. Doctor gives each fix as a kind with its name, and the app chooses by the
+  kind, never by the text. A fix that is a decision opens where it is made: reviewing and accepting a commit or
+  trusting a source opens Sources, approving a server or signing in opens MCP servers. Any other fix, and a
+  command that only appears in an issue's text, is shown as a command to run in a terminal. Doctor gives
+  `ctxtra profile clear` for a stored profile that no binding uses, not for one in `CTXTRA_PROFILES`. It gives
+  `ctxtra setup --agent NAME` for an agent whose setup checks find something; Codex's trust of its hooks is
+  the user's to give in Codex.
+- Agents lists the agents found on this machine, each with its setup (`set up`, `not set up`, or `needs setup`
+  when setup's checks find something), its MCP entry and a note: found since the last setup, what is wrong, or
+  that Codex will ask to trust the hooks. It doesn't show what setup writes. `enter` sets the agent up, or
+  repairs its setup, as `ctxtra setup --agent NAME` does, with no dialog, and the row shows the result or the
+  error. Home lists the agents found since the last setup that aren't set up. The app doesn't record them as
+  found, as the setup notices do.
 
 ## Command line
 
