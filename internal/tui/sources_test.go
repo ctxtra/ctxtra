@@ -915,3 +915,43 @@ func TestTrustKeepsSpaces(t *testing.T) {
 		t.Errorf("the remote's spaces aren't kept:\n%s", s)
 	}
 }
+
+// esc doesn't close a trust dialog while it writes; a dialog closes also
+// when another opened above it; a long source name leaves the commits
+// readable.
+func TestSourcesDialogEdges(t *testing.T) {
+	t.Run("esc while trusting", func(t *testing.T) {
+		m := onSources(newFake(), 120, 34, false)
+		press(m, kDown, kDown, kDown, kDown, srcKey("t"))
+		d, ok := m.dialogs[len(m.dialogs)-1].(*trustDialog)
+		if !ok {
+			t.Fatal("no trust dialog")
+		}
+		d.busy = true
+		press(m, kEsc)
+		if len(m.dialogs) != 1 {
+			t.Error("esc closed the dialog while it trusts")
+		}
+	})
+	t.Run("close under another", func(t *testing.T) {
+		m := onSources(newFake(), 120, 34, false)
+		a, b := &otherFilesDialog{rev: fakeReview()}, &otherFilesDialog{rev: fakeReview()}
+		run(m, openDialog(a))
+		run(m, openDialog(b))
+		run(m, closeDialog(a))
+		if len(m.dialogs) != 1 || m.dialogs[0] != b {
+			t.Errorf("dialogs %v", m.dialogs)
+		}
+	})
+	t.Run("long name", func(t *testing.T) {
+		f := newFake()
+		rev := fakeReview()
+		rev.Name = strings.Repeat("n", 64)
+		f.src.reviews = map[string]*Review{"team-ctx": rev}
+		m := onSources(f, 90, 26, false)
+		press(m, kEnter)
+		if s := dialogText(m); !strings.Contains(s, "3f2a91c → 8b01d77") {
+			t.Errorf("the commits are cut:\n%s", plainFrame(m))
+		}
+	})
+}

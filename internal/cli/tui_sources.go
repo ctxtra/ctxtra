@@ -32,7 +32,8 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 	trusted, trustErr := state.LoadTrusted()
 	for _, cs := range env.Catalog.Sources() {
 		src := cs.Source
-		r := tui.Source{Name: src.Name, Dir: src.Dir != "", Why: tui.NewLine(cs.Why), UsedBy: usedBy(env, src.Name)}
+		// A name the config can't use is kept as written: escaped.
+		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(cs.Why), UsedBy: usedBy(env, src.Name)}
 		if cs.State == catalog.Active {
 			r.Manifest, r.Gives = gives(env, cs)
 		}
@@ -154,26 +155,20 @@ func gives(env *resolve.Env, cs *catalog.Source) (ok bool, out []tui.Line) {
 
 // usedBy are the bindings of env that take something from source name,
 // whatever their conditions: files, skills or collections after their !
-// entries, also through the config's own collections, an MCP server or a
-// repo set.
+// entries, also through the config's own collections, an MCP server
+// after their ! entries, as sessions select it, or a repo set.
 func usedBy(env *resolve.Env, name string) []tui.Line {
 	var out []tui.Line
-	from := func(e config.Entry) bool { return e.Err == nil && !e.Not && e.InSource && e.Source == name }
-	// The config's names of the source's servers.
-	alias := map[string]bool{}
-	for _, s := range env.Config.MCPServers {
-		if s.UseSource == name && !s.Broken() {
-			alias[s.Name] = true
-		}
-	}
 	for _, b := range env.Config.Bindings {
 		if b.Broken() {
 			continue
 		}
 		ref := env.Referenced(b, name)
-		uses := len(ref.Files)+len(ref.Skills)+len(ref.Used) > 0 || len(servers(b.MCPServers, name, alias)) > 0
+		uses := len(ref.Files)+len(ref.Skills)+len(ref.Used) > 0 || usesServer(env, b, name)
 		if b.Location != nil {
-			uses = uses || slices.ContainsFunc(b.Location.RepoSets, from)
+			uses = uses || slices.ContainsFunc(b.Location.RepoSets, func(e config.Entry) bool {
+				return e.Err == nil && !e.Not && e.InSource && e.Source == name
+			})
 		}
 		if uses {
 			out = append(out, tui.NewLine(b.Name))
@@ -182,29 +177,23 @@ func usedBy(env *resolve.Env, name string) []tui.Line {
 	return out
 }
 
-// servers are the servers of source name that entries name, after their
-// ! entries: as name:SERVER, or by the config's names in alias.
-func servers(entries []config.Entry, name string, alias map[string]bool) map[string]bool {
-	out := map[string]bool{}
-	for _, e := range entries {
-		var key string
-		switch {
-		case e.Err != nil:
-			continue
-		case e.InSource && e.Source == name:
-			key = name + ":" + e.Value
-		case !e.InSource && alias[e.Value]:
-			key = e.Value
-		default:
+// usesServer reports whether binding b's mcp-servers select a server of
+// source name that its ! entries don't leave out.
+func usesServer(env *resolve.Env, b *config.Binding, name string) bool {
+	for _, e := range b.MCPServers {
+		if e.Err != nil || e.Not {
 			continue
 		}
-		if e.Not {
-			delete(out, key)
-		} else {
-			out[key] = true
+		found, _ := env.Catalog.Servers(e)
+		for _, s := range found {
+			if s.Source == name && !slices.ContainsFunc(b.MCPServers, func(x config.Entry) bool {
+				return x.Not && x.Err == nil && catalog.ServerExcluded(x, s)
+			}) {
+				return true
+			}
 		}
 	}
-	return out
+	return false
 }
 
 // Review fetches source name and reviews it; see appReview.

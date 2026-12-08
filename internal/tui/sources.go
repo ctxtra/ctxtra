@@ -712,6 +712,9 @@ func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case tea.KeyPressMsg:
 		switch {
+		case d.busy:
+			// The write runs to its end: esc doesn't leave it unseen.
+			return nil, true
 		case key.Matches(msg, keyUp):
 			d.off--
 			return nil, true
@@ -720,8 +723,6 @@ func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		case !key.Matches(msg, keyTrustConfirm):
 			return nil, false
-		case d.busy:
-			return nil, true
 		case !d.seen:
 			d.off += max(d.page-1, 1)
 			return nil, true

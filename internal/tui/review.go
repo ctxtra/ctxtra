@@ -209,6 +209,9 @@ type reviewDialog struct {
 	// wide is set when the terminal has room for the diff beside the
 	// file list.
 	wide bool
+	// preRows are the rows of preLines for preKey.
+	preKey  preKey
+	preRows []string
 }
 
 func newReviewDialog(a *app, name string) *reviewDialog {
@@ -520,7 +523,7 @@ func (d *reviewDialog) View(p theme.Palette, w, h int) []string {
 	}
 	status := d.statusLines(p, w)
 	page := max(h-2-len(status), 1)
-	pre := d.preLines(p, w)
+	pre := d.pre(p, w)
 	v := d.files(p, w, len(pre))
 	total := len(pre) + v.rows()
 	d.page = page
@@ -646,6 +649,22 @@ func (d *reviewDialog) statusLines(p theme.Palette, w int) []string {
 	return out
 }
 
+// pre is preLines, drawn once for each review, width and palette: they
+// stay the same while the review is scrolled.
+func (d *reviewDialog) pre(p theme.Palette, w int) []string {
+	key := preKey{d.rev, w, fmt.Sprint(p)}
+	if d.preKey != key {
+		d.preKey, d.preRows = key, d.preLines(p, w)
+	}
+	return d.preRows
+}
+
+type preKey struct {
+	rev *Review
+	w   int
+	p   string
+}
+
 // preLines are the rows above the files: the header and what the commit
 // changes besides files.
 func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
@@ -664,7 +683,12 @@ func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
 	if !rev.Old.Empty() {
 		commits = rev.Old.String() + " → " + commits
 	}
-	out = append(out, theme.Row(w, c, theme.Paint(rev.Name, p.Text, c, true), theme.Paint("  "+commits, p.Accent, c, false)))
+	if theme.Width(rev.Name)+2+theme.Width(commits) <= w {
+		out = append(out, theme.Row(w, c, theme.Paint(rev.Name, p.Text, c, true), theme.Paint("  "+commits, p.Accent, c, false)))
+	} else {
+		para(rev.Name, p.Text, true, 0)
+		para(commits, p.Accent, false, 0)
+	}
 	where := rev.Follows.String() + " · " + rev.Repo.String()
 	if !rev.Subdir.Empty() {
 		where += " · subdir " + rev.Subdir.String()
@@ -1100,31 +1124,37 @@ func (d *otherFilesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 
 func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
 	c := p.Panel
-	var lines []string
-	para := func(s string, fg color.Color) {
-		for _, l := range wrapCells(s, w) {
-			lines = append(lines, theme.Row(w, c, theme.Paint(l, fg, c, false)))
-		}
+	// The rows as text with their color; only the visible ones are painted.
+	type row struct {
+		s    string
+		fg   color.Color
+		bold bool
 	}
-	para("Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full "+d.rev.Name+" shows them, with content warnings.", p.Sub)
-	lines = append(lines, theme.Space(w, c))
+	var lines []row
+	for _, l := range wrapCells("Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full "+d.rev.Name+" shows them, with content warnings.", w) {
+		lines = append(lines, row{l, p.Sub, false})
+	}
+	lines = append(lines, row{})
 	for _, f := range d.rev.Other {
 		for i, l := range wrapCells(f.Describe.String(), w-4) {
 			lead := "  "
 			if i > 0 {
 				lead = "    "
 			}
-			lines = append(lines, theme.Row(w, c, theme.Paint(lead+l, p.Text, c, false)))
+			lines = append(lines, row{lead + l, p.Text, false})
 		}
 		if f.NewExec {
-			lines = append(lines, theme.Row(w, c, theme.Paint("    ⚠ new executable file", p.Warn, c, true)))
+			lines = append(lines, row{"    ⚠ new executable file", p.Warn, true})
 		}
 	}
 	page := max(h-2, 1)
 	d.page = page
 	d.off = max(min(d.off, len(lines)-page), 0)
 	end := min(d.off+page, len(lines))
-	out := append([]string(nil), lines[d.off:end]...)
+	var out []string
+	for _, l := range lines[d.off:end] {
+		out = append(out, theme.Row(w, c, theme.Paint(l.s, l.fg, c, l.bold)))
+	}
 	out = append(out, theme.Space(w, c))
 	where := ""
 	if len(lines) > page {

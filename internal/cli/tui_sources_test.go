@@ -104,11 +104,11 @@ func TestTUIReviewWithoutLockEntry(t *testing.T) {
 	if row := sourceRow(t, "team"); row.State != tui.SourceToReview {
 		t.Errorf("row %+v, want one to review", row)
 	}
-	_, doc := appReviewTeam(t)
+	p, doc := appReviewTeam(t)
 	if doc == nil || doc.Kind != reviewFirst || len(doc.Files) == 0 {
 		t.Fatalf("review %+v", doc)
 	}
-	if problems := reviewParity(context.Background(), doc); len(problems) > 0 {
+	if problems := reviewParity(context.Background(), doc, p); len(problems) > 0 {
 		t.Error(strings.Join(problems, "\n"))
 	}
 	r := reviewView(doc)
@@ -345,13 +345,15 @@ bindings:
   - {name: direct, location: {dirs: ['~/dev/**']}, instructions: ['team:a.md']}
   - {name: alias, location: {dirs: ['~/dev/**']}, mcp-servers: [jira_local]}
   - {name: server-left-out, location: {dirs: ['~/dev/**']}, instructions: ['~/notes.md'], mcp-servers: ['team:jira', '!team:jira']}
+  - {name: alias-left-out, location: {dirs: ['~/dev/**']}, instructions: ['~/notes.md'], mcp-servers: [jira_local, '!team:jira']}
+  - {name: alias-glob, location: {dirs: ['~/dev/**']}, mcp-servers: ['jira_*']}
 `)
 	testenv.Write(t, filepath.Join(h, "notes.md"), "N")
 	var got []string
 	for _, l := range sourceRow(t, "team").UsedBy {
 		got = append(got, l.String())
 	}
-	if strings.Join(got, ",") != "through-local,direct,alias" {
+	if strings.Join(got, ",") != "through-local,direct,alias,alias-glob" {
 		t.Errorf("used by %q", got)
 	}
 }

@@ -323,11 +323,11 @@ func checkReviews() []string {
 	defer os.Setenv("HOME", home)
 	var problems []string
 	for _, name := range names {
-		_, doc, _, err := appReview(context.Background(), name)
+		p, doc, _, err := appReview(context.Background(), name)
 		if err != nil || doc == nil {
 			continue
 		}
-		problems = append(problems, reviewParity(context.Background(), doc)...)
+		problems = append(problems, reviewParity(context.Background(), doc, p)...)
 	}
 	return problems
 }
@@ -377,7 +377,9 @@ var (
 // show: its header notes, its notes and diagnostics, the files it shows
 // with their diff lines, warnings and notes, and the files no binding
 // uses. Text is compared without white space, which the dialog wraps.
-func reviewParity(ctx context.Context, doc *reviewDoc) []string {
+// The diff lines it wants are those of the review's batches, which it
+// reads again from p, besides those of each file's own diff.
+func reviewParity(ctx context.Context, doc *reviewDoc, p *prepared) []string {
 	text, err := tui.ReviewText(ctx, tuiBackend{}, reviewView(doc), 160)
 	if err != nil {
 		return []string{fmt.Sprintf("%s: %v", doc.Name, err)}
@@ -472,6 +474,22 @@ func reviewParity(ctx context.Context, doc *reviewDoc) []string {
 			case l.header, strings.HasPrefix(t, "diff --git "), strings.HasPrefix(t, "index "), strings.HasPrefix(t, "--- "):
 			default:
 				want("diff line", diffText(t).String())
+			}
+		})
+	}
+	shown := map[string]bool{}
+	for _, f := range doc.Files {
+		shown[f.Path] = true
+	}
+	batches := startReview(ctx, loadEnv(), p, false)
+	for {
+		d, ok := batches.nextDiff(ctx)
+		if !ok {
+			break
+		}
+		walkDiff(d, func(l diffLine) {
+			if t := strings.TrimSuffix(l.text, "\n"); shown[l.path] && (l.added || l.removed || l.context) {
+				want("batch diff line of "+l.path, diffText(t[min(1, len(t)):]).String())
 			}
 		})
 	}
