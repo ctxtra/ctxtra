@@ -525,8 +525,9 @@ the review lists only by name. It fails when the config file or the source's loc
 review read them, because the review may then show other files than the config now uses. The config and the
 lock stay as they are, and the error says to review again: `the config changed since you reviewed team-ctx;
 review it again`, or `team-ctx changed since you reviewed it; review it again`. The store may keep the
-unused copy of the commit until its cleanup. Accepting clears the dismissed commit, except a newer commit
-that a check found and you dismissed. It records the commit it replaced in `state.json`.
+unused copy of the commit until its cleanup. Accepting clears the dismissed commit when it is the reviewed
+commit or one that the reviewed commit continues; a newer commit that a check found and you dismissed stays
+dismissed. It records the commit it replaced in `state.json`.
 
 ### Content warnings
 

@@ -251,19 +251,24 @@ func TestAcceptStaleReview(t *testing.T) {
 // A config written during the review's fetch, before the review is built,
 // was not read by the review: accepting fails.
 func TestAcceptConfigChangedDuringFetch(t *testing.T) {
-	_, dir := reviewSetup(t, map[string]string{"b.md": "B"})
+	h, dir := reviewSetup(t, map[string]string{"b.md": "B"})
 	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
 	commitAll(t, dir)
-	env := loadEnv()
-	p, err := prepareReview(context.Background(), env, env.Catalog.Source("team"))
+	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errOut := run("binding", "add", "more", "--instruction", "team:b.md"); code != 0 {
-		t.Fatalf("binding add: %s%s", out, errOut)
+	bin := filepath.Join(h, "bin")
+	testenv.Write(t, filepath.Join(bin, "git"), "#!/bin/sh\ncase \" $* \" in *\" fetch \"*) printf '# changed\\n' >> '"+paths.ConfigPath()+"' ;; esac\nexec '"+git+"' \"$@\"\n")
+	if err := os.Chmod(filepath.Join(bin, "git"), 0o755); err != nil {
+		t.Fatal(err)
 	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	lk := readLock(t)
-	doc := buildReview(context.Background(), env, p, false)
+	doc := reviewTeam(t)
+	if cfg, _ := os.ReadFile(paths.ConfigPath()); !strings.Contains(string(cfg), "# changed") {
+		t.Fatal("the fetch didn't change the config")
+	}
 	var stale *staleReviewError
 	if err := acceptTeam(t, doc); !errors.As(err, &stale) || !stale.config {
 		t.Fatalf("accept: %v", err)
@@ -396,7 +401,7 @@ func TestDismissGuarded(t *testing.T) {
 					if by == "review" {
 						newer, err = dismissReview(doc)
 					} else {
-						newer, err = dismissHead("team", b)
+						newer, err = dismissHead("team", "branch main", accepted, b)
 					}
 					if err != nil {
 						t.Fatal(err)
@@ -443,7 +448,10 @@ func TestDismissUpToDateAndNoDismiss(t *testing.T) {
 	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
 	commitAll(t, dir)
 	b := head(t, dir)
-	if newer, err := dismissHead("team", b); err != nil || newer != "" || teamState(t).Dismissed != b {
+	if _, err := dismissHead("team", "branch main", "other", b); err == nil || teamState(t).Dismissed != "" {
+		t.Fatalf("dismissed for another accepted commit: %v", err)
+	}
+	if newer, err := dismissHead("team", "branch main", accepted, b); err != nil || newer != "" || teamState(t).Dismissed != b {
 		t.Fatalf("dismiss: %q %v, state %+v", newer, err, teamState(t))
 	}
 	testenv.Run(t, dir, "git", "branch", "next")
@@ -457,7 +465,7 @@ func TestDismissUpToDateAndNoDismiss(t *testing.T) {
 	if _, err := dismissReview(doc); err == nil {
 		t.Error("dismissed a changed ref's review")
 	}
-	if _, err := dismissHead("team", b); err == nil {
+	if _, err := dismissHead("team", "branch main", accepted, b); err == nil {
 		t.Error("Home dismissed for a changed ref")
 	}
 }
@@ -724,5 +732,40 @@ func TestReviewRenameDiff(t *testing.T) {
 	}
 	if f := doc.Files[i]; added != f.Added {
 		t.Errorf("the diff adds %d lines, the review counted %d:\n%s", added, f.Added, d)
+	}
+}
+
+// A used symlink that becomes a regular file: its diff has the removed link
+// and the added text. A pure rename's diff is the rename, for both paths;
+// a mode change of a file with a quoted name is its section.
+func TestReviewFileDiffSections(t *testing.T) {
+	_, dir := reviewSetup(t, map[string]string{"skills/x/target.md": "T", "skills/x/moved.md": "same\n", "skills/x/café.md": "C"})
+	if err := os.Symlink("target.md", filepath.Join(dir, "skills/x/link.md")); err != nil {
+		t.Fatal(err)
+	}
+	commitAll(t, dir)
+	if code, out, errOut := runUpdate(t, "y\n"); code != 0 {
+		t.Fatalf("accept the link: %s%s", out, errOut)
+	}
+	if err := os.Remove(filepath.Join(dir, "skills/x/link.md")); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Write(t, filepath.Join(dir, "skills/x/link.md"), "now text\n")
+	testenv.Run(t, dir, "git", "mv", "skills/x/moved.md", "skills/x/renamed.md")
+	if err := os.Chmod(filepath.Join(dir, "skills/x/café.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	commitAll(t, dir)
+	doc := reviewTeam(t)
+	for path, want := range map[string]string{"skills/x/link.md": "+now text", "skills/x/renamed.md": "rename to skills/x/renamed.md",
+		"skills/x/moved.md": "rename from skills/x/moved.md", "skills/x/café.md": "new mode 100755"} {
+		i := slices.IndexFunc(doc.Files, func(f reviewFile) bool { return f.Path == path })
+		if i < 0 {
+			t.Fatalf("no %s in %+v", path, doc.Files)
+		}
+		d, err := doc.fileDiff(context.Background(), i)
+		if err != nil || !strings.Contains(d, want) {
+			t.Errorf("%s: %v\n%s", path, err, d)
+		}
 	}
 }

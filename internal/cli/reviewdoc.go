@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -305,28 +306,40 @@ func (doc *reviewDoc) fileDiff(ctx context.Context, i int) (string, error) {
 	return diffSection(d, f.Path), nil
 }
 
-// diffSection is the first section of diff d about the file p.
+// diffSection is the sections of diff d about the file p: two when a
+// symlink became a regular file, a rename's when it was renamed.
 func diffSection(d, p string) string {
 	var section, found strings.Builder
-	match, done := false, false
+	match := false
 	end := func() {
-		if match && !done {
+		if match {
 			found.WriteString(section.String())
-			done = true
 		}
 		section.Reset()
 		match = false
 	}
 	walkDiff(d, func(l diffLine) {
-		if strings.HasPrefix(l.text, "diff --git ") {
+		t := strings.TrimSuffix(l.text, "\n")
+		if names, ok := strings.CutPrefix(t, "diff --git "); ok {
 			end()
-			match = strings.TrimSuffix(l.text, "\n") == "diff --git a/"+p+" b/"+p
+			match = names == "a/"+p+" b/"+p || quotedNames(names, p)
 		}
-		match = match || l.file == p
+		match = match || l.file == p || t == "rename from "+p || t == "rename to "+p
 		section.WriteString(l.text)
 	})
 	end()
 	return found.String()
+}
+
+// quotedNames reports whether the paths of a diff --git line that git
+// quoted, for unusual characters, name p.
+func quotedNames(names, p string) bool {
+	a, err := strconv.QuotedPrefix(names)
+	if err != nil {
+		return false
+	}
+	b := strings.TrimPrefix(names[len(a):], " ")
+	return diffPath(a, "a/") == p || diffPath(b, "b/") == p
 }
 
 // linkedText is the text of the file i of doc.Linked, read again from the
@@ -505,9 +518,10 @@ func (e *staleReviewError) Error() string {
 // writes the commit from the cache to the store, and its lock entry when
 // the config file and the source's lock entry are still those of the
 // review. Then it records in the source's state the commit it replaced,
-// and clears the dismissed commit, except a commit that a later check found
-// and the user dismissed. stateErr is a failed state write, which only
-// feeds notices.
+// and clears the dismissed commit when it is the reviewed one or one that
+// the reviewed one continues: a later commit that a check found and the
+// user dismissed stays dismissed. stateErr is a failed state write, which
+// only feeds notices.
 func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateErr, err error) {
 	if !doc.Complete() {
 		return nil, errors.New("the review is incomplete; nothing accepted")
@@ -542,15 +556,19 @@ func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateE
 		}
 		return nil
 	}
+	// A dismissed commit that the reviewed one continues is accepted with
+	// it; a later one stays dismissed.
+	id, remote, follows := update.StateKey(src)
+	dismissed := state.Load().Get(id, remote, follows).Dismissed
+	accepts := dismissed == tok.commit || dismissed != "" && doc.r.IsAncestor(ctx, dismissed, tok.commit)
 	// The state is written under the config's lock too, so that the
 	// commit it records as replaced is the one the lock had.
 	err = files.RunCommit(check, func(write func() error) error {
 		if err := write(); err != nil {
 			return err
 		}
-		id, remote, follows := update.StateKey(src)
 		stateErr = state.Update(id, remote, follows, func(e *state.Source) {
-			if e.Dismissed != e.Head || e.Head == tok.commit {
+			if accepts && e.Dismissed == dismissed {
 				e.Dismissed = ""
 			}
 			if doc.Kind == reviewUpdate {
@@ -586,13 +604,17 @@ func dismissReview(doc *reviewDoc) (newer string, err error) {
 	return dismissCommit(doc.Source, doc.Commit, doc.Old)
 }
 
-// dismissHead dismisses commit, which a check found for source name: Home's
-// dismissal; see dismissCommit.
-func dismissHead(name, commit string) (newer string, err error) {
+// dismissHead dismisses commit, which a check found for source name that
+// followed follows from the accepted commit accepted: Home's dismissal; see
+// dismissCommit. It dismisses nothing when the source changed since.
+func dismissHead(name, follows, accepted, commit string) (newer string, err error) {
 	env := loadEnv()
 	src, e := env.Config.Source(name), env.Lock.Entry(name)
 	if src == nil || src.Repo == "" || e == nil || !lock.Compare(e, src).Same() {
 		return "", fmt.Errorf("%s has no accepted commit of what the config says it follows; review it", name)
+	}
+	if _, _, now := update.StateKey(src); now != follows || e.Commit != accepted {
+		return "", fmt.Errorf("%s changed since the update was found; nothing dismissed", name)
 	}
 	return dismissCommit(src, commit, e.Commit)
 }
@@ -657,6 +679,9 @@ func checkNow(ctx context.Context, name, version string) (update.Result, error) 
 	}
 	if e := env.Lock.Entry(name); e == nil || !lock.Compare(e, src).Same() {
 		return update.Result{}, fmt.Errorf("%s has no accepted commit of what the config says; review it", name)
+	}
+	if cs := env.Catalog.Source(name); cs != nil && cs.State == catalog.Broken {
+		return update.Result{}, errors.New("the source has errors; see ctxtra doctor")
 	}
 	check, ok := update.SourceOf(src, env.Lock)
 	if !ok {
