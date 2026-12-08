@@ -93,6 +93,18 @@ func LastRuns(dir, repo string) []Entry {
 	return out
 }
 
+// Runs calls fn for each logged hook run in dir, the rotated log first.
+func Runs(dir string, fn func(Entry)) {
+	path := paths.LogPath()
+	for _, p := range []string{path + ".1", path} {
+		scanLog(p, func(e Entry) {
+			if e.Kind == "" && e.Dir == dir {
+				fn(e)
+			}
+		})
+	}
+}
+
 // scanLog calls fn for each entry in the log at path. It skips a missing or
 // unreadable file and malformed lines.
 func scanLog(path string, fn func(Entry)) {

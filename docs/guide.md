@@ -681,6 +681,34 @@ Every hook run is logged to `~/.local/state/ctxtra/log.jsonl`. Past 1 MiB, the l
 older one; `doctor` reads both. The hook never blocks a session: on any error it adds nothing and logs the
 error.
 
+## The app (experimental)
+
+Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
+on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
+The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
+While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
+In this version the screens are still empty: they say so.
+
+`ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
+tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.
+
+Keys:
+
+| Key | Does |
+|---|---|
+| `↑` `↓` or `k` `j` | Move in the menu or a list |
+| `tab` | Move between the menu and the screen |
+| `enter` | Open |
+| `esc` | Go back; close a dialog without deciding |
+| `?` | Show every key |
+| `ctrl+r` | Read ctxtra's state again |
+| `q` | Quit |
+| `ctrl+c` | Quit, also while typing in a field |
+
+The app reads only local files when it opens and when you move between screens. It doesn't save its own
+state: it always opens on the first screen. It needs a terminal of at least 90×26. It follows the terminal's
+light or dark background, and uses no colors when `NO_COLOR` is set.
+
 ## Follow the agent to another folder
 
 A session gets what its session folder matches when it starts. When you then ask the agent to also change

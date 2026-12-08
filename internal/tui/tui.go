@@ -1,0 +1,64 @@
+// Package tui is ctxtra's full-screen terminal app, which bare ctxtra opens
+// in a terminal. It shows what a Backend gives it and imports nothing that
+// reads config, git or agent files.
+package tui
+
+import (
+	"context"
+	"io"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+// Options are how the TUI runs.
+type Options struct {
+	// In and Out are the terminal, as the process got it: Bubble Tea writes
+	// its own escape sequences there.
+	In  io.Reader
+	Out io.Writer
+	// NoColor draws without colors, for NO_COLOR.
+	NoColor bool
+	// Width and Height are the size to draw at until the terminal reports
+	// one; 0 waits for the terminal.
+	Width, Height int
+}
+
+// Run runs the TUI until the user quits or ctx ends.
+func Run(ctx context.Context, b Backend, o Options) error {
+	m := newModel(&app{backend: b, ctx: ctx, now: time.Now}, o.NoColor)
+	opts := []tea.ProgramOption{tea.WithContext(ctx), tea.WithInput(o.In), tea.WithOutput(o.Out)}
+	if o.Width > 0 && o.Height > 0 {
+		opts = append(opts, tea.WithWindowSize(o.Width, o.Height))
+	}
+	p := tea.NewProgram(m, opts...)
+	_, err := p.Run()
+	return err
+}
+
+// app is what screens share: the backend and the clock.
+type app struct {
+	backend Backend
+	ctx     context.Context
+	now     func() time.Time
+}
+
+// snapshotMsg is a snapshot that the backend read, or why it couldn't.
+type snapshotMsg struct {
+	snap *Snapshot
+	err  error
+}
+
+// load reads a snapshot in the background.
+func (a *app) load() tea.Cmd {
+	return func() tea.Msg {
+		s, err := a.backend.Snapshot(a.ctx)
+		return snapshotMsg{s, err}
+	}
+}
+
+// reloadMsg asks for a new snapshot: on ctrl+r and after each action.
+type reloadMsg struct{}
+
+// reload is the command that reads a new snapshot.
+func reload() tea.Msg { return reloadMsg{} }

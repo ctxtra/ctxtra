@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Experimental
+
+- Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
+  repository, the active profiles and the version, and keyboard navigation. The screens are still empty. Without a
+  terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
+  open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+
 ## v0.7.2
 
 - Bundled skills are enabled by name in `system-skills` and apply to every session.
