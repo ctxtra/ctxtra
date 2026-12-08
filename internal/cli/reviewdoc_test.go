@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,7 +14,9 @@ import (
 	"github.com/ctxtra/ctxtra/internal/lock"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/source"
+	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
+	"github.com/ctxtra/ctxtra/internal/update"
 )
 
 // reviewSetup is a source team whose skill x the binding team uses, with
@@ -136,5 +139,185 @@ func TestBuildReviewIncomplete(t *testing.T) {
 	d, err := doc.fileDiff(context.Background(), 1)
 	if err != nil || !strings.Contains(d, "+see https://example.com/new") {
 		t.Errorf("file diff: %v\n%s", err, d)
+	}
+}
+
+// reviewTeam reviews source team of the config as it is now.
+func reviewTeam(t *testing.T) *reviewDoc {
+	t.Helper()
+	env := loadEnv()
+	p, err := prepareReview(context.Background(), env, env.Catalog.Source("team"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.upToDate() {
+		t.Fatal("up to date")
+	}
+	doc := buildReview(context.Background(), env, p, false)
+	if !doc.Complete() {
+		t.Fatalf("incomplete: %v", doc.Err)
+	}
+	return doc
+}
+
+func acceptTeam(t *testing.T, doc *reviewDoc) error {
+	t.Helper()
+	stateErr, err := acceptCommit(context.Background(), configFiles(), doc)
+	if stateErr != nil {
+		t.Fatal(stateErr)
+	}
+	return err
+}
+
+func teamState(t *testing.T) state.Source {
+	t.Helper()
+	id, remote, follows := update.StateKey(loadEnv().Config.Source("team"))
+	return state.Load().Get(id, remote, follows)
+}
+
+func head(t *testing.T, dir string) string {
+	t.Helper()
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func lockedCommit(t *testing.T) string {
+	t.Helper()
+	return loadEnv().Lock.Entry("team").Commit
+}
+
+// A stale accept: the config or the lock entry changed since the review
+// read them. It fails with what changed, and the config and the lock stay
+// as they are.
+func TestAcceptStaleReview(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		config bool
+		change func(t *testing.T, dir string)
+	}{
+		{"binding added while the dialog is open", true, func(t *testing.T, dir string) {
+			if code, out, errOut := run("binding", "add", "more", "--instruction", "team:b.md"); code != 0 {
+				t.Fatalf("binding add: %s%s", out, errOut)
+			}
+		}},
+		{"the source's branch changed", true, func(t *testing.T, dir string) {
+			testenv.Run(t, dir, "git", "branch", "next")
+			cfg := paths.ConfigPath()
+			b, _ := os.ReadFile(cfg)
+			testenv.Write(t, cfg, strings.Replace(string(b), "branch: main", "branch: next", 1))
+		}},
+		{"the lock changed", false, func(t *testing.T, dir string) {
+			testenv.Write(t, filepath.Join(dir, "a.md"), "A3")
+			commitAll(t, dir)
+			if code, out, errOut := runUpdate(t, "y\n"); code != 0 {
+				t.Fatalf("other accept: %s%s", out, errOut)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, dir := reviewSetup(t, map[string]string{"b.md": "B"})
+			testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+			commitAll(t, dir)
+			doc := reviewTeam(t)
+			tc.change(t, dir)
+			cfg, _ := os.ReadFile(paths.ConfigPath())
+			lk := readLock(t)
+			err := acceptTeam(t, doc)
+			var stale *staleReviewError
+			if !errors.As(err, &stale) || stale.config != tc.config {
+				t.Fatalf("accept: %v", err)
+			}
+			want := "team changed since you reviewed it; review it again"
+			if tc.config {
+				want = "the config changed since you reviewed team; review it again"
+			}
+			if err.Error() != want {
+				t.Errorf("error %q", err)
+			}
+			if now, _ := os.ReadFile(paths.ConfigPath()); string(now) != string(cfg) || readLock(t) != lk {
+				t.Error("the config or the lock changed")
+			}
+		})
+	}
+}
+
+// A config written during the review's fetch, before the review is built,
+// was not read by the review: accepting fails.
+func TestAcceptConfigChangedDuringFetch(t *testing.T) {
+	_, dir := reviewSetup(t, map[string]string{"b.md": "B"})
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	env := loadEnv()
+	p, err := prepareReview(context.Background(), env, env.Catalog.Source("team"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errOut := run("binding", "add", "more", "--instruction", "team:b.md"); code != 0 {
+		t.Fatalf("binding add: %s%s", out, errOut)
+	}
+	lk := readLock(t)
+	doc := buildReview(context.Background(), env, p, false)
+	var stale *staleReviewError
+	if err := acceptTeam(t, doc); !errors.As(err, &stale) || !stale.config {
+		t.Fatalf("accept: %v", err)
+	}
+	if readLock(t) != lk {
+		t.Error("the lock changed")
+	}
+}
+
+// Accepting accepts the reviewed commit, not a newer one, without fetching
+// (the remote is gone); records the commit it replaced; and keeps a
+// dismissal of a commit that a later check found.
+func TestAcceptReviewedCommit(t *testing.T) {
+	h, dir := reviewSetup(t, nil)
+	first := lockedCommit(t)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	reviewed := head(t, dir)
+	doc := reviewTeam(t)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A3")
+	commitAll(t, dir)
+	newer := head(t, dir)
+	id, remote, follows := update.StateKey(loadEnv().Config.Source("team"))
+	if err := state.Update(id, remote, follows, func(e *state.Source) { e.Head, e.Dismissed = newer, newer }); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(h, "srv", "team")); err != nil {
+		t.Fatal(err)
+	}
+	if err := acceptTeam(t, doc); err != nil {
+		t.Fatal(err)
+	}
+	if got := lockedCommit(t); got != reviewed {
+		t.Errorf("lock has %s, want the reviewed %s", got, reviewed)
+	}
+	if !source.Has(doc.Source.Repo, "", reviewed) {
+		t.Error("the store doesn't have the reviewed commit")
+	}
+	if e := teamState(t); e.Dismissed != newer || e.Previous != first {
+		t.Errorf("state %+v: want dismissed %s, previous %s", e, newer, first)
+	}
+}
+
+// Accepting clears the dismissal of the reviewed commit.
+func TestAcceptClearsItsDismissal(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	reviewed := head(t, dir)
+	doc := reviewTeam(t)
+	id, remote, follows := update.StateKey(doc.Source)
+	if err := state.Update(id, remote, follows, func(e *state.Source) { e.Dismissed = reviewed }); err != nil {
+		t.Fatal(err)
+	}
+	if err := acceptTeam(t, doc); err != nil {
+		t.Fatal(err)
+	}
+	if e := teamState(t); e.Dismissed != "" {
+		t.Errorf("dismissed %s", e.Dismissed)
 	}
 }

@@ -708,17 +708,12 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 		}
 		return commit, true, nil
 	}
-	subdir := config.CleanSubdir(src.Subdir)
-	// The files reach the store only now, before the lock names them.
-	if _, err := p.r.Materialize(s.ctx, commit, subdir); err != nil {
+	stateErr, err := acceptCommit(s.ctx, s.files, doc)
+	if err != nil {
 		return commit, true, err
 	}
-	accepted := &lock.Entry{Name: src.Name, Repo: src.Repo, Ref: src.Ref, Subdir: subdir, Commit: commit}
-	if err := s.files.Accept(accepted, was); err != nil {
-		return commit, true, err
-	}
-	if src.Ref.Kind != config.Rev {
-		s.record(src, func(e *state.Source) { e.Dismissed = "" })
+	if stateErr != nil {
+		fmt.Fprintf(s.Err, "warning: can't write %s: %v\n", paths.Tilde(state.Path()), stateErr)
 	}
 	fmt.Fprintf(s.Out, "accepted %s %s (%s updated)\n", src.Name, source.Short(commit), lock.FileName)
 	return commit, false, nil

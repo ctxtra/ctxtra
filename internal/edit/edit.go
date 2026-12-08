@@ -4,6 +4,7 @@
 package edit
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -68,6 +69,10 @@ type Tx struct {
 	wroteConfig, wroteLock bool
 }
 
+// ConfigSum is the SHA-256 of the config file as read, of none when it
+// doesn't exist.
+func (tx *Tx) ConfigSum() [sha256.Size]byte { return sha256.Sum256(tx.oldConfig) }
+
 // LockEntry is the usable lock entry of source name as read, nil when
 // there is none.
 func (tx *Tx) LockEntry(name string) *lock.Entry { return tx.lock.Entry(name) }
@@ -83,7 +88,7 @@ func (tx *Tx) SetLockEntry(e *lock.Entry) {
 // still was, as read when the review of e started (nil for none). Otherwise
 // it writes nothing and returns ErrLockChanged.
 func (tx *Tx) UpdateLockEntry(e, was *lock.Entry) error {
-	if !sameEntry(tx.lock.Entry(e.Name), was) {
+	if !SameEntry(tx.lock.Entry(e.Name), was) {
 		return fmt.Errorf("source %s: %w", e.Name, ErrLockChanged)
 	}
 	tx.SetLockEntry(e)
@@ -266,7 +271,7 @@ func (f Files) lockData(tx *Tx, c *config.Config) ([]byte, error) {
 		return nil, fmt.Errorf("the new lock file doesn't read back: %w", back.Errors[0])
 	}
 	for _, e := range tx.set {
-		if !sameEntry(back.Entry(e.Name), e) {
+		if !SameEntry(back.Entry(e.Name), e) {
 			return nil, fmt.Errorf("the lock entry of %s doesn't read back as written", e.Name)
 		}
 	}
@@ -275,9 +280,9 @@ func (f Files) lockData(tx *Tx, c *config.Config) ([]byte, error) {
 
 func isRepo(s *config.Source) bool { return s != nil && s.Dir == "" }
 
-// sameEntry reports whether a and b accept the same commit for the same
+// SameEntry reports whether a and b accept the same commit for the same
 // source, address, ref and folder, as written.
-func sameEntry(a, b *lock.Entry) bool {
+func SameEntry(a, b *lock.Entry) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

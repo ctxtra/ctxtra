@@ -2,18 +2,23 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
 	"time"
 
+	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/edit"
 	"github.com/ctxtra/ctxtra/internal/lock"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/risk"
 	"github.com/ctxtra/ctxtra/internal/source"
+	"github.com/ctxtra/ctxtra/internal/state"
+	"github.com/ctxtra/ctxtra/internal/update"
 )
 
 // The review of a new commit of a repo source is data, a reviewDoc, made in
@@ -197,6 +202,7 @@ type reviewDoc struct {
 	diags      []diagnostic
 	r          *source.Repo
 	base, head string
+	token      reviewToken
 }
 
 // Complete reports whether the whole review was built.
@@ -217,6 +223,7 @@ func buildReview(ctx context.Context, env *resolve.Env, p *prepared, full bool) 
 	src := p.cs.Source
 	subdir := config.CleanSubdir(src.Subdir)
 	doc := &reviewDoc{Name: src.Name, Source: src, Was: p.was, Old: p.old, Commit: p.commit, r: p.r}
+	doc.token = reviewToken{commit: p.commit, was: p.was, config: env.ConfigSum}
 	switch {
 	case p.was == nil:
 		doc.Kind = reviewFirst
@@ -417,4 +424,81 @@ func (s *sources) printNote(name string, n reviewNote, diag bool) {
 func printForcePushed(w io.Writer, old, commit string) {
 	fmt.Fprintf(w, "warning: %s doesn't continue %s: the branch was force-pushed, or %s was never pushed\n",
 		source.Short(commit), source.Short(old), source.Short(old))
+}
+
+// reviewToken is what accepting a review checks: the commit it reviewed,
+// the source's lock entry and the config's bytes as the review read them.
+type reviewToken struct {
+	commit string
+	was    *lock.Entry
+	config [sha256.Size]byte
+}
+
+// staleReviewError is an accept of a review whose config or lock entry
+// changed since the review read them.
+type staleReviewError struct {
+	name   string
+	config bool // the config changed, else the source's lock entry
+}
+
+func (e *staleReviewError) Error() string {
+	if e.config {
+		return fmt.Sprintf("the config changed since you reviewed %s; review it again", e.name)
+	}
+	return fmt.Sprintf("%s changed since you reviewed it; review it again", e.name)
+}
+
+// acceptCommit accepts the commit that doc reviewed, without fetching: it
+// writes the commit from the cache to the store, and its lock entry when
+// the config file and the source's lock entry are still those of the
+// review. Then it records in the source's state the commit it replaced,
+// and clears the dismissed commit when it is the reviewed one: one that a
+// later check found stays dismissed. stateErr is a failed state write,
+// which only feeds notices.
+func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateErr, err error) {
+	if !doc.Complete() {
+		return nil, errors.New("the review is incomplete; nothing accepted")
+	}
+	src, tok := doc.Source, doc.token
+	stale := func(env *resolve.Env) error {
+		switch {
+		case env.ConfigSum != tok.config:
+			return &staleReviewError{name: doc.Name, config: true}
+		case !edit.SameEntry(env.Lock.Entry(doc.Name), tok.was):
+			return &staleReviewError{name: doc.Name}
+		}
+		return nil
+	}
+	if err := stale(resolve.Load(files.Config, registry.Names())); err != nil {
+		return nil, err
+	}
+	subdir := config.CleanSubdir(src.Subdir)
+	// The files reach the store before the lock names them.
+	if _, err := doc.r.Materialize(ctx, tok.commit, subdir); err != nil {
+		return nil, err
+	}
+	accepted := &lock.Entry{Name: src.Name, Repo: src.Repo, Ref: src.Ref, Subdir: subdir, Commit: tok.commit}
+	err = files.Run(func(tx *edit.Tx) error {
+		if tx.ConfigSum() != tok.config {
+			return &staleReviewError{name: doc.Name, config: true}
+		}
+		if err := tx.UpdateLockEntry(accepted, tok.was); errors.Is(err, edit.ErrLockChanged) {
+			return &staleReviewError{name: doc.Name}
+		} else if err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	id, remote, follows := update.StateKey(src)
+	return state.Update(id, remote, follows, func(e *state.Source) {
+		if e.Dismissed == tok.commit {
+			e.Dismissed = ""
+		}
+		if doc.Kind == reviewUpdate {
+			e.Previous = doc.Old
+		}
+	}), nil
 }

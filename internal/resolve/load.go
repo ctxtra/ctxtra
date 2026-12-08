@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"crypto/sha256"
 	"os"
 	"strings"
 
@@ -21,10 +22,13 @@ import (
 // concurrent use.
 type Env struct {
 	// Path is the config file.
-	Path    string
-	Config  *config.Config
-	Lock    *lock.Lock
-	Catalog *catalog.Catalog
+	Path string
+	// ConfigSum is the SHA-256 of the config file's bytes that Config was
+	// parsed from: of none when it can't be read.
+	ConfigSum [sha256.Size]byte
+	Config    *config.Config
+	Lock      *lock.Lock
+	Catalog   *catalog.Catalog
 	// Errors are the errors of the config, the lock and the sources, which
 	// every session reports.
 	Errors []*catalog.Error
@@ -62,7 +66,7 @@ func LoadData(path string, data []byte, agents []string) *Env {
 }
 
 func load(path string, data []byte, err error, agents []string) *Env {
-	env := &Env{Path: path, read: map[string]int{path: len(data)}}
+	env := &Env{Path: path, ConfigSum: sha256.Sum256(data), read: map[string]int{path: len(data)}}
 	switch {
 	case os.IsNotExist(err):
 		env.Config = &config.Config{}
