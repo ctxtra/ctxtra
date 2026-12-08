@@ -817,7 +817,16 @@ func (s *sources) warnState(err error) {
 // that started at started counts as an update check too: the next one
 // waits, and an update check that started later keeps its result.
 func (s *sources) checked(src *config.Source, head, unchanged string, started time.Time) {
-	s.record(src, func(e *state.Source) {
+	if err := recordFetch(src, head, unchanged, started); err != nil {
+		s.warnState(err)
+	}
+}
+
+// recordFetch records a fetch of what src follows that started at started
+// and found head; see sources.checked.
+func recordFetch(src *config.Source, head, unchanged string, started time.Time) error {
+	id, remote, follows := update.StateKey(src)
+	return state.Update(id, remote, follows, func(e *state.Source) {
 		e.LastCheck = time.Now()
 		if update.Record(&e.Check, started, nil) {
 			e.Head, e.Unchanged = head, unchanged

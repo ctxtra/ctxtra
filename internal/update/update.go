@@ -190,19 +190,32 @@ func FromConfig(c *config.Config, l *lock.Lock) Config {
 	}
 	out := Config{Releases: c.CheckReleases == nil || *c.CheckReleases}
 	for _, s := range c.Sources {
-		if s.Broken() || s.Repo == "" || s.Ref.Kind == config.Rev || s.CheckUpdates != nil && !*s.CheckUpdates || catalog.NotOnThisMachine(s) {
+		if s.CheckUpdates != nil && !*s.CheckUpdates {
 			continue
 		}
-		_, remote, _ := StateKey(s)
-		src := Source{Name: s.Name, Remote: remote, Ref: s.Ref, Subdir: config.CleanSubdir(s.Subdir)}
-		if l != nil {
-			if e := l.Entry(s.Name); e != nil && lock.Compare(e, s).Same() {
-				src.Accepted = e.Commit
-			}
+		if src, ok := SourceOf(s, l); ok {
+			out.Sources = append(out.Sources, src)
 		}
-		out.Sources = append(out.Sources, src)
 	}
 	return out
+}
+
+// SourceOf is the check of the source s of a config with the lock l, also
+// when s has check-updates: false. ok is false for a source that has
+// nothing to check: a dir source, one at a rev, one not on this machine or
+// with errors.
+func SourceOf(s *config.Source, l *lock.Lock) (src Source, ok bool) {
+	if s.Broken() || s.Repo == "" || s.Ref.Kind == config.Rev || catalog.NotOnThisMachine(s) {
+		return Source{}, false
+	}
+	_, remote, _ := StateKey(s)
+	src = Source{Name: s.Name, Remote: remote, Ref: s.Ref, Subdir: config.CleanSubdir(s.Subdir)}
+	if l != nil {
+		if e := l.Entry(s.Name); e != nil && lock.Compare(e, s).Same() {
+			src.Accepted = e.Commit
+		}
+	}
+	return src, true
 }
 
 func (s Source) follows() string { return Follows(s.Ref, s.Subdir) }

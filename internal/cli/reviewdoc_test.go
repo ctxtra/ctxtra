@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ctxtra/ctxtra/internal/lock"
 	"github.com/ctxtra/ctxtra/internal/paths"
@@ -457,5 +458,153 @@ func TestDismissUpToDateAndNoDismiss(t *testing.T) {
 	}
 	if _, err := dismissHead("team", b); err == nil {
 		t.Error("Home dismissed for a changed ref")
+	}
+}
+
+func appReviewTeam(t *testing.T) (*prepared, *reviewDoc) {
+	t.Helper()
+	p, doc, stateErr, err := appReview(context.Background(), "team")
+	if err != nil || stateErr != nil {
+		t.Fatalf("review: %v %v", err, stateErr)
+	}
+	return p, doc
+}
+
+// The app's review records its fetch as a check: Home showed B, the review
+// fetched C. Accepting C leaves no update; dismissing C offers B no more.
+func TestAppReviewRecordsItsFetch(t *testing.T) {
+	for _, accept := range []bool{true, false} {
+		t.Run(fmt.Sprint("accept ", accept), func(t *testing.T) {
+			_, dir := reviewSetup(t, nil)
+			testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+			commitAll(t, dir)
+			b := head(t, dir)
+			src := loadEnv().Config.Source("team")
+			id, remote, follows := update.StateKey(src)
+			if err := state.Update(id, remote, follows, func(e *state.Source) { e.Head = b }); err != nil {
+				t.Fatal(err)
+			}
+			testenv.Write(t, filepath.Join(dir, "a.md"), "A3")
+			commitAll(t, dir)
+			c := head(t, dir)
+			_, doc := appReviewTeam(t)
+			if doc == nil || doc.Commit != c || teamState(t).Head != c {
+				t.Fatalf("review of %v, state %+v; want %s", doc, teamState(t), c)
+			}
+			if accept {
+				if err := acceptTeam(t, doc); err != nil {
+					t.Fatal(err)
+				}
+			} else if newer, err := dismissReview(doc); err != nil || newer != "" {
+				t.Fatalf("dismiss: %q %v", newer, err)
+			}
+			if e := teamState(t); e.New(lockedCommit(t)) {
+				t.Errorf("an update is offered: %+v", e)
+			}
+		})
+	}
+}
+
+// A check that started after the review's fetch keeps its result; a failed
+// fetch records nothing.
+func TestAppReviewKeepsALaterCheck(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	env := loadEnv()
+	p, err := prepareReview(context.Background(), env, env.Catalog.Source("team"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := env.Config.Source("team")
+	id, remote, follows := update.StateKey(src)
+	later := p.started.Add(time.Millisecond)
+	if err := state.Update(id, remote, follows, func(e *state.Source) {
+		update.Record(&e.Check, later, nil)
+		e.Head = "later"
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordReview(p); err != nil {
+		t.Fatal(err)
+	}
+	if e := teamState(t); e.Head != "later" || !e.Attempt.Equal(later) {
+		t.Errorf("state %+v", e)
+	}
+
+	before, _ := os.ReadFile(state.Path())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, _, err := appReview(ctx, "team"); err == nil {
+		t.Fatal("a cancelled review worked")
+	}
+	if after, _ := os.ReadFile(state.Path()); string(after) != string(before) {
+		t.Errorf("a cancelled fetch changed the state:\n%s", after)
+	}
+}
+
+// A commit that changes only other folders than the source's subdir is up
+// to date, and recorded so that no update is offered.
+func TestAppReviewOtherFolders(t *testing.T) {
+	h := testenv.Home(t)
+	url, dir := teamRepo(t, h, "team", map[string]string{"sub/a.md": "A", "other/b.md": "B"})
+	testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n")
+	if code, out, errOut := run("source", "add", "--repo", url, "--subdir", "sub", "--name", "team"); code != 0 {
+		t.Fatalf("add: %s%s", out, errOut)
+	}
+	testenv.Write(t, filepath.Join(dir, "other/b.md"), "B2")
+	commitAll(t, dir)
+	p, doc := appReviewTeam(t)
+	if doc != nil || !p.upToDate() {
+		t.Fatalf("reviewed %+v", doc)
+	}
+	if e := teamState(t); e.Head != head(t, dir) || e.Unchanged != lockedCommit(t) || e.New(lockedCommit(t)) {
+		t.Errorf("state %+v", e)
+	}
+}
+
+// The accepted commit on another branch than the lock entry's opens a
+// review that changes no file.
+func TestAppReviewChangedBranch(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	testenv.Run(t, dir, "git", "branch", "next")
+	cfg := paths.ConfigPath()
+	text, _ := os.ReadFile(cfg)
+	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "branch: next", 1))
+	_, doc := appReviewTeam(t)
+	if doc == nil || !doc.Complete() || !doc.RefChanged || doc.Commit != lockedCommit(t) || doc.Summary != noFilesChanged {
+		t.Fatalf("review %+v", doc)
+	}
+	if err := acceptTeam(t, doc); err != nil {
+		t.Fatal(err)
+	}
+	if e := loadEnv().Lock.Entry("team"); e.Ref.Name != "next" {
+		t.Errorf("lock entry %+v", e)
+	}
+}
+
+// Check now checks one source, also with check-updates: false, and not a
+// rev source or one whose config entry isn't its lock entry.
+func TestCheckNow(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	cfg := paths.ConfigPath()
+	text, _ := os.ReadFile(cfg)
+	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "branch: main\n    check-updates: false", 1))
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	res, err := checkNow(context.Background(), "team", "test")
+	if err != nil || res.Err != nil || res.Latest != head(t, dir) || teamState(t).Head != head(t, dir) {
+		t.Fatalf("check: %+v %v, state %+v", res, err, teamState(t))
+	}
+	if cfgNow, _ := os.ReadFile(cfg); !strings.Contains(string(cfgNow), "check-updates: false") {
+		t.Error("the config lost check-updates: false")
+	}
+	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "branch: next", 1))
+	if _, err := checkNow(context.Background(), "team", "test"); err == nil || !strings.Contains(err.Error(), "review it") {
+		t.Errorf("changed branch: %v", err)
+	}
+	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "rev: "+lockedCommit(t), 1))
+	if _, err := checkNow(context.Background(), "team", "test"); err == nil || !strings.Contains(err.Error(), "edit rev") {
+		t.Errorf("rev: %v", err)
 	}
 }

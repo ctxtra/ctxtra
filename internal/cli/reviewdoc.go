@@ -534,3 +534,78 @@ func dismissHead(name, commit string) (newer string, err error) {
 	}
 	return dismissCommit(src, commit, e.Commit)
 }
+
+// appReview fetches source name and reviews it, for the app. The fetch,
+// once it worked, counts as an update check of the source, as in source
+// update; a fetch that fails or is cancelled records nothing. doc is nil
+// when p is up to date. stateErr is a failed write of the check.
+func appReview(ctx context.Context, name string) (p *prepared, doc *reviewDoc, stateErr, err error) {
+	env := loadEnv()
+	if err := env.Fatal(); err != nil {
+		return nil, nil, nil, err
+	}
+	todo, err := repoSources(env, []string{name})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	cs := todo[0]
+	if cs.State == catalog.NotHere {
+		return nil, nil, nil, errors.New(cs.Why)
+	}
+	if p, err = prepareReview(ctx, env, cs); err != nil {
+		return nil, nil, nil, err
+	}
+	stateErr = recordReview(p)
+	if p.upToDate() {
+		return p, nil, stateErr, nil
+	}
+	return p, buildReview(ctx, env, p, false), stateErr, nil
+}
+
+// recordReview records the fetch of p as an update check, with what
+// source update records: the commit found, and for a branch with subdir
+// the accepted commit when the commit changes nothing there. A rev has no
+// checks.
+func recordReview(p *prepared) error {
+	src := p.cs.Source
+	if !p.fetched || src.Ref.Kind == config.Rev {
+		return nil
+	}
+	return recordFetch(src, p.commit, p.unchanged, p.started)
+}
+
+// checkNow runs the update check of source name now, as check-updates does,
+// also when it has check-updates: false. It checks only a source that
+// follows a branch or a tag, is on this machine, has no errors, and has a
+// lock entry for what its config entry says. The result has the check's
+// error; err is a source that can't be checked, or a failed state write.
+func checkNow(ctx context.Context, name, version string) (update.Result, error) {
+	env := loadEnv()
+	if err := env.Fatal(); err != nil {
+		return update.Result{}, err
+	}
+	src := env.Config.Source(name)
+	switch {
+	case src == nil:
+		return update.Result{}, fmt.Errorf("no source named %s", name)
+	case src.Repo == "":
+		return update.Result{}, fmt.Errorf("%s is a dir source: it is read live and has no commits", name)
+	case src.Ref.Kind == config.Rev:
+		return update.Result{}, fmt.Errorf("%s is at a rev: it changes only when you edit rev", name)
+	}
+	if e := env.Lock.Entry(name); e == nil || !lock.Compare(e, src).Same() {
+		return update.Result{}, fmt.Errorf("%s has no accepted commit of what the config says; review it", name)
+	}
+	check, ok := update.SourceOf(src, env.Lock)
+	if !ok {
+		if cs := env.Catalog.Source(name); cs != nil && cs.Why != "" {
+			return update.Result{}, errors.New(cs.Why)
+		}
+		return update.Result{}, fmt.Errorf("the source %s has errors; see ctxtra doctor", name)
+	}
+	results, err := update.Run(ctx, update.Config{Sources: []update.Source{check}}, version, &update.Selection{Sources: []string{name}})
+	if len(results) == 0 {
+		return update.Result{}, err
+	}
+	return results[0], err
+}
