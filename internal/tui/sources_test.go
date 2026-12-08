@@ -30,7 +30,7 @@ func onSources(f *fake, w, h int, noColor bool) *model {
 	return m
 }
 
-// screenText is the frame without its escape sequences.
+// plainFrame is the frame without its escape sequences.
 func plainFrame(m *model) string { return ansi.Strip(m.render()) }
 
 // dialogText is the text inside the dialog on top of the frame, its rows
@@ -640,7 +640,7 @@ func TestSourcesDownload(t *testing.T) {
 	if got := f.calls(); !slices.Equal(got, []string{"download team-ctx"}) {
 		t.Errorf("calls %q", got)
 	}
-	if s := plainFrame(m); !strings.Contains(s, "downloaded 3f2a91c, the accepted commit of team-ctx") {
+	if s := plainFrame(m); !strings.Contains(s, "team-ctx: downloaded 3f2a91c (the commit in ctxtra.lock)") {
 		t.Errorf("no note after the download:\n%s", s)
 	}
 }
@@ -698,5 +698,135 @@ func TestReviewRun(t *testing.T) {
 	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 	if got := f.calls(); !slices.Equal(got, []string{"review team-ctx", "accept team-ctx 8b01d77"}) {
 		t.Errorf("calls %q", got)
+	}
+}
+
+// A diff read after the dialog was drawn shows when it arrives.
+func TestReviewDiffAfterDraw(t *testing.T) {
+	m := onSources(newFake(), 120, 34, false)
+	press(m, kEnter)
+	d := review(m)
+	cmd, _ := d.Update(srcKey("n"))
+	if s := dialogFrom(m, 39); !strings.Contains(s, "reading the diff…") {
+		t.Fatalf("the next file's diff is shown before it is read:\n%s", s)
+	}
+	_, next := m.Update(cmd())
+	run(m, next)
+	if s := dialogFrom(m, 39); strings.Contains(s, "reading the diff…") || !strings.Contains(s, "name: deploy") {
+		t.Errorf("the diff isn't shown once read:\n%s", plainFrame(m))
+	}
+}
+
+// A file whose diff can't be read keeps the review from being accepted
+// or dismissed, also after moving to another file; r reviews again.
+func TestReviewDiffFails(t *testing.T) {
+	f := newFake()
+	diffs := fakeDiffs()
+	delete(diffs, "skills/deploy/SKILL.md")
+	f.src.diffs = diffs
+	m := onSources(f, 120, 34, false)
+	press(m, kEnter, srcKey("n"), srcKey("n"), srcKey("a"), srcKey("d"))
+	if got := f.calls(); !slices.Equal(got, []string{"review team-ctx"}) {
+		t.Errorf("calls %q", got)
+	}
+	s := dialogText(m)
+	if !strings.Contains(s, "can't read the diff of skills/deploy/SKILL.md") || !strings.Contains(s, "r Review again") || strings.Contains(s, "Accept commit") {
+		t.Errorf("a review with a file it can't show can be decided:\n%s", plainFrame(m))
+	}
+	f.src.diffs = nil
+	press(m, srcKey("r"), srcKey("a"))
+	if got := f.calls(); !slices.Equal(got, []string{"review team-ctx", "review team-ctx", "accept team-ctx 8b01d77"}) {
+		t.Errorf("calls %q", got)
+	}
+}
+
+// The review's fetch starts once its dialog is open, so that a quick
+// result reaches it.
+func TestReviewOpensBeforeFetch(t *testing.T) {
+	m := onSources(newFake(), 120, 34, false)
+	_, cmd := m.Update(kEnter)
+	msg, ok := cmd().(openDialogMsg)
+	if !ok || msg.then == nil {
+		t.Fatalf("enter gives %T, want the dialog that then fetches", msg)
+	}
+}
+
+// A trust dialog with more remotes than fit: t shows the rest before it
+// trusts.
+func TestTrustManyRemotes(t *testing.T) {
+	f := newFake()
+	for i := range 30 {
+		f.src.remotes = append(f.src.remotes, fmt.Sprintf("git@github.com:me/notes-%02d.git", i))
+	}
+	m := onSources(f, 90, 26, false)
+	press(m, kDown, kDown, kDown, kDown, srcKey("t"))
+	if s := dialogText(m); strings.Contains(s, "notes-29") || !strings.Contains(s, "t Show the rest") {
+		t.Fatalf("the dialog shows every remote at 90×26:\n%s", plainFrame(m))
+	}
+	press(m, srcKey("t"))
+	for len(f.src.trusted) == 0 && !strings.Contains(dialogText(m), "t Trust") {
+		press(m, srcKey("t"))
+	}
+	if len(f.src.trusted) > 0 || !strings.Contains(dialogText(m), "notes-29") {
+		t.Fatalf("trusted before the last remote was shown:\n%s", plainFrame(m))
+	}
+	press(m, srcKey("t"))
+	if len(f.src.trusted) != 30 {
+		t.Errorf("trusted %d remotes", len(f.src.trusted))
+	}
+}
+
+// A line of megabytes wraps quickly and keeps every character.
+func TestWrapLongLine(t *testing.T) {
+	long := strings.Repeat("abcdefghij", 2<<20) + " end"
+	start := time.Now()
+	rows := wrapCells(long, 77)
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("wrapping took %v", took)
+	}
+	if strings.Join(rows, "") != long {
+		t.Error("wrapping changed the line")
+	}
+	for _, r := range rows {
+		if ansi.StringWidth(r) > 77 {
+			t.Fatalf("a row of %d cells", ansi.StringWidth(r))
+		}
+	}
+	l := layoutDiff([]DiffLine{{Kind: DiffAdded, New: 1, Text: NewLine(long)}}, 90)
+	if l.rows() != len(rows) {
+		t.Errorf("%d rows, wrapped %d", l.rows(), len(rows))
+	}
+}
+
+// A long fetch error is cut before the command to run in a terminal.
+func TestReviewLongFetchError(t *testing.T) {
+	f := newFake()
+	f.src.reviewErr = errors.New("git fetch: " + strings.Repeat("remote: something went wrong ", 60))
+	m := onSources(f, 90, 26, false)
+	press(m, kEnter)
+	if s := dialogText(m); !strings.Contains(s, "run ctxtra source update --dry-run team-ctx in a terminal") {
+		t.Errorf("no command after a long error:\n%s", plainFrame(m))
+	}
+}
+
+// The header wraps a long repository and names the subdir; a long path
+// of a file nobody uses wraps whole.
+func TestReviewLongNames(t *testing.T) {
+	f := newFake()
+	rev := fakeReview()
+	rev.Repo = NewLine("https://git.example.com/" + strings.Repeat("group/", 20) + "team-ctx.git")
+	rev.Subdir = NewLine("agents/shared")
+	long := "M skills/" + strings.Repeat("very-long-folder-name/", 8) + "SKILL.md"
+	rev.Other[0].Describe = NewLine(long)
+	f.src.reviews = map[string]*Review{"team-ctx": rev}
+	m := onSources(f, 90, 26, false)
+	press(m, kEnter)
+	s := strings.ReplaceAll(dialogText(m), " ", "")
+	if !strings.Contains(s, strings.ReplaceAll(rev.Repo.String()+" · subdir agents/shared", " ", "")) {
+		t.Errorf("the header is cut:\n%s", plainFrame(m))
+	}
+	other := ansi.Strip(strings.Join((&otherFilesDialog{rev: rev}).View(theme.Plain(), 60, 40), ""))
+	if !strings.Contains(strings.ReplaceAll(other, " ", ""), strings.ReplaceAll(long, " ", "")) {
+		t.Errorf("a long path is cut:\n%s", other)
 	}
 }

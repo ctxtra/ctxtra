@@ -26,11 +26,12 @@ type Review struct {
 	// for a review from nothing. Commit is the reviewed commit, short.
 	Old, Commit Line
 
+	// Subdir is the source's subdir, empty for its whole repository.
+	Subdir Line
 	// UpToDate is set when there is nothing to review: Commit is the
-	// accepted commit, or, with Subdir, it changes nothing under the
-	// source's subdir since Old.
-	UpToDate bool
-	Subdir   Line
+	// accepted commit, or, with Unchanged, it changes nothing under Subdir
+	// since Old.
+	UpToDate, Unchanged bool
 
 	// The header notes: the lock entry has another branch, tag or rev,
 	// WasRef; the tag moved; the branch doesn't continue Old.
@@ -193,6 +194,9 @@ type reviewDialog struct {
 	diffOK  bool
 	diffErr error
 	layout  diffLayout
+	// unread is why a file's diff couldn't be read: the review can't be
+	// accepted or dismissed until it is fetched again.
+	unread string
 
 	// off is the first row shown; page the number of rows at the last
 	// draw, diffTop the row where the selected file's diff starts.
@@ -234,18 +238,23 @@ func (d *reviewDialog) Keys() []key.Binding {
 	if d.canAccept() {
 		ks = append(ks, keyAccept)
 	}
-	if d.stale || !d.newer.Empty() || !d.rev.Complete() {
+	if d.again() {
 		ks = append(ks, keyReviewAgain)
 	}
 	return ks
 }
 
 func (d *reviewDialog) canAccept() bool {
-	return d.state == reviewShown && d.rev.Complete() && !d.stale
+	return d.state == reviewShown && d.rev.Complete() && !d.stale && d.unread == ""
 }
 
 func (d *reviewDialog) canDismiss() bool {
-	return d.state == reviewShown && d.rev.Complete() && d.rev.CanDismiss && d.newer.Empty()
+	return d.state == reviewShown && d.rev.Complete() && d.rev.CanDismiss && d.newer.Empty() && d.unread == ""
+}
+
+// again reports whether r reviews again: the review can't be decided as it is.
+func (d *reviewDialog) again() bool {
+	return d.stale || !d.newer.Empty() || !d.rev.Complete() || d.unread != ""
 }
 
 // The messages of a review dialog.
@@ -286,7 +295,7 @@ func (d *reviewDialog) fetch() tea.Cmd {
 	ctx, cancel := context.WithCancel(d.a.ctx)
 	d.gen++
 	d.state, d.cancel, d.spin = reviewFetching, cancel, 0
-	d.rev, d.err, d.stale, d.newer = nil, nil, false, Line{}
+	d.rev, d.err, d.stale, d.newer, d.unread = nil, nil, false, Line{}, ""
 	d.sel, d.diff, d.diffOK, d.diffErr, d.off = 0, nil, false, nil, 0
 	b, name, gen := d.a.backend, d.name, d.gen
 	return tea.Batch(func() tea.Msg {
@@ -340,7 +349,10 @@ func (d *reviewDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		if msg.d != d || msg.gen != d.diffGen {
 			return nil, false
 		}
-		d.diff, d.diffOK, d.diffErr = msg.lines, msg.err == nil, msg.err
+		d.diff, d.diffOK, d.diffErr, d.layout = msg.lines, msg.err == nil, msg.err, diffLayout{}
+		if msg.err != nil && d.unread == "" {
+			d.unread = "can't read the diff of " + d.rev.Files[d.sel].Path.String() + ": " + NewLine(msg.err.Error()).String()
+		}
 		return nil, true
 	case acceptDoneMsg:
 		if msg.d != d {
@@ -362,7 +374,8 @@ func (d *reviewDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		d.state = reviewShown
 		switch {
 		case msg.err != nil:
-			d.err = msg.err
+			// The review no longer matches the lock or the config.
+			d.err, d.stale = msg.err, true
 		case !msg.newer.Empty():
 			d.newer = msg.newer
 		default:
@@ -397,7 +410,7 @@ func upToDate(rev *Review) string {
 	switch {
 	case strings.HasPrefix(rev.Follows.String(), "rev "):
 		return rev.Name + " is up to date (" + rev.Follows.String() + "); it changes only when you edit rev"
-	case !rev.Subdir.Empty():
+	case rev.Unchanged:
 		s := rev.Name + " is up to date: " + rev.Follows.String() + " at " + rev.Commit.String() + " changes nothing under " + rev.Subdir.String() + " since " + rev.Old.String()
 		if rev.ForcePushed {
 			s += "; " + forcePushed(rev)
@@ -459,7 +472,7 @@ func (d *reviewDialog) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			newer, err := b.Dismiss(ctx, rev)
 			return dismissDoneMsg{d, newer, err}
 		}, true
-	case key.Matches(k, keyReviewAgain) && (d.stale || !d.newer.Empty() || !d.rev.Complete()):
+	case key.Matches(k, keyReviewAgain) && d.again():
 		return d.fetch(), true
 	case key.Matches(k, keyClose):
 		return nil, false
@@ -523,8 +536,8 @@ func (d *reviewDialog) buttonList(p theme.Palette, c color.Color) []string {
 	if len(d.rev.Other) > 0 {
 		bs = append(bs, p.Button("f", "Other files", false, c))
 	}
-	if d.stale || !d.newer.Empty() || !d.rev.Complete() {
-		bs = append(bs, p.Button("r", "Review again", !d.canAccept(), c))
+	if d.again() {
+		bs = append(bs, p.Button("r", "Review again", true, c))
 	}
 	if d.canDismiss() {
 		label := "Dismiss"
@@ -559,9 +572,16 @@ func (d *reviewDialog) fetchView(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, c))
 		para("esc stops the fetch. What was fetched stays in ctxtra's cache; nothing else changes.", p.Dim, false)
 	} else {
-		para("✕ "+NewLine(d.err.Error()).String(), p.Err, false)
-		out = append(out, theme.Space(w, c))
+		// The command to run has its room first: a long error is cut, not
+		// the command.
 		para("Git doesn't ask for passwords or passphrases here. To see the fetch with its prompts, run ctxtra source update --dry-run "+d.name+" in a terminal.", p.Sub, false)
+		hint := out
+		out = nil
+		para("✕ "+NewLine(d.err.Error()).String(), p.Err, false)
+		if room := max(h-3-len(hint), 1); len(out) > room {
+			out = append(out[:room-1], theme.Row(w, c, theme.Paint("…", p.Err, c, false)))
+		}
+		out = append(append(out, theme.Space(w, c)), hint...)
 		bs = append(bs, p.Button("r", "Review again", true, c))
 	}
 	out = append(out[:min(len(out), max(h-2, 0))], theme.Space(w, c))
@@ -575,13 +595,15 @@ func (d *reviewDialog) statusLines(p theme.Palette, w int) []string {
 	fg := p.Err
 	switch {
 	case d.err != nil && d.stale:
-		msg = "✕ " + NewLine(d.err.Error()).String() + ". Nothing was accepted; r reviews it again."
+		msg = "✕ " + NewLine(d.err.Error()).String() + ". r reviews it again."
 	case d.err != nil:
 		msg = "✕ " + NewLine(d.err.Error()).String()
 	case !d.newer.Empty():
 		msg, fg = "⚠ "+d.rev.Commit.String()+" is not dismissed: a check found a newer commit of "+d.name+", "+d.newer.String()+". r reviews it.", p.Warn
 	case !d.rev.Complete():
 		msg = "✕ The review is incomplete, so it can't be accepted: " + d.rev.Err.String()
+	case d.unread != "":
+		msg = "✕ The review " + d.unread + ", so it can't be accepted or dismissed. r reviews it again."
 	default:
 		return nil
 	}
@@ -610,8 +632,12 @@ func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
 	if !rev.Old.Empty() {
 		commits = rev.Old.String() + " → " + commits
 	}
-	out = append(out, theme.Row(w, c, theme.Paint(rev.Name, p.Text, c, true), theme.Paint("  "+commits, p.Accent, c, false),
-		theme.Paint("   "+rev.Follows.String()+" · "+rev.Repo.String(), p.Dim, c, false)))
+	out = append(out, theme.Row(w, c, theme.Paint(rev.Name, p.Text, c, true), theme.Paint("  "+commits, p.Accent, c, false)))
+	where := rev.Follows.String() + " · " + rev.Repo.String()
+	if !rev.Subdir.Empty() {
+		where += " · subdir " + rev.Subdir.String()
+	}
+	para(where, p.Dim, false, 0)
 	switch rev.Kind {
 	case ReviewFirst:
 		para("No accepted commit of "+rev.Name+" yet: this review shows every file its collections offer, and accepting it accepts the first version.", p.Sub, false, 0)
@@ -791,7 +817,7 @@ func (v filesView) fileRow(i int) string {
 // diffRows counts the rows of the selected file's diff at width w, laying
 // it out once per width.
 func (d *reviewDialog) diffRows(w int) int {
-	if d.layout.w != w || d.layout.lines == nil && d.diffOK {
+	if d.layout.w != w || d.layout.lines == nil {
 		d.layout = layoutDiff(d.diff, w)
 	}
 	return len(d.header(w)) + max(d.layout.rows(), 1)
@@ -880,19 +906,23 @@ type diffLayout struct {
 type diffPart struct {
 	line    int // the index in lines
 	warning int // -1 for the line itself
+	// rows are the part's rows, once wrapped.
+	rows []string
 }
 
 func layoutDiff(lines []DiffLine, w int) diffLayout {
 	l := diffLayout{w: w, lines: lines}
 	tw := max(w-numWidth-2, 2)
-	for i, dl := range lines {
-		l.parts = append(l.parts, diffPart{i, -1})
+	add := func(i, j int, s string) {
+		rows := wrapCells(s, tw)
+		l.parts = append(l.parts, diffPart{i, j, rows})
 		l.starts = append(l.starts, l.total)
-		l.total += countCells(dl.Text.String(), tw)
+		l.total += len(rows)
+	}
+	for i, dl := range lines {
+		add(i, -1, dl.Text.String())
 		for j, warn := range dl.Warnings {
-			l.parts = append(l.parts, diffPart{i, j})
-			l.starts = append(l.starts, l.total)
-			l.total += countCells("⚠ "+warn.String(), tw)
+			add(i, j, "⚠ "+warn.String())
 		}
 	}
 	if lines == nil {
@@ -913,10 +943,9 @@ func (l diffLayout) draw(p theme.Palette, r int) string {
 	part := l.parts[k]
 	sub := r - l.starts[k]
 	dl := l.lines[part.line]
-	tw := max(w-numWidth-2, 2)
 	bg, fg, mark := p.Sunken, p.Sub, "  "
 	if part.warning >= 0 {
-		text := wrapCells("⚠ "+dl.Warnings[part.warning].String(), tw)[sub]
+		text := part.rows[sub]
 		if sub > 0 {
 			text = "  " + text
 		}
@@ -942,7 +971,7 @@ func (l diffLayout) draw(p theme.Palette, r int) string {
 	if sub > 0 {
 		mark = "  "
 	}
-	text := wrapCells(dl.Text.String(), tw)[sub]
+	text := part.rows[sub]
 	return theme.Row(w, bg, theme.Paint(num, p.Dim, bg, false), theme.Paint(mark, fg, bg, true), theme.Paint(text, fg, bg, false))
 }
 
@@ -953,29 +982,36 @@ func lineNum(n int) string {
 	return fmt.Sprint(n)
 }
 
-// countCells is the number of lines wrapCells makes of s.
-func countCells(s string, w int) int {
-	if len(s) <= w {
-		return 1
-	}
-	return len(wrapCells(s, w))
-}
-
 // wrapCells breaks s into lines of at most w cells, after a space where
 // one is near the end, and keeps every character: a diff line's spaces
-// are part of what is reviewed.
+// are part of what is reviewed. It reads s once, so a line of megabytes
+// wraps in linear time.
 func wrapCells(s string, w int) []string {
 	w = max(w, 2)
-	var out []string
-	for ansi.StringWidth(s) > w {
-		head := ansi.Truncate(s, w, "")
-		if i := strings.LastIndexByte(head, ' '); i > 0 && ansi.StringWidth(head[:i+1]) > w*2/3 {
-			head = head[:i+1]
-		}
-		out = append(out, head)
-		s = s[len(head):]
+	if len(s) <= w {
+		// A cell takes at least one byte.
+		return []string{s}
 	}
-	return append(out, s)
+	var out []string
+	start, cells := 0, 0
+	space, spaceCells := -1, 0 // after the last space of the line, and its cells
+	for i := 0; i < len(s); {
+		g, gw := ansi.FirstGraphemeCluster(s[i:], ansi.GraphemeWidth)
+		if cells+gw > w && i > start {
+			cut, cutCells := i, cells
+			if space > start && spaceCells > w*2/3 {
+				cut, cutCells = space, spaceCells
+			}
+			out = append(out, s[start:cut])
+			start, cells, space = cut, cells-cutCells, -1
+		}
+		i += len(g)
+		cells += gw
+		if g == " " {
+			space, spaceCells = i, cells
+		}
+	}
+	return append(out, s[start:])
 }
 
 // otherFilesDialog lists the changed files that no binding uses, as
@@ -1020,7 +1056,7 @@ func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
 	para("Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full "+d.rev.Name+" shows them, with content warnings.", p.Sub)
 	lines = append(lines, theme.Space(w, c))
 	for _, f := range d.rev.Other {
-		for i, l := range wrapCells(f.Describe.String(), w-2) {
+		for i, l := range wrapCells(f.Describe.String(), w-4) {
 			lead := "  "
 			if i > 0 {
 				lead = "    "

@@ -268,8 +268,9 @@ func TestTUIDownload(t *testing.T) {
 	if row := sourceRow(t, "team"); !row.Missing || row.State != tui.SourceNotDownloaded {
 		t.Fatalf("row %+v, want one to download", row)
 	}
-	if err := (tuiBackend{}).Download(context.Background(), "team"); err != nil {
-		t.Fatal(err)
+	done, err := (tuiBackend{}).Download(context.Background(), "team")
+	if err != nil || done.String() != "team: downloaded "+source.Short(e.Commit)+" (the commit in ctxtra.lock)" {
+		t.Fatalf("download: %q %v", done, err)
 	}
 	if row := sourceRow(t, "team"); row.Missing || row.State != tui.SourceUpToDate {
 		t.Errorf("row %+v after the download", row)
@@ -293,5 +294,60 @@ func TestRootNoPrompt(t *testing.T) {
 	}
 	if !noPrompt {
 		t.Error("the app runs with git prompts")
+	}
+}
+
+// A dismiss in a dialog opened before another accept dismisses nothing:
+// the lock no longer has the commit the review compared with.
+func TestTUIDismissAfterAnotherAccept(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	b, ctx := tuiBackend{}, context.Background()
+	r, err := b.Review(ctx, "team")
+	if err != nil || !r.CanDismiss {
+		t.Fatalf("review %+v: %v", r, err)
+	}
+	if code, out, errOut := runUpdate(t, "y\n"); code != 0 {
+		t.Fatalf("other accept: %s%s", out, errOut)
+	}
+	before := teamState(t)
+	if _, err := b.Dismiss(ctx, r); err == nil {
+		t.Fatal("dismissed after another accept")
+	}
+	if e := teamState(t); e.Dismissed != before.Dismissed || lockedCommit(t) != head(t, dir) {
+		t.Errorf("state %+v, lock %s", e, lockedCommit(t))
+	}
+}
+
+// Used by: a binding that takes a source's collection through the
+// config's own collection uses it; one with only a ! entry of it doesn't.
+func TestTUIUsedBy(t *testing.T) {
+	h := testenv.Home(t)
+	url, _ := teamRepo(t, h, "team", map[string]string{
+		"a.md": "A", "kit/b.md": "B",
+		"ctxtra-source.yaml": "schema: ctxtra/source/v1\ncollections:\n  kit:\n    instructions: [kit/*.md]\n",
+	})
+	testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n")
+	if code, out, errOut := run("source", "add", "--repo", url); code != 0 {
+		t.Fatalf("add: %s%s", out, errOut)
+	}
+	cfg := paths.ConfigPath()
+	text, _ := os.ReadFile(cfg)
+	testenv.Write(t, cfg, string(text)+`collections:
+  local-kit:
+    collections: ['team:kit']
+bindings:
+  - {name: through-local, location: {dirs: ['~/dev/**']}, collections: [local-kit]}
+  - {name: only-not, location: {dirs: ['~/dev/**']}, instructions: ['~/notes.md', '!team:a.md']}
+  - {name: direct, location: {dirs: ['~/dev/**']}, instructions: ['team:a.md']}
+`)
+	testenv.Write(t, filepath.Join(h, "notes.md"), "N")
+	var got []string
+	for _, l := range sourceRow(t, "team").UsedBy {
+		got = append(got, l.String())
+	}
+	if strings.Join(got, ",") != "through-local,direct" {
+		t.Errorf("used by %q", got)
 	}
 }

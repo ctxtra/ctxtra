@@ -31,12 +31,22 @@ type closer interface {
 	Close() tea.Cmd
 }
 
-type openDialogMsg struct{ d dialog }
+// openDialogMsg opens d; then runs once d is open, so that what it
+// starts reaches d.
+type openDialogMsg struct {
+	d    dialog
+	then tea.Cmd
+}
 
 type closeDialogMsg struct{ d dialog }
 
 // openDialog opens d over the screen.
-func openDialog(d dialog) tea.Cmd { return func() tea.Msg { return openDialogMsg{d} } }
+func openDialog(d dialog) tea.Cmd { return openDialogThen(d, nil) }
+
+// openDialogThen opens d and then runs then.
+func openDialogThen(d dialog, then tea.Cmd) tea.Cmd {
+	return func() tea.Msg { return openDialogMsg{d, then} }
+}
 
 // closeDialog closes d, if it is still open on top.
 func closeDialog(d dialog) tea.Cmd { return func() tea.Msg { return closeDialogMsg{d} } }

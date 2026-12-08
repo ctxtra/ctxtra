@@ -32,7 +32,7 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 	trusted, trustErr := state.LoadTrusted()
 	for _, cs := range env.Catalog.Sources() {
 		src := cs.Source
-		r := tui.Source{Name: src.Name, Dir: src.Dir != "", Why: tui.NewLine(cs.Why), UsedBy: usedBy(env.Config, src.Name)}
+		r := tui.Source{Name: src.Name, Dir: src.Dir != "", Why: tui.NewLine(cs.Why), UsedBy: usedBy(env, src.Name)}
 		if cs.State == catalog.Active {
 			r.Manifest, r.Gives = gives(env, cs)
 		}
@@ -56,18 +56,21 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 		r.Location, r.Follows, r.Rev = tui.NewLine(src.Repo), tui.NewLine(src.Ref.String()), src.Ref.Kind == config.Rev
 		e := env.Lock.Entry(src.Name)
 		same := e != nil && lock.Compare(e, src).Same()
+		// Downloaded as source list says it.
+		missing := false
 		if e != nil {
 			r.Accepted = tui.NewLine(source.Short(e.Commit))
+			missing = !source.Has(resolve.RemoteOf(&config.Source{Repo: e.Repo}), config.CleanSubdir(e.Subdir), e.Commit)
 		}
-		if cs.State == catalog.Inactive {
-			switch {
-			case !env.Lock.Readable():
-				r.State = tui.SourceInactive
-			case !same:
-				r.State = tui.SourceToReview
-			default:
-				r.State, r.Missing = tui.SourceNotDownloaded, true
-			}
+		switch {
+		case cs.State == catalog.Broken || cs.State == catalog.NotHere:
+		case same && missing:
+			r.State, r.Missing = tui.SourceNotDownloaded, true
+		case cs.State != catalog.Inactive:
+		case !env.Lock.Readable() || same:
+			r.State = tui.SourceInactive
+		default:
+			r.State = tui.SourceToReview
 		}
 		if !same || r.Rev || r.State == tui.SourceBroken || r.State == tui.SourceNotHere || r.State == tui.SourceInactive {
 			out.Sources = append(out.Sources, r)
@@ -149,15 +152,23 @@ func gives(env *resolve.Env, cs *catalog.Source) (ok bool, out []tui.Line) {
 	return true, out
 }
 
-// usedBy are the bindings of c that take something from source name.
-func usedBy(c *config.Config, name string) []tui.Line {
+// usedBy are the bindings of env that take something from source name,
+// whatever their conditions: files, skills or collections after their !
+// entries, also through the config's own collections, an MCP server or a
+// repo set.
+func usedBy(env *resolve.Env, name string) []tui.Line {
 	var out []tui.Line
-	for _, b := range c.Bindings {
-		entries := slices.Concat(b.Instructions, b.Skills, b.SkillDirs, b.MCPServers, b.Collections)
-		if b.Location != nil {
-			entries = append(entries, b.Location.RepoSets...)
+	from := func(e config.Entry) bool { return e.Err == nil && !e.Not && e.InSource && e.Source == name }
+	for _, b := range env.Config.Bindings {
+		if b.Broken() {
+			continue
 		}
-		if slices.ContainsFunc(entries, func(e config.Entry) bool { return e.InSource && e.Source == name }) {
+		ref := env.Referenced(b, name)
+		uses := len(ref.Files)+len(ref.Skills)+len(ref.Used) > 0 || slices.ContainsFunc(b.MCPServers, from)
+		if b.Location != nil {
+			uses = uses || slices.ContainsFunc(b.Location.RepoSets, from)
+		}
+		if uses {
 			out = append(out, tui.NewLine(b.Name))
 		}
 	}
@@ -176,10 +187,9 @@ func (b tuiBackend) Review(ctx context.Context, name string) (*tui.Review, error
 		r.Old = tui.NewLine(source.Short(p.old))
 	}
 	if doc == nil {
-		r.UpToDate = true
+		r.UpToDate, r.Subdir = true, tui.NewLine(config.CleanSubdir(src.Subdir))
 		if p.unchanged != "" {
-			r.Subdir = tui.NewLine(config.CleanSubdir(src.Subdir))
-			r.ForcePushed = p.forcePushed(ctx)
+			r.Unchanged, r.ForcePushed = true, p.forcePushed(ctx)
 		}
 		return r, nil
 	}
@@ -193,6 +203,7 @@ func reviewView(doc *reviewDoc) *tui.Review {
 		Name: doc.Name, Repo: tui.NewLine(src.Repo), Follows: tui.NewLine(src.Ref.String()), Commit: tui.NewLine(source.Short(doc.Commit)),
 		RefChanged: doc.RefChanged, TagMoved: doc.TagMoved, ForcePushed: doc.ForcePushed,
 		Changed: len(doc.Files) + len(doc.Other), CanDismiss: doc.CanDismiss(), Token: doc,
+		Subdir: tui.NewLine(config.CleanSubdir(src.Subdir)),
 	}
 	if doc.Old != "" {
 		r.Old = tui.NewLine(source.Short(doc.Old))
@@ -387,7 +398,14 @@ func (b tuiBackend) Dismiss(_ context.Context, r *tui.Review) (tui.Line, error) 
 	if err != nil {
 		return tui.Line{}, err
 	}
-	newer, err := dismissReview(d)
+	if !d.CanDismiss() {
+		return tui.Line{}, errors.New("only a new commit of the accepted source and ref can be dismissed")
+	}
+	// The review's commit is dismissed only while the lock still has the
+	// commit it was compared with: an accept since then, here or in a
+	// terminal, makes the review stale.
+	_, remote, follows := update.StateKey(d.Source)
+	newer, err := dismissHead(d.Name, remote, follows, d.Old, d.Commit)
 	if err != nil || newer == "" {
 		return tui.Line{}, err
 	}
@@ -455,15 +473,21 @@ func (b tuiBackend) Trust(_ context.Context, name string, v *tui.TrustView) (*tu
 }
 
 // Download downloads the accepted commit of source name, as source
-// download NAME does.
-func (b tuiBackend) Download(ctx context.Context, name string) error {
-	var errs bytes.Buffer
-	s := newSources(IO{In: strings.NewReader(""), Out: io.Discard, Err: &errs})
+// download NAME does, which reads the lock when it runs; done is what it
+// printed. A source it skips is an error.
+func (b tuiBackend) Download(ctx context.Context, name string) (tui.Line, error) {
+	var out, errs bytes.Buffer
+	s := newSources(IO{In: strings.NewReader(""), Out: &out, Err: &errs})
 	s.ctx = ctx
-	if s.download([]string{name}) != 0 {
+	code := s.download([]string{name})
+	done := strings.TrimSpace(out.String())
+	if code != 0 || strings.HasSuffix(done, "; skipped") {
 		msg := strings.TrimSpace(errs.String())
+		if msg == "" {
+			msg = done
+		}
 		msg = strings.TrimPrefix(msg, "ctxtra source download: ")
-		return errors.New(strings.TrimPrefix(msg, name+": "))
+		return tui.Line{}, errors.New(strings.TrimPrefix(msg, name+": "))
 	}
-	return nil
+	return tui.NewLine(done), nil
 }

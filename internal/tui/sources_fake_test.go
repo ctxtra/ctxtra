@@ -28,6 +28,8 @@ type sourcesFake struct {
 	newer, found                                           Line
 	moved                                                  bool
 	trusted                                                []string
+	// remotes, when set, are the remotes the trust dialog shows.
+	remotes []string
 }
 
 // fakeSources is the previews' Sources.
@@ -210,8 +212,15 @@ func (f *fake) CheckNow(_ context.Context, name string) (Line, error) {
 
 func (f *fake) TrustView(_ context.Context, name string) (*TrustView, error) {
 	f.call("trust-view " + name)
-	return &TrustView{Dir: NewLine("~/notes"), Path: NewLine("~/notes"), Remotes: []Line{NewLine("git@github.com:me/notes.git")},
-		Real: "/home/me/notes", URLs: []string{"git@github.com:me/notes.git"}}, nil
+	urls := f.src.remotes
+	if urls == nil {
+		urls = []string{"git@github.com:me/notes.git"}
+	}
+	v := &TrustView{Dir: NewLine("~/notes"), Path: NewLine("~/notes"), Real: "/home/me/notes", URLs: urls}
+	for _, u := range urls {
+		v.Remotes = append(v.Remotes, NewLine(u))
+	}
+	return v, nil
 }
 
 func (f *fake) Trust(_ context.Context, name string, v *TrustView) (*TrustView, error) {
@@ -232,20 +241,21 @@ func (f *fake) Trust(_ context.Context, name string, v *TrustView) (*TrustView, 
 	return nil, nil
 }
 
-func (f *fake) Download(_ context.Context, name string) error {
+func (f *fake) Download(_ context.Context, name string) (Line, error) {
 	f.call("download " + name)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.src.downloadErr != nil {
-		return f.src.downloadErr
+		return Line{}, f.src.downloadErr
 	}
+	var commit string
 	f.setSource(name, func(s *Source) {
-		s.Missing = false
+		s.Missing, commit = false, s.Accepted.String()
 		if s.State == SourceNotDownloaded {
 			s.State = SourceUpToDate
 		}
 	})
-	return nil
+	return NewLine(name + ": downloaded " + commit + " (the commit in ctxtra.lock)"), nil
 }
 
 // setSource changes source name of the fake's snapshot; f.mu is held.

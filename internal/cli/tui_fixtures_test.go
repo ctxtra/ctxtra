@@ -249,8 +249,11 @@ func compareSource(r tui.Source, i sourceInfo) []string {
 	differ("follows", r.Follows.String(), tui.NewLine(follows).String())
 	differ("rev", r.Rev, i.Rev != "")
 	differ("accepted", r.Accepted.String(), short(i.Commit))
-	if r.Missing && (i.Downloaded == nil || *i.Downloaded) {
-		problems = append(problems, i.Name+": the app offers to download a commit that source list --json has")
+	// A commit to download is the accepted commit of what the config
+	// says, which source list --json says isn't downloaded.
+	agrees := r.State == tui.SourceToReview || r.State == tui.SourceBroken || r.State == tui.SourceNotHere
+	if !agrees && i.Downloaded != nil && r.Missing == *i.Downloaded {
+		problems = append(problems, fmt.Sprintf("%s: the app offers a download: %v, source list --json says downloaded: %v", i.Name, r.Missing, *i.Downloaded))
 	}
 	states := map[string][]tui.SourceState{
 		"active":              {tui.SourceLive, tui.SourceUpToDate, tui.SourceUpdate, tui.SourceCheckFailed},
@@ -390,6 +393,9 @@ func reviewParity(ctx context.Context, doc *reviewDoc) []string {
 	short := func(c string) string { return source.Short(c) }
 
 	want("commit", short(doc.Commit))
+	if sub := config.CleanSubdir(doc.Source.Subdir); sub != "" {
+		want("subdir", "subdir "+line(sub))
+	}
 	if doc.Old != "" {
 		want("old commit", short(doc.Old))
 	}

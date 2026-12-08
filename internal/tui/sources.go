@@ -43,8 +43,9 @@ type SourcesBackend interface {
 	// they are now.
 	Trust(ctx context.Context, name string, v *TrustView) (fresh *TrustView, err error)
 	// Download downloads the accepted commit of source name when this
-	// machine doesn't have it, as source download does.
-	Download(ctx context.Context, name string) error
+	// machine doesn't have it, as source download does; done says what it
+	// did, as source download says it.
+	Download(ctx context.Context, name string) (done Line, err error)
 }
 
 // SourcesData is Sources' part of the snapshot.
@@ -300,12 +301,12 @@ func (s *sourcesScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return s.trust(r), true
 	case key.Matches(k, keyDownload) && r.Missing:
 		s.note, s.failed = "downloading "+name+"…", false
-		commit := r.Accepted.String()
 		return func() tea.Msg {
-			if err := b.Download(ctx, name); err != nil {
-				return sourceNoteMsg{"downloading " + name + " failed: " + err.Error(), true}
+			done, err := b.Download(ctx, name)
+			if err != nil {
+				return sourceNoteMsg{"downloading " + name + " failed: " + NewLine(err.Error()).String(), true}
 			}
-			return sourceNoteMsg{"downloaded " + commit + ", the accepted commit of " + name, false}
+			return sourceNoteMsg{done.String(), false}
 		}, true
 	}
 	return nil, false
@@ -315,7 +316,7 @@ func (s *sourcesScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 func (s *sourcesScreen) review(r *Source) tea.Cmd {
 	s.note = ""
 	d := newReviewDialog(s.a, r.Name)
-	return tea.Batch(openDialog(d), d.fetch())
+	return openDialogThen(d, d.fetch())
 }
 
 // trust reads what trusting r records, for its dialog.
@@ -662,7 +663,8 @@ type trustDoneMsg struct {
 }
 
 // trustDialog shows what trusting a dir source records, and records
-// exactly that on t or enter.
+// exactly that on t or enter, once all of it was shown: when it doesn't
+// fit, t shows the rest first.
 type trustDialog struct {
 	a    *app
 	name string
@@ -672,13 +674,17 @@ type trustDialog struct {
 	// dialog showed them; err is a failed trust.
 	changed bool
 	err     error
+	// off is the first row shown, page the rows at the last draw; seen is
+	// set once the last row was shown.
+	off, page int
+	seen      bool
 }
 
 var keyTrustConfirm = key.NewBinding(key.WithKeys("t", "enter"), key.WithHelp("t", "trust"))
 
 func (d *trustDialog) Title() string       { return "Trust " + d.name }
 func (d *trustDialog) Width(w int) int     { return min(w-20, 76) }
-func (d *trustDialog) Keys() []key.Binding { return []key.Binding{keyTrustConfirm} }
+func (d *trustDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll, keyTrustConfirm} }
 
 func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
@@ -691,17 +697,26 @@ func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case msg.err != nil:
 			d.err = msg.err
 		case msg.fresh != nil:
-			d.view, d.changed, d.err = msg.fresh, true, nil
+			d.view, d.changed, d.err, d.off, d.seen = msg.fresh, true, nil, 0, false
 		default:
 			note := "trusted " + d.name + ": " + d.view.Dir.String() + " is read live while its repository has these remotes"
 			return tea.Batch(closeDialog(d), func() tea.Msg { return sourceNoteMsg{note, false} }), true
 		}
 		return nil, true
 	case tea.KeyPressMsg:
-		if !key.Matches(msg, keyTrustConfirm) {
+		switch {
+		case key.Matches(msg, keyUp):
+			d.off--
+			return nil, true
+		case key.Matches(msg, keyDown):
+			d.off++
+			return nil, true
+		case !key.Matches(msg, keyTrustConfirm):
 			return nil, false
-		}
-		if d.busy {
+		case d.busy:
+			return nil, true
+		case !d.seen:
+			d.off += max(d.page-1, 1)
 			return nil, true
 		}
 		d.busy = true
@@ -756,10 +771,23 @@ func (d *trustDialog) View(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, c))
 		para("✕ "+NewLine(d.err.Error()).String(), p.Err)
 	}
-	out = append(out[:min(len(out), max(h-2, 0))], theme.Space(w, c))
-	label := "Trust"
-	if d.busy {
-		label = "Trusting…"
+	page := max(h-2, 1)
+	d.page = page
+	d.off = max(min(d.off, len(out)-page), 0)
+	end := min(d.off+page, len(out))
+	d.seen = d.seen || end == len(out)
+	where := ""
+	if len(out) > page {
+		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(out)), p.Dim, c, false)
 	}
-	return append(out, buttons(p, w, p.Button("esc", "Cancel", false, c), p.Button("t", label, true, c)))
+	out = append(out[d.off:end:end], theme.Space(w, c))
+	label := "Trust"
+	switch {
+	case d.busy:
+		label = "Trusting…"
+	case !d.seen:
+		label = "Show the rest"
+	}
+	bs := p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + p.Button("t", label, true, c)
+	return append(out, theme.Split(where, bs, w, c))
 }

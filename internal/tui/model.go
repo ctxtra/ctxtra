@@ -102,7 +102,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tick()
 	case openDialogMsg:
 		m.dialogs = append(m.dialogs, msg.d)
-		return m, nil
+		return m, msg.then
 	case closeDialogMsg:
 		if n := len(m.dialogs); n > 0 && m.dialogs[n-1] == msg.d {
 			m.dialogs = m.dialogs[:n-1]

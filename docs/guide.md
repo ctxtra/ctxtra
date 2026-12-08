@@ -759,18 +759,20 @@ with content warnings.
 | `f` | List the changed files you don't use |
 | `a` | Accept the commit |
 | `d` | Dismiss the commit: you keep the accepted one |
-| `r` | Review again |
+| `r` | Review again, when the review can't be decided as it is: see below |
 | `esc` | Close without deciding; while it fetches, stop the fetch |
 
 Git doesn't ask for passwords or passphrases in the app. When a fetch fails, run
 `ctxtra source update --dry-run NAME` in a terminal to see it with its prompts. `a` accepts only a
 complete review, and only while the config and the source's lock entry are as the review read them;
 otherwise nothing is accepted and `r` reviews again. `d` is there only where `source update` records a
-dismissal: for an update of a source with an accepted commit. When a check found a newer commit since the
-review, nothing is dismissed, and the app says so.
+dismissal: for an update of a source with an accepted commit. It dismisses nothing when the lock changed
+since the review, or when a check found a newer commit; the app says so. When a file's diff can't be read,
+the review can't be accepted or dismissed until `r` reviews it again.
 
 `t` opens a dialog with the folder and the remotes of its repository. Trusting records exactly those.
-When they changed while the dialog was open, nothing is trusted and the dialog shows the new ones.
+When they don't all fit, `t` shows the rest first. When they changed while the dialog was open, nothing is
+trusted and the dialog shows the new ones.
 
 The app reads only local files when it opens and when you move between screens. It uses the network
 only when you review, check or download a source. It doesn't save its own state: it always opens on the
