@@ -152,8 +152,8 @@ func removeFlow(lines []string, list *yaml.Node, i int) (int, int, string, error
 			return 0, 0, "", errors.New("it is a flow list over several lines")
 		}
 	}
-	// YAML breaks lines at more characters than \n, which the lines are
-	// split at: positions it gives may not be on the line.
+	// YAML breaks lines at more characters than \n, which lines are split
+	// at: positions it gives may not be on the line.
 	if at < 0 || at >= len(lines) {
 		return 0, 0, "", errors.New("its line can't be found")
 	}

@@ -192,7 +192,7 @@ func TestSettingsFilesMissing(t *testing.T) {
 	f.snap.Settings.Skills[0].Installed = false
 	m := settingsModel(f, 120, 34, false, rowCtxtra)
 	got := screen(m)
-	if !strings.Contains(got, "! missing") || !strings.Contains(got, "space install its files") {
+	if !strings.Contains(got, "! missing") || !strings.Contains(got, "space install files") {
 		t.Fatalf("the row doesn't say that the files are missing:\n%s", got)
 	}
 	press(m, kSpace)
@@ -307,6 +307,28 @@ func TestSettingsPaste(t *testing.T) {
 	m.Update(tea.PasteMsg{Content: "12\x0734\n"})
 	press(m, kEnter)
 	if want := []string{"set max-ctx-chars 1234"}; !slices.Equal(f.changes, want) {
+		t.Errorf("changes %q, want %q", f.changes, want)
+	}
+	// Lines stay apart: config set refuses the value.
+	press(m, kEnter, kCtrlU)
+	m.Update(tea.PasteMsg{Content: "12\n34"})
+	press(m, kEnter)
+	if len(f.changes) != 1 || !strings.Contains(screen(m), "must be a whole number") {
+		t.Errorf("changes %q after pasting two lines", f.changes)
+	}
+}
+
+// A snapshot that was taken before the change ends doesn't end the wait.
+func TestSettingsEarlierSnapshot(t *testing.T) {
+	f := newFake()
+	m := settingsModel(f, 120, 34, false, rowCtxtra)
+	_, cmd := m.Update(kSpace)
+	m.Update(cmd())
+	early := f.snap
+	early.Taken = now.Add(-time.Second)
+	m.Update(snapshotMsg{&early, nil})
+	press(m, kSpace)
+	if want := []string{"remove ctxtra"}; !slices.Equal(f.changes, want) {
 		t.Errorf("changes %q, want %q", f.changes, want)
 	}
 }

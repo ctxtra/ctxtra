@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"charm.land/bubbles/v2/key"
@@ -105,7 +106,7 @@ var (
 	keySettingChange = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "change"))
 	keySettingReset  = key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "reset to the default"))
 	keySkillToggle   = key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "enable or disable"))
-	keySkillView     = key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "view the skill"))
+	keySkillView     = key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "view"))
 )
 
 // settingsScreen lists the settings and ctxtra's skills. One selection
@@ -114,9 +115,10 @@ type settingsScreen struct {
 	app  *app
 	data SettingsData
 	sel  int
-	// busy is set while a change is written and until the snapshot after
-	// it: one at a time, each on what the last one left.
-	busy bool
+	// busy is set while a change is written and until a snapshot taken
+	// after it, at wrote: one at a time, each on what the last one left.
+	busy  bool
+	wrote time.Time
 	// note says what the last change did, or why it failed.
 	note    Text
 	noteErr bool
@@ -138,7 +140,10 @@ type skillShownMsg struct {
 }
 
 func (s *settingsScreen) Load(snap *Snapshot) {
-	s.data, s.busy = snap.Settings, false
+	s.data = snap.Settings
+	if s.busy && !s.wrote.IsZero() && !snap.Taken.Before(s.wrote) {
+		s.busy, s.wrote = false, time.Time{}
+	}
 	s.sel = max(min(s.sel, s.rows()-1), 0)
 }
 
@@ -180,7 +185,8 @@ func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.note, s.noteErr = NewText("Nothing changed: "+msg.err.Error()), true
 			return nil, true
 		}
-		// busy stays until the snapshot shows the change.
+		// busy stays until a snapshot shows the change.
+		s.wrote = s.app.now()
 		s.note, s.noteErr = NewText(msg.did), false
 		return reload, true
 	case skillShownMsg:
@@ -261,7 +267,7 @@ func (s *settingsScreen) Keys() []key.Binding {
 		case !sk.Enabled:
 			toggle.SetHelp("space", "enable")
 		case !sk.Installed:
-			toggle.SetHelp("space", "install its files")
+			toggle.SetHelp("space", "install files")
 		default:
 			toggle.SetHelp("space", "disable")
 		}
@@ -363,7 +369,9 @@ func (d *settingDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		return closeDialog(d), true
 	case tea.PasteMsg:
 		if !d.busy {
-			d.typed(msg.Content)
+			// A value pasted over lines stays apart, for config set to
+			// refuse.
+			d.typed(strings.Join(strings.Fields(msg.Content), " "))
 		}
 		return nil, true
 	case tea.KeyPressMsg:

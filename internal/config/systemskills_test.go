@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -76,8 +77,8 @@ func TestRemoveSystemSkillRefusesWithoutChangingText(t *testing.T) {
 	}
 }
 
-// YAML also breaks lines at NEL, which the editor's lines don't: a list
-// after one is refused, not a panic.
+// YAML also breaks lines at NEL, which the editor's lines don't: a change
+// of a list after one is refused, not a panic.
 func TestRemoveSystemSkillOtherLineBreaks(t *testing.T) {
 	for _, before := range []string{
 		NewFile + "check-releases: true\u0085system-skills: [ctxtra, ctxtra-follow]\n",
@@ -92,6 +93,13 @@ func TestRemoveSystemSkillOtherLineBreaks(t *testing.T) {
 		}
 		if !bytes.Equal(ed.Bytes(), []byte(before)) {
 			t.Errorf("%q: a refused change changed the text", before)
+		}
+		one := strings.Replace(before, "ctxtra, ctxtra-follow", "ctxtra", 1)
+		if ed, err = NewEditor([]byte(one)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ed.AddSystemSkill("ctxtra-follow"); err == nil {
+			t.Errorf("%q: added, giving\n%s", one, ed.Bytes())
 		}
 	}
 }
