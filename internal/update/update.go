@@ -440,13 +440,12 @@ func Run(ctx context.Context, cfg Config, version string, sel *Selection) ([]Res
 		wg.Go(func() {
 			at := now()
 			rel, err := latestRelease(ctx, version)
-			add(Result{Release: true, Latest: rel.Tag, At: at, Err: err, order: -1}, state.UpdateReleaseWithin(resultWait, func(r *state.Release) {
+			add(Result{Release: true, Latest: rel.Tag, At: at, Err: err, order: -1}, state.RecordReleaseWithin(resultWait, func(r *state.Release) *state.ReleaseNotes {
 				if Record(&r.Check, at, err) && err == nil {
 					r.Latest = rel.Tag
-					// The version is recorded also when its notes can't
-					// be: the notice doesn't need them.
-					_ = state.WriteReleaseNotes(state.ReleaseNotes{Version: rel.Tag, Notes: rel.Body, URL: rel.URL})
+					return &state.ReleaseNotes{Version: rel.Tag, Notes: rel.Body, URL: rel.URL}
 				}
+				return nil
 			}))
 		})
 	}

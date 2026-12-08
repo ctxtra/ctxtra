@@ -215,8 +215,9 @@ func TestStarRequest(t *testing.T) {
 }
 
 // fakeGH puts a gh on PATH that records its arguments and answers as a gh
-// in state does: "out" isn't signed in, "no" hasn't starred ctxtra, "yes"
-// has, "fails" can't reach GitHub. The token it prints must go nowhere.
+// in state does: "out" isn't signed in, "revoked" has a token that GitHub
+// refuses, "no" hasn't starred ctxtra, "yes" has, "fails" can't reach
+// GitHub. The token it prints must go nowhere.
 func fakeGH(t *testing.T, h, state string) (calls func() []string) {
 	t.Helper()
 	bin := filepath.Join(h, "bin")
@@ -231,6 +232,7 @@ case "$*" in
 	case '`+state+`' in
 	yes) exit 0;;
 	no) echo '{"message":"Not Found"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1;;
+	revoked) echo "gh: Bad credentials (HTTP 401)" >&2; exit 1;;
 	*) echo "gh: Server Error (HTTP 500)" >&2; exit 1;;
 	esac;;
 "api --hostname github.com --method PUT user/starred/ctxtra/ctxtra") exit 0;;
@@ -277,6 +279,7 @@ func TestStar(t *testing.T) {
 		err     string
 	}{
 		{gh: "out", want: tui.StarOpened, calls: "auth token --hostname github.com", browser: true},
+		{gh: "revoked", want: tui.StarOpened, calls: "auth token --hostname github.com|api --hostname github.com user/starred/ctxtra/ctxtra", browser: true},
 		{gh: "no", want: tui.StarDone, calls: "auth token --hostname github.com|api --hostname github.com user/starred/ctxtra/ctxtra|api --hostname github.com --method PUT user/starred/ctxtra/ctxtra", starred: true},
 		{gh: "yes", want: tui.StarAlready, calls: "auth token --hostname github.com|api --hostname github.com user/starred/ctxtra/ctxtra", starred: true},
 		{gh: "fails", calls: "auth token --hostname github.com|api --hostname github.com user/starred/ctxtra/ctxtra", err: "gh: Server Error (HTTP 500)"},

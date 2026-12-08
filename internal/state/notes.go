@@ -37,9 +37,18 @@ func LoadReleaseNotes() ReleaseNotes {
 }
 
 // WriteReleaseNotes writes n with its notes cut to MaxNotes bytes, at the
-// start of a character. The caller holds the state lock, as the release
-// check does in UpdateReleaseWithin.
+// start of a character. The release check writes them through
+// RecordReleaseWithin instead.
 func WriteReleaseNotes(n ReleaseNotes) error {
+	unlock, err := fsutil.LockTimeout(lockPath(), starWait)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return writeReleaseNotes(n)
+}
+
+func writeReleaseNotes(n ReleaseNotes) error {
 	n.Notes = cut(n.Notes, MaxNotes)
 	b, err := json.MarshalIndent(n, "", "  ")
 	if err != nil {

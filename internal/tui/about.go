@@ -259,9 +259,10 @@ func (s *about) View(p theme.Palette, w, h int) []string {
 	out = append(out, theme.Space(w, bg))
 	// The last two lines are for the result of an action.
 	room := h - len(out) - 2
-	// Cards side by side when the upgrade command fits a card on one line.
+	// Cards side by side when they fit whole and the upgrade command fits a
+	// card on one line.
 	half := (w - 2) / 2
-	if r := s.data.Release; half >= 44 && (r == nil || theme.Width(r.Command.String()) <= half-4) {
+	if r := s.data.Release; half >= 44 && room >= starCardHeight && (r == nil || theme.Width(r.Command.String()) <= half-4) {
 		r := p.Raised
 		upd := s.releaseCard(p, half, room, true)
 		star := s.starCard(p, half)
@@ -383,6 +384,9 @@ func (s *about) noRelease(p theme.Palette, bg color.Color) []string {
 	}
 	return out
 }
+
+// starCardHeight is the height of the star and feedback card.
+const starCardHeight = 12
 
 func (s *about) starCard(p theme.Palette, w int) []string {
 	r := p.Raised

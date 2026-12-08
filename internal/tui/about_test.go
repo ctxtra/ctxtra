@@ -300,7 +300,7 @@ func TestHomeStarRun(t *testing.T) {
 // A long upgrade command, install method and path are shown whole, on one
 // line each, at every size.
 func TestAboutLongCommand(t *testing.T) {
-	for _, size := range [][2]int{{120, 34}, {116, 30}, {90, 26}} {
+	for _, size := range [][2]int{{120, 34}, {116, 30}, {120, 26}, {90, 26}} {
 		f := newFake()
 		f.snap.About.Install = NewLine("Homebrew, the ctxtra-rc formula")
 		f.snap.About.Path = NewLine("/opt/homebrew/Cellar/ctxtra-rc/0.7.1-rc.1/bin/ctxtra")
@@ -310,7 +310,7 @@ func TestAboutLongCommand(t *testing.T) {
 		frame := m.render()
 		checkFrame(t, frame, size[0], size[1])
 		s := ansi.Strip(frame)
-		for _, want := range []string{"go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest", "/opt/homebrew/Cellar/ctxtra-rc/0.7.1-rc.1/bin/ctxtra", "installed with Homebrew, the ctxtra-rc formula"} {
+		for _, want := range []string{"go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest", "f  Feedback", "/opt/homebrew/Cellar/ctxtra-rc/0.7.1-rc.1/bin/ctxtra", "installed with Homebrew, the ctxtra-rc formula"} {
 			if !strings.Contains(s, want) {
 				t.Errorf("%dx%d: About has no %q:\n%s", size[0], size[1], want, s)
 			}
@@ -325,5 +325,16 @@ func TestAboutNotesResize(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 90, Height: 34})
 	if s := ansi.Strip(m.render()); !strings.Contains(s, "- doctor names each dropped file's binding") || strings.Contains(s, "… n shows all notes") {
 		t.Errorf("after growing, the notes aren't whole:\n%s", s)
+	}
+}
+
+// A wide but short terminal shows the star and feedback whole.
+func TestAboutShort(t *testing.T) {
+	m := testModel(newFake(), 120, 26, false)
+	toAbout(m)
+	frame := m.render()
+	checkFrame(t, frame, 120, 26)
+	if s := ansi.Strip(frame); !strings.Contains(s, "f  Send feedback") || !strings.Contains(s, "s  Star on GitHub") {
+		t.Errorf("star or feedback cut:\n%s", s)
 	}
 }

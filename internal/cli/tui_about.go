@@ -207,6 +207,10 @@ func starWithGH(ctx context.Context) (already bool, err error) {
 	if err == nil {
 		return true, nil
 	}
+	// A token that GitHub no longer takes is no sign-in.
+	if strings.Contains(out, "HTTP 401") {
+		return false, errNoGH
+	}
 	if !strings.Contains(out, "HTTP 404") {
 		return false, ghError(out, err)
 	}

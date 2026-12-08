@@ -146,3 +146,23 @@ func TestInstalled(t *testing.T) {
 		}
 	}
 }
+
+// When state.json can't be written, the notes of the version it still
+// records stay.
+func TestReleaseNotesStateWriteFails(t *testing.T) {
+	testenv.Home(t)
+	old := state.ReleaseNotes{Version: "v0.3.0", Notes: "old"}
+	if err := state.WriteReleaseNotes(old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(state.Path(), "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	release(t, 200, answer("v0.4.0", "new"))
+	if _, err := Run(context.Background(), Config{Releases: true}, "v0.2.3", nil); err == nil {
+		t.Fatal("no error writing state.json")
+	}
+	if got := state.LoadReleaseNotes(); got != old {
+		t.Errorf("notes %+v, want %+v", got, old)
+	}
+}

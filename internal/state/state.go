@@ -113,6 +113,23 @@ func UpdateReleaseWithin(wait time.Duration, change func(*Release)) error {
 	})
 }
 
+// RecordReleaseWithin is UpdateReleaseWithin for a check that found a
+// release: when change returns notes, they are written after state.json, under
+// the same lock, so that a failed state.json write leaves the notes of the
+// version it still records. A failed notes write keeps the version.
+func RecordReleaseWithin(wait time.Duration, change func(*Release) *ReleaseNotes) error {
+	var notes *ReleaseNotes
+	err := updateWithin(wait, func(s *State) error {
+		notes = change(&s.Ctxtra)
+		return nil
+	}, func() {
+		if notes != nil {
+			_ = writeReleaseNotes(*notes)
+		}
+	})
+	return err
+}
+
 // ChangeWithin changes the whole state in one write, and waits at most wait
 // for the lock.
 func ChangeWithin(wait time.Duration, change func(*State)) error {
@@ -179,7 +196,9 @@ func ClaimChecks(release bool, srcs []Claim, now func() time.Time, interval, wai
 
 func lockPath() string { return filepath.Join(paths.StateDir(), "state.lock") }
 
-func updateWithin(wait time.Duration, change func(*State) error) error {
+// updateWithin changes the state under the lock; after runs under the lock
+// too, once the state is written.
+func updateWithin(wait time.Duration, change func(*State) error, after ...func()) error {
 	lock := fsutil.Lock
 	if wait > 0 {
 		lock = func(path string) (func(), error) { return fsutil.LockTimeout(path, wait) }
@@ -193,7 +212,13 @@ func updateWithin(wait time.Duration, change func(*State) error) error {
 	if err := change(&s); err != nil {
 		return err
 	}
-	return writeJSON(Path(), s)
+	if err := writeJSON(Path(), s); err != nil {
+		return err
+	}
+	for _, f := range after {
+		f()
+	}
+	return nil
 }
 
 // writeJSON writes v to path atomically, if it fits the size the readers
