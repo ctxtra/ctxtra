@@ -1,13 +1,765 @@
 package tui
 
+import (
+	"context"
+	"fmt"
+	"image/color"
+	"strings"
+	"time"
+
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/ctxtra/ctxtra/internal/tui/theme"
+)
+
 // SourcesBackend is what Sources asks the backend for and does through it.
-type SourcesBackend interface{}
+// A source is named by its name in the config.
+type SourcesBackend interface {
+	// Review fetches what source name follows into the cache and builds
+	// its review, as source update does. ctx cancels the fetch. A fetch
+	// that worked counts as an update check of the source.
+	Review(ctx context.Context, name string) (*Review, error)
+	// FileDiff reads the diff of the file i of r.Files again from the
+	// cache, with each content warning under its line.
+	FileDiff(ctx context.Context, r *Review, i int) ([]DiffLine, error)
+	// Accept accepts the commit that r reviewed, without fetching again,
+	// and cleans the store. It fails when the config or the source's lock
+	// entry changed since the review. warn is a problem after the accept,
+	// such as a state file that couldn't be written.
+	Accept(ctx context.Context, r *Review) (warn Line, err error)
+	// Dismiss records the commit that r reviewed as dismissed, unless a
+	// check found a newer commit since: then it returns that commit and
+	// dismisses nothing.
+	Dismiss(ctx context.Context, r *Review) (newer Line, err error)
+	// CheckNow runs the update check of source name now, as
+	// check-updates does for it, and returns the commit it found.
+	CheckNow(ctx context.Context, name string) (found Line, err error)
+	// TrustView is what trusting dir source name records, as source trust
+	// --dry-run shows it. It reads local files only.
+	TrustView(ctx context.Context, name string) (*TrustView, error)
+	// Trust trusts dir source name with the folder and remotes of v. When
+	// they changed since v was read, it trusts nothing and returns them as
+	// they are now.
+	Trust(ctx context.Context, name string, v *TrustView) (fresh *TrustView, err error)
+	// Download downloads the accepted commit of source name when this
+	// machine doesn't have it, as source download does.
+	Download(ctx context.Context, name string) error
+}
 
 // SourcesData is Sources' part of the snapshot.
-type SourcesData struct{}
+type SourcesData struct {
+	Sources []Source
+}
 
-// newSources is Sources: the sources, their updates and the review.
-func newSources(*app) Screen { return placeholder{"Sources"} }
+// Source is one row of Sources: a source of the config and what this
+// machine knows of it.
+type Source struct {
+	// Name names the source in actions.
+	Name string
+	// Dir is set for a dir source, read live; otherwise it is a repo
+	// source, read at accepted commits.
+	Dir bool
+	// Location is the repository or the folder, as the config has it.
+	Location Line
+	// Follows is what a repo source follows: a branch, a tag or a rev.
+	Follows Line
+	// Rev is set for a repo source at a rev, which has no update checks.
+	Rev bool
+	// Accepted is the accepted commit, short; empty for none.
+	Accepted Line
+	State    SourceState
+	// Why says why the source isn't read: the CLI's words, with the
+	// command that fixes it.
+	Why Line
+	// Checked is the last update check that worked; CheckErr is why the
+	// last one failed, at CheckFailed.
+	Checked     time.Time
+	CheckErr    Line
+	CheckFailed time.Time
+	// Head is a commit that a check found and the user hasn't reviewed,
+	// short; empty for none.
+	Head Line
+	// Dismissed is the commit the user didn't accept, short; empty for
+	// none.
+	Dismissed Line
+	// ChecksOff is set for check-updates: false.
+	ChecksOff bool
+	// Missing is set when the accepted commit isn't downloaded.
+	Missing bool
+	// CanCheck is set when c can check it now: a branch or a tag, on this
+	// machine, without errors, with an accepted commit of what the config
+	// says.
+	CanCheck bool
+	// Gives is what its manifest offers; Manifest is false without one.
+	Gives    []Line
+	Manifest bool
+	// UsedBy are the bindings that take something from it.
+	UsedBy []Line
+}
 
-// sourcesAttention is what needs the user on Sources.
-func sourcesAttention(*Snapshot) []Item { return nil }
+// SourceState is a source's state on this machine, the one its row shows.
+type SourceState int
+
+const (
+	// SourceUpToDate is a repo source whose accepted commit is the newest
+	// that a check found.
+	SourceUpToDate SourceState = iota
+	// SourceUpdate is a commit that a check found and the user hasn't
+	// reviewed.
+	SourceUpdate
+	// SourceToReview is a repo source with no accepted commit of what the
+	// config says it follows: a new source, or one whose address, ref or
+	// subdir changed.
+	SourceToReview
+	// SourceCheckFailed is an update check that failed.
+	SourceCheckFailed
+	// SourceNotDownloaded is an accepted commit that this machine doesn't
+	// have.
+	SourceNotDownloaded
+	// SourceToTrust is a dir source in a repository with remotes that was
+	// never trusted; SourceTrustAgain one whose remotes changed since.
+	SourceToTrust
+	SourceTrustAgain
+	// SourceLive is a dir source that is read live.
+	SourceLive
+	// SourceNotHere is a source that isn't on this machine.
+	SourceNotHere
+	// SourceBroken is a source with errors; Doctor shows them.
+	SourceBroken
+	// SourceInactive is a source that isn't read for another reason; Why
+	// says it.
+	SourceInactive
+)
+
+// canReview reports whether enter fetches and reviews the source.
+func (s *Source) canReview() bool {
+	return !s.Dir && s.State != SourceBroken && s.State != SourceNotHere
+}
+
+func (s *Source) canTrust() bool {
+	return s.State == SourceToTrust || s.State == SourceTrustAgain
+}
+
+// The keys of Sources.
+var (
+	keyReview   = key.NewBinding(key.WithKeys("enter", "r"), key.WithHelp("enter", "review"))
+	keyCheckNow = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "check now"))
+	keyTrust    = key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "trust"))
+	keyDownload = key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "download"))
+)
+
+// sourcesScreen is Sources: the sources, their updates and the review.
+type sourcesScreen struct {
+	a    *app
+	data SourcesData
+	sel  int
+	// note is what the last action did, or why it failed.
+	note   string
+	failed bool
+	// checking is the source that a check now runs for.
+	checking string
+}
+
+func newSources(a *app) Screen { return &sourcesScreen{a: a} }
+
+func (s *sourcesScreen) Load(snap *Snapshot) {
+	name := ""
+	if r := s.row(); r != nil {
+		name = r.Name
+	}
+	s.data = snap.Sources
+	s.sel = 0
+	s.selectName(name)
+}
+
+// selectName selects the source called name, when there is one.
+func (s *sourcesScreen) selectName(name string) bool {
+	for i, r := range s.data.Sources {
+		if r.Name == name {
+			s.sel = i
+			return true
+		}
+	}
+	return false
+}
+
+// row is the selected source, nil for none.
+func (s *sourcesScreen) row() *Source {
+	if s.sel < 0 || s.sel >= len(s.data.Sources) {
+		return nil
+	}
+	return &s.data.Sources[s.sel]
+}
+
+// sourceNoteMsg is what an action of Sources did, for the screen's note.
+// The snapshot is read again after it.
+type sourceNoteMsg struct {
+	note   string
+	failed bool
+}
+
+// checkedMsg is the end of a check now.
+type checkedMsg struct {
+	name  string
+	found Line
+	err   error
+}
+
+// trustViewMsg is the trust dialog's data, read in the background.
+type trustViewMsg struct {
+	name string
+	view *TrustView
+	err  error
+}
+
+// openSourceMsg selects source name on Sources and opens what it needs:
+// the review of an update, the trust dialog, or only its row and card.
+type openSourceMsg struct {
+	name string
+	open sourceTarget
+}
+
+// sourceTarget is where a Sources item is handled.
+type sourceTarget int
+
+const (
+	targetRow sourceTarget = iota
+	targetReview
+	targetTrust
+)
+
+func (s *sourcesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case sourceNoteMsg:
+		s.note, s.failed = msg.note, msg.failed
+		return reload, true
+	case checkedMsg:
+		if s.checking == msg.name {
+			s.checking = ""
+		}
+		switch {
+		case msg.err != nil:
+			s.note, s.failed = "checking "+msg.name+" failed: "+msg.err.Error(), true
+		case msg.found.Empty():
+			s.note, s.failed = "checked "+msg.name, false
+		default:
+			s.note, s.failed = "checked "+msg.name+": its newest commit is "+msg.found.String(), false
+		}
+		return reload, true
+	case trustViewMsg:
+		if msg.err != nil {
+			s.note, s.failed = msg.err.Error(), true
+			return nil, true
+		}
+		return openDialog(&trustDialog{a: s.a, name: msg.name, view: msg.view}), true
+	case openSourceMsg:
+		if !s.selectName(msg.name) {
+			return nil, true
+		}
+		switch msg.open {
+		case targetReview:
+			return s.review(s.row()), true
+		case targetTrust:
+			return s.trust(s.row()), true
+		}
+		return nil, true
+	case tea.KeyPressMsg:
+		return s.key(msg)
+	}
+	return nil, false
+}
+
+func (s *sourcesScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
+	switch {
+	case key.Matches(k, keyUp):
+		s.sel = max(s.sel-1, 0)
+		return nil, true
+	case key.Matches(k, keyDown):
+		s.sel = min(s.sel+1, max(len(s.data.Sources)-1, 0))
+		return nil, true
+	}
+	r := s.row()
+	if r == nil {
+		return nil, false
+	}
+	b, ctx, name := s.a.backend, s.a.ctx, r.Name
+	switch {
+	case key.Matches(k, keyReview) && r.canReview():
+		return s.review(r), true
+	case key.Matches(k, keyCheckNow) && r.CanCheck:
+		if s.checking != "" {
+			return nil, true
+		}
+		s.checking, s.note, s.failed = name, "", false
+		return func() tea.Msg {
+			found, err := b.CheckNow(ctx, name)
+			return checkedMsg{name, found, err}
+		}, true
+	case key.Matches(k, keyTrust) && r.canTrust():
+		return s.trust(r), true
+	case key.Matches(k, keyDownload) && r.Missing:
+		s.note, s.failed = "downloading "+name+"…", false
+		commit := r.Accepted.String()
+		return func() tea.Msg {
+			if err := b.Download(ctx, name); err != nil {
+				return sourceNoteMsg{"downloading " + name + " failed: " + err.Error(), true}
+			}
+			return sourceNoteMsg{"downloaded " + commit + ", the accepted commit of " + name, false}
+		}, true
+	}
+	return nil, false
+}
+
+// review opens the review dialog of r, which starts its fetch.
+func (s *sourcesScreen) review(r *Source) tea.Cmd {
+	s.note = ""
+	d := newReviewDialog(s.a, r.Name)
+	return tea.Batch(openDialog(d), d.fetch())
+}
+
+// trust reads what trusting r records, for its dialog.
+func (s *sourcesScreen) trust(r *Source) tea.Cmd {
+	s.note = ""
+	b, ctx, name := s.a.backend, s.a.ctx, r.Name
+	return func() tea.Msg {
+		v, err := b.TrustView(ctx, name)
+		return trustViewMsg{name, v, err}
+	}
+}
+
+func (s *sourcesScreen) Keys() []key.Binding {
+	ks := []key.Binding{keyMove}
+	if r := s.row(); r != nil {
+		for _, k := range []struct {
+			b  key.Binding
+			ok bool
+		}{{keyReview, r.canReview()}, {keyCheckNow, r.CanCheck}, {keyTrust, r.canTrust()}, {keyDownload, r.Missing}} {
+			if k.ok {
+				ks = append(ks, k.b)
+			}
+		}
+	}
+	return ks
+}
+
+func (s *sourcesScreen) Status(p theme.Palette) (string, string) {
+	n := len(s.data.Sources)
+	sub := "1 source"
+	if n != 1 {
+		sub = fmt.Sprintf("%d sources", n)
+	}
+	var last time.Time
+	for _, r := range s.data.Sources {
+		if r.Checked.After(last) {
+			last = r.Checked
+		}
+	}
+	if !last.IsZero() {
+		sub += " · checked " + s.age(last) + " ago"
+	}
+	return theme.Paint(sub, p.Sub, p.Bg, false), theme.Paint("checks run in the background", p.Dim, p.Bg, false)
+}
+
+// age is how long ago t was.
+func (s *sourcesScreen) age(t time.Time) string { return ago(max(s.a.now().Sub(t), 0)) }
+
+func (s *sourcesScreen) View(p theme.Palette, w, h int) []string {
+	bg := p.Bg
+	text := func(t string, fg color.Color) []string {
+		var out []string
+		for _, l := range theme.Wrap(t, w-4) {
+			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
+		}
+		return out
+	}
+	foot := text("Add or remove sources with ctxtra source add and ctxtra source remove.", p.Dim)
+	if len(s.data.Sources) == 0 {
+		out := text("No sources in the config.", p.Sub)
+		return theme.Block(append(append(out, s.noteLines(p, w)...), foot...), w, h, bg)
+	}
+	below := append([]string{theme.Space(w, bg)}, s.card(p, w)...)
+	below = append(below, s.noteLines(p, w)...)
+	below = append(below, theme.Space(w, bg))
+	below = append(below, foot...)
+	// The table keeps at least three rows; what is below it gives way.
+	below = below[:min(len(below), max(h-2-min(len(s.data.Sources), 3), 0))]
+	n := max(h-2-len(below), 1)
+	top := min(max(s.sel-n+1, 0), max(len(s.data.Sources)-n, 0))
+	return theme.Block(append(s.table(p, w, top, n), below...), w, h, bg)
+}
+
+// table is the sources' table, with rows top to top+n.
+func (s *sourcesScreen) table(p theme.Palette, w, top, n int) []string {
+	heads := []string{"", "NAME", "TYPE", "FOLLOWS", "ACCEPTED", "STATE", "CHECKED"}
+	widths := []int{3, 16, 6, 16, 10, 0, 8}
+	wide := w >= 90
+	if !wide {
+		heads = []string{"", "NAME", "FOLLOWS", "STATE", "CHECKED"}
+		widths = []int{3, 16, 16, 0, 8}
+	}
+	var rows [][]theme.Cell
+	for _, r := range s.data.Sources[top:min(top+n, len(s.data.Sources))] {
+		icon, state := s.stateCells(p, &r)
+		kind := "repo"
+		if r.Dir {
+			kind = "dir"
+		}
+		checked := theme.Cell{C: p.Dim}
+		if !r.Checked.IsZero() {
+			checked.S = s.age(r.Checked)
+		}
+		row := []theme.Cell{icon, {S: r.Name, C: p.Text, Bold: true}}
+		if wide {
+			row = append(row, theme.Cell{S: kind, C: p.Sub})
+		}
+		row = append(row, theme.Cell{S: r.Follows.String(), C: p.Sub})
+		if wide {
+			row = append(row, theme.Cell{S: r.Accepted.String(), C: p.Accent})
+		}
+		rows = append(rows, append(row, state, checked))
+	}
+	return p.Table(w, heads, widths, rows, s.sel-top)
+}
+
+// stateCells are the icon and the state of a row.
+func (s *sourcesScreen) stateCells(p theme.Palette, r *Source) (icon, state theme.Cell) {
+	warn := func(t string) (theme.Cell, theme.Cell) {
+		return theme.Cell{S: "!", C: p.Warn, Bold: true}, theme.Cell{S: t, C: p.Warn}
+	}
+	if s.checking == r.Name {
+		return theme.Cell{S: "…", C: p.Dim}, theme.Cell{S: "checking…", C: p.Dim}
+	}
+	switch r.State {
+	case SourceUpdate:
+		t := "new commit " + r.Head.String()
+		if strings.HasPrefix(r.Follows.String(), "tag ") {
+			t = "the tag moved to " + r.Head.String()
+		}
+		return theme.Cell{S: "●", C: p.Warn, Bold: true}, theme.Cell{S: t, C: p.Warn}
+	case SourceToReview:
+		return warn("review it to use it")
+	case SourceCheckFailed:
+		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "fetch failed", C: p.Err}
+	case SourceNotDownloaded:
+		return warn("not downloaded")
+	case SourceToTrust:
+		return warn("not trusted: trust it to read it")
+	case SourceTrustAgain:
+		return warn("remotes changed: trust it again")
+	case SourceLive:
+		return theme.Cell{S: "○", C: p.Dim, Bold: true}, theme.Cell{S: "read live, no review", C: p.Dim}
+	case SourceNotHere:
+		return theme.Cell{S: "○", C: p.Dim, Bold: true}, theme.Cell{S: "not on this machine", C: p.Dim}
+	case SourceBroken:
+		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "errors: see Doctor", C: p.Err}
+	case SourceInactive:
+		return warn("not read: see below")
+	}
+	ok := theme.Cell{S: "✓", C: p.Ok, Bold: true}
+	switch {
+	case r.Rev:
+		return ok, theme.Cell{S: "changes only when you edit rev", C: p.Dim}
+	case r.ChecksOff:
+		return ok, theme.Cell{S: "update checks off", C: p.Dim}
+	case !r.Dismissed.Empty():
+		return ok, theme.Cell{S: "up to date · " + r.Dismissed.String() + " dismissed", C: p.Dim}
+	}
+	return ok, theme.Cell{S: "up to date", C: p.Dim}
+}
+
+// card is the selected source in full: where it is, what it gives, who
+// uses it, and its update or what it needs.
+func (s *sourcesScreen) card(p theme.Palette, w int) []string {
+	r := s.row()
+	if r == nil {
+		return nil
+	}
+	c := p.Raised
+	iw := w - 4
+	var lines []string
+	field := func(name, value string, fg color.Color) {
+		for i, l := range theme.Wrap(value, iw-10) {
+			label := ""
+			if i == 0 {
+				label = name
+			}
+			lines = append(lines, theme.Fit(theme.Paint(label, p.Dim, c, false), 10, c)+theme.Paint(l, fg, c, false))
+		}
+	}
+	lines = append(lines, theme.Paint(r.Name, p.Text, c, true)+theme.Paint("   "+r.Location.String(), p.Dim, c, false), "")
+	if !r.Dir {
+		follows := "follows " + r.Follows.String()
+		if !r.Accepted.Empty() {
+			follows += " · accepted " + r.Accepted.String()
+		}
+		field("commit", follows, p.Sub)
+	}
+	gives := "no manifest: bindings take its files by path"
+	if r.Manifest {
+		gives = "nothing in its manifest"
+		if len(r.Gives) > 0 {
+			gives = joinLines(r.Gives, " · ")
+		}
+	}
+	field("gives", gives, p.Sub)
+	usedBy := "no binding uses it"
+	if len(r.UsedBy) > 0 {
+		usedBy = "bindings " + joinLines(r.UsedBy, ", ")
+	}
+	field("used by", usedBy, p.Sub)
+	label, value, fg := s.stateField(r)
+	field(label, value, map[bool]color.Color{true: p.Warn, false: p.Sub}[fg])
+	if !r.CheckErr.Empty() {
+		field("check", "the last check failed: "+r.CheckErr.String(), p.Err)
+	}
+	var bs []string
+	for _, k := range s.Keys()[1:] {
+		hl := k.Help()
+		label := map[string]string{"review": "Review", "check now": "Check now", "trust": "Trust", "download": "Download"}[hl.Desc]
+		if hl.Desc == "review" && r.State == SourceUpdate {
+			label = "Review the update"
+		}
+		bs = append(bs, p.Button(hl.Key, label, len(bs) == 0, c))
+	}
+	if len(bs) > 0 {
+		lines = append(lines, "", strings.Join(bs, theme.Space(2, c)))
+	}
+	return p.Card(w, lines...)
+}
+
+// stateField is the card's line about the source's state: its label, its
+// text, and whether it needs the user.
+func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
+	cmd := func(c string) string { return c + " " + r.Name }
+	switch r.State {
+	case SourceUpdate:
+		v := r.Accepted.String() + " → " + r.Head.String()
+		if !r.Checked.IsZero() {
+			v += " · found " + s.age(r.Checked) + " ago"
+		}
+		return "update", v + "; review it to accept or dismiss it", true
+	case SourceToReview, SourceNotDownloaded, SourceInactive, SourceBroken, SourceNotHere:
+		return "state", r.Why.String(), r.State != SourceNotHere
+	case SourceCheckFailed:
+		v := "not known: the last check failed"
+		if !r.CheckFailed.IsZero() {
+			v += " " + s.age(r.CheckFailed) + " ago"
+		}
+		if !r.Checked.IsZero() {
+			v += "; the last one that worked was " + s.age(r.Checked) + " ago"
+		}
+		return "update", v, true
+	case SourceToTrust, SourceTrustAgain:
+		return "trust", r.Why.String() + " Press t, or run " + cmd("ctxtra source trust") + ".", true
+	case SourceLive:
+		return "state", "read live: its changes apply without review", false
+	}
+	switch {
+	case r.Rev:
+		return "update", "it changes only when you edit rev in the config", false
+	case r.ChecksOff:
+		return "update", "background checks are off (check-updates: false); c checks it now", false
+	}
+	v := "up to date"
+	if !r.Checked.IsZero() {
+		v += ", checked " + s.age(r.Checked) + " ago"
+	}
+	if !r.Dismissed.Empty() {
+		v += "; you dismissed " + r.Dismissed.String()
+	}
+	return "update", v, false
+}
+
+func joinLines(ls []Line, sep string) string {
+	ss := make([]string, len(ls))
+	for i, l := range ls {
+		ss[i] = l.String()
+	}
+	return strings.Join(ss, sep)
+}
+
+// noteLines are the last action's note.
+func (s *sourcesScreen) noteLines(p theme.Palette, w int) []string {
+	if s.note == "" {
+		return nil
+	}
+	bg := p.Bg
+	icon, fg := "✓ ", p.Ok
+	if s.failed {
+		icon, fg = "✕ ", p.Err
+	}
+	out := []string{theme.Space(w, bg)}
+	for i, l := range theme.Wrap(NewLine(s.note).String(), w-6) {
+		if i > 0 {
+			icon = "  "
+		}
+		out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(icon, fg, bg, true), theme.Paint(l, fg, bg, false)))
+	}
+	return out
+}
+
+// sourcesAttention is what needs the user on Sources: updates to review,
+// sources to review before they are used, failed checks, dir sources to
+// trust, and accepted commits that aren't downloaded.
+func sourcesAttention(snap *Snapshot) []Item {
+	var out []Item
+	add := func(title string) { out = append(out, Item{Screen: Sources, Title: NewLine(title)}) }
+	for _, r := range snap.Sources.Sources {
+		switch {
+		case !r.Head.Empty():
+			add("Review update · " + r.Name)
+		case r.State == SourceToReview:
+			add("Review " + r.Name + " to use it")
+		}
+		if !r.CheckErr.Empty() {
+			add("Fetch failed · " + r.Name)
+		}
+		switch r.State {
+		case SourceToTrust:
+			add("Trust " + r.Name)
+		case SourceTrustAgain:
+			add("Trust " + r.Name + " again")
+		}
+		if r.Missing {
+			add("Download " + r.Name)
+		}
+	}
+	return out
+}
+
+// sourceItemTarget is where the Sources items of source r are handled,
+// for Home's enter: the review of an update or of a source to review, the
+// trust dialog, or the row with its card.
+func sourceItemTarget(r *Source) openSourceMsg {
+	switch {
+	case !r.Head.Empty() || r.State == SourceToReview:
+		return openSourceMsg{r.Name, targetReview}
+	case r.canTrust():
+		return openSourceMsg{r.Name, targetTrust}
+	}
+	return openSourceMsg{r.Name, targetRow}
+}
+
+// TrustView is what trusting a dir source records: its folder and the
+// remotes of its repository.
+type TrustView struct {
+	// Dir is the folder as the config has it; Path the folder without
+	// symlinks, with ~.
+	Dir, Path Line
+	Remotes   []Line
+	// Real and URLs are the folder and the remotes as the trust records
+	// them, for Trust to compare.
+	Real string
+	URLs []string
+}
+
+// trustDoneMsg is the end of a trust from d.
+type trustDoneMsg struct {
+	d     *trustDialog
+	fresh *TrustView
+	err   error
+}
+
+// trustDialog shows what trusting a dir source records, and records
+// exactly that on t or enter.
+type trustDialog struct {
+	a    *app
+	name string
+	view *TrustView
+	busy bool
+	// changed is set when the folder or its remotes changed since the
+	// dialog showed them; err is a failed trust.
+	changed bool
+	err     error
+}
+
+var keyTrustConfirm = key.NewBinding(key.WithKeys("t", "enter"), key.WithHelp("t", "trust"))
+
+func (d *trustDialog) Title() string       { return "Trust " + d.name }
+func (d *trustDialog) Width(w int) int     { return min(w-20, 76) }
+func (d *trustDialog) Keys() []key.Binding { return []key.Binding{keyTrustConfirm} }
+
+func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case trustDoneMsg:
+		if msg.d != d {
+			return nil, false
+		}
+		d.busy = false
+		switch {
+		case msg.err != nil:
+			d.err = msg.err
+		case msg.fresh != nil:
+			d.view, d.changed, d.err = msg.fresh, true, nil
+		default:
+			note := "trusted " + d.name + ": " + d.view.Dir.String() + " is read live while its repository has these remotes"
+			return tea.Batch(closeDialog(d), func() tea.Msg { return sourceNoteMsg{note, false} }), true
+		}
+		return nil, true
+	case tea.KeyPressMsg:
+		if !key.Matches(msg, keyTrustConfirm) {
+			return nil, false
+		}
+		if d.busy {
+			return nil, true
+		}
+		d.busy = true
+		b, ctx, name, v := d.a.backend, d.a.ctx, d.name, d.view
+		return func() tea.Msg {
+			fresh, err := b.Trust(ctx, name, v)
+			return trustDoneMsg{d, fresh, err}
+		}, true
+	}
+	return nil, false
+}
+
+func (d *trustDialog) View(p theme.Palette, w, h int) []string {
+	c := p.Panel
+	var out []string
+	para := func(s string, fg color.Color) {
+		for _, l := range theme.Wrap(s, w) {
+			out = append(out, theme.Row(w, c, theme.Paint(l, fg, c, false)))
+		}
+	}
+	field := func(name string, values []string) {
+		for i, v := range values {
+			label := ""
+			if i == 0 {
+				label = name
+			}
+			for j, l := range theme.Wrap(v, w-10) {
+				if j > 0 {
+					label = ""
+				}
+				out = append(out, theme.Row(w, c, theme.Fit(theme.Paint(label, p.Dim, c, false), 10, c), theme.Paint(l, p.Text, c, false)))
+			}
+		}
+	}
+	if d.changed {
+		para("The folder or its remotes changed since this dialog opened: nothing was trusted. Check them again.", p.Warn)
+		out = append(out, theme.Space(w, c))
+	}
+	field("folder", []string{d.view.Path.String()})
+	if d.view.Dir.String() != d.view.Path.String() {
+		field("config", []string{d.view.Dir.String()})
+	}
+	remotes := make([]string, len(d.view.Remotes))
+	for i, r := range d.view.Remotes {
+		remotes[i] = r.String()
+	}
+	field("remotes", remotes)
+	out = append(out, theme.Space(w, c))
+	para("Its files, servers and repo sets will be used as they are, without review, including other people's changes pulled into the folder.", p.Sub)
+	para("When the remotes change, ctxtra stops reading it until you trust it again.", p.Dim)
+	if d.err != nil {
+		out = append(out, theme.Space(w, c))
+		para("✕ "+NewLine(d.err.Error()).String(), p.Err)
+	}
+	out = append(out[:min(len(out), max(h-2, 0))], theme.Space(w, c))
+	label := "Trust"
+	if d.busy {
+		label = "Trusting…"
+	}
+	return append(out, buttons(p, w, p.Button("esc", "Cancel", false, c), p.Button("t", label, true, c)))
+}

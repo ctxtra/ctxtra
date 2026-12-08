@@ -24,6 +24,7 @@ type fake struct {
 	// saved are the selections SetProfiles stored; saveErr fails it.
 	saved   [][]string
 	saveErr error
+	src   sourcesFake
 }
 
 func newFake() *fake {
@@ -114,6 +115,16 @@ func (f *fake) SetProfiles(_ context.Context, names []string) error {
 	f.saved = append(f.saved, names)
 	f.snap.Profiles.Stored = lines(names...)
 	return nil
+		Agent:   NewLine("claude-code"),
+		Taken:   now,
+		Sources: fakeSources(),
+	}}
+}
+
+// bare is f without any screen's part: only the header.
+func (f *fake) bare() *fake {
+	f.snap = Snapshot{Header: f.snap.Header, Agent: f.snap.Agent, Taken: f.snap.Taken}
+	return f
 }
 
 // notUsed is the fake of a machine where ctxtra isn't used yet.
