@@ -341,3 +341,16 @@ func TestSettingsViewKeys(t *testing.T) {
 		t.Errorf("the key bar is hidden:\n%s", got)
 	}
 }
+
+// enter typed after a save, before the dialog closes, saves nothing more.
+func TestSettingsEnterBeforeClose(t *testing.T) {
+	f := newFake()
+	m := settingsModel(f, 120, 34, false, rowMaxChars)
+	press(m, kEnter)
+	_, cmd := m.Update(kEnter)
+	m.Update(cmd())
+	press(m, kEnter)
+	if len(f.changes) != 1 {
+		t.Errorf("changes %q, want one", f.changes)
+	}
+}

@@ -361,11 +361,11 @@ func (d *settingDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		if msg.from != d {
 			return nil, false
 		}
-		d.busy = false
 		if msg.err != nil {
-			d.err = NewText(msg.err.Error())
+			d.busy, d.err = false, NewText(msg.err.Error())
 			return nil, true
 		}
+		// busy stays: keys typed before the dialog closes write nothing.
 		return closeDialog(d), true
 	case tea.PasteMsg:
 		if !d.busy {
