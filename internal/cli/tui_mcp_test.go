@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -11,8 +13,11 @@ import (
 	"time"
 
 	"github.com/ctxtra/ctxtra/internal/manifest"
+	"github.com/zalando/go-keyring"
+
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
 	sessionstatus "github.com/ctxtra/ctxtra/internal/mcp/status"
+	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
@@ -336,8 +341,146 @@ bindings:
 		if ss == nil || ss.Agent.String() != agent || ss.KeepsFirstList != (agent == "codex") || len(ss.Servers) != 1 || ss.Servers[0].State != tui.Late || ss.Servers[0].Ms != 15200 {
 			t.Errorf("%s session: %+v", agent, ss)
 		}
+		// Approval and sign-in say what mcp list says, but for a sign-in
+		// that no session has tried yet.
+		var out bytes.Buffer
+		Run([]string{"mcp", "list", "--json"}, IO{In: strings.NewReader(""), Out: &out, Err: &out}, "test")
+		var list struct {
+			Results []mcpInfo `json:"data"`
+		}
+		if err := json.Unmarshal(out.Bytes(), &list); err != nil {
+			t.Fatalf("%v: %s", err, &out)
+		}
+		for _, l := range list.Results {
+			r := rows[l.ID]
+			if !strings.HasPrefix(r.ApprovalText.String(), l.Approval) || r.SignIn != tui.SignInNotKnown && r.SignInText.String() != l.SignIn {
+				t.Errorf("%s: %q, %q; mcp list says %q, %q", l.ID, r.ApprovalText, r.SignInText, l.Approval, l.SignIn)
+			}
+		}
+		if len(list.Results) != len(rows) {
+			t.Errorf("%d rows, mcp list has %d", len(rows), len(list.Results))
+		}
 		if d.Credentials.String() != "none stored yet" {
 			t.Errorf("credentials %q", d.Credentials)
 		}
+	}
+}
+
+// Hosts: several URLs in one value, a URL that doesn't parse, user info
+// and ports; the source's own address isn't one.
+func TestServerHosts(t *testing.T) {
+	s := upstream.Server{Origin: "repo:example.invalid/obs", Command: []string{"run", "--allow=https://a.example,https://b.example;wss://user:pw@C.example:8443/x"},
+		Env: map[string]string{"X": "https://d.example|https://e.example%2c/x", "Y": "http://[::1]:9/x"}}
+	if got, want := serverHosts(s), []string{"::1", "a.example", "b.example", "c.example", "d.example", "e.example%2c"}; !slices.Equal(got, want) {
+		t.Errorf("hosts %q, want %q", got, want)
+	}
+	// A ; or ' in user info: the real host is warned about.
+	for _, s := range []upstream.Server{{URL: "https://user;x@real.example/mcp"}, {Command: []string{"run", "https://o'k@real.example/"}}} {
+		if got := serverHosts(s); !slices.Contains(got, "real.example") {
+			t.Errorf("hosts %q, want real.example among them", got)
+		}
+	}
+}
+
+// Values that differ only in spaces show apart.
+func TestDefinitionShowsSpaces(t *testing.T) {
+	a := definition(upstream.Server{Command: []string{"run", "a  b", " x", "", "e\x1b", `e\u001b`, "\t", `"\t"`}})
+	want := []string{"type: local", "command:", "  - run", `  - "a  b"`, `  - " x"`, `  - ""`, `  - "e\x1b"`, `  - "e\\u001b"`, `  - "\t"`, `  - "\"\\t\""`}
+	if !slices.Equal(a, want) {
+		t.Errorf("definition %q, want %q", a, want)
+	}
+}
+
+// A long definition that changes everywhere doesn't build a table past
+// the bound.
+func TestDiffLinesBound(t *testing.T) {
+	a, b := make([]string, 20000), make([]string, 20000)
+	for i := range a {
+		a[i], b[i] = fmt.Sprint("a", i), fmt.Sprint("b", i)
+	}
+	a[0], b[0] = "same", "same"
+	got := diffLines(a, b)
+	if len(got) != 39999 || got[0] != (defLine{' ', "same"}) || got[1].op != '-' || got[len(got)-1] != (defLine{'+', "b19999"}) {
+		t.Errorf("%d lines, %v … %v", len(got), got[:2], got[len(got)-1])
+	}
+}
+
+// Revoked, then changed: the server isn't "changed since approved", and
+// isn't listed on Home.
+func TestMCPRevokedThenChanged(t *testing.T) {
+	o := newObsSource(t, map[string]string{commitA: oldURL, commitB: newURL})
+	o.accept(commitA, "")
+	o.decide(true)
+	if _, err := revokeMCP("obs:grafana"); err != nil {
+		t.Fatal(err)
+	}
+	o.accept(commitB, commitA)
+	s, _ := findServer("obs:grafana")
+	if got, _ := approvalOf(s); got != tui.ApprovalNeeded {
+		t.Errorf("approval %d, want needed", got)
+	}
+	if v := approvalView(t); v.State != tui.ApprovalNeeded {
+		t.Errorf("dialog state %d", v.State)
+	}
+}
+
+// A restored approval record without its lock file: reading it creates
+// no file.
+func TestMCPApprovalReadCreatesNoLock(t *testing.T) {
+	o := newObsSource(t, map[string]string{commitA: oldURL, commitB: newURL})
+	o.accept(commitA, "")
+	o.decide(true)
+	o.accept(commitB, commitA)
+	locks, _ := filepath.Glob(filepath.Join(creds.Open().Dir, "approval", "*.lock"))
+	for _, l := range locks {
+		os.Remove(l)
+	}
+	approvalView(t)
+	snapshot(t, o.home)
+	if locks, _ := filepath.Glob(filepath.Join(creds.Open().Dir, "approval", "*.lock")); len(locks) > 0 {
+		t.Errorf("reading created %q", locks)
+	}
+	if v := approvalView(t); !v.Known {
+		t.Error("the approval record isn't read without its lock file")
+	}
+}
+
+// Revoking from the app keeps the server's credentials.
+func TestMCPRevokeKeepsCredentials(t *testing.T) {
+	keyring.MockInit()
+	h := testenv.Home(t)
+	gen := source.GenDir(obsURL, "", commitA)
+	testenv.Write(t, filepath.Join(gen, manifest.FileName), "schema: ctxtra/source/v1\nmcp-servers:\n  build: {command: [build-mcp], secret-env: [TOKEN]}\n")
+	cfg := testenv.Config(t, h, "schema: ctxtra/config/v1\nsources:\n  obs: {repo: '"+obsURL+"', branch: main}\n")
+	writeLock(t, cfg, "  obs:\n    repo: "+obsURL+"\n    branch: main\n    commit: "+commitA+"\n")
+	s, _ := findServer("obs:build")
+	store := openStore()
+	if err := store.DecideApproval(s, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.EnsureKey(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetSecrets(s, map[string]string{"TOKEN": "t0k"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := (tuiBackend{}).Revoke(t.Context(), "obs:build"); err != nil {
+		t.Fatal(err)
+	}
+	if env, _, err := openStore().Secrets(s); err != nil || env["TOKEN"] != "t0k" {
+		t.Errorf("after revoking: %v, %v", env, err)
+	}
+	if approvalState(s) != "approval declined" {
+		t.Errorf("approval %q", approvalState(s))
+	}
+}
+
+// A local server whose state file says it needs sign-in counts as such.
+func TestMCPLocalNeedsSignIn(t *testing.T) {
+	testenv.Home(t)
+	s := upstream.Server{ID: "pg", Name: "pg", Command: []string{"pg-mcp"}, SecretEnv: []string{"PGPASSWORD"}}
+	testenv.Write(t, filepath.Join(creds.Open().Dir, "state", "pg.json"), `{"version":1,"name":"pg","needs_login":true,"reason":"the key of the credentials is gone"}`)
+	if got, text, _ := signInOf(s); got != tui.SignInNeeded || text != signIn(s) {
+		t.Errorf("sign-in %d, %q", got, text)
 	}
 }

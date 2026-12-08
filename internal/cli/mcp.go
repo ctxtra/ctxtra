@@ -561,7 +561,15 @@ func signIn(s upstream.Server) string {
 		return "none needed"
 	}
 	st, err := creds.Open().State(s)
+	return signInText(s, st, err)
+}
+
+// signInText is the sign-in state of s, from its state file st or the
+// error of reading it.
+func signInText(s upstream.Server, st creds.State, err error) string {
 	switch {
+	case s.Local() && len(s.SecretEnv) == 0:
+		return "none needed"
 	case err != nil:
 		return "sign-in state unknown: " + err.Error()
 	case s.Local() && st.SignedIn:

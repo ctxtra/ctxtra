@@ -12,7 +12,8 @@
                          [1m✓[m  [1msentry[m            config          not needed     not known yet       no                     
    Settings              [1m✓[m  [1mpg[m                config          not needed     none needed         yes                    
    About                                                                                                                
-   Get started           [1mobs:grafana[m  remote, from source obs at 4c2e1aa                                                
+   Get started           [1mobs:grafana[m                                                                                    
+                         from      source obs at 4c2e1aa, remote                                                        
                          approval  approval needed: its definition changed since it was approved on this machine        
                          sign-in   signed in with https://grafana.acme.dev                                              
                          here      not bound here                                                                       
@@ -22,7 +23,6 @@
                          first tool list after 0.5 s (waits up to 1.5 s) · ctxtra's own start 0.04 s                    
                          linear        missing: needs sign-in: run ctxtra mcp login linear                              
                          pg            ready after 0.3 s                                                                
-                                                                                                                        
                                                                                                                         
                                                                                                                         
                                                                                                                         

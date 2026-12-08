@@ -47,6 +47,11 @@ func (s *Store) Approval(srv upstream.Server) (Approval, error) {
 	if _, err := os.Stat(filepath.Join(s.Dir, "approval", fileID(srv.ID)+".json")); errors.Is(err, os.ErrNotExist) {
 		return Approval{}, nil
 	}
+	// Records are replaced by renaming, so a read sees a whole one. Taking
+	// a lock whose file is missing would create it: readers write nothing.
+	if _, err := os.Stat(s.approvalLockPath(srv.ID)); errors.Is(err, os.ErrNotExist) {
+		return s.readApproval(srv)
+	}
 	unlock, err := fsutil.LockShared(s.approvalLockPath(srv.ID), 0)
 	if err != nil {
 		return Approval{}, err
@@ -96,10 +101,18 @@ func (s *Store) Unapproved(srv upstream.Server) string {
 	case a.Version != 0:
 		return Declined
 	}
-	if _, err := os.Stat(filepath.Join(s.Dir, "approval", fileID(srv.ID)+".json")); err == nil {
+	if s.approvedBefore(srv) {
 		return Changed
 	}
 	return "it isn't approved on this machine"
+}
+
+// approvedBefore reports whether srv's approval record allows another
+// definition: one declined or revoked doesn't count.
+func (s *Store) approvedBefore(srv upstream.Server) bool {
+	data, err := fsutil.ReadBounded(filepath.Join(s.Dir, "approval", fileID(srv.ID)+".json"), maxRecord)
+	var a Approval
+	return err == nil && json.Unmarshal(data, &a) == nil && a.ID == srv.ID && a.Allowed
 }
 
 // DecideApproval durably records consent or decline under its approval

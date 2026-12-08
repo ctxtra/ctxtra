@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"image/color"
 	"os/exec"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
@@ -199,6 +201,11 @@ type mcpScreen struct {
 	// note is what the last action did, or why it failed.
 	note   string
 	failed bool
+	// more is how far the lines below the table are scrolled: down on the
+	// last row scrolls them.
+	more int
+	// reading is set while the approve dialog's data is read.
+	reading bool
 }
 
 func newMCP(a *app) Screen { return &mcpScreen{a: a} }
@@ -255,6 +262,7 @@ type mcpLoginMsg struct {
 func (s *mcpScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case mcpViewMsg:
+		s.reading = false
 		if msg.err != nil {
 			s.note, s.failed = msg.err.Error(), true
 			return nil, true
@@ -282,11 +290,17 @@ func (s *mcpScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 
 func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch {
+	case key.Matches(k, keyUp) && s.more > 0:
+		s.more--
+		return nil, true
 	case key.Matches(k, keyUp):
 		s.sel = max(s.sel-1, 0)
 		return nil, true
+	case key.Matches(k, keyDown) && s.sel >= len(s.data.Servers)-1:
+		s.more++
+		return nil, true
 	case key.Matches(k, keyDown):
-		s.sel = min(s.sel+1, max(len(s.data.Servers)-1, 0))
+		s.sel++
 		return nil, true
 	}
 	r := s.row()
@@ -296,7 +310,10 @@ func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	b, ctx, id, ref := s.a.backend, s.a.ctx, r.ID.String(), r.Ref
 	switch {
 	case key.Matches(k, keyApprove) && canApprove(r):
-		s.note = ""
+		if s.reading {
+			return nil, true
+		}
+		s.note, s.reading = "", true
 		return func() tea.Msg {
 			v, err := b.MCPApproval(ctx, ref)
 			return mcpViewMsg{v, ref, err}
@@ -304,7 +321,7 @@ func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	case key.Matches(k, keyRevoke) && canRevoke(r):
 		s.note = ""
 		return openDialog(&confirmDialog{
-			title: "Revoke " + id,
+			title: "Revoke " + short(id),
 			text: []string{
 				"Revoking withdraws the approval of " + id + " on this machine: new sessions don't start it until you approve it again.",
 				"Its credentials and the provider's grants stay. Sessions that run now keep their connections; close them to stop those.",
@@ -321,7 +338,7 @@ func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			text = append(text, "The provider isn't told: the sign-in stays valid there until it expires or you remove it in the provider's settings.")
 		}
 		return openDialog(&confirmDialog{
-			title: "Sign out of " + id, text: text, key: keySignOut, label: "Sign out",
+			title: "Sign out of " + short(id), text: text, key: keySignOut, label: "Sign out",
 			run: func() (string, error) {
 				return "deleted the sign-in and secret values of " + id + " on this machine", b.Logout(ctx, ref)
 			},
@@ -370,13 +387,19 @@ func (s *mcpScreen) View(p theme.Palette, w, h int) []string {
 	bg := p.Bg
 	text := func(t string, fg color.Color) string { return theme.Row(w, bg, theme.Paint("  "+t, fg, bg, false)) }
 	if len(s.data.Servers) == 0 {
+		below := s.below(p, w)
+		s.more = max(min(s.more, len(below)-(h-2)), 0)
 		out := []string{text("No MCP servers in the config or the manifests of its sources.", p.Sub), text("Add one with ctxtra mcp add.", p.Dim)}
-		return theme.Block(append(out, s.below(p, w)...), w, h, bg)
+		return theme.Block(append(out, below[s.more:]...), w, h, bg)
 	}
 	below := append([]string{theme.Space(w, bg)}, s.details(p, w)...)
 	below = append(below, s.below(p, w)...)
-	// The table keeps at least three rows; what is below it gives way.
-	below = below[:min(len(below), max(h-2-min(len(s.data.Servers), 3), 0))]
+	// The table keeps at least three rows; what is below it gives way, and
+	// scrolls.
+	room := max(h-2-min(len(s.data.Servers), 3), 0)
+	s.more = max(min(s.more, len(below)-room), 0)
+	below = below[s.more:]
+	below = below[:min(len(below), room)]
 	n := max(h-2-len(below), 1)
 	top := min(max(s.sel-n+1, 0), max(len(s.data.Servers)-n, 0))
 	return theme.Block(append(s.table(p, w, top, n), below...), w, h, bg)
@@ -467,14 +490,17 @@ func (s *mcpScreen) details(p theme.Palette, w int) []string {
 	if r.Remote {
 		kind = "remote"
 	}
-	from := "from the config"
+	from := "the config"
 	if !r.Source.Empty() {
-		from = "from source " + r.Source.String()
+		from = "source " + r.Source.String()
 		if !r.Commit.Empty() {
 			from += " at " + r.Commit.String()
 		}
 	}
-	out := []string{theme.Row(w, bg, theme.Space(2, bg), theme.Paint(r.ID.String(), p.Server, bg, true), theme.Paint("  "+kind+", "+from, p.Dim, bg, false))}
+	var out []string
+	for _, l := range cut(r.ID.String(), w-4) {
+		out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Server, bg, true)))
+	}
 	field := func(name, value string, fg color.Color) {
 		for i, l := range theme.Wrap(value, w-14) {
 			label := ""
@@ -484,6 +510,7 @@ func (s *mcpScreen) details(p theme.Palette, w int) []string {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Fit(theme.Paint(label, p.Dim, bg, false), 10, bg), theme.Paint(l, fg, bg, false)))
 		}
 	}
+	field("from", from+", "+kind, p.Sub)
 	if r.Approval.pinned() {
 		fg := p.Sub
 		if r.Approval.toApprove() || r.Approval == ApprovalUnknown {
@@ -623,9 +650,13 @@ type approveDialog struct {
 	// off is the first line shown; page the number shown at the last draw.
 	off, page int
 	busy      bool
+	// lines are the content drawn at width, kept between draws.
+	lines []string
+	width int
+	text  color.Color
 }
 
-func (d *approveDialog) Title() string   { return "Approve " + d.view.ID.String() }
+func (d *approveDialog) Title() string   { return "Approve " + short(d.view.ID.String()) }
 func (d *approveDialog) Width(w int) int { return min(w-20, 88) }
 
 var keyScroll = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "scroll"))
@@ -671,7 +702,10 @@ func (d *approveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 
 func (d *approveDialog) View(p theme.Palette, w, h int) []string {
 	c := p.Panel
-	lines := d.content(p, w)
+	if d.lines == nil || d.width != w || d.text != p.Text {
+		d.lines, d.width, d.text = d.content(p, w), w, p.Text
+	}
+	lines := d.lines
 	page := max(h-2, 1)
 	d.page = page
 	d.off = max(min(d.off, len(lines)-page), 0)
@@ -726,7 +760,7 @@ func (d *approveDialog) content(p theme.Palette, w int) []string {
 		case '-':
 			bg, fg, mark = p.DelBg, p.Err, "- "
 		}
-		for i, part := range theme.Wrap(l.Text.String(), w-3) {
+		for i, part := range cut(l.Text.String(), w-3) {
 			if i > 0 {
 				mark = "  "
 			}
@@ -749,6 +783,34 @@ func (d *approveDialog) content(p theme.Palette, w int) []string {
 	para("Approving connects to nothing and starts no command. A new address may ask you to sign in again.", p.Dim)
 	para("Accepting the commit, this approval and the sign-in are separate decisions.", p.Dim)
 	return out
+}
+
+// cut breaks s into lines of at most w cells, keeping every space.
+func cut(s string, w int) []string {
+	w = max(w, 2)
+	var out []string
+	var b strings.Builder
+	n := 0
+	for _, r := range s {
+		rw := ansi.StringWidth(string(r))
+		if n+rw > w {
+			out = append(out, b.String())
+			b.Reset()
+			n = 0
+		}
+		b.WriteRune(r)
+		n += rw
+	}
+	return append(out, b.String())
+}
+
+// short is a server's ID cut to fit a dialog's title, which is narrower
+// than the smallest dialog.
+func short(id string) string {
+	if theme.Width(id) > 40 {
+		return ansi.Truncate(id, 40, "…")
+	}
+	return id
 }
 
 // confirmDialog asks before an action that changes what sessions get.

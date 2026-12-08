@@ -1817,8 +1817,9 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   one is "not known yet". A state file that says the server needs sign-in shows the reason and its age. An
   access token that expired but can be refreshed doesn't count. The screen shows where the key of the
   credentials is, and the last session here as `ctxtra mcp status` shows it.
-- Home lists the source servers that need approval (never approved, or changed since), and the servers
-  whose state file says they need sign-in. A declined server isn't listed.
+- What needs the user on MCP servers: the source servers that need approval (never approved, or changed
+  since they were approved), and the servers whose state file says they need sign-in. A declined or revoked
+  server isn't counted until its definition changes.
 - Approve (`a`) opens a dialog with the definition. When the source's previously accepted commit is still in
   the store and an allowed approval record holds the server's definition in it, the dialog shows the change
   from that definition and warns about each host the new one adds. Otherwise it shows the whole definition,

@@ -4,12 +4,11 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +21,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/state"
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui"
 	"github.com/ctxtra/ctxtra/internal/update"
 )
@@ -34,7 +34,12 @@ func (b tuiBackend) mcpData(env *resolve.Env, snap *tui.Snapshot) tui.MCPData {
 	servers, _ := env.Catalog.AllServers()
 	here := map[string]tui.Here{}
 	if len(servers) > 0 {
-		res := env.Resolve(resolve.Input{Dir: b.dir, Agent: snap.Agent.String(), Profiles: profile.Current()})
+		// The profiles of the header, read once.
+		active := profile.Active{}
+		for _, n := range snap.Header.Profiles {
+			active.Names = append(active.Names, n.String())
+		}
+		res := env.Resolve(resolve.Input{Dir: b.dir, Agent: snap.Agent.String(), Profiles: active})
 		for _, s := range res.MCPServers {
 			here[s.ID] = tui.Served
 			if s.Unapproved != "" {
@@ -108,23 +113,19 @@ func approvalOf(s upstream.Server) (tui.Approval, string) {
 // of mcp list, and when the state file recorded it. A remote server with
 // no state file is not known yet: no session has tried it.
 func signInOf(s upstream.Server) (tui.SignIn, string, time.Time) {
-	text := signIn(s)
 	if s.Local() && len(s.SecretEnv) == 0 {
-		return tui.SignInNotNeeded, text, time.Time{}
+		return tui.SignInNotNeeded, signInText(s, creds.State{}, nil), time.Time{}
 	}
 	st, err := creds.Open().State(s)
+	text := signInText(s, st, err)
 	switch {
 	case err != nil:
 		return tui.SignInUnknown, text, time.Time{}
-	case s.Local() && st.SignedIn:
-		return tui.SignedIn, text, st.Updated
-	case s.Local():
-		return tui.SignInNotDone, text, st.Updated
 	case st.NeedsLogin:
 		return tui.SignInNeeded, text, st.Updated
 	case st.SignedIn:
 		return tui.SignedIn, text, st.Updated
-	case st.Version == 0:
+	case !s.Local() && st.Version == 0:
 		return tui.SignInNotKnown, "not known yet: no session has tried it", time.Time{}
 	}
 	return tui.SignInNotDone, text, st.Updated
@@ -212,15 +213,15 @@ func approvedEarlier(env *resolve.Env, cur upstream.Server) *upstream.Server {
 func definition(s upstream.Server) []string {
 	var out []string
 	if s.Origin != "" {
-		out = append(out, "origin: "+s.Origin)
+		out = append(out, "origin: "+shown(s.Origin))
 	}
 	if s.Local() {
 		out = append(out, "type: local", "command:")
 		for _, a := range s.Command {
-			out = append(out, "  - "+a)
+			out = append(out, "  - "+shown(a))
 		}
 	} else {
-		out = append(out, "type: remote", "url: "+s.URL)
+		out = append(out, "type: remote", "url: "+shown(s.URL))
 	}
 	kv := func(key string, m map[string]string) {
 		if len(m) == 0 {
@@ -228,7 +229,7 @@ func definition(s upstream.Server) []string {
 		}
 		out = append(out, key+":")
 		for _, k := range slices.Sorted(maps.Keys(m)) {
-			out = append(out, "  "+k+": "+m[k])
+			out = append(out, "  "+shown(k)+": "+shown(m[k]))
 		}
 	}
 	list := func(key string, vs []string) {
@@ -237,7 +238,7 @@ func definition(s upstream.Server) []string {
 		}
 		out = append(out, key+":")
 		for _, v := range vs {
-			out = append(out, "  - "+v)
+			out = append(out, "  - "+shown(v))
 		}
 	}
 	kv("env", s.Env)
@@ -246,25 +247,44 @@ func definition(s upstream.Server) []string {
 	kv("headers", s.Headers)
 	list("secret-headers", s.SecretHeaders)
 	if s.ClientID != "" {
-		out = append(out, "client-id: "+s.ClientID)
+		out = append(out, "client-id: "+shown(s.ClientID))
 	}
 	list("scopes", s.Scopes)
 	return out
 }
 
-var urlPattern = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]*://[^\s"'<>]+`)
+// shown is a value as a definition line shows it: quoted when spaces at
+// its ends, runs of spaces, an empty value, or characters that the screen
+// escapes would not show apart otherwise.
+func shown(v string) string {
+	if v == "" || strings.TrimSpace(v) != v || strings.Contains(v, "  ") || strings.ContainsAny(v, `\"`) || term.Sanitize(v) != v || strings.ContainsAny(v, "\t\n\r") {
+		return strconv.Quote(v)
+	}
+	return v
+}
 
 // serverHosts are the hosts of the URLs in s's definition, sorted: its
-// address and URLs in its command, variables and headers. The source's
-// own address isn't one the server connects to.
+// address and URLs in its command, variables and headers, also several in
+// one value, and also in URLs that don't parse. The source's own address
+// isn't one the server connects to.
 func serverHosts(s upstream.Server) []string {
 	var out []string
 	s.Origin = ""
 	for _, l := range definition(s) {
-		for _, m := range urlPattern.FindAllString(l, -1) {
-			if u, err := url.Parse(m); err == nil && u.Hostname() != "" {
-				h := strings.ToLower(u.Hostname())
-				if !slices.Contains(out, h) {
+		for rest := l; ; {
+			i := strings.Index(rest, "://")
+			if i < 0 {
+				break
+			}
+			rest = rest[i+3:]
+			// The authority: up to the path, query or fragment.
+			auth := rest[:strings.IndexFunc(rest+"/", func(r rune) bool { return strings.ContainsRune("/?# \t", r) })]
+			// The whole authority, and each part of a list or quote: a
+			// separator may also be part of user info, so both readings
+			// warn.
+			parts := strings.FieldsFunc(auth, func(r rune) bool { return strings.ContainsRune(",;|\"'<>\\", r) })
+			for _, a := range append([]string{strings.TrimRight(auth, "\"'<>\\")}, parts...) {
+				if h := host(a); h != "" && !slices.Contains(out, h) {
 					out = append(out, h)
 				}
 			}
@@ -274,14 +294,58 @@ func serverHosts(s upstream.Server) []string {
 	return out
 }
 
+// host is the host of an authority, "" for the scheme of a next URL in a
+// list.
+func host(a string) string {
+	if strings.HasSuffix(a, ":") {
+		return ""
+	}
+	if i := strings.LastIndex(a, "@"); i >= 0 {
+		a = a[i+1:]
+	}
+	if end := strings.Index(a, "]"); strings.HasPrefix(a, "[") && end > 0 {
+		a = a[1:end]
+	} else if i := strings.LastIndex(a, ":"); i >= 0 {
+		a = a[:i]
+	}
+	return strings.ToLower(a)
+}
+
 type defLine struct {
 	op   byte
 	text string
 }
 
+// maxDiffCells bounds the table of diffLines: past it, the lines between
+// the common start and end show as removed, then added.
+const maxDiffCells = 1 << 20
+
 // diffLines is the change from a to b, line by line: the lines of a
 // longest common subsequence as ' ', the others as '-' and '+'.
 func diffLines(a, b []string) []defLine {
+	var head, tail []defLine
+	for len(a) > 0 && len(b) > 0 && a[0] == b[0] {
+		head = append(head, defLine{' ', a[0]})
+		a, b = a[1:], b[1:]
+	}
+	for len(a) > 0 && len(b) > 0 && a[len(a)-1] == b[len(b)-1] {
+		tail = append(tail, defLine{' ', a[len(a)-1]})
+		a, b = a[:len(a)-1], b[:len(b)-1]
+	}
+	slices.Reverse(tail)
+	if (len(a)+1)*(len(b)+1) > maxDiffCells {
+		for _, l := range a {
+			head = append(head, defLine{'-', l})
+		}
+		for _, l := range b {
+			head = append(head, defLine{'+', l})
+		}
+		return append(head, tail...)
+	}
+	return append(append(head, lcsDiff(a, b)...), tail...)
+}
+
+func lcsDiff(a, b []string) []defLine {
 	n, m := len(a), len(b)
 	lcs := make([][]int, n+1)
 	for i := range lcs {

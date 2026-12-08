@@ -284,19 +284,23 @@ func TestMCPApproveChanged(t *testing.T) {
 func TestMCPLongDefinition(t *testing.T) {
 	f := newFake().withMCP()
 	v := f.mcp.approval["obs:grafana"]
-	v.Known, v.Lines, v.Hosts = false, []DefLine{{' ', NewLine("type: local")}, {' ', NewLine("command:")}}, nil
+	v.Lines, v.Hosts = []DefLine{{' ', NewLine("type: local")}, {' ', NewLine("command:")}}, nil
 	var want []string
 	for i := range 20 {
-		v.Lines = append(v.Lines, DefLine{' ', NewLine(fmt.Sprintf("  - --arg-%02d=https://h%02d.example/x", i, i))})
+		op := byte('+')
+		if i%2 == 1 {
+			op = '-'
+		}
+		v.Lines = append(v.Lines, DefLine{op, NewLine(fmt.Sprintf("  - --arg-%02d=https://h%02d.example/x", i, i))})
 		v.Hosts = append(v.Hosts, NewLine(fmt.Sprintf("h%02d.example", i)))
-		want = append(want, fmt.Sprintf("--arg-%02d", i), fmt.Sprintf("⚠ host: h%02d.example", i))
+		want = append(want, fmt.Sprintf("%c   - --arg-%02d", op, i), fmt.Sprintf("⚠ new host: h%02d.example", i))
 	}
 	v.Lines = append(v.Lines, DefLine{' ', NewLine("env:")})
 	for i := range 20 {
 		v.Lines = append(v.Lines, DefLine{' ', NewLine(fmt.Sprintf("  VAR_%02d: value", i))})
 		want = append(want, fmt.Sprintf("VAR_%02d", i))
 	}
-	want = append(want, "The earlier approved definition isn't known", "are separate")
+	want = append(want, "are separate")
 	m := testModel(f, 90, 26, false)
 	press(m, toMCP...)
 	press(m, kA)
@@ -371,6 +375,12 @@ func TestMCPSignIn(t *testing.T) {
 		m := testModel(f, 120, 34, false)
 		press(m, toMCP...)
 		reads := f.readCount()
+		if exit == nil {
+			// The sign-in in the terminal worked.
+			f.setServer("linear", func(s *MCPServer) {
+				s.SignIn, s.SignInText = SignedIn, NewLine("signed in with https://linear.example")
+			})
+		}
 		press(m, kDown, kL)
 		execProcess = old
 		if !slices.Equal(ran, []string{"ctxtra mcp login linear"}) {
@@ -378,6 +388,9 @@ func TestMCPSignIn(t *testing.T) {
 		}
 		if f.readCount() == reads {
 			t.Errorf("exit %v: the state wasn't read again", exit)
+		}
+		if sc := screenText(m); exit == nil && !strings.Contains(sc, "signed in with https://linear.example") {
+			t.Errorf("linear's row doesn't say signed in:\n%s", sc)
 		}
 	}
 }
@@ -392,5 +405,65 @@ func TestMCPKeys(t *testing.T) {
 	press(m, kDown, kDown, kDown, kDown, kL, kO)
 	if calls := f.mcpCalls(); len(calls) != 0 || len(m.dialogs) != 0 {
 		t.Errorf("calls %q, dialogs %d", calls, len(m.dialogs))
+	}
+}
+
+// At 90×26, down past the last row scrolls to every line of the last
+// session.
+func TestMCPScrollBelow(t *testing.T) {
+	f := newFake().withMCP()
+	ss := f.snap.MCP.Session
+	var want []string
+	for i := range 16 {
+		ss.Servers = append(ss.Servers, MCPSessionServer{Name: NewLine(fmt.Sprintf("late%02d", i)), State: Late, Reason: NewLine("too slow"), Ms: 15000})
+		want = append(want, fmt.Sprintf("late%02d", i))
+	}
+	m := testModel(f, 90, 26, false)
+	press(m, toMCP...)
+	seen := ""
+	for range 60 {
+		seen += screenText(m)
+		press(m, kDown)
+	}
+	for _, w := range want {
+		if !strings.Contains(seen, w) {
+			t.Errorf("scrolling never shows %s", w)
+		}
+	}
+	for range 60 {
+		press(m, kUp)
+	}
+	if r := m.screens[MCP].(*mcpScreen); r.sel != 0 || r.more != 0 {
+		t.Errorf("up doesn't come back: row %d, scrolled %d", r.sel, r.more)
+	}
+}
+
+// a pressed twice before the dialog's data comes opens one dialog.
+func TestMCPApproveOnce(t *testing.T) {
+	f := newFake().withMCP()
+	m := testModel(f, 120, 34, false)
+	press(m, toMCP...)
+	_, c1 := m.Update(kA)
+	_, c2 := m.Update(kA)
+	run(m, c1)
+	run(m, c2)
+	if len(m.dialogs) != 1 {
+		t.Errorf("%d dialogs", len(m.dialogs))
+	}
+}
+
+// A long server ID fits the dialogs' titles at 90×26.
+func TestMCPLongID(t *testing.T) {
+	f := newFake().withMCP()
+	id := "a_very_long_source_name_for_obs:grafana_with_a_long_server_name"
+	f.snap.MCP.Servers[0].ID = NewLine(id)
+	f.mcp.approval["obs:grafana"].ID = NewLine(id)
+	m := testModel(f, 90, 26, false)
+	press(m, toMCP...)
+	press(m, kA)
+	frame := m.render()
+	checkFrame(t, frame, 90, 26)
+	if !strings.Contains(ansi.Strip(frame), "Approve a_very_long_source_name_for_obs:grafana…") {
+		t.Errorf("title:\n%s", ansi.Strip(frame))
 	}
 }

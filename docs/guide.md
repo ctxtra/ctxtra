@@ -687,7 +687,7 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version only MCP servers is built; the other screens say they are still empty.
+Screens that aren't built yet say so.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.
@@ -708,7 +708,8 @@ Keys:
 MCP servers lists every server with where it comes from, its approval, its sign-in and whether a session
 in this folder gets it. Below the table are the selected server's states in the words of `ctxtra mcp list`,
 and what the last session here got, as `ctxtra mcp status` shows it. A sign-in is "not known yet" until a
-session has tried the server. Home lists the servers to approve and the ones that need you to sign in again.
+session has tried the server. The menu counts the servers to approve and the ones that need you to sign in
+again.
 
 | Key | Does |
 |---|---|
