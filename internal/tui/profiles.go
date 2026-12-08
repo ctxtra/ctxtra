@@ -75,9 +75,13 @@ type profilesScreen struct {
 	app  *app
 	data ProfilesData
 	// on are the checked profiles.
-	on     map[string]bool
-	sel    int
+	on  map[string]bool
+	sel int
+	// top is the first line in view; follow brings the selected row into
+	// view at the next View, after the selection moved.
 	top    int
+	follow bool
+	bottom int
 	saving bool
 	// note says what happened last: a save, or a change dropped.
 	note    string
@@ -144,10 +148,22 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		return reload, true
 	case tea.KeyPressMsg:
 		switch {
+		// Past the first or the last row, the arrows scroll the rest of
+		// the screen into view.
+		case key.Matches(msg, keyUp) && s.sel == 0:
+			s.top = max(s.top-1, 0)
 		case key.Matches(msg, keyUp):
-			s.sel = max(s.sel-1, 0)
+			s.sel, s.follow = s.sel-1, true
+		case key.Matches(msg, keyDown) && s.sel >= len(s.data.Profiles)-1:
+			s.top = min(s.top+1, s.bottom)
 		case key.Matches(msg, keyDown):
-			s.sel = min(s.sel+1, max(len(s.data.Profiles)-1, 0))
+			s.sel, s.follow = s.sel+1, true
+		case key.Matches(msg, keyPageUp):
+			s.top = max(s.top-5, 0)
+		case key.Matches(msg, keyPageDown):
+			s.top = min(s.top+5, s.bottom)
+		case s.saving && key.Matches(msg, keyToggle, keyNone, keySave):
+			// The checkboxes wait for the save to end.
 		case key.Matches(msg, keyToggle) && len(s.data.Profiles) > 0:
 			n := s.data.Profiles[s.sel].Name.String()
 			s.on[n] = !s.on[n]
@@ -156,7 +172,7 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.on = map[string]bool{}
 			s.note = ""
 		case key.Matches(msg, keySave):
-			if s.saving || !s.dirty() {
+			if !s.dirty() {
 				return nil, true
 			}
 			s.saving, s.note = true, ""
@@ -165,7 +181,7 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case key.Matches(msg, keyBack, keySwitch):
 			// The shell takes the keyboard back to the menu; what isn't
 			// saved stays behind.
-			if s.dirty() {
+			if s.dirty() && !s.saving {
 				s.reset()
 				s.note, s.noteErr = "Your change wasn't saved: the stored selection is as it was.", true
 			}
@@ -203,7 +219,29 @@ func (s *profilesScreen) View(p theme.Palette, w, h int) []string {
 			out = append(out, theme.Row(w, bg, theme.Space(indent, bg), theme.Paint(l, fg, bg, false)))
 		}
 	}
-	para("These are the profiles your bindings name in "+d.Config.String()+". A binding with profiles applies only while one of them is active.", p.Sub, bg, 2)
+	if s.note != "" {
+		fg := p.Ok
+		if s.noteErr {
+			fg = p.Warn
+		}
+		para(s.note, fg, bg, 2)
+		out = append(out, theme.Space(w, bg))
+	}
+	if !d.StoredErr.Empty() {
+		para("✕ "+d.StoredErr.String()+". Saving won't overwrite it: fix or delete the file.", p.Err, bg, 2)
+		out = append(out, theme.Space(w, bg))
+	}
+	para("These are the profiles your bindings name in "+d.Config.String()+
+		". A binding applies only while its profiles condition holds: NAME needs that profile active, !NAME needs it inactive.", p.Sub, bg, 2)
+	active := orNone(joinLines(d.Active))
+	switch d.From {
+	case FromEnv:
+		para("Active now: "+active+", from CTXTRA_PROFILES in the environment ctxtra started in. It overrides the stored selection.", p.Text, bg, 2)
+	case FromStored:
+		para("Active now: "+active+", from the stored selection.", p.Text, bg, 2)
+	default:
+		para("Active now: none. No selection is stored.", p.Text, bg, 2)
+	}
 	out = append(out, theme.Space(w, bg))
 
 	selLine := -1
@@ -230,16 +268,10 @@ func (s *profilesScreen) View(p theme.Palette, w, h int) []string {
 		selLine = len(out) + 2 + s.sel
 		out = append(out, p.Table(w, []string{"", "PROFILE", "USED BY BINDINGS", "ADDS"}, []int{6, 14, 24, 0}, rows, s.sel)...)
 		if pr := d.Profiles[s.sel]; !pr.Adds.Empty() {
-			out = append(out, theme.Space(w, bg))
 			para(pr.Name.String()+" adds "+pr.Adds.String(), p.Dim, bg, 2)
 		}
 	}
 	out = append(out, theme.Space(w, bg))
-
-	if !d.StoredErr.Empty() {
-		para("✕ "+d.StoredErr.String()+". Saving won't overwrite it: fix or delete the file.", p.Err, bg, 2)
-		out = append(out, theme.Space(w, bg))
-	}
 
 	r := p.Raised
 	first := theme.Paint("Stored: ", p.Sub, r, false) + theme.Paint(orNone(joinLines(d.Stored)), p.Text, r, true)
@@ -251,36 +283,16 @@ func (s *profilesScreen) View(p theme.Palette, w, h int) []string {
 	for _, l := range theme.Wrap("Saved on this machine in "+d.File.String()+", not in the config.", w-4) {
 		card = append(card, theme.Paint(l, p.Dim, r, false))
 	}
-	if s.note != "" {
-		fg := p.Ok
-		if s.noteErr {
-			fg = p.Warn
-		}
-		card = append(card, "")
-		for _, l := range theme.Wrap(s.note, w-4) {
-			card = append(card, theme.Paint(l, fg, r, false))
-		}
-	}
 	if s.dirty() {
 		card = append(card, "", p.Button("enter", "Save", true, r)+theme.Space(2, r)+p.Button("esc", "Drop the change", false, r))
 	}
 	out = append(out, p.Card(w, card...)...)
 	out = append(out, theme.Space(w, bg))
-
-	active := orNone(joinLines(d.Active))
-	switch d.From {
-	case FromEnv:
-		para("Active now: "+active+", from CTXTRA_PROFILES in the environment ctxtra started in. It overrides the stored selection.", p.Text, bg, 2)
-	case FromStored:
-		para("Active now: "+active+", from the stored selection.", p.Text, bg, 2)
-	default:
-		para("Active now: none. No selection is stored.", p.Text, bg, 2)
-	}
 	para("New sessions use the stored selection. CTXTRA_PROFILES overrides it for one launch, for example: CTXTRA_PROFILES=oncall claude", p.Dim, bg, 2)
 	para("Running sessions keep their profiles until they end or you run /clear.", p.Dim, bg, 2)
 
-	// The selected row stays in view.
-	if selLine >= 0 {
+	if s.follow && selLine >= 0 {
+		s.follow = false
 		if selLine < s.top {
 			s.top = selLine
 		}
@@ -288,7 +300,8 @@ func (s *profilesScreen) View(p theme.Palette, w, h int) []string {
 			s.top = selLine - h + 1
 		}
 	}
-	s.top = max(min(s.top, len(out)-h), 0)
+	s.bottom = max(len(out)-h, 0)
+	s.top = min(s.top, s.bottom)
 	return theme.Block(out[s.top:], w, h, bg)
 }
 

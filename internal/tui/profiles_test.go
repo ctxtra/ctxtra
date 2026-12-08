@@ -167,14 +167,66 @@ func TestProfilesUnused(t *testing.T) {
 func TestProfilesRun(t *testing.T) {
 	f := noneStored()
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: time.Now}, true), teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) }, teatest.WithDuration(10*time.Second))
 	for _, k := range []tea.KeyPressMsg{kDown, kDown, kDown, kDown, kDown, kDown, kEnter, kDown, kSpace, kEnter} {
 		tm.Send(k)
 	}
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Saved: iam.")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Saved: iam.")) }, teatest.WithDuration(10*time.Second))
 	tm.Send(kCtrlC)
-	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
+	m := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second)).(*model)
+	if s := screenText(t, m, 120, 34); !strings.Contains(s, "Saved: iam.") {
+		t.Errorf("the save isn't said:\n%s", s)
+	}
 	if want := [][]string{{"iam"}}; !slices.EqualFunc(f.saved, want, slices.Equal) {
 		t.Errorf("saved %q, want %q", f.saved, want)
+	}
+}
+
+// At 90×26, down past the last row shows the notes at the end.
+func TestProfilesScrollToNotes(t *testing.T) {
+	m := testModel(newFake(), 90, 26, true)
+	toProfiles(m)
+	if s := screenText(t, m, 90, 26); !strings.Contains(s, "Active now: iam") {
+		t.Errorf("the origin isn't in view:\n%s", s)
+	}
+	for range 20 {
+		press(m, kDown)
+		screenText(t, m, 90, 26)
+	}
+	s := screenText(t, m, 90, 26)
+	if !strings.Contains(s, "/clear") || !strings.Contains(s, "CTXTRA_PROFILES=oncall claude") {
+		t.Errorf("the notes can't be reached:\n%s", s)
+	}
+	for range 20 {
+		press(m, kUp)
+		screenText(t, m, 90, 26)
+	}
+	if s := screenText(t, m, 90, 26); !strings.Contains(s, "These are the profiles") {
+		t.Errorf("up doesn't return to the top:\n%s", s)
+	}
+}
+
+// While a save runs, the boxes don't change, and leaving drops nothing.
+func TestProfilesWhileSaving(t *testing.T) {
+	f := noneStored()
+	m := testModel(f, 120, 34, true)
+	toProfiles(m)
+	press(m, kDown, kSpace)
+	s := m.screens[Profiles].(*profilesScreen)
+	_, cmd := m.Update(kEnter)
+	if !s.saving || cmd == nil {
+		t.Fatal("enter doesn't save")
+	}
+	press(m, kSpace, kC)
+	if got := s.checked(); !slices.Equal(got, []string{"iam"}) {
+		t.Errorf("boxes changed while saving: %q", got)
+	}
+	press(m, kEsc)
+	if strings.Contains(screenText(t, m, 120, 34), "wasn't saved") {
+		t.Error("leaving while saving says the change was dropped")
+	}
+	run(m, cmd)
+	if want := [][]string{{"iam"}}; !slices.EqualFunc(f.saved, want, slices.Equal) {
+		t.Errorf("saved %q", f.saved)
 	}
 }

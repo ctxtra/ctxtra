@@ -61,6 +61,9 @@ type ContextView struct {
 	LimitStill Line
 	// Capacity is set when the agent's own limit leaves out more.
 	Capacity *Capacity
+	// Problems are the session's errors and the sources its bindings name
+	// that this machine can't use: what they would add is missing.
+	Problems []Line
 	// NotHere are the bindings that don't apply here.
 	NotHere []NotHere
 }
@@ -312,9 +315,7 @@ func (s *contextScreen) body(p theme.Palette, w int) []string {
 	}
 
 	if len(v.LimitDrops) > 0 {
-		kept := n[Instruction] - len(v.LimitDrops)
-		para(fmt.Sprintf("⚠ Over max-ctx-chars: the session leaves out %s and gets the other %s.",
-			joinLines(v.LimitDrops), plural(kept, "instruction")), p.Warn, false)
+		para("⚠ Over max-ctx-chars: the session leaves out "+joinLines(v.LimitDrops)+".", p.Warn, false)
 	}
 	if !v.LimitStill.Empty() {
 		para("⚠ Even without instruction files, the skills from "+v.LimitStill.String()+" are over max-ctx-chars.", p.Warn, false)
@@ -329,11 +330,31 @@ func (s *contextScreen) body(p theme.Palette, w int) []string {
 		}
 		para(msg, p.Warn, false)
 	}
+	kept := 0
+	for _, e := range v.Entries {
+		if e.Kind == Instruction && e.Left.Empty() {
+			kept++
+		}
+	}
+	if kept < n[Instruction] {
+		para(fmt.Sprintf("The session gets %d of %s.", kept, plural(n[Instruction], "instruction")), p.Warn, false)
+	}
+	for _, pr := range v.Problems {
+		para("✕ "+pr.String(), p.Err, false)
+	}
 	out = append(out, theme.Space(w, bg))
 
 	if len(v.Entries) == 0 {
 		para("A session here gets nothing from your bindings.", p.Dim, false)
 	} else {
+		widths := []int{3, 0, 18, 22, 14}
+		if w < 80 {
+			widths = []int{3, 0, 13, 15, 10}
+		}
+		nameW := w - 2
+		for _, x := range widths {
+			nameW -= x
+		}
 		var rows [][]theme.Cell
 		for _, e := range v.Entries {
 			icon, ic := "▤", p.Instruction()
@@ -343,7 +364,8 @@ func (s *contextScreen) body(p theme.Palette, w int) []string {
 			case Server:
 				icon, ic = "◇", p.Server
 			}
-			name, size := theme.Cell{S: e.Name.String()}, theme.Cell{S: kilo(e.Chars), C: p.Dim}
+			// A long name keeps its end, where paths differ.
+			name, size := theme.Cell{S: cutStart(e.Name.String(), nameW-1)}, theme.Cell{S: kilo(e.Chars), C: p.Dim}
 			switch {
 			case !e.Left.Empty():
 				name.C, size = p.Dim, theme.Cell{S: "left out", C: p.Warn}
@@ -353,10 +375,6 @@ func (s *contextScreen) body(p theme.Palette, w int) []string {
 				size.S = ""
 			}
 			rows = append(rows, []theme.Cell{{S: icon, C: ic}, name, {S: e.Source.String(), C: p.Sub}, {S: e.Binding.String(), C: p.Sub}, size})
-		}
-		widths := []int{3, 0, 18, 22, 14}
-		if w < 80 {
-			widths = []int{3, 0, 13, 15, 10}
 		}
 		out = append(out, p.Table(w, []string{"", "NAME", "FROM", "VIA BINDING", "SIZE"}, widths, rows, -1)...)
 	}

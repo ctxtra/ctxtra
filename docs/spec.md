@@ -1815,7 +1815,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   of each file and of each skill's entry in the list of skills. A bar shows the characters of the whole text,
   headers included, before `max-ctx-chars` or the agent's capacity leaves anything out, against `max-ctx-chars`;
   unset or zero is no limit. The screen names the files that `max-ctx-chars` leaves out, and those that the
-  agent's capacity leaves out after it, in the agent's unit. "Not here" lists each binding that doesn't apply,
+  agent's capacity leaves out after it, in the agent's unit, and the session's errors and unavailable sources,
+  as `context explain` does. "Not here" lists each binding that doesn't apply,
   with its entries as written and its conditions that fail; such bindings are never resolved. The agent is the
   agent of the latest hook run in the folder, else the first set-up agent, else none; the profiles are the active
   ones. `a` and `p` show the session as another agent or with other profiles, none included. They change only

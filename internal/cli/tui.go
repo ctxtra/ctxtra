@@ -75,7 +75,8 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	if _, remote, err := gitrepo.MainRemote(b.dir); err == nil {
 		h.Repo = tui.NewLine(remote)
 	}
-	for _, n := range profile.Current().Names {
+	active := profile.Current()
+	for _, n := range active.Names {
 		h.Profiles = append(h.Profiles, tui.NewLine(n))
 	}
 	latest, _ := update.Available(update.FromConfig(env.Config, env.Lock), state.Load(), b.version)
@@ -83,10 +84,10 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 
 	s.Doctor = b.doctorData(env)
 	s.Sources = b.sourcesData(env)
-	s.Context = b.contextData(env, agent)
+	s.Context = b.contextData(env, agent, active)
 	s.Agents = b.agentsData(env)
 	s.MCP = b.mcpData(env)
-	s.Profiles = b.profilesData(env)
+	s.Profiles = b.profilesData(env, active)
 	s.Settings = b.settingsData(env)
 	s.About = b.aboutData(env)
 	s.Start = b.startData(env)

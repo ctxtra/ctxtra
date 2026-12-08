@@ -693,7 +693,8 @@ In this version only Context and Profiles are built; the other screens say that 
 file, skill and MCP server, with its source, its binding and its size in characters. A bar shows the whole text,
 file headers included, against `max-ctx-chars`, before anything is left out. Without `max-ctx-chars` it shows the
 total and says there is no limit. When the text is over `max-ctx-chars`, or over the agent's own limit, the screen
-says which files the session leaves out; the agent's limit is in its own unit, such as bytes for Copilot. "Not
+says which files the session leaves out; the agent's limit is in its own unit, such as bytes for Copilot. It also
+shows the session's errors, and sources a binding names that can't be used yet. "Not
 here" lists the bindings that don't apply in the folder, with their entries and the condition that fails.
 Context opens as the agent of the latest session in the folder (else the first agent set up) with the active
 profiles. Press `a` to see it as another agent and `p` to pick other profiles, or none. This is a preview:

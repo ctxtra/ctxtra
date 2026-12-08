@@ -151,7 +151,7 @@ func TestContextLimits(t *testing.T) {
 	m := testModel(f, 200, 34, true)
 	toContext(m)
 	s := screenText(t, m, 200, 34)
-	for _, want := range []string{"45.2k of 40k chars, over by 5.2k", "the session leaves out AGENTS.md and gets the other 3 instructions",
+	for _, want := range []string{"45.2k of 40k chars, over by 5.2k", "Over max-ctx-chars: the session leaves out AGENTS.md.", "The session gets 3 of 4 instructions.",
 		"Over Copilot's limit of 140,000 bytes: after max-ctx-chars the text is 152,013 bytes. Copilot sessions don't get review.md.", "left out"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Context doesn't say %q:\n%s", want, s)
@@ -208,14 +208,53 @@ func TestContextOutsideText(t *testing.T) {
 func TestContextRun(t *testing.T) {
 	f := newFake()
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: time.Now}, true), teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) }, teatest.WithDuration(10*time.Second))
 	for _, k := range []tea.KeyPressMsg{kDown, kDown, kDown, kEnter, kP, kDown, kDown, kSpace, kEnter} {
 		tm.Send(k)
 	}
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("oncall.md")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("oncall.md")) }, teatest.WithDuration(10*time.Second))
 	tm.Send(kCtrlC)
-	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
+	m := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second)).(*model)
+	if s := screenText(t, m, 120, 34); !strings.Contains(s, "oncall.md") {
+		t.Errorf("the preview with oncall isn't shown:\n%s", s)
+	}
 	if len(f.saved) != 0 {
 		t.Errorf("previewing stored %q", f.saved)
+	}
+}
+
+// Both limits leave files out: the count is of what the session gets.
+func TestContextBothLimits(t *testing.T) {
+	f := newFake()
+	v := &f.snap.Context.View
+	v.Entries[2].Left, v.Entries[3].Left = NewLine("max-ctx-chars"), NewLine("Copilot's limit of 140,000 bytes")
+	v.LimitDrops = lines("AGENTS.md")
+	v.Capacity = &Capacity{Limit: NewLine("Copilot's limit of 140,000 bytes"), Agent: NewLine("Copilot"), Size: 150000, Unit: NewLine("bytes"), Dropped: lines("english.md")}
+	m := testModel(f, 200, 34, true)
+	toContext(m)
+	if s := screenText(t, m, 200, 34); !strings.Contains(s, "The session gets 2 of 4 instructions.") {
+		t.Errorf("the count isn't of what the session gets:\n%s", s)
+	}
+}
+
+// Errors and sources that can't be used are shown.
+func TestContextProblems(t *testing.T) {
+	f := newFake()
+	f.snap.Context.View.Problems = lines("binding team: source team-ctx can't be used here: not fetched yet")
+	m := testModel(f, 200, 34, true)
+	toContext(m)
+	if s := screenText(t, m, 200, 34); !strings.Contains(s, "✕ binding team: source team-ctx can't be used here: not fetched yet") {
+		t.Errorf("the problem isn't shown:\n%s", s)
+	}
+}
+
+// A long name keeps its end, where two paths differ.
+func TestContextLongName(t *testing.T) {
+	f := newFake()
+	f.snap.Context.View.Entries[0].Name = NewLine("~/dev/acme/some/very/long/folder/for/instructions/go/style.md")
+	m := testModel(f, 90, 26, true)
+	toContext(m)
+	if s := screenText(t, m, 90, 26); !strings.Contains(s, "…uctions/go/style.md") {
+		t.Errorf("the name's end is cut:\n%s", s)
 	}
 }

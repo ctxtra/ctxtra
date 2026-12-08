@@ -17,12 +17,11 @@ import (
 
 // contextData is the app's Context part of the snapshot: a session of
 // agent with the active profiles, and what the pickers offer.
-func (b tuiBackend) contextData(env *resolve.Env, agent string) tui.ContextData {
+func (b tuiBackend) contextData(env *resolve.Env, agent string, active profile.Active) tui.ContextData {
 	var d tui.ContextData
 	for _, n := range registry.Names() {
 		d.Agents = append(d.Agents, tui.NewLine(n))
 	}
-	active := profile.Current()
 	names := slices.Sorted(maps.Keys(profile.Used(env.Config)))
 	for _, n := range active.Names {
 		if !slices.Contains(names, n) {
@@ -119,6 +118,15 @@ func contextView(env *resolve.Env, dir, agentName string, active profile.Active)
 			e.Note = tui.NewLine("not approved")
 		}
 		v.Entries = append(v.Entries, e)
+	}
+
+	for _, e := range errorTexts(all.Errors) {
+		v.Problems = append(v.Problems, tui.NewLine(e))
+	}
+	for _, t := range all.Trace {
+		for _, u := range t.Unavailable {
+			v.Problems = append(v.Problems, tui.NewLine(fmt.Sprintf("binding %s: source %s can't be used here: %s", t.Origin, u, env.Catalog.Source(u).Why)))
+		}
 	}
 
 	// Trace has a binding's entry at its index in the config.

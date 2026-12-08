@@ -16,7 +16,7 @@ import (
 // profilesData is the app's Profiles part of the snapshot. The stored
 // selection is read from its file, also while CTXTRA_PROFILES sets the
 // active profiles.
-func (b tuiBackend) profilesData(env *resolve.Env) tui.ProfilesData {
+func (b tuiBackend) profilesData(env *resolve.Env, active profile.Active) tui.ProfilesData {
 	d := tui.ProfilesData{Config: tui.NewLine(paths.Tilde(env.Path)), File: tui.NewLine(paths.Tilde(profile.StoredPath()))}
 	stored, _, err := profile.Stored()
 	if err != nil {
@@ -25,7 +25,6 @@ func (b tuiBackend) profilesData(env *resolve.Env) tui.ProfilesData {
 	for _, n := range stored {
 		d.Stored = append(d.Stored, tui.NewLine(n))
 	}
-	active := profile.Current()
 	for _, n := range active.Names {
 		d.Active = append(d.Active, tui.NewLine(n))
 	}

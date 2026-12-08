@@ -308,3 +308,49 @@ bindings:
 		t.Error("an unknown agent is no error")
 	}
 }
+
+// A binding here that names a source that can't be used yet: Context says
+// why its content is missing, as explain does.
+func TestContextUnavailableSource(t *testing.T) {
+	h := testenv.Home(t)
+	dir := filepath.Join(h, "dev/app")
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+sources:
+  team-ctx: {repo: https://github.com/acme/team-ctx.git, branch: main}
+bindings:
+  - name: team
+    instructions: ['team-ctx:AGENTS.md']
+`)
+	v := contextOf(t, dir, "")
+	if got := joined(v.Problems); !strings.Contains(got, "binding team: source team-ctx can't be used here: ") {
+		t.Errorf("problems %q", got)
+	}
+}
+
+// Three files over max-ctx-chars and then over Copilot's bytes: each file
+// is left out for one of them.
+func TestContextBothLimits(t *testing.T) {
+	h := testenv.Home(t)
+	dir := filepath.Join(h, "dev/app")
+	for _, n := range []string{"a", "b", "c"} {
+		testenv.Write(t, filepath.Join(h, n+".md"), strings.Repeat("é", 45000)+"\n")
+	}
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+max-ctx-chars: 100000
+bindings:
+  - name: me
+    instructions: [~/a.md, ~/b.md, ~/c.md]
+`)
+	v := contextOf(t, dir, "github-copilot")
+	sameAsExplain(t, v, explain(t, dir, "--agent", "github-copilot"))
+	var left []string
+	for _, e := range v.Entries {
+		left = append(left, e.Left.String())
+	}
+	if want := []string{"", "Copilot's limit of 140,000 bytes", "max-ctx-chars"}; !slices.Equal(left, want) {
+		t.Errorf("left out %q, want %q", left, want)
+	}
+	if joined(v.LimitDrops) != "c.md" || v.Capacity == nil || joined(v.Capacity.Dropped) != "b.md" {
+		t.Errorf("max-ctx-chars %q, capacity %+v", joined(v.LimitDrops), v.Capacity)
+	}
+}
