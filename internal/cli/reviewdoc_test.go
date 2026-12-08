@@ -401,7 +401,7 @@ func TestDismissGuarded(t *testing.T) {
 					if by == "review" {
 						newer, err = dismissReview(doc)
 					} else {
-						newer, err = dismissHead("team", "branch main", accepted, b)
+						newer, err = dismissHead("team", remote, "branch main", accepted, b)
 					}
 					if err != nil {
 						t.Fatal(err)
@@ -448,10 +448,13 @@ func TestDismissUpToDateAndNoDismiss(t *testing.T) {
 	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
 	commitAll(t, dir)
 	b := head(t, dir)
-	if _, err := dismissHead("team", "branch main", "other", b); err == nil || teamState(t).Dismissed != "" {
+	if _, err := dismissHead("team", remote, "branch main", "other", b); err == nil || teamState(t).Dismissed != "" {
 		t.Fatalf("dismissed for another accepted commit: %v", err)
 	}
-	if newer, err := dismissHead("team", "branch main", accepted, b); err != nil || newer != "" || teamState(t).Dismissed != b {
+	if _, err := dismissHead("team", remote+"-fork", "branch main", accepted, b); err == nil || teamState(t).Dismissed != "" {
+		t.Fatalf("dismissed for another repository: %v", err)
+	}
+	if newer, err := dismissHead("team", remote, "branch main", accepted, b); err != nil || newer != "" || teamState(t).Dismissed != b {
 		t.Fatalf("dismiss: %q %v, state %+v", newer, err, teamState(t))
 	}
 	testenv.Run(t, dir, "git", "branch", "next")
@@ -465,7 +468,7 @@ func TestDismissUpToDateAndNoDismiss(t *testing.T) {
 	if _, err := dismissReview(doc); err == nil {
 		t.Error("dismissed a changed ref's review")
 	}
-	if _, err := dismissHead("team", "branch main", accepted, b); err == nil {
+	if _, err := dismissHead("team", remote, "branch main", accepted, b); err == nil {
 		t.Error("Home dismissed for a changed ref")
 	}
 }
@@ -601,19 +604,35 @@ func TestCheckNow(t *testing.T) {
 	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "branch: main\n    check-updates: false", 1))
 	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
 	commitAll(t, dir)
-	res, err := checkNow(context.Background(), "team", "test")
+	res, err := checkNow(context.Background(), "team")
 	if err != nil || res.Err != nil || res.Latest != head(t, dir) || teamState(t).Head != head(t, dir) {
 		t.Fatalf("check: %+v %v, state %+v", res, err, teamState(t))
 	}
 	if cfgNow, _ := os.ReadFile(cfg); !strings.Contains(string(cfgNow), "check-updates: false") {
 		t.Error("the config lost check-updates: false")
 	}
+	before := teamState(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := checkNow(ctx, "team"); err == nil || teamState(t) != before {
+		t.Errorf("cancelled check: %v, state %+v", err, teamState(t))
+	}
+	if err := os.Rename(dir, dir+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	res, err = checkNow(context.Background(), "team")
+	if e := teamState(t); err != nil || res.Err == nil || e.Error == "" || e.Head != before.Head {
+		t.Errorf("failed check: %+v %v, state %+v", res, err, e)
+	}
+	if err := os.Rename(dir+"-away", dir); err != nil {
+		t.Fatal(err)
+	}
 	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "branch: next", 1))
-	if _, err := checkNow(context.Background(), "team", "test"); err == nil || !strings.Contains(err.Error(), "review it") {
+	if _, err := checkNow(context.Background(), "team"); err == nil || !strings.Contains(err.Error(), "review it") {
 		t.Errorf("changed branch: %v", err)
 	}
 	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "rev: "+lockedCommit(t), 1))
-	if _, err := checkNow(context.Background(), "team", "test"); err == nil || !strings.Contains(err.Error(), "edit rev") {
+	if _, err := checkNow(context.Background(), "team"); err == nil || !strings.Contains(err.Error(), "edit rev") {
 		t.Errorf("rev: %v", err)
 	}
 }
@@ -739,7 +758,8 @@ func TestReviewRenameDiff(t *testing.T) {
 // and the added text. A pure rename's diff is the rename, for both paths;
 // a mode change of a file with a quoted name is its section.
 func TestReviewFileDiffSections(t *testing.T) {
-	_, dir := reviewSetup(t, map[string]string{"skills/x/target.md": "T", "skills/x/moved.md": "same\n", "skills/x/café.md": "C"})
+	_, dir := reviewSetup(t, map[string]string{"skills/x/target.md": "T", "skills/x/moved.md": "same\n", "skills/x/café.md": "C",
+		"skills/x/plain.md": "other\n"})
 	if err := os.Symlink("target.md", filepath.Join(dir, "skills/x/link.md")); err != nil {
 		t.Fatal(err)
 	}
@@ -752,13 +772,14 @@ func TestReviewFileDiffSections(t *testing.T) {
 	}
 	testenv.Write(t, filepath.Join(dir, "skills/x/link.md"), "now text\n")
 	testenv.Run(t, dir, "git", "mv", "skills/x/moved.md", "skills/x/renamed.md")
+	testenv.Run(t, dir, "git", "mv", "skills/x/plain.md", "skills/x/ünï.md")
 	if err := os.Chmod(filepath.Join(dir, "skills/x/café.md"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	commitAll(t, dir)
 	doc := reviewTeam(t)
 	for path, want := range map[string]string{"skills/x/link.md": "+now text", "skills/x/renamed.md": "rename to skills/x/renamed.md",
-		"skills/x/moved.md": "rename from skills/x/moved.md", "skills/x/café.md": "new mode 100755"} {
+		"skills/x/moved.md": "rename from skills/x/moved.md", "skills/x/café.md": "new mode 100755", "skills/x/ünï.md": "rename from skills/x/plain.md"} {
 		i := slices.IndexFunc(doc.Files, func(f reviewFile) bool { return f.Path == path })
 		if i < 0 {
 			t.Fatalf("no %s in %+v", path, doc.Files)
@@ -767,5 +788,27 @@ func TestReviewFileDiffSections(t *testing.T) {
 		if err != nil || !strings.Contains(d, want) {
 			t.Errorf("%s: %v\n%s", path, err, d)
 		}
+	}
+}
+
+// The branch went back to C, an ancestor of the reviewed B, and the user
+// dismissed C: accepting B keeps C dismissed.
+func TestAcceptKeepsADismissedHeadItContinues(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	c := head(t, dir)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A3")
+	commitAll(t, dir)
+	doc := reviewTeam(t)
+	id, remote, follows := update.StateKey(doc.Source)
+	if err := state.Update(id, remote, follows, func(e *state.Source) { e.Head, e.Dismissed = c, c }); err != nil {
+		t.Fatal(err)
+	}
+	if err := acceptTeam(t, doc); err != nil {
+		t.Fatal(err)
+	}
+	if e := teamState(t); e.Dismissed != c {
+		t.Errorf("state %+v: want %s dismissed", e, c)
 	}
 }

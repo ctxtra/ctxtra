@@ -431,27 +431,45 @@ func Run(ctx context.Context, cfg Config, version string, sel *Selection) ([]Res
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			at := now()
-			var head, unchanged string
-			err := errNoTime
+			r := Result{Name: s.Name, At: now(), Err: errNoTime, order: i}
 			// A check that waited past the deadline doesn't ask the remote:
 			// its error says why, not that the remote failed.
 			if ctx.Err() == nil {
-				ctx, cancel := context.WithTimeout(ctx, sourceTimeout)
-				defer cancel()
-				head, unchanged, err = s.head(ctx)
+				r = checkSource(ctx, s, r)
 			}
-			add(Result{Name: s.Name, Latest: head, Unchanged: unchanged, At: at, Err: err, order: i},
-				state.UpdateWithin(resultWait, source.ID(s.Remote), s.Remote, s.follows(), func(e *state.Source) {
-					if Record(&e.Check, at, err) && err == nil {
-						e.Head, e.Unchanged = head, unchanged
-					}
-				}))
+			add(r, recordSource(s, r))
 		})
 	}
 	wg.Wait()
 	slices.SortFunc(results, func(a, b Result) int { return a.order - b.order })
 	return results, werr
+}
+
+// CheckNow checks source s now, for a user who asked, and records the
+// result as Run does. A check that ctx cancelled records nothing.
+func CheckNow(ctx context.Context, s Source) (Result, error) {
+	r := checkSource(ctx, s, Result{Name: s.Name, At: now()})
+	if ctx.Err() != nil {
+		return r, ctx.Err()
+	}
+	return r, recordSource(s, r)
+}
+
+// checkSource asks the remote for the commit of s that r is about.
+func checkSource(ctx context.Context, s Source, r Result) Result {
+	ctx, cancel := context.WithTimeout(ctx, sourceTimeout)
+	defer cancel()
+	r.Latest, r.Unchanged, r.Err = s.head(ctx)
+	return r
+}
+
+// recordSource writes r, the result of a check of s, to the state.
+func recordSource(s Source, r Result) error {
+	return state.UpdateWithin(resultWait, source.ID(s.Remote), s.Remote, s.follows(), func(e *state.Source) {
+		if Record(&e.Check, r.At, r.Err) && r.Err == nil {
+			e.Head, e.Unchanged = r.Latest, r.Unchanged
+		}
+	})
 }
 
 // Record sets the result of a check that started at at, and reports whether

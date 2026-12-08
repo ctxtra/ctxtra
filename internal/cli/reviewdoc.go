@@ -324,11 +324,24 @@ func diffSection(d, p string) string {
 			end()
 			match = names == "a/"+p+" b/"+p || quotedNames(names, p)
 		}
-		match = match || l.file == p || t == "rename from "+p || t == "rename to "+p
+		match = match || l.file == p || renamed(t, "rename from ", p) || renamed(t, "rename to ", p)
 		section.WriteString(l.text)
 	})
 	end()
 	return found.String()
+}
+
+// renamed reports whether line is a rename line of p, which git quotes
+// when it has unusual characters.
+func renamed(line, prefix, p string) bool {
+	name, ok := strings.CutPrefix(line, prefix)
+	if !ok {
+		return false
+	}
+	if u, err := strconv.Unquote(name); err == nil && strings.HasPrefix(name, `"`) {
+		name = u
+	}
+	return name == p
 }
 
 // quotedNames reports whether the paths of a diff --git line that git
@@ -560,7 +573,7 @@ func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateE
 	// it; a later one stays dismissed.
 	id, remote, follows := update.StateKey(src)
 	dismissed := state.Load().Get(id, remote, follows).Dismissed
-	accepts := dismissed == tok.commit || dismissed != "" && doc.r.IsAncestor(ctx, dismissed, tok.commit)
+	continues := dismissed != "" && dismissed != tok.commit && doc.r.IsAncestor(ctx, dismissed, tok.commit)
 	// The state is written under the config's lock too, so that the
 	// commit it records as replaced is the one the lock had.
 	err = files.RunCommit(check, func(write func() error) error {
@@ -568,7 +581,9 @@ func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateE
 			return err
 		}
 		stateErr = state.Update(id, remote, follows, func(e *state.Source) {
-			if accepts && e.Dismissed == dismissed {
+			// The head that a check found and the user dismissed stays
+			// dismissed, also when the branch went back to it.
+			if e.Dismissed == tok.commit || continues && e.Dismissed == dismissed && e.Dismissed != e.Head {
 				e.Dismissed = ""
 			}
 			if doc.Kind == reviewUpdate {
@@ -604,16 +619,17 @@ func dismissReview(doc *reviewDoc) (newer string, err error) {
 	return dismissCommit(doc.Source, doc.Commit, doc.Old)
 }
 
-// dismissHead dismisses commit, which a check found for source name that
-// followed follows from the accepted commit accepted: Home's dismissal; see
-// dismissCommit. It dismisses nothing when the source changed since.
-func dismissHead(name, follows, accepted, commit string) (newer string, err error) {
+// dismissHead dismisses commit, which a check found for source name at
+// remote that followed follows from the accepted commit accepted: Home's
+// dismissal; see dismissCommit. It dismisses nothing when the source
+// changed since.
+func dismissHead(name, remote, follows, accepted, commit string) (newer string, err error) {
 	env := loadEnv()
 	src, e := env.Config.Source(name), env.Lock.Entry(name)
 	if src == nil || src.Repo == "" || e == nil || !lock.Compare(e, src).Same() {
 		return "", fmt.Errorf("%s has no accepted commit of what the config says it follows; review it", name)
 	}
-	if _, _, now := update.StateKey(src); now != follows || e.Commit != accepted {
+	if _, r, f := update.StateKey(src); r != remote || f != follows || e.Commit != accepted {
 		return "", fmt.Errorf("%s changed since the update was found; nothing dismissed", name)
 	}
 	return dismissCommit(src, commit, e.Commit)
@@ -662,8 +678,10 @@ func recordReview(p *prepared) error {
 // also when it has check-updates: false. It checks only a source that
 // follows a branch or a tag, is on this machine, has no errors, and has a
 // lock entry for what its config entry says. The result has the check's
-// error; err is a source that can't be checked, or a failed state write.
-func checkNow(ctx context.Context, name, version string) (update.Result, error) {
+// error, which the state records as a background check's; a check that ctx
+// cancelled records nothing. err is a source that can't be checked, a
+// cancelled check, or a failed state write.
+func checkNow(ctx context.Context, name string) (update.Result, error) {
 	env := loadEnv()
 	if err := env.Fatal(); err != nil {
 		return update.Result{}, err
@@ -690,9 +708,5 @@ func checkNow(ctx context.Context, name, version string) (update.Result, error) 
 		}
 		return update.Result{}, fmt.Errorf("the source %s has errors; see ctxtra doctor", name)
 	}
-	results, err := update.Run(ctx, update.Config{Sources: []update.Source{check}}, version, &update.Selection{Sources: []string{name}})
-	if len(results) == 0 {
-		return update.Result{}, err
-	}
-	return results[0], err
+	return update.CheckNow(ctx, check)
 }
