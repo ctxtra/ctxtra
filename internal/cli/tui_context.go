@@ -123,6 +123,9 @@ func contextView(env *resolve.Env, dir, agentName string, active profile.Active)
 	for _, e := range errorTexts(all.Errors) {
 		v.Problems = append(v.Problems, tui.NewLine(e))
 	}
+	for _, c := range all.MCPConflicts {
+		v.Problems = append(v.Problems, tui.NewLine(c.Notice()))
+	}
 	for _, t := range all.Trace {
 		for _, u := range t.Unavailable {
 			v.Problems = append(v.Problems, tui.NewLine(fmt.Sprintf("binding %s: source %s can't be used here: %s", t.Origin, u, env.Catalog.Source(u).Why)))
@@ -140,6 +143,9 @@ func contextView(env *resolve.Env, dir, agentName string, active profile.Active)
 				continue
 			}
 			why := c.Key + ": " + c.Why
+			if loc := env.Config.Bindings[i].Location; c.Key == "location" && loc != nil {
+				why += "; it needs " + locationAsWritten(loc)
+			}
 			if c.Not != "" {
 				why += " (left out by " + c.Not + ")"
 			}
@@ -186,4 +192,32 @@ func entriesAsWritten(c config.Content) []string {
 		out = append(out, k.key+": "+strings.Join(texts, ", "))
 	}
 	return out
+}
+
+// locationAsWritten is a binding's location as the config writes it:
+// "repos: github.com/acme/billing".
+func locationAsWritten(loc *config.Location) string {
+	var parts []string
+	if len(loc.Dirs) > 0 {
+		texts := make([]string, len(loc.Dirs))
+		for i, e := range loc.Dirs {
+			texts[i] = e.Text
+		}
+		parts = append(parts, "dirs: "+strings.Join(texts, ", "))
+	}
+	if len(loc.Repos) > 0 {
+		texts := make([]string, len(loc.Repos))
+		for i, e := range loc.Repos {
+			texts[i] = e.Text
+		}
+		parts = append(parts, "repos: "+strings.Join(texts, ", "))
+	}
+	if len(loc.RepoSets) > 0 {
+		texts := make([]string, len(loc.RepoSets))
+		for i, e := range loc.RepoSets {
+			texts[i] = e.Text
+		}
+		parts = append(parts, "repo-sets: "+strings.Join(texts, ", "))
+	}
+	return strings.Join(parts, "; ")
 }

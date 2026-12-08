@@ -44,7 +44,7 @@ func TestProfilesShow(t *testing.T) {
 	press(m, kDown)
 	s := screenText(t, m, 120, 34)
 	for _, want := range []string{"These are the profiles your bindings name in ~/.config/ctxtra/config.yaml.",
-		"[x]   iam", "iam-work, iam-repos", "iam adds instructions: ~/ctx/iam/*.md · mcp-servers: jira_iam", "[ ]   billing",
+		"[x]   iam", "iam-work, iam-repos", "iam: used by iam-work, iam-repos; adds instructions: ~/ctx/iam/*.md", "[ ]   billing",
 		"Stored: iam", "~/.local/state/ctxtra/profiles.json", "Active now: iam, from the stored selection.",
 		"CTXTRA_PROFILES overrides it for one launch", "until they end or you run /clear"} {
 		if !strings.Contains(s, want) {
@@ -276,5 +276,27 @@ func TestProfilesToggleInView(t *testing.T) {
 	press(m, kSpace)
 	if s := screenText(t, m, 90, 26); !strings.Contains(s, "oncall        oncall") {
 		t.Errorf("the changed row isn't in view:\n%s", s)
+	}
+}
+
+// A snapshot read before a save ended doesn't take back the saved
+// selection.
+func TestProfilesSnapshotBeforeSave(t *testing.T) {
+	f := noneStored()
+	m := testModel(f, 120, 34, true)
+	toProfiles(m)
+	old, _ := f.Snapshot(t.Context())
+	press(m, kDown, kSpace)
+	_, save := m.Update(kEnter)
+	m.app.now = func() time.Time { return now.Add(time.Second) }
+	m.Update(save())
+	m.Update(snapshotMsg{old, nil})
+	s := m.screens[Profiles].(*profilesScreen)
+	if s.dirty() || !slices.Equal(strs(s.data.Stored), []string{"iam"}) {
+		t.Errorf("the old snapshot took back the save: stored %q, checked %q", strs(s.data.Stored), s.checked())
+	}
+	press(m, kDown, kSpace, kEnter)
+	if want := [][]string{{"iam"}, {"iam", "oncall"}}; !slices.EqualFunc(f.saved, want, slices.Equal) {
+		t.Errorf("saved %q, want %q", f.saved, want)
 	}
 }

@@ -143,7 +143,7 @@ bindings:
 		t.Fatalf("not here %+v", v.NotHere)
 	}
 	nh := v.NotHere[0]
-	if nh.Binding.String() != "other" || joined(nh.Why) != "location: no repos entry matches github.com/acme/svc (folder .)" || joined(nh.Entries) != "instructions: ~/ctx/other.md" {
+	if nh.Binding.String() != "other" || joined(nh.Why) != "location: no repos entry matches github.com/acme/svc (folder .); it needs repos: github.com/acme/other" || joined(nh.Entries) != "instructions: ~/ctx/other.md" {
 		t.Errorf("not here: %q %q %q", nh.Binding, joined(nh.Why), joined(nh.Entries))
 	}
 }
@@ -352,5 +352,28 @@ bindings:
 	}
 	if joined(v.LimitDrops) != "c.md" || v.Capacity == nil || joined(v.Capacity.Dropped) != "b.md" {
 		t.Errorf("max-ctx-chars %q, capacity %+v", joined(v.LimitDrops), v.Capacity)
+	}
+}
+
+// Two servers with the same name: Context says which one the session
+// doesn't get, as explain's notices do.
+func TestContextMCPConflict(t *testing.T) {
+	h := testenv.Home(t)
+	dir := filepath.Join(h, "dev/app")
+	testenv.Write(t, filepath.Join(h, "iam/ctxtra-source.yaml"), "schema: ctxtra/source/v1\nmcp-servers:\n  jira: {command: [jira-mcp]}\n")
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+sources: {iam-team: {dir: ~/iam}}
+mcp-servers: {jira: {url: https://jira.example.com/mcp}}
+bindings:
+  - {name: a, mcp-servers: [jira]}
+  - {name: b, mcp-servers: ['iam-team:jira']}
+`)
+	v := contextOf(t, dir, "")
+	all := loadEnv().Resolve(resolve.Input{Dir: dir})
+	if len(all.MCPConflicts) == 0 {
+		t.Fatalf("no conflict: %v", errorTexts(all.Errors))
+	}
+	if got := joined(v.Problems); !strings.Contains(got, all.MCPConflicts[0].Notice()) {
+		t.Errorf("problems %q, want %q", got, all.MCPConflicts[0].Notice())
 	}
 }

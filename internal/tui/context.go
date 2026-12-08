@@ -9,6 +9,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
@@ -149,6 +150,8 @@ type contextScreen struct {
 	// top is the first line in view; h and bottom, the height and the
 	// last top of the latest View.
 	top, h, bottom int
+	// w is the width of the latest View, which the title row shares.
+	w int
 }
 
 // contextPickMsg is the agent and profiles the user picked.
@@ -263,7 +266,14 @@ func (s *contextScreen) Status(p theme.Palette) (string, string) {
 	if s.loading {
 		right = theme.Paint("reading…  ", p.Dim, bg, false)
 	}
-	right += chip(p, "agent", agent) + theme.Space(1, bg) + chip(p, "profiles", profiles)
+	right += chip(p, "agent", agent) + theme.Space(1, bg)
+	// The profiles are cut to the room the title row leaves, so that both
+	// chips show; the picker lists every profile.
+	if s.w > 0 {
+		room := s.w - theme.Width("Context") - 4 - theme.Width(right) - theme.Width(chip(p, "profiles", ""))
+		profiles = ansi.Truncate(profiles, max(room, 1), "…")
+	}
+	right += chip(p, "profiles", profiles)
 	// The pickers' values need the room more than a subtitle.
 	return "", right
 }
@@ -290,7 +300,7 @@ func (s *contextScreen) View(p theme.Palette, w, h int) []string {
 			s.top = selLine + 2 - h
 		}
 	}
-	s.h, s.bottom = h, max(len(lines)-h, 0)
+	s.h, s.w, s.bottom = h, w, max(len(lines)-h, 0)
 	s.top = min(s.top, s.bottom)
 	return theme.Block(lines[s.top:], w, h, p.Bg)
 }
@@ -403,7 +413,7 @@ func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 		full := e.Name.String() + " · from " + e.Source.String() + " · binding " + e.Binding.String()
 		switch {
 		case !e.Left.Empty():
-			full += " · left out, over " + e.Left.String()
+			full += " · " + commas(e.Chars) + " chars, left out over " + e.Left.String()
 		case !e.Note.Empty():
 			full += " · " + e.Note.String()
 		case e.Kind != Server:

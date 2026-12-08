@@ -273,3 +273,27 @@ func TestContextFullName(t *testing.T) {
 		t.Errorf("the selected entry isn't shown in full:\n%s", s)
 	}
 }
+
+// At 90 columns both pickers show, also with a long agent and several
+// profiles.
+func TestContextChipsNarrow(t *testing.T) {
+	f := newFake()
+	f.snap.Context.View.Agent, f.snap.Context.View.Profiles = NewLine("github-copilot"), lines("iam", "oncall", "billing")
+	m := testModel(f, 90, 26, true)
+	toContext(m)
+	screenText(t, m, 90, 26)
+	if s := screenText(t, m, 90, 26); !strings.Contains(s, "[agent  github-copilot ▾] [profiles  iam, oncall,… ▾]") {
+		t.Errorf("the pickers don't show:\n%s", s)
+	}
+}
+
+// A left-out entry shows its size in full.
+func TestContextLeftOutSize(t *testing.T) {
+	f := newFake()
+	f.snap.Context.View.Entries[0].Left = NewLine("max-ctx-chars")
+	m := testModel(f, 200, 34, true)
+	toContext(m)
+	if s := screenText(t, m, 200, 34); !strings.Contains(s, "go/style.md · from team-ctx · binding go-repos · 2,100 chars, left out over max-ctx-chars") {
+		t.Errorf("the size of a left-out entry isn't shown:\n%s", s)
+	}
+}

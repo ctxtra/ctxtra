@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -83,6 +84,9 @@ type profilesScreen struct {
 	follow bool
 	bottom int
 	saving bool
+	// saved is when the last save ended: a snapshot read before it has
+	// the selection from before the save.
+	saved time.Time
 	// note says what happened last: a save, or a change dropped.
 	note    string
 	noteErr bool
@@ -96,7 +100,11 @@ type profilesSavedMsg struct {
 
 func (s *profilesScreen) Load(snap *Snapshot) {
 	dirty := s.dirty()
+	stored := s.data.Stored
 	s.data = snap.Profiles
+	if snap.Taken.Before(s.saved) {
+		s.data.Stored = stored
+	}
 	if !dirty {
 		s.reset()
 	}
@@ -146,6 +154,7 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		// Stored now, before the snapshot that reads it back: nothing is
 		// unsaved in between.
+		s.saved = s.app.now()
 		s.data.Stored = make([]Line, len(msg.names))
 		for i, n := range msg.names {
 			s.data.Stored[i] = NewLine(n)
@@ -274,9 +283,15 @@ func (s *profilesScreen) View(p theme.Palette, w, h int) []string {
 		}
 		selLine = len(out) + 2 + s.sel
 		out = append(out, p.Table(w, []string{"", "PROFILE", "USED BY BINDINGS", "ADDS"}, []int{6, 14, 24, 0}, rows, s.sel)...)
-		if pr := d.Profiles[s.sel]; !pr.Adds.Empty() {
-			para(pr.Name.String()+" adds "+pr.Adds.String(), p.Dim, bg, 2)
+		pr := d.Profiles[s.sel]
+		detail := pr.Name.String() + ": no binding uses it"
+		if len(pr.Bindings) > 0 {
+			detail = pr.Name.String() + ": used by " + joinLines(pr.Bindings)
 		}
+		if !pr.Adds.Empty() {
+			detail += "; adds " + pr.Adds.String()
+		}
+		para(detail, p.Dim, bg, 2)
 	}
 	out = append(out, theme.Space(w, bg))
 
