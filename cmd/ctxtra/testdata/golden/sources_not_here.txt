@@ -98,7 +98,7 @@ session folder: $WORK/notes
     unavailable source iam-dev: ~/dev/iam-ctx is not on this machine
     unavailable source dotfiles: ~/dev/dotfiles is not on this machine
 
-total: 1 files, 0 skills, 196 chars (about 49 tokens)
+total: 1 files, 0 skills, {size}
 
 $ ctxtra source download
 [stdout]

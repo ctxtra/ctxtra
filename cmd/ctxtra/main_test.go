@@ -59,12 +59,8 @@ func TestMain(m *testing.M) {
 }
 
 func TestScript(t *testing.T) {
-	testscript.Run(t, scriptParams("testdata/script"))
-}
-
-func scriptParams(dir string) testscript.Params {
-	return testscript.Params{
-		Dir:                 dir,
+	p := testscript.Params{
+		Dir:                 "testdata/script",
 		Setup:               setupEnv,
 		RequireExplicitExec: true,
 		RequireUniqueNames:  true,
@@ -78,6 +74,8 @@ func scriptParams(dir string) testscript.Params {
 			"fakeauth":  fakeAuth,
 		},
 	}
+	recordGoldens(t, &p)
+	testscript.Run(t, p)
 }
 
 // setupEnv makes the script's work folder its HOME, by its path without

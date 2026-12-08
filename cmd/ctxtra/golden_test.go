@@ -27,49 +27,62 @@ import (
 	"github.com/ctxtra/ctxtra/internal/source"
 )
 
-var update = flag.Bool("update", false, "rewrite the goldens of TestReviewGoldens")
+var update = flag.Bool("update", false, "rewrite the goldens of the review, source and update-check scripts")
 
-// TestReviewGoldens guards what the review, source and update-check
-// commands print and write. It runs the review_*, sources_* and
-// check_updates scripts again and records, for each ctxtra command in them,
-// its stdout, stderr and exit status, and then ctxtra.lock, state.json and
-// the store's commits where they changed. The records must equal the files
-// in testdata/golden: all output byte for byte, --dry-run --json included,
-// after timestamps, loopback ports, the work folder, commit hashes and store
-// IDs, which differ from run to run, are replaced by placeholders.
+// goldenScripts are the scripts whose ctxtra commands are recorded.
+var goldenScripts = []string{"review_*.txtar", "sources_*.txtar", "check_updates.txtar"}
+
+// recordGoldens guards what the review, source and update-check commands
+// print and write. In the review_*, sources_* and check_updates scripts, it
+// records for each ctxtra command its stdout, stderr and exit status, and
+// then ctxtra.lock, state.json and the store's commits where they changed.
+// After the scripts ran, each record must equal its file in
+// testdata/golden: all output byte for byte, --dry-run --json included,
+// after timestamps, loopback ports, temporary folders, commit hashes and
+// store IDs, which differ from run to run, are replaced by placeholders.
 //
 // After a deliberate change of that output, rewrite the goldens and check
 // their diff:
 //
-//	go test ./cmd/ctxtra -run TestReviewGoldens -update
-func TestReviewGoldens(t *testing.T) {
-	var scripts []string
-	for _, pattern := range []string{"review_*.txtar", "sources_*.txtar", "check_updates.txtar"} {
-		m, err := filepath.Glob(filepath.Join("testdata", "script", pattern))
-		if err != nil {
-			t.Fatal(err)
-		}
-		scripts = append(scripts, m...)
+//	go test ./cmd/ctxtra -run TestScript -update
+func recordGoldens(t *testing.T, p *testscript.Params) {
+	all, err := filepath.Glob(filepath.Join(p.Dir, "*.txtar"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	// The same scripts, with each "exec ctxtra" made "record ctxtra".
+	// The scripts to record run from copies in which each "exec ctxtra" is
+	// "record ctxtra", on the same lines.
 	dir := t.TempDir()
-	for _, path := range scripts {
+	var files []string
+	for _, path := range all {
+		if !isGolden(filepath.Base(path)) {
+			files = append(files, path)
+			continue
+		}
 		a, err := txtar.ParseFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		a.Comment = reExecCtxtra.ReplaceAll(a.Comment, []byte("${1}record ${2}"))
-		if err := os.WriteFile(filepath.Join(dir, filepath.Base(path)), txtar.Format(a), 0o644); err != nil {
+		copied := filepath.Join(dir, filepath.Base(path))
+		if err := os.WriteFile(copied, txtar.Format(a), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		files = append(files, copied)
 	}
+	p.Dir, p.Files = "", files
+
 	var mu sync.Mutex
 	recs := map[string]*recorder{}
-	p := scriptParams(dir)
 	p.Cmds["record"] = recordCmd
+	setup := p.Setup
 	p.Setup = func(e *testscript.Env) error {
-		if err := setupEnv(e); err != nil {
+		if err := setup(e); err != nil {
 			return err
+		}
+		name := strings.TrimPrefix(filepath.Base(e.WorkDir), "script-")
+		if !isGolden(name + ".txtar") {
+			return nil
 		}
 		home := e.Getenv("HOME")
 		bin := filepath.Dir(e.Getenv("BIN"))
@@ -79,45 +92,50 @@ func TestReviewGoldens(t *testing.T) {
 		}
 		rec := &recorder{roots: roots, ids: map[string]string{}, last: map[string]string{}}
 		mu.Lock()
-		recs[strings.TrimPrefix(filepath.Base(e.WorkDir), "script-")] = rec
+		recs[name] = rec
 		mu.Unlock()
 		e.Values[recorderKey{}] = rec
 		// Before the work folder is removed.
 		e.Defer(func() { rec.objects = gitObjects(home) })
 		return nil
 	}
-	ok := t.Run("scripts", func(t *testing.T) { testscript.Run(t, p) })
-	if !ok && *update {
-		t.Fatal("goldens not rewritten: a script failed")
-	}
-	for _, path := range scripts {
-		name := strings.TrimSuffix(filepath.Base(path), ".txtar")
-		file := filepath.Join("testdata", "golden", name+".txt")
-		rec := recs[name]
-		if rec == nil {
-			t.Errorf("%s: not run", name)
-			continue
+
+	// After the scripts, which run in parallel; only those that ran.
+	t.Cleanup(func() {
+		if *update && t.Failed() {
+			t.Error("goldens not rewritten: a script failed")
+			return
 		}
-		got := []byte(rec.text())
-		if *update {
-			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-				t.Fatal(err)
+		for _, name := range slices.Sorted(maps.Keys(recs)) {
+			file := filepath.Join("testdata", "golden", name+".txt")
+			got := []byte(recs[name].text())
+			if *update {
+				if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(file, got, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				continue
 			}
-			if err := os.WriteFile(file, got, 0o644); err != nil {
-				t.Fatal(err)
+			want, err := os.ReadFile(file)
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+				continue
 			}
-			continue
+			if !bytes.Equal(got, want) {
+				t.Errorf("%s: the record differs from %s (go test ./cmd/ctxtra -run TestScript -update rewrites it):\n%s",
+					name, file, diff.Diff(file, want, "record", got))
+			}
 		}
-		want, err := os.ReadFile(file)
-		if err != nil {
-			t.Errorf("%s: %v", name, err)
-			continue
-		}
-		if !bytes.Equal(got, want) {
-			t.Errorf("%s: the record differs from %s (go test ./cmd/ctxtra -run TestReviewGoldens -update rewrites it):\n%s",
-				name, file, diff.Diff(file, want, "record", got))
-		}
-	}
+	})
+}
+
+func isGolden(script string) bool {
+	return slices.ContainsFunc(goldenScripts, func(pattern string) bool {
+		ok, _ := filepath.Match(pattern, script)
+		return ok
+	})
 }
 
 var reExecCtxtra = regexp.MustCompile(`(?m)^((?:\[[^\]]*\]\s+)*(?:!\s+)?)exec\s+(ctxtra(?:-tty)?\s)`)
@@ -307,8 +325,10 @@ func gitObjects(root string) map[string]string {
 }
 
 var (
-	reHex   = regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)
-	rePort  = regexp.MustCompile(`\b(127\.0\.0\.1|localhost|\[::1\]):\d+`)
+	reHex  = regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)
+	rePort = regexp.MustCompile(`\b(127\.0\.0\.1|localhost|\[::1\]):\d+`)
+	// A context's total size counts the paths in it.
+	reTotal = regexp.MustCompile(`(?m)^(total: .*) \d+ chars \(about \d+ tokens\)$`)
 	reTimes = []*regexp.Regexp{
 		regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)`),
 		regexp.MustCompile(`\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?`),
@@ -316,7 +336,8 @@ var (
 )
 
 // text is the record with the replacements made: store IDs by {id NAME},
-// the work folder by $WORK, the binary's folder by $BINDIR, ports by {port}, timestamps by {time}, and
+// the work folder by $WORK, the binary's folder by $BINDIR, ports by {port},
+// a context's total size by {size}, timestamps by {time}, and
 // commits and tags by {commit N} or {tag N} in the order they first
 // appear, with the length of a short hash: {commit N:7}.
 func (r *recorder) text() string {
@@ -360,6 +381,7 @@ func (r *recorder) text() string {
 			s = strings.ReplaceAll(s, root, r.roots[root])
 		}
 		s = rePort.ReplaceAllString(s, "$1:{port}")
+		s = reTotal.ReplaceAllString(s, "$1 {size}")
 		for _, re := range reTimes {
 			s = re.ReplaceAllString(s, "{time}")
 		}
