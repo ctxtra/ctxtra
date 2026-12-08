@@ -220,13 +220,14 @@ func newErrors(now, before *used) []string {
 	return out
 }
 
-// review fills doc with what changes in source cs from its accepted commit
+// review starts doc with what changes in source cs from its accepted commit
 // doc.Old to doc.Commit, whose files are in was and now, or from nothing
 // when doc.Old is "": files the config uses (with either commit) in full,
 // every other changed file by name, new errors of the entries that use the
 // source, its MCP servers, and content warnings for the added lines shown.
 // With full, every changed file in full. It reads only ctxtra's copy of the
-// repository in the cache. It stops at the first error, in doc.Err.
+// repository in the cache. It stops at the first error, in doc.Err. The
+// diffs follow with nextDiff.
 func (doc *reviewDoc) review(ctx context.Context, env *resolve.Env, cs *catalog.Source, was, now *source.Snapshot, full bool) {
 	name, subdir := cs.Name, config.CleanSubdir(cs.Subdir)
 	old, commit, r := doc.Old, doc.Commit, doc.r
@@ -320,26 +321,56 @@ func (doc *reviewDoc) review(ctx context.Context, env *resolve.Env, cs *catalog.
 		}
 		cc.known(was, func(p string) bool { return known.has(p) || byPath[p] != nil })
 	}
-	// In batches, so that a large skill doesn't run git once per file.
-	for start := 0; start < len(doc.Files); start += diffBatch {
+	doc.work = &reviewWork{cc: cc, was: was, now: now, check: check, byPath: byPath,
+		files: logicalFiles, dirs: logicalDirs, changes: changes, changedLink: changedLink}
+}
+
+// reviewWork is what the review's diffs still need.
+type reviewWork struct {
+	cc          *contentCheck
+	was, now    *source.Snapshot
+	check       map[string]bool
+	byPath      map[string]*reviewFile
+	files       map[string]bool
+	dirs        []string
+	changes     []source.Change
+	changedLink bool
+	next        int // the next batch
+}
+
+// nextDiff reads the next batch of the diffs of the files shown, checks it
+// for content warnings and returns its text. The batches keep a large skill
+// from running git once per file. After the last batch, it checks the files
+// that changed links reach and returns ok false. A failure stops the
+// review: doc.Err.
+func (doc *reviewDoc) nextDiff(ctx context.Context) (d string, ok bool) {
+	w := doc.work
+	if w == nil {
+		return "", false
+	}
+	if start := w.next * diffBatch; start < len(doc.Files) {
 		batch := doc.Files[start:min(start+diffBatch, len(doc.Files))]
-		d, err := reviewDiff(ctx, r, base, head, filePaths(batch)...)
+		d, err := reviewDiff(ctx, doc.r, doc.base, doc.head, filePaths(batch)...)
 		if err != nil {
-			doc.Err = err
-			return
+			doc.Err, doc.work = err, nil
+			return "", false
 		}
-		cc.checkDiff(d, now, check, byPath)
+		w.cc.checkDiff(d, w.next, w.now, w.check, w.byPath)
 		for i := range batch {
 			batch[i].loaded = true
 		}
+		w.next++
+		return d, true
 	}
-	if was != nil && changedLink {
-		if err := doc.linkedTargets(cc, was, now, logicalFiles, logicalDirs, changes); err != nil {
+	doc.work = nil
+	if w.was != nil && w.changedLink {
+		if err := doc.linkedTargets(w.cc, w.was, w.now, w.files, w.dirs, w.changes); err != nil {
 			doc.Err = err
-			return
+			return "", false
 		}
 	}
 	doc.stage = stageDone
+	return "", false
 }
 
 // linkedTargets adds the newly reached content that a Git diff of the link

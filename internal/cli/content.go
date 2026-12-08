@@ -212,13 +212,21 @@ func (c *contentCheck) newExecutable(ch source.Change) bool {
 }
 
 // checkDiff records in files, by path, the content warnings of the added
-// lines of diff d and its line counts. Only files in check are read: the
-// regular files the diff shows.
-func (c *contentCheck) checkDiff(d string, files fs.FS, check map[string]bool, byPath map[string]*reviewFile) {
+// lines of diff d, the batch-th diff of the review, and its line counts.
+// Only files in check are read: the regular files the diff shows. A file
+// that an earlier diff had is left as it is: a path of the batch can be a
+// folder's old name, which selects the folder's files too.
+func (c *contentCheck) checkDiff(d string, batch int, files fs.FS, check map[string]bool, byPath map[string]*reviewFile) {
 	added := map[string]*spans{}
 	var order []string
+	seen := map[*reviewFile]bool{}
 	walkDiff(d, func(l diffLine) {
-		if f := byPath[l.file]; f != nil && (l.added || l.removed) {
+		f := byPath[l.file]
+		if f == nil || f.seen {
+			return
+		}
+		seen[f] = true
+		if l.added || l.removed {
 			if l.added {
 				f.Added++
 			} else {
@@ -248,6 +256,9 @@ func (c *contentCheck) checkDiff(d string, files fs.FS, check map[string]bool, b
 		}
 		f.Warnings = shown
 	}
+	for f := range seen {
+		f.seen, f.batch = true, batch
+	}
 }
 
 // tooManyWarnings is the note of a file with n content warnings, more than
@@ -257,16 +268,22 @@ func tooManyWarnings(n int) string {
 }
 
 // printDiff prints diff d with the content warnings of files, by path,
-// each after its line.
-func printDiff(w io.Writer, d string, byPath map[string]*reviewFile) {
+// each after its line, in the first section of each file that printed
+// records.
+func printDiff(w io.Writer, d string, byPath map[string]*reviewFile, printed map[string]bool) {
+	plain := false
 	walkDiff(d, func(l diffLine) {
 		fmt.Fprint(w, l.text)
 		if !strings.HasSuffix(l.text, "\n") {
 			fmt.Fprintln(w)
 		}
+		if l.header {
+			plain = printed[l.path]
+			printed[l.path] = true
+		}
 		f := byPath[l.path]
 		switch {
-		case f == nil:
+		case f == nil || plain:
 		case l.header && f.Note != "":
 			fmt.Fprintf(w, "note: %s\n", f.Note)
 		case l.added:

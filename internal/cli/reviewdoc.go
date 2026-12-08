@@ -101,6 +101,10 @@ func prepareReview(ctx context.Context, env *resolve.Env, cs *catalog.Source) (*
 	if p.same() && commit != p.old && src.Ref.Kind == config.Branch && subdir != "" && sameFolder(ctx, p.r, p.old, commit, subdir) {
 		p.unchanged = p.old
 	}
+	// A comparison that was cancelled tells nothing.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return p, nil
 }
 
@@ -161,8 +165,10 @@ type reviewFile struct {
 	// at most maxWarnings; Note says when it wasn't checked or has more.
 	Warnings []risk.Finding
 	Note     string
-	// loaded is set when its diff was read and checked.
-	loaded bool
+	// loaded is set when its batch's diff was read and checked; seen when
+	// a diff had it, the batch-th.
+	loaded, seen bool
+	batch        int
 }
 
 // linkedFile is a file that a used link newly reaches: its text is new to
@@ -203,6 +209,8 @@ type reviewDoc struct {
 	r          *source.Repo
 	base, head string
 	token      reviewToken
+	// work is what the diffs still need, until they are all read.
+	work *reviewWork
 }
 
 // Complete reports whether the whole review was built.
@@ -220,6 +228,16 @@ func (doc *reviewDoc) note(n reviewNote, diag bool) {
 // or from nothing for a new source; see reviewDoc.review. Nothing but the
 // cache is written.
 func buildReview(ctx context.Context, env *resolve.Env, p *prepared, full bool) *reviewDoc {
+	doc := startReview(ctx, env, p, full)
+	for {
+		if _, ok := doc.nextDiff(ctx); !ok {
+			return doc
+		}
+	}
+}
+
+// startReview is buildReview without the diffs, which nextDiff reads.
+func startReview(ctx context.Context, env *resolve.Env, p *prepared, full bool) *reviewDoc {
 	src := p.cs.Source
 	subdir := config.CleanSubdir(src.Subdir)
 	doc := &reviewDoc{Name: src.Name, Source: src, Was: p.was, Old: p.old, Commit: p.commit, r: p.r}
@@ -230,13 +248,15 @@ func buildReview(ctx context.Context, env *resolve.Env, p *prepared, full bool) 
 	case p.old == "":
 		doc.Kind = reviewNewSource
 	}
+	if doc.Kind == reviewUpdate {
+		doc.RefChanged = p.was.Ref != src.Ref
+	}
 	now, err := p.r.Snapshot(ctx, p.commit, subdir)
 	if err != nil {
 		doc.Err = err
 		return doc
 	}
 	if doc.Kind == reviewUpdate {
-		doc.RefChanged = p.was.Ref != src.Ref
 		doc.TagMoved = !doc.RefChanged && src.Ref.Kind == config.Tag
 		doc.ForcePushed = !doc.RefChanged && src.Ref.Kind == config.Branch && p.forcePushed(ctx)
 	}
@@ -268,10 +288,45 @@ func filePaths(files []reviewFile) []string {
 	return out
 }
 
-// fileDiff is the diff of the file i of doc.Files, read again from the
-// cache. Its warnings are in the file's Warnings, by line.
+// fileDiff is the diff of the file i of doc.Files as the review checked
+// it, read again from the cache: its section of its batch's diff, where a
+// rename within the batch is a rename. Its warnings are in the file's
+// Warnings, by line.
 func (doc *reviewDoc) fileDiff(ctx context.Context, i int) (string, error) {
-	return reviewDiff(ctx, doc.r, doc.base, doc.head, doc.Files[i].Path)
+	f := doc.Files[i]
+	start := f.batch * diffBatch
+	if !f.seen {
+		start = i / diffBatch * diffBatch
+	}
+	d, err := reviewDiff(ctx, doc.r, doc.base, doc.head, filePaths(doc.Files[start:min(start+diffBatch, len(doc.Files))])...)
+	if err != nil {
+		return "", err
+	}
+	return diffSection(d, f.Path), nil
+}
+
+// diffSection is the first section of diff d about the file p.
+func diffSection(d, p string) string {
+	var section, found strings.Builder
+	match, done := false, false
+	end := func() {
+		if match && !done {
+			found.WriteString(section.String())
+			done = true
+		}
+		section.Reset()
+		match = false
+	}
+	walkDiff(d, func(l diffLine) {
+		if strings.HasPrefix(l.text, "diff --git ") {
+			end()
+			match = strings.TrimSuffix(l.text, "\n") == "diff --git a/"+p+" b/"+p
+		}
+		match = match || l.file == p
+		section.WriteString(l.text)
+	})
+	end()
+	return found.String()
 }
 
 // linkedText is the text of the file i of doc.Linked, read again from the
@@ -300,11 +355,12 @@ func (c *contentCheck) linkedFile(name string, prev, next source.Entry, data []b
 	return f
 }
 
-// printReview prints doc as source update shows a review, and adds its
-// diagnostics. It returns doc.Err after what the review has so far, or an
-// error reading a diff again.
+// printReview prints doc, from startReview, as source update shows a
+// review, reading its diffs as it goes, and adds its diagnostics. It returns
+// doc.Err after what the review has so far, or an error reading a linked
+// file again.
 func (s *sources) printReview(doc *reviewDoc) error {
-	s.diags = append(s.diags, doc.diags...)
+	defer func() { s.diags = append(s.diags, doc.diags...) }()
 	if doc.stage < stageHeader {
 		return doc.Err
 	}
@@ -350,16 +406,13 @@ func (s *sources) printReview(doc *reviewDoc) error {
 			fmt.Fprintf(w, "warning: new executable file: %s\n", source.Sanitize(f.Path))
 		}
 	}
-	for start := 0; start < len(doc.Files); start += diffBatch {
-		batch := doc.Files[start:min(start+diffBatch, len(doc.Files))]
-		if !batch[0].loaded {
-			return doc.Err
+	printed := map[string]bool{}
+	for {
+		d, ok := doc.nextDiff(s.ctx)
+		if !ok {
+			break
 		}
-		d, err := reviewDiff(s.ctx, doc.r, doc.base, doc.head, filePaths(batch)...)
-		if err != nil {
-			return err
-		}
-		printDiff(w, d, byPath)
+		printDiff(w, d, byPath, printed)
 	}
 	for i, f := range doc.Linked {
 		fmt.Fprintf(w, "file reached through %s -> %s:\n", source.Sanitize(f.Name), source.Sanitize(f.Target))
@@ -452,9 +505,9 @@ func (e *staleReviewError) Error() string {
 // writes the commit from the cache to the store, and its lock entry when
 // the config file and the source's lock entry are still those of the
 // review. Then it records in the source's state the commit it replaced,
-// and clears the dismissed commit when it is the reviewed one: one that a
-// later check found stays dismissed. stateErr is a failed state write,
-// which only feeds notices.
+// and clears the dismissed commit, except a commit that a later check found
+// and the user dismissed. stateErr is a failed state write, which only
+// feeds notices.
 func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateErr, err error) {
 	if !doc.Complete() {
 		return nil, errors.New("the review is incomplete; nothing accepted")
@@ -478,7 +531,7 @@ func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateE
 		return nil, err
 	}
 	accepted := &lock.Entry{Name: src.Name, Repo: src.Repo, Ref: src.Ref, Subdir: subdir, Commit: tok.commit}
-	err = files.Run(func(tx *edit.Tx) error {
+	check := func(tx *edit.Tx) error {
 		if tx.ConfigSum() != tok.config {
 			return &staleReviewError{name: doc.Name, config: true}
 		}
@@ -488,19 +541,28 @@ func acceptCommit(ctx context.Context, files edit.Files, doc *reviewDoc) (stateE
 			return err
 		}
 		return nil
+	}
+	// The state is written under the config's lock too, so that the
+	// commit it records as replaced is the one the lock had.
+	err = files.RunCommit(check, func(write func() error) error {
+		if err := write(); err != nil {
+			return err
+		}
+		id, remote, follows := update.StateKey(src)
+		stateErr = state.Update(id, remote, follows, func(e *state.Source) {
+			if e.Dismissed != e.Head || e.Head == tok.commit {
+				e.Dismissed = ""
+			}
+			if doc.Kind == reviewUpdate {
+				e.Previous = doc.Old
+			}
+		})
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	id, remote, follows := update.StateKey(src)
-	return state.Update(id, remote, follows, func(e *state.Source) {
-		if e.Dismissed == tok.commit {
-			e.Dismissed = ""
-		}
-		if doc.Kind == reviewUpdate {
-			e.Previous = doc.Old
-		}
-	}), nil
+	return stateErr, nil
 }
 
 // dismissCommit records commit of source src, whose accepted commit is

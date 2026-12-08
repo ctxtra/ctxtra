@@ -674,7 +674,7 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 		}
 		return commit, false, nil
 	}
-	doc := buildReview(s.ctx, env, p, s.full)
+	doc := startReview(s.ctx, env, p, s.full)
 	if err := s.printReview(doc); err != nil {
 		return "", false, err
 	}

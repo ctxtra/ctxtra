@@ -115,6 +115,8 @@ func (c *Checker) Scan(data []byte, changed func(line int) bool) iter.Seq[Findin
 				}
 			}
 			for _, f := range fs {
+				// Copies, so that a kept finding doesn't keep the file.
+				f.Text, f.url = strings.Clone(f.Text), strings.Clone(f.url)
 				if !yield(f) {
 					return
 				}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -606,5 +607,122 @@ func TestCheckNow(t *testing.T) {
 	testenv.Write(t, cfg, strings.Replace(string(text), "branch: main", "rev: "+lockedCommit(t), 1))
 	if _, err := checkNow(context.Background(), "team", "test"); err == nil || !strings.Contains(err.Error(), "edit rev") {
 		t.Errorf("rev: %v", err)
+	}
+}
+
+// Accepting C after dismissing B clears the dismissal.
+func TestAcceptClearsAnOlderDismissal(t *testing.T) {
+	_, dir := reviewSetup(t, nil)
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A2")
+	commitAll(t, dir)
+	if code, out, errOut := runUpdate(t, "n\n"); code != 0 || teamState(t).Dismissed != head(t, dir) {
+		t.Fatalf("no: %s%s", out, errOut)
+	}
+	testenv.Write(t, filepath.Join(dir, "a.md"), "A3")
+	commitAll(t, dir)
+	if code, out, errOut := runUpdate(t, "y\n"); code != 0 || lockedCommit(t) != head(t, dir) {
+		t.Fatalf("yes: %s%s", out, errOut)
+	}
+	if e := teamState(t); e.Dismissed != "" {
+		t.Errorf("still dismissed: %+v", e)
+	}
+}
+
+// A new source has no dismissal, and a failed review fetch records nothing.
+func TestNoDismissForANewSourceAndFailedFetch(t *testing.T) {
+	h, _ := reviewSetup(t, nil)
+	other, _ := teamRepo(t, h, "other", map[string]string{"a.md": "O", "skills/x/SKILL.md": "---\ndescription: X.\n---\n"})
+	cfg := paths.ConfigPath()
+	text, _ := os.ReadFile(cfg)
+	e := loadEnv().Lock.Entry("team")
+	testenv.Write(t, cfg, strings.Replace(string(text), e.Repo, other, 1))
+	_, doc := appReviewTeam(t)
+	if doc == nil || doc.Kind != reviewNewSource || doc.CanDismiss() {
+		t.Fatalf("new source: %+v", doc)
+	}
+	if _, err := dismissReview(doc); err == nil {
+		t.Error("dismissed a new source")
+	}
+	before, _ := os.ReadFile(state.Path())
+	testenv.Write(t, cfg, strings.Replace(string(text), e.Repo, other+"-gone", 1))
+	if _, _, _, err := appReview(context.Background(), "team"); err == nil {
+		t.Fatal("a review of a missing repository worked")
+	}
+	if after, _ := os.ReadFile(state.Path()); string(after) != string(before) {
+		t.Errorf("a failed fetch changed the state:\n%s", after)
+	}
+}
+
+// A file that becomes a folder: its old path selects the folder's files in
+// the first batch's diff. Each file keeps the warnings of its first
+// section, also in the output, and its diff is that section.
+func TestReviewFileBecomesFolder(t *testing.T) {
+	_, dir := reviewSetup(t, map[string]string{"foo": "plain"})
+	if err := os.Remove(filepath.Join(dir, "foo")); err != nil {
+		t.Fatal(err)
+	}
+	for i := range diffBatch + 5 {
+		testenv.Write(t, filepath.Join(dir, fmt.Sprintf("foo/f%03d.md", i)), fmt.Sprintf("line %d\n", i))
+	}
+	last := fmt.Sprintf("foo/f%03d.md", diffBatch+4)
+	testenv.Write(t, filepath.Join(dir, last), "see https://example.com/late\n")
+	commitAll(t, dir)
+	env := loadEnv()
+	p, err := prepareReview(context.Background(), env, env.Catalog.Source("team"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := buildReview(context.Background(), env, p, true)
+	i := slices.IndexFunc(doc.Files, func(f reviewFile) bool { return f.Path == last })
+	if !doc.Complete() || i < diffBatch {
+		t.Fatalf("complete %v, %s at %d", doc.Complete(), last, i)
+	}
+	if f := doc.Files[i]; len(f.Warnings) != 1 || f.Added != 1 {
+		t.Errorf("%s: %+v", last, f)
+	}
+	d, err := doc.fileDiff(context.Background(), i)
+	if err != nil || strings.Count(d, "diff --git") != 1 || !strings.Contains(d, "+see https://example.com/late") {
+		t.Errorf("file diff: %v\n%s", err, d)
+	}
+	var o, e bytes.Buffer
+	s := newSources(IO{In: strings.NewReader(""), Out: &o, Err: &e})
+	s.full = true
+	if code := s.update([]string{"team"}, true, false); code != 0 {
+		t.Fatalf("update: %s%s", &o, &e)
+	}
+	if n := strings.Count(o.String(), "warning: line 1: new URL: https://example.com/late"); n != 1 {
+		t.Errorf("%d warnings in\n%s", n, o.String())
+	}
+}
+
+// A rename within a batch: the file's diff is the rename that was checked.
+func TestReviewRenameDiff(t *testing.T) {
+	text := strings.Repeat("same line\n", 20)
+	_, dir := reviewSetup(t, map[string]string{"skills/x/old.md": text})
+	if err := os.Remove(filepath.Join(dir, "skills/x/old.md")); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Write(t, filepath.Join(dir, "skills/x/new.md"), text+"one more\n")
+	commitAll(t, dir)
+	doc := reviewTeam(t)
+	i := slices.IndexFunc(doc.Files, func(f reviewFile) bool { return f.Path == "skills/x/new.md" })
+	if i < 0 {
+		t.Fatalf("files %+v", doc.Files)
+	}
+	d, err := doc.fileDiff(context.Background(), i)
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := 0
+	walkDiff(d, func(l diffLine) {
+		if l.added {
+			added++
+		}
+	})
+	if !strings.Contains(d, "rename from") {
+		t.Fatalf("not a rename:\n%s", d)
+	}
+	if f := doc.Files[i]; added != f.Added {
+		t.Errorf("the diff adds %d lines, the review counted %d:\n%s", added, f.Added, d)
 	}
 }
