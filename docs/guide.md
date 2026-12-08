@@ -131,7 +131,8 @@ ctxtra skill show ctxtra      # the skill's files, exactly as the agents get the
 ctxtra skill install ctxtra   # enables it for every session
 ```
 
-The command adds the name to `system-skills` in your config. Remove the name from that list to disable it.
+The command adds the name to `system-skills` in your config. Remove the name from that list to disable it, or
+press `space` on the skill in the app's Settings screen.
 Once the skill is enabled, you can ask any agent "add my instructions to every session in my work
 repositories". The skill tells the agent to ask you before every change, and never to trust a repository or
 accept a new commit for you. Before setup, you can paste the output of `ctxtra skill show ctxtra` into an
@@ -687,7 +688,19 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version the screens are still empty: they say so.
+In this version only Settings is built; the other screens say that they aren't yet.
+
+**Settings** lists the program settings that `ctxtra config set` changes, with their values in the config and
+their defaults. `enter` changes the selected setting: it turns `check-releases` on or off, and opens a field for
+a count. The app writes the value as `ctxtra config set` does. A value the command refuses shows its error and
+changes nothing. `u` removes a setting from the config, as `ctxtra config unset` does, so its default applies.
+
+Below the settings are ctxtra's own skills, `ctxtra` and `ctxtra-follow`. Each row says whether `system-skills`
+enables the skill and whether its files are installed. `space` on a disabled skill enables it, as
+`ctxtra skill install NAME` does. `space` on an enabled skill removes its name from `system-skills` in the config
+and leaves the rest of the file as written; the skill's files stay. When an enabled skill's files are missing,
+the row says so, and `space` installs them. `v` shows the skill as `ctxtra skill show NAME` prints it. Enabled
+skills apply to every session.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.

@@ -207,14 +207,8 @@ func skillInstall(stdio IO, name string, dryRun bool) int {
 		fmt.Fprintln(stdio.Out, "nothing changed (--dry-run)")
 		return 0
 	}
-	var added, changed bool
-	if err := s.writeCommit(func(tx *edit.Tx) (err error) {
-		added, err = planSkill(s.file, tx.Config, name, staged)
-		return err
-	}, func(write func() error) (err error) {
-		changed, err = skill.Install(name, write)
-		return err
-	}); err != nil {
+	changed, added, err := installStaged(s, name, staged)
+	if err != nil {
 		return fail(err)
 	}
 	if changed {
@@ -231,6 +225,32 @@ func skillInstall(stdio IO, name string, dryRun bool) int {
 	}
 	fmt.Fprintln(stdio.Out, ready)
 	return 0
+}
+
+// installSkill writes the files of ctxtra's skill name and adds the name to
+// system-skills, as skill install does. changed is false when the files
+// were up to date, and added when the name was in the list already.
+func installSkill(s *sources, name string) (changed, added bool, err error) {
+	staged, remove, err := skill.Stage(name)
+	if err != nil {
+		return false, false, err
+	}
+	defer remove()
+	return installStaged(s, name, staged)
+}
+
+// installStaged is installSkill with the skill's files staged in staged:
+// they and the config are written under the same lock, so that both can be
+// rolled back together.
+func installStaged(s *sources, name, staged string) (changed, added bool, err error) {
+	err = s.writeCommit(func(tx *edit.Tx) (err error) {
+		added, err = planSkill(s.file, tx.Config, name, staged)
+		return err
+	}, func(write func() error) (err error) {
+		changed, err = skill.Install(name, write)
+		return err
+	})
+	return changed, added, err
 }
 
 func planSkill(file string, ed *config.Editor, name, staged string) (bool, error) {

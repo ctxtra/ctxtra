@@ -950,7 +950,8 @@ before skills from bindings. If a binding selects the same folder, the session g
 `XDG_DATA_HOME` when set) and adds its name to `system-skills`. If the name is already there, the
 config stays as written. The command checks the change with staged skill files, including in
 `--dry-run`. If writing the config fails, it puts the skill folder back as it was. Remove a name
-from the list to disable that skill. If its files are missing, `ctxtra doctor` shows the install command.
+from the list to disable that skill; no command does it, and the app's Settings screen does. If its files are
+missing, `ctxtra doctor` shows the install command.
 
 ## Skills by name
 
@@ -1810,6 +1811,15 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Network: opening the app and moving between screens read only local files. The app starts no background
   checks, and git and ssh never ask for input in its terminal.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- Settings: `check-releases`, `max-ctx-chars`, `session-message.max-instructions` and
+  `session-message.max-skills`, each with its value in the config and its default. `enter` turns
+  `check-releases` on or off, or opens a field for a count, and writes the value as `config set` does; `u`
+  writes as `config unset` does. A value that `config set` refuses shows its error and changes nothing. Then
+  ctxtra's skills, each with whether `system-skills` has its name and whether its files are installed. `space`
+  on a skill that isn't in `system-skills` runs `skill install NAME`. On one that is, it removes the name from
+  `system-skills` in the same config transaction as `config unset`, with the rest of the file as written, and
+  leaves the files; when the files are missing, it installs them and leaves the list. `v` shows the skill as
+  `skill show NAME` prints it. Settings adds nothing to Home: Doctor reports an enabled skill without its files.
 
 ## Command line
 
