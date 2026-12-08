@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,7 +67,10 @@ func (f *fake) change(what string, apply func(d *SettingsData)) error {
 		return err
 	}
 	f.changes = append(f.changes, what)
-	apply(&f.snap.Settings)
+	// Snapshots handed out share the slices: change copies.
+	d := &f.snap.Settings
+	d.Settings, d.Skills = slices.Clone(d.Settings), slices.Clone(d.Skills)
+	apply(d)
 	return nil
 }
 

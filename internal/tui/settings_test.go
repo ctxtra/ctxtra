@@ -280,3 +280,42 @@ func TestSettingsRun(t *testing.T) {
 		t.Errorf("changes %q, want %q", f.changes, want)
 	}
 }
+
+// A change waits for the snapshot that shows the last one: a second space
+// before it changes nothing.
+func TestSettingsKeysBeforeSnapshot(t *testing.T) {
+	f := newFake()
+	m := settingsModel(f, 120, 34, false, rowCtxtra)
+	_, cmd := m.Update(kSpace)
+	_, next := m.Update(cmd())
+	press(m, kSpace)
+	if want := []string{"remove ctxtra"}; !slices.Equal(f.changes, want) {
+		t.Fatalf("changes %q before the snapshot, want %q", f.changes, want)
+	}
+	run(m, next)
+	press(m, kSpace)
+	if want := []string{"remove ctxtra", "install ctxtra"}; !slices.Equal(f.changes, want) {
+		t.Errorf("changes %q after the snapshot, want %q", f.changes, want)
+	}
+}
+
+// Pasted text goes into the field, without control characters.
+func TestSettingsPaste(t *testing.T) {
+	f := newFake()
+	m := settingsModel(f, 120, 34, false, rowMaxChars)
+	press(m, kEnter, kCtrlU)
+	m.Update(tea.PasteMsg{Content: "12\x0734\n"})
+	press(m, kEnter)
+	if want := []string{"set max-ctx-chars 1234"}; !slices.Equal(f.changes, want) {
+		t.Errorf("changes %q, want %q", f.changes, want)
+	}
+}
+
+// The skill's pane leaves the key bar in view, also at the smallest size.
+func TestSettingsViewKeys(t *testing.T) {
+	m := settingsModel(newFake(), 90, 26, false, rowCtxtra)
+	press(m, typed("v")...)
+	if got := screen(m); !strings.Contains(got, "esc close") {
+		t.Errorf("the key bar is hidden:\n%s", got)
+	}
+}

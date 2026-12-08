@@ -114,7 +114,8 @@ type settingsScreen struct {
 	app  *app
 	data SettingsData
 	sel  int
-	// busy is set while a change is written: one at a time.
+	// busy is set while a change is written and until the snapshot after
+	// it: one at a time, each on what the last one left.
 	busy bool
 	// note says what the last change did, or why it failed.
 	note    Text
@@ -137,7 +138,7 @@ type skillShownMsg struct {
 }
 
 func (s *settingsScreen) Load(snap *Snapshot) {
-	s.data = snap.Settings
+	s.data, s.busy = snap.Settings, false
 	s.sel = max(min(s.sel, s.rows()-1), 0)
 }
 
@@ -169,15 +170,17 @@ func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	b := s.app.backend
 	switch msg := msg.(type) {
 	case settingsDoneMsg:
-		s.busy = false
 		switch {
 		case msg.err != nil && msg.from != nil:
 			// The dialog shows it, or the user closed the dialog.
+			s.busy = false
 			return nil, true
 		case msg.err != nil:
+			s.busy = false
 			s.note, s.noteErr = NewText("Nothing changed: "+msg.err.Error()), true
 			return nil, true
 		}
+		// busy stays until the snapshot shows the change.
 		s.note, s.noteErr = NewText(msg.did), false
 		return reload, true
 	case skillShownMsg:
@@ -358,6 +361,11 @@ func (d *settingDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		return closeDialog(d), true
+	case tea.PasteMsg:
+		if !d.busy {
+			d.typed(msg.Content)
+		}
+		return nil, true
 	case tea.KeyPressMsg:
 		switch {
 		case d.busy:
@@ -381,15 +389,20 @@ func (d *settingDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			d.field = nil
 			return nil, true
 		case msg.Text != "":
-			for _, r := range msg.Text {
-				if unicode.IsPrint(r) {
-					d.field = append(d.field, r)
-				}
-			}
+			d.typed(msg.Text)
 			return nil, true
 		}
 	}
 	return nil, false
+}
+
+// typed adds text to the field, without control characters.
+func (d *settingDialog) typed(text string) {
+	for _, r := range text {
+		if unicode.IsPrint(r) {
+			d.field = append(d.field, r)
+		}
+	}
 }
 
 func (d *settingDialog) View(p theme.Palette, w, h int) []string {
@@ -496,7 +509,8 @@ func (d *skillDialog) View(p theme.Palette, w, h int) []string {
 		}
 		wrapped = append(wrapped, strings.Split(ansi.Wrap(l, w, ""), "\n")...)
 	}
-	d.page = max(h-2, 1)
+	// Two lines shorter than it could be: the key bar stays in view.
+	d.page = max(h-4, 1)
 	d.top = min(d.top, max(len(wrapped)-d.page, 0))
 	end := min(d.top+d.page, len(wrapped))
 	out := make([]string, 0, h)

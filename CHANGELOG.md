@@ -7,10 +7,9 @@
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
   repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
-  open the app, and ctxtra's skill tells agents to run `ctxtra help`.
-- The app's Settings screen changes program settings as `ctxtra config set` and `ctxtra config unset` do, and
-  enables or disables ctxtra's own skills. Disabling removes the skill's name from `system-skills`; its files
-  stay.
+  open the app, and ctxtra's skill tells agents to run `ctxtra help`. Its Settings screen changes program
+  settings as `ctxtra config set` and `ctxtra config unset` do, and enables or disables ctxtra's own skills.
+  Disabling removes the skill's name from `system-skills`; its files stay.
 
 ## v0.7.2
 

@@ -75,3 +75,23 @@ func TestRemoveSystemSkillRefusesWithoutChangingText(t *testing.T) {
 		})
 	}
 }
+
+// YAML also breaks lines at NEL, which the editor's lines don't: a list
+// after one is refused, not a panic.
+func TestRemoveSystemSkillOtherLineBreaks(t *testing.T) {
+	for _, before := range []string{
+		NewFile + "check-releases: true\u0085system-skills: [ctxtra, ctxtra-follow]\n",
+		NewFile + "check-releases: 'a\u0085b'\nsystem-skills: [ctxtra, ctxtra-follow]\n",
+	} {
+		ed, err := NewEditor([]byte(before))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ed.RemoveSystemSkill("ctxtra-follow"); err == nil {
+			t.Errorf("%q: removed, giving\n%s", before, ed.Bytes())
+		}
+		if !bytes.Equal(ed.Bytes(), []byte(before)) {
+			t.Errorf("%q: a refused change changed the text", before)
+		}
+	}
+}
