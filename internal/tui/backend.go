@@ -122,15 +122,14 @@ func expandTabs(s string) string {
 	}
 	var b strings.Builder
 	col := 0
-	for _, r := range s {
-		if r == '\t' {
+	for i, part := range strings.Split(s, "\t") {
+		if i > 0 {
 			n := 8 - col%8
 			b.WriteString(strings.Repeat(" ", n))
 			col += n
-			continue
 		}
-		b.WriteRune(r)
-		col += ansi.StringWidth(string(r))
+		b.WriteString(part)
+		col += ansi.StringWidth(part)
 	}
 	return b.String()
 }

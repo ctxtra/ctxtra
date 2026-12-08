@@ -1795,11 +1795,12 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   Context, Agents, MCP servers, Profiles · Settings, About, Get started; while ctxtra isn't used yet, Get started
   is first instead of last. A key bar shows the keys of what has the keyboard.
 - Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
-  back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read at a time), `q` quits.
-  `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
+  back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read
+  at a time), `q` quits. `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
 - Decisions are dialogs over the dimmed screen that show what changes before anything is written.
-- Size: at least 90×26. A smaller terminal shows only `make the window at least 90×26`, and only `q` and
-  `ctrl+c` work. The app continues on the screen it was on when the terminal grows.
+- Size: at least 90×26. A smaller terminal shows only `make the window at least 90×26`. Then only `ctrl+c`
+  works, and `q` while the menu has the keyboard. The app continues on the screen it was on when the terminal
+  grows.
 - Look: the app paints its own background with the colors of ctxtra.dev, dark or light from the background
   color the terminal reports (dark when it doesn't answer). With `NO_COLOR`, it writes no colors and marks the
   selection in reverse video.

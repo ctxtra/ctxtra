@@ -68,7 +68,7 @@ func drawDialog(p theme.Palette, base []string, d dialog, w, h int) []string {
 			box[i] = theme.Fit(box[i], dw+2, nil)
 		}
 	}
-	return theme.Overlay(base, box, (w-dw)/2, max((h-dh)/2, 1))
+	return theme.Overlay(base, box, (w-dw)/2, max((h-dh)/2, 1), under.Bg)
 }
 
 // buttons puts the dialog's buttons at the right end of a line w cells

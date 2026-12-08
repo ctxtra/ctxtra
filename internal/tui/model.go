@@ -8,6 +8,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
@@ -150,9 +151,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(k, keyInterrupt) {
 		return tea.Quit
 	}
-	// Nothing changes unseen while the window is too small.
+	// Nothing changes unseen while the window is too small. q quits only
+	// from the menu, as a text field on the screen or in a dialog takes it.
 	if m.tooSmall() {
-		if key.Matches(k, keyQuit) {
+		if key.Matches(k, keyQuit) && !m.onScreen && len(m.dialogs) == 0 {
 			return tea.Quit
 		}
 		return nil
@@ -292,16 +294,16 @@ func (m *model) header(p theme.Palette, w int) string {
 		return theme.Space(w, bg)
 	}
 	h := m.snap.Header
-	left := theme.Paint(h.Folder.String(), p.Text, bg, true)
+	tail := ""
 	if !h.Repo.Empty() {
-		left += theme.Paint("  "+h.Repo.String(), p.Dim, bg, false)
+		tail += theme.Paint("  "+h.Repo.String(), p.Dim, bg, false)
 	}
 	if len(h.Profiles) > 0 {
 		names := make([]string, len(h.Profiles))
 		for i, n := range h.Profiles {
 			names[i] = n.String()
 		}
-		left += theme.Paint("   ◆ ", p.Accent, bg, true) + theme.Paint(strings.Join(names, ", "), p.Text, bg, false)
+		tail += theme.Paint("   ◆ ", p.Accent, bg, true) + theme.Paint(strings.Join(names, ", "), p.Text, bg, false)
 	}
 	right := ""
 	if age := m.app.now().Sub(m.snap.Taken); !m.snap.Taken.IsZero() && age >= time.Minute {
@@ -311,7 +313,16 @@ func (m *model) header(p theme.Palette, w int) string {
 	if !h.Release.Empty() {
 		right += theme.Space(2, bg) + theme.Paint("↑ "+h.Release.String(), p.Warn, bg, true)
 	}
-	if lw := w - theme.Width(right) - 2; theme.Width(left) > lw {
+	// The right side always shows. A long folder loses its start first, so
+	// that its end, the repository and the profiles stay; then the
+	// repository and the profiles are cut.
+	lw := w - theme.Width(right) - 2
+	folder := h.Folder.String()
+	if fw := max(lw-theme.Width(tail), 16); theme.Width(folder) > fw {
+		folder = "…" + ansi.TruncateLeft(folder, theme.Width(folder)-fw+1, "")
+	}
+	left := theme.Paint(folder, p.Text, bg, true) + tail
+	if theme.Width(left) > lw {
 		left = theme.Fit(left, lw, bg)
 	}
 	return theme.Split(left, right, w, bg)

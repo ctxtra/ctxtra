@@ -207,11 +207,16 @@ func TestTooSmall(t *testing.T) {
 		t.Errorf("keys work while too small: screen %v, on screen %v, %d dialogs", m.cur, m.onScreen, len(m.dialogs))
 	}
 	if _, cmd := m.Update(kQ); cmd == nil || cmd() != tea.Quit() {
-		t.Error("q doesn't quit while too small")
+		t.Error("q doesn't quit from the menu while too small")
+	}
+	m.onScreen = true
+	if _, cmd := m.Update(kQ); cmd != nil {
+		t.Error("q quits while the screen has the keyboard and the window is too small")
 	}
 }
 
-// A long folder at 90×26 is cut; the version and the release stay.
+// A long folder at 90×26 loses its start; its end, the repository, the
+// profiles, the version and the release stay.
 func TestLongHeader(t *testing.T) {
 	f := newFake()
 	f.snap.Header.Folder = NewLine("~/dev/" + strings.Repeat("very-long-folder-name/", 4) + "api")
@@ -219,8 +224,13 @@ func TestLongHeader(t *testing.T) {
 	frame := m.render()
 	checkFrame(t, frame, 90, 26)
 	header := strings.Split(ansi.Strip(frame), "\n")[1]
-	if !strings.Contains(header, "~/dev/very-long-folder-name/") || !strings.Contains(header, "…") || !strings.HasSuffix(strings.TrimRight(header, " "), "v0.7.0  ↑ 0.7.1") {
-		t.Errorf("header %q, want the folder cut and the version and release at the right", header)
+	for _, want := range []string{"…", "-folder-name/api  github.com/acme/api   ◆ iam"} {
+		if !strings.Contains(header, want) {
+			t.Errorf("header %q has no %q", header, want)
+		}
+	}
+	if !strings.HasSuffix(strings.TrimRight(header, " "), "v0.7.0  ↑ 0.7.1") {
+		t.Errorf("header %q, want the version and release at the right", header)
 	}
 }
 
@@ -495,11 +505,19 @@ func TestPlainCount(t *testing.T) {
 
 // A dialog over wide characters keeps every row's width.
 func TestOverlayWide(t *testing.T) {
-	got := theme.Overlay([]string{"A界BCD", "界界界"}, []string{"x"}, 2, 0)
-	got = theme.Overlay(got, []string{"y"}, 1, 1)
+	got := theme.Overlay([]string{"A界BCD", "界界界"}, []string{"x"}, 2, 0, nil)
+	got = theme.Overlay(got, []string{"y"}, 1, 1, nil)
+	got = append(got, theme.Overlay([]string{"AB界DE"}, []string{"X"}, 2, 0, nil)...)
 	for i, l := range got {
 		if theme.Width(l) != 6 {
 			t.Errorf("row %d %q is %d cells, want 6", i, l, theme.Width(l))
 		}
+	}
+}
+
+// Wrap ends on wide characters, also at width 1.
+func TestWrapWide(t *testing.T) {
+	if got := theme.Wrap("界界 ab", 1); !slices.Equal(got, []string{"界", "界", "ab"}) {
+		t.Errorf("Wrap = %q", got)
 	}
 }

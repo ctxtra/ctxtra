@@ -117,27 +117,31 @@ func HJoin(cols ...[]string) []string {
 }
 
 // Overlay puts box over base with its top left corner at x, y.
-func Overlay(base, box []string, x, y int) []string {
+func Overlay(base, box []string, x, y int, bg color.Color) []string {
 	out := append([]string(nil), base...)
 	for i, l := range box {
 		if y+i < 0 || y+i >= len(out) {
 			continue
 		}
 		b := out[y+i]
-		// A wide character cut at either edge becomes spaces, so the row
-		// keeps its width.
+		// A wide character cut at either edge becomes spaces on bg, so the
+		// row keeps its width.
 		left := ansi.Truncate(b, x, "")
+		rw := Width(b) - x - Width(l)
 		right := ansi.TruncateLeft(b, x+Width(l), "")
-		out[y+i] = left + strings.Repeat(" ", max(x-Width(left), 0)) + l +
-			strings.Repeat(" ", max(Width(b)-x-Width(l)-Width(right), 0)) + right
+		for cut := x + Width(l) + 1; Width(right) > rw; cut++ {
+			right = ansi.TruncateLeft(b, cut, "")
+		}
+		out[y+i] = left + Space(x-Width(left), bg) + l + Space(rw-Width(right), bg) + right
 	}
 	return out
 }
 
 // Wrap breaks plain text into lines of at most w cells, at spaces where it
-// can. It never drops text.
+// can. It never drops text. Lines are at least 2 cells, the width of a wide
+// character.
 func Wrap(s string, w int) []string {
-	w = max(w, 1)
+	w = max(w, 2)
 	var out []string
 	cur := ""
 	for _, word := range strings.Fields(s) {

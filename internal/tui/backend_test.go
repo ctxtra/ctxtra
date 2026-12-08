@@ -52,6 +52,8 @@ func TestText(t *testing.T) {
 		{"\x1b[2Jclear\r\nnext", []string{`\u001b[2Jclear\u000d`, "next"}},
 		{"a\tb\n\tc\nabcdefgh\td", []string{"a       b", "        c", "abcdefgh        d"}},
 		{"界\tb", []string{"界      b"}},
+		{"👍🏽\tb", []string{"👍🏽      b"}},
+		{"🇺🇸1️⃣\tb", []string{"🇺🇸1️⃣    b"}},
 	} {
 		if got := NewText(tc.in).Lines(); !slices.Equal(got, tc.want) {
 			t.Errorf("NewText(%q) = %q, want %q", tc.in, got, tc.want)
