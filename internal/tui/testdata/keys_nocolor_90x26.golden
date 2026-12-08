@@ -1,7 +1,7 @@
                                                                                           
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam      v0.7.0  [1m↑ 0.7.1[m   
                                                                                           
- [7m▎ Home            [m    [1mHome[m                                                               
+ [7m▎ Home          1 [m    [1mHome[m                                                               
    Doctor                                                                                 
                          Home isn't built yet.                                            
    Sources   ╭─ [1mKeys[m ───────────────────────────────────────────────────────╮             
@@ -11,7 +11,7 @@
    Profiles  │ [1menter/→/l[m open                                               │             
              │ [1mtab/⇧tab[m  between the menu and the screen                    │             
    Settings  │ [1mesc[m       back                                               │             
-   About     │ [1mctrl+r[m    read ctxtra's state again                          │             
+   About     [1m[m│ [1mctrl+r[m    read ctxtra's state again                          │  [1m[m           
    Get starte│ [1m?[m         keys                                               │             
              │ [1mq[m         quit                                               │             
              │ [1mctrl+c[m    quit, also while typing                            │             

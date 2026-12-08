@@ -8,6 +8,11 @@
   repository, the active profiles and the version, and keyboard navigation. The screens are still empty. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
   open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+- The app's About screen shows the version, how ctxtra was installed, and a newer release with its notes and the
+  upgrade command, which `y` copies. It stars ctxtra on GitHub through `gh`, or opens the page in the browser,
+  and opens a feedback issue with only the version and the OS. After a week of use and 20 sessions, Home asks
+  once for a star. The release check now also stores the release's notes and page in `release-notes.json`;
+  setup records the time of the first setup in `setup.json`.
 
 ## v0.7.2
 

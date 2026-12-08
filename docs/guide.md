@@ -687,7 +687,24 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version the screens are still empty: they say so.
+In this version only About is built; the other screens say that they aren't yet.
+
+**About** shows the version, how ctxtra was installed and where it is. When the last release check found a
+newer release, About shows its notes and the command that upgrades ctxtra, the same command as the session
+notice. Press `y` to copy the command: the app sends it to the clipboard through the terminal, and the command
+stays on screen for terminals that don't support that. Press `n` to read all the notes. The app never downloads
+the release and never runs the upgrade. When ctxtra can't tell how it was installed, upgrade it the way you
+installed it.
+
+Press `s` on About to star ctxtra on GitHub. When `gh` is installed and signed in to github.com, ctxtra asks
+GitHub through `gh` whether you starred ctxtra and stars it when you haven't. It never reads or shows your token.
+Otherwise it opens github.com/ctxtra/ctxtra in your browser, and sends nothing. Press `f` to send feedback: it
+opens a new GitHub issue in your browser with only the ctxtra version and the OS filled in, such as
+"ctxtra v0.7.1, darwin". No paths, config or names. Nothing goes to GitHub before you press a key.
+
+After a week of use and 20 sessions, Home asks once whether ctxtra is useful to you: `s` stars it, `n` asks
+again in 30 days, and `x` never asks again. It doesn't ask on the app's first run, or after you starred ctxtra
+through `gh`. A newer release counts in the menu on Home and on About.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.

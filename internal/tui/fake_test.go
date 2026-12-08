@@ -17,6 +17,12 @@ type fake struct {
 	snap  Snapshot
 	err   error
 	reads int
+	// calls are the About actions run, in order: star, later, never,
+	// feedback.
+	calls []string
+	// starRes and starErr are what Star returns.
+	starRes Starred
+	starErr error
 }
 
 func newFake() *fake {
@@ -30,7 +36,73 @@ func newFake() *fake {
 		},
 		Agent: NewLine("claude-code"),
 		Taken: now,
+		About: fakeAbout(),
 	}}
+}
+
+// fakeAbout is the previews' About.
+func fakeAbout() AboutData {
+	return AboutData{
+		Version: NewLine("v0.7.0"),
+		Install: NewLine("Homebrew"),
+		Path:    NewLine("/opt/homebrew/bin/ctxtra"),
+		Release: &NewRelease{
+			Version: NewLine("v0.7.1"),
+			Notes:   NewText("## What's changed\n- source update lists renamed files once\n- doctor names each dropped file's binding\n- fixes for Windows paths in import\n"),
+			URL:     NewLine("https://github.com/ctxtra/ctxtra/releases/tag/v0.7.1"),
+			Command: NewLine("brew upgrade atelpis/tap/ctxtra"),
+		},
+		Checked: now.Add(-2 * time.Hour),
+	}
+}
+
+func (f *fake) call(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, name)
+}
+
+func (f *fake) callList() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.calls...)
+}
+
+func (f *fake) Star(context.Context) (Starred, error) {
+	f.call("star")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.starErr == nil && f.starRes != StarOpened {
+		f.snap.About.Star = StarData{Starred: true}
+	}
+	return f.starRes, f.starErr
+}
+
+func (f *fake) StarLater(context.Context) error {
+	f.call("later")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snap.About.Star.Ask = false
+	return nil
+}
+
+func (f *fake) StarNever(context.Context) error {
+	f.call("never")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snap.About.Star.Ask = false
+	return nil
+}
+
+func (f *fake) Feedback(context.Context) error {
+	f.call("feedback")
+	return nil
+}
+
+// bare is f without any screen's part: only the header.
+func (f *fake) bare() *fake {
+	f.snap = Snapshot{Header: f.snap.Header, Agent: f.snap.Agent, Taken: f.snap.Taken}
+	return f
 }
 
 // notUsed is the fake of a machine where ctxtra isn't used yet.
