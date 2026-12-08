@@ -20,11 +20,15 @@ import (
 
 // diffLine is one line of git diff output.
 type diffLine struct {
-	text   string // with its newline
-	path   string // the file of the section, in the new commit; "" for a removed file
-	line   int    // the line in the new file, for an added line
-	added  bool
-	header bool // the +++ line that names path
+	text  string // with its newline
+	path  string // the file of the section, in the new commit; "" for a removed file
+	line  int    // the line in the new file, for an added line
+	added bool
+	// removed is a removed line of file: path, or the old path of a
+	// removed file.
+	removed bool
+	file    string
+	header  bool // the +++ line that names path
 }
 
 var reHunk = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
@@ -33,7 +37,7 @@ var reHunk = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 // The hunk headers' line counts decide which lines are content, so a content
 // line never passes for a header.
 func walkDiff(d string, fn func(diffLine)) {
-	path := ""
+	path, from := "", ""
 	oldLeft, newLeft, n := 0, 0, 0
 	for text := range strings.SplitAfterSeq(d, "\n") {
 		if text == "" {
@@ -49,6 +53,7 @@ func walkDiff(d string, fn func(diffLine)) {
 				n++
 				newLeft--
 			case strings.HasPrefix(t, "-"):
+				l.removed = true
 				oldLeft--
 			case strings.HasPrefix(t, `\`):
 			default: // context; an empty line too, with diff.suppressBlankEmpty
@@ -57,15 +62,20 @@ func walkDiff(d string, fn func(diffLine)) {
 				newLeft--
 			}
 		case strings.HasPrefix(t, "diff --git "):
-			path = ""
+			path, from = "", ""
+		case strings.HasPrefix(t, "--- "):
+			from = diffPath(t[len("--- "):], "a/")
 		case strings.HasPrefix(t, "+++ "):
-			path, l.header = diffPath(t[len("+++ "):]), true
+			path, l.header = diffPath(t[len("+++ "):], "b/"), true
 		case reHunk.MatchString(t):
 			m := reHunk.FindStringSubmatch(t)
 			oldLeft, newLeft = count(m[1]), count(m[3])
 			n, _ = strconv.Atoi(m[2])
 		}
-		l.path = path
+		l.path, l.file = path, path
+		if path == "" {
+			l.file = from
+		}
 		fn(l)
 	}
 }
@@ -95,9 +105,10 @@ func count(s string) int {
 	return n
 }
 
-// diffPath is the path in a +++ line: b/PATH, quoted when it has unusual
-// characters, with a tab after it when it has a space. /dev/null is "".
-func diffPath(s string) string {
+// diffPath is the path in a --- or +++ line: PREFIX PATH, quoted when it
+// has unusual characters, with a tab after it when it has a space.
+// /dev/null is "".
+func diffPath(s, prefix string) string {
 	s = strings.TrimSuffix(s, "\t")
 	if strings.HasPrefix(s, `"`) {
 		u, err := strconv.Unquote(s)
@@ -106,7 +117,7 @@ func diffPath(s string) string {
 		}
 		s = u
 	}
-	p, ok := strings.CutPrefix(s, "b/")
+	p, ok := strings.CutPrefix(s, prefix)
 	if !ok {
 		return ""
 	}
@@ -117,16 +128,19 @@ func diffPath(s string) string {
 // more gets a note with their number instead of the rest.
 const maxWarnings = 50
 
-// contentCheck checks the files of one review of the source src.
+// contentCheck checks the files of one review of the source src, and adds
+// its warnings to diags.
 type contentCheck struct {
-	s       *sources
+	diags   *[]diagnostic
 	src     string
 	checker *risk.Checker
 }
 
-func (s *sources) contentCheck(src string) *contentCheck {
-	return &contentCheck{s: s, src: src, checker: risk.NewChecker()}
+func newContentCheck(src string, diags *[]diagnostic) *contentCheck {
+	return &contentCheck{diags: diags, src: src, checker: risk.NewChecker()}
 }
+
+func (s *sources) contentCheck(src string) *contentCheck { return newContentCheck(src, &s.diags) }
 
 // read is a file of a source's files, and whether it can be checked. A file
 // that can't be read is treated as one that can't be checked.
@@ -182,60 +196,35 @@ func (c *contentCheck) scan(path string, data []byte, changed func(int) bool) ([
 }
 
 func (c *contentCheck) diag(severity, msg string) {
-	c.s.diags = append(c.s.diags, diagnostic{Severity: severity, Message: source.Sanitize(c.src + ": " + msg)})
+	*c.diags = append(*c.diags, diagnostic{Severity: severity, Message: source.Sanitize(c.src + ": " + msg)})
 }
 
 const notCheckedWhy = "not checked for content warnings: binary or not UTF-8"
 
-func (c *contentCheck) printLinkedFile(name string, prev, next source.Entry, data []byte) {
-	fmt.Fprintf(c.s.Out, "file reached through %s -> %s:\n", source.Sanitize(name), source.Sanitize(next.Path))
-	if next.Exec && !prev.Exec {
-		c.newExecutable(c.s.Out, source.Change{Path: name, NewMode: "100755"}, true)
-	}
-	if !risk.Text(data) {
-		c.diag("notice", name+": "+notCheckedWhy)
-		fmt.Fprintf(c.s.Out, "note: %s\n", notCheckedWhy)
-		return
-	}
-	findings, n := c.scan(name, data, nil)
-	lineNum := 0
-	for line := range strings.SplitAfterSeq(string(data), "\n") {
-		if line == "" {
-			break
-		}
-		lineNum++
-		fmt.Fprintln(c.s.Out, source.Sanitize(strings.TrimSuffix(line, "\n")))
-		for len(findings) > 0 && findings[0].Line == lineNum {
-			f := findings[0]
-			fmt.Fprintf(c.s.Out, "warning: line %d: %s: %s\n", f.Line, f.Check, source.Sanitize(f.Text))
-			findings = findings[1:]
-		}
-	}
-	if n > maxWarnings {
-		fmt.Fprintf(c.s.Out, "note: %d content warnings in this file; the first %d are shown\n", n, maxWarnings)
-	}
-}
-
-// newExecutable warns about a file that the change makes executable. In the
-// text output it is printed only when print is set: a file listed by name
-// says "executable" already.
-func (c *contentCheck) newExecutable(w io.Writer, ch source.Change, print bool) {
+// newExecutable reports whether the change makes a file executable, and
+// warns about it in the diagnostics.
+func (c *contentCheck) newExecutable(ch source.Change) bool {
 	if ch.NewMode != "100755" || ch.OldMode == "100755" {
-		return
+		return false
 	}
 	c.diag("warning", ch.Path+": new executable file")
-	if print {
-		fmt.Fprintf(w, "warning: new executable file: %s\n", source.Sanitize(ch.Path))
-	}
+	return true
 }
 
-// printDiff prints a diff of files with the content warnings of its added
-// lines, each after its line. Only files in check are read: the regular
-// files the diff shows.
-func (c *contentCheck) printDiff(w io.Writer, d string, files fs.FS, check map[string]bool) {
+// checkDiff records in files, by path, the content warnings of the added
+// lines of diff d and its line counts. Only files in check are read: the
+// regular files the diff shows.
+func (c *contentCheck) checkDiff(d string, files fs.FS, check map[string]bool, byPath map[string]*reviewFile) {
 	added := map[string]*spans{}
 	var order []string
 	walkDiff(d, func(l diffLine) {
+		if f := byPath[l.file]; f != nil && (l.added || l.removed) {
+			if l.added {
+				f.Added++
+			} else {
+				f.Removed++
+			}
+		}
 		if !l.added || !check[l.path] {
 			return
 		}
@@ -245,38 +234,54 @@ func (c *contentCheck) printDiff(w io.Writer, d string, files fs.FS, check map[s
 		}
 		added[l.path].add(l.line)
 	})
-	findings := map[string]map[int][]risk.Finding{}
-	notes := map[string]string{}
 	for _, p := range order {
+		f := byPath[p]
 		data, ok := read(files, p)
 		if !ok {
-			notes[p] = notCheckedWhy
+			f.Note = notCheckedWhy
 			c.diag("notice", p+": "+notCheckedWhy)
 			continue
 		}
 		shown, n := c.scan(p, data, added[p].has)
 		if n > maxWarnings {
-			notes[p] = fmt.Sprintf("%d content warnings in this file; the first %d are shown", n, maxWarnings)
+			f.Note = tooManyWarnings(n)
 		}
-		findings[p] = map[int][]risk.Finding{}
-		for _, f := range shown {
-			findings[p][f.Line] = append(findings[p][f.Line], f)
-		}
+		f.Warnings = shown
 	}
+}
+
+// tooManyWarnings is the note of a file with n content warnings, more than
+// are shown.
+func tooManyWarnings(n int) string {
+	return fmt.Sprintf("%d content warnings in this file; the first %d are shown", n, maxWarnings)
+}
+
+// printDiff prints diff d with the content warnings of files, by path,
+// each after its line.
+func printDiff(w io.Writer, d string, byPath map[string]*reviewFile) {
 	walkDiff(d, func(l diffLine) {
 		fmt.Fprint(w, l.text)
 		if !strings.HasSuffix(l.text, "\n") {
 			fmt.Fprintln(w)
 		}
+		f := byPath[l.path]
 		switch {
-		case l.header && notes[l.path] != "":
-			fmt.Fprintf(w, "note: %s\n", notes[l.path])
+		case f == nil:
+		case l.header && f.Note != "":
+			fmt.Fprintf(w, "note: %s\n", f.Note)
 		case l.added:
-			for _, f := range findings[l.path][l.line] {
-				fmt.Fprintf(w, "warning: line %d: %s: %s\n", f.Line, f.Check, source.Sanitize(f.Text))
-			}
+			printWarnings(w, f.Warnings, l.line)
 		}
 	})
+}
+
+// printWarnings prints the warnings of line n.
+func printWarnings(w io.Writer, warnings []risk.Finding, n int) {
+	for _, f := range warnings {
+		if f.Line == n {
+			fmt.Fprintf(w, "warning: line %d: %s: %s\n", f.Line, f.Check, source.Sanitize(f.Text))
+		}
+	}
 }
 
 // checkAdded prints the content warnings of the files that new source
@@ -307,5 +312,7 @@ func (s *sources) checkAdded(env *resolve.Env, name string, snap *source.Snapsho
 			fmt.Fprintf(s.Out, "note: %s: %d content warnings; the first %d are shown\n", source.Sanitize(rel), n, maxWarnings)
 		}
 	})
-	s.printErrors(name, u, &used{})
+	for _, e := range newErrors(u, &used{}) {
+		s.printNote(name, reviewNote{Kind: noteError, Severity: "error", Text: e}, true)
+	}
 }

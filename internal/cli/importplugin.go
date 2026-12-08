@@ -131,7 +131,7 @@ func (im *lineImport) lookupPlugin() error {
 		}
 		catRef, pl.cat.Ref = ref, pl.catalog.Ref
 	}
-	commit, err := im.fetchRef(catRepo, catRef)
+	commit, err := fetchRef(im.ctx, catRepo, catRef)
 	if err != nil {
 		return err
 	}
@@ -247,7 +247,7 @@ func (im *lineImport) fetchPluginStart() (start, tip string, err error) {
 	pl := im.plugin
 	tip = pl.tip
 	if tip == "" {
-		if tip, err = im.fetchRef(im.repo, im.ref); err != nil {
+		if tip, err = fetchRef(im.ctx, im.repo, im.ref); err != nil {
 			return "", "", err
 		}
 	}
