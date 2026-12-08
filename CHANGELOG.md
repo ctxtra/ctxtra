@@ -15,6 +15,12 @@
 - The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
   limits leave out and the bindings that don't apply, as any agent and with any profiles, without storing them.
   Its Profiles screen changes the stored selection of profiles: changes are saved on `enter` only.
+  repository, the active profiles and the version, and keyboard navigation. Most screens are still empty. Without a
+  terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
+  open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+- The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or
+  dismisses an update in a dialog with the diff and its warnings. It checks a source now, trusts a dir
+  source again, and downloads an accepted commit.
 
 ## v0.7.2
 

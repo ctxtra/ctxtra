@@ -284,7 +284,7 @@ func (b tuiBackend) FileDiff(ctx context.Context, r *tui.Review, i int) ([]tui.D
 			break
 		}
 		n++
-		out = append(out, tui.DiffLine{Kind: tui.DiffAdded, New: n, Text: tui.NewLine(strings.TrimSuffix(line, "\n")), Warnings: lineWarnings(f.Warnings, n)})
+		out = append(out, tui.DiffLine{Kind: tui.DiffAdded, New: n, Text: diffText(strings.TrimSuffix(line, "\n")), Warnings: lineWarnings(f.Warnings, n)})
 	}
 	return out, nil
 }
@@ -304,23 +304,44 @@ func diffLines(d string, f *reviewFile) []tui.DiffLine {
 				plain, shown = shown, true
 			}
 		case l.added:
-			dl := tui.DiffLine{Kind: tui.DiffAdded, New: l.new, Text: tui.NewLine(t[1:])}
+			dl := tui.DiffLine{Kind: tui.DiffAdded, New: l.new, Text: diffText(t[1:])}
 			if l.path == f.Path && !plain {
 				dl.Warnings = lineWarnings(f.Warnings, l.line)
 			}
 			out = append(out, dl)
 		case l.removed:
-			out = append(out, tui.DiffLine{Kind: tui.DiffRemoved, Old: l.old, Text: tui.NewLine(t[1:])})
+			out = append(out, tui.DiffLine{Kind: tui.DiffRemoved, Old: l.old, Text: diffText(t[1:])})
 		case l.context:
-			out = append(out, tui.DiffLine{Kind: tui.DiffContext, Old: l.old, New: l.new, Text: tui.NewLine(strings.TrimPrefix(t, " "))})
+			out = append(out, tui.DiffLine{Kind: tui.DiffContext, Old: l.old, New: l.new, Text: diffText(strings.TrimPrefix(t, " "))})
 		case l.hunk:
 			out = append(out, tui.DiffLine{Kind: tui.DiffHunk, Text: tui.NewLine(t)})
 		case strings.HasPrefix(t, "diff --git "), strings.HasPrefix(t, "index "), strings.HasPrefix(t, "--- "):
 		default:
-			out = append(out, tui.DiffLine{Kind: tui.DiffMeta, Text: tui.NewLine(t)})
+			out = append(out, tui.DiffLine{Kind: tui.DiffMeta, Text: diffText(t)})
 		}
 	})
 	return out
+}
+
+// diffText is a line of a file as the app shows it: its tabs are spaces
+// to the next multiple of four columns, as an editor shows them.
+func diffText(s string) tui.Line {
+	if !strings.Contains(s, "\t") {
+		return tui.NewLine(s)
+	}
+	var b strings.Builder
+	col := 0
+	for _, r := range s {
+		if r == '\t' {
+			n := 4 - col%4
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+			continue
+		}
+		b.WriteRune(r)
+		col++
+	}
+	return tui.NewLine(b.String())
 }
 
 // lineWarnings are the warnings of line n, as the review words them.

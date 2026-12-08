@@ -26,9 +26,9 @@
           │                                              16  [1m+ [mUse log/slog. Log at the edge, not in         │          
           │                                                  [1m  [mlibraries.                                    │          
           │                                              17  [1m+ [mSee https://go.dev/blog/slog for the          │          
-          │                                                  [1m  [mconventions.                                  │          
           │                                                                                                  │          
-          │ rows 1–26 of 31      [esc  Cancel]  [f  Other files]  [d  Dismiss]  [7m a  Accept commit · 8 files [m │          
+          │ rows 1–25 of 31      [esc  Cancel]  [f  Other files]  [d  Dismiss]  [7m a  Accept commit · 8 files [m │          
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯          
-          [1m[m[1m[m[1m[m[1m[m[1m[m[1m[m                                                                                                      [1m[m[1m[m[1m[m[1m[m[1m[m[1m[m        
+                                                                                                                        
+                       [1m↑↓[m scroll    [1mn/p[m files    [1mf[m unused files    [1md[m dismiss    [1ma[m accept    [1mesc[m close                   
                                                                                                                         

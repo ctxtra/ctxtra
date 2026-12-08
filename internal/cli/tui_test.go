@@ -301,6 +301,9 @@ bindings:
 	if s.Header.Repo.String() != "github.com/acme/api" || s.Header.Release.String() != "v0.7.1" || s.Agent.String() != "claude-code" {
 		t.Errorf("snapshot header %+v, agent %q", s.Header, s.Agent)
 	}
+	if src := s.Sources.Sources; len(src) != 1 || src[0].State != tui.SourceToReview {
+		t.Errorf("Sources %+v, want team-ctx to review", src)
+	}
 	runApp(t, dir, "q")
 	// Context's pickers read another session.
 	if _, err := (tuiBackend{version: "v0.7.0", dir: dir}).Context(t.Context(), "codex", nil); err != nil {

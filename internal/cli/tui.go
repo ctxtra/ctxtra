@@ -31,10 +31,13 @@ func tuiWanted(args []string, noInput, terminals bool, termVar string) bool {
 	return len(args) == 0 && terminals && !noInput && termVar != "dumb"
 }
 
+// runTUI runs the app; a variable so tests can replace it.
+var runTUI = tui.Run
+
 // rootRun runs bare ctxtra: the app in a terminal, else the root help.
 func (a *app) rootRun(cmd *cobra.Command, _ []string) error {
 	// The command line as given: `ctxtra --` or a flag isn't bare ctxtra.
-	if !tuiWanted(a.args, a.noInput, isTerminal(a.raw.In) && isTerminal(a.raw.Out), os.Getenv("TERM")) {
+	if !tuiWanted(a.args, a.noInput, Interactive(a.raw), os.Getenv("TERM")) {
 		return cmd.Help()
 	}
 	// Set once, before anything runs in the background: git and ssh never
@@ -48,7 +51,7 @@ func (a *app) rootRun(cmd *cobra.Command, _ []string) error {
 		dir = abs
 	}
 	o := tui.Options{In: a.raw.In, Out: a.raw.Out, NoColor: os.Getenv("NO_COLOR") != ""}
-	if err := tui.Run(cmd.Context(), tuiBackend{version: a.version, dir: dir}, o); err != nil {
+	if err := runTUI(cmd.Context(), tuiBackend{version: a.version, dir: dir}, o); err != nil {
 		fmt.Fprintf(a.Err, "ctxtra: %v\n", err)
 		return exitCode(1)
 	}

@@ -198,7 +198,7 @@ func TestReviewDialog(t *testing.T) {
 	s := plainFrame(m)
 	for _, want := range []string{"team-ctx  3f2a91c → 8b01d77", "What it changes", "collection essentials newly adds skill", "new MCP server jira",
 		"M go/style.md", "⚠ +12 −3", "+ 5 files you don't use", "a  Accept commit · 8 files", "d  Dismiss", "f  Other files",
-		"ctxtra source update --full team-ctx"} {
+		"ctxtra source update --full team-ctx", "a accept    esc close"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the review doesn't show %q:\n%s", want, s)
 		}

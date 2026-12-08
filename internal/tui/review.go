@@ -144,8 +144,6 @@ const (
 // The keys of the review dialog.
 var (
 	keyReviewScroll = key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑↓", "scroll"))
-	keyReviewPage   = key.NewBinding(key.WithKeys("pgup", "pgdown", "space"), key.WithHelp("pgup/pgdn", "page"))
-	keyReviewEnds   = key.NewBinding(key.WithKeys("home", "end"), key.WithHelp("home/end", "top, bottom"))
 	keyNextFile     = key.NewBinding(key.WithKeys("n"), key.WithHelp("n/p", "files"))
 	keyPrevFile     = key.NewBinding(key.WithKeys("p"))
 	keyOtherFiles   = key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "unused files"))
@@ -1044,4 +1042,36 @@ func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
 		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(lines)), p.Dim, c, false)
 	}
 	return append(out, theme.Split(where, p.Button("esc", "Back to the review", false, c), w, c))
+}
+
+// ReviewText is every row of the review dialog of r at width w, with the
+// diff of each of its files read through b, and the rows of the list of
+// the files no binding uses, without colors: what a user can scroll to.
+// The CLI's tests check it against the review the CLI builds.
+func ReviewText(ctx context.Context, b SourcesBackend, r *Review, w int) (string, error) {
+	p := theme.Plain()
+	d := &reviewDialog{name: r.Name, state: reviewShown, rev: r, wide: true}
+	var out []string
+	rows := func(lines []string) {
+		for _, l := range lines {
+			out = append(out, ansi.Strip(l))
+		}
+	}
+	all := func(view func(h int) []string) { rows(view(1 << 20)) }
+	all(func(h int) []string { return d.View(p, w, h) })
+	for i := range r.Files {
+		lines, err := b.FileDiff(ctx, r, i)
+		if err != nil {
+			return "", err
+		}
+		d.sel, d.diff, d.diffOK, d.layout = i, lines, true, diffLayout{}
+		v := d.files(p, w, 0)
+		for j := range v.diffRows {
+			rows([]string{v.diffRow(j)})
+		}
+	}
+	if len(r.Other) > 0 {
+		all(func(h int) []string { return (&otherFilesDialog{rev: r}).View(p, w, h) })
+	}
+	return strings.Join(out, "\n"), nil
 }

@@ -49,7 +49,9 @@ func drawDialog(p theme.Palette, base []string, d dialog, w, h int) []string {
 	dw := min(d.Width(w), w-4)
 	iw := dw - 4
 	inner := p.Panel
-	content := d.View(p, iw, h-6)
+	// At most h-7 rows: the box, its border and its shadow end above the
+	// key bar.
+	content := d.View(p, iw, h-7)
 	dh := len(content) + 2
 	title := theme.Paint(d.Title(), p.Accent, under.Bg, true)
 	box := theme.Frame(title, content, dw, dh, p.Accent, under.Bg, inner)
