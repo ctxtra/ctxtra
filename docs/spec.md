@@ -1841,7 +1841,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   is cleaned as after `source update`. `d` is offered only where `source update` records a dismissal; it
   dismisses nothing when the lock entry changed or a check found a newer commit since the review, and says
   so. A file whose diff can't be read keeps the review from being accepted or dismissed until it is
-  fetched again. The review's fetch is recorded as an update check.
+  fetched again, and neither works while the shown file's diff is still read. The review's fetch is recorded as an update check.
 - Trust: the dialog shows the folder and the remotes of its repository, and trusting records exactly
   those, once all of them were shown: when they don't fit, `t` shows the rest first. When they changed since the dialog opened, nothing is recorded and the dialog shows the new ones.
 - The app saves no UI state between runs: no screen, selection, size or order.

@@ -256,7 +256,7 @@ func compareSource(r tui.Source, i sourceInfo) []string {
 		problems = append(problems, fmt.Sprintf("%s: the app offers a download: %v, source list --json says downloaded: %v", i.Name, r.Missing, *i.Downloaded))
 	}
 	states := map[string][]tui.SourceState{
-		"active":              {tui.SourceLive, tui.SourceUpToDate, tui.SourceUpdate, tui.SourceCheckFailed},
+		"active":              {tui.SourceLive, tui.SourceUpToDate, tui.SourceUpdate, tui.SourceCheckFailed, tui.SourceNotDownloaded},
 		"inactive":            {tui.SourceInactive, tui.SourceToReview, tui.SourceNotDownloaded, tui.SourceToTrust, tui.SourceTrustAgain},
 		"broken":              {tui.SourceBroken},
 		"not on this machine": {tui.SourceNotHere},

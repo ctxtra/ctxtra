@@ -605,41 +605,48 @@ func (s *sourcesScreen) noteLines(p theme.Palette, w int) []string {
 // trust, and accepted commits that aren't downloaded.
 func sourcesAttention(snap *Snapshot) []Item {
 	var out []Item
-	add := func(title string) { out = append(out, Item{Screen: Sources, Title: NewLine(title)}) }
-	for _, r := range snap.Sources.Sources {
-		switch {
-		case !r.Head.Empty():
-			add("Review update · " + r.Name)
-		case r.State == SourceToReview:
-			add("Review " + r.Name + " to use it")
-		}
-		if !r.CheckErr.Empty() {
-			add("Fetch failed · " + r.Name)
-		}
-		switch r.State {
-		case SourceToTrust:
-			add("Trust " + r.Name)
-		case SourceTrustAgain:
-			add("Trust " + r.Name + " again")
-		}
-		if r.Missing {
-			add("Download " + r.Name)
+	for i := range snap.Sources.Sources {
+		for _, it := range sourceItems(&snap.Sources.Sources[i]) {
+			out = append(out, it.item)
 		}
 	}
 	return out
 }
 
-// sourceItemTarget is where the Sources items of source r are handled,
-// for Home's enter: the review of an update or of a source to review, the
-// trust dialog, or the row with its card.
-func sourceItemTarget(r *Source) openSourceMsg {
-	switch {
-	case !r.Head.Empty() || r.State == SourceToReview:
-		return openSourceMsg{r.Name, targetReview}
-	case r.canTrust():
-		return openSourceMsg{r.Name, targetTrust}
+// sourceItem is a Sources item, with where enter on it opens: the review
+// of an update or of a source to review, the trust dialog, or the row
+// with its card, whose keys check now and download.
+type sourceItem struct {
+	item Item
+	open openSourceMsg
+}
+
+// sourceItems are the items of source r, in the order sourcesAttention
+// gives them.
+func sourceItems(r *Source) []sourceItem {
+	var out []sourceItem
+	add := func(title string, target sourceTarget) {
+		out = append(out, sourceItem{Item{Screen: Sources, Title: NewLine(title)}, openSourceMsg{r.Name, target}})
 	}
-	return openSourceMsg{r.Name, targetRow}
+	switch {
+	case !r.Head.Empty():
+		add("Review update · "+r.Name, targetReview)
+	case r.State == SourceToReview:
+		add("Review "+r.Name+" to use it", targetReview)
+	}
+	if !r.CheckErr.Empty() {
+		add("Fetch failed · "+r.Name, targetRow)
+	}
+	switch r.State {
+	case SourceToTrust:
+		add("Trust "+r.Name, targetTrust)
+	case SourceTrustAgain:
+		add("Trust "+r.Name+" again", targetTrust)
+	}
+	if r.Missing {
+		add("Download "+r.Name, targetRow)
+	}
+	return out
 }
 
 // TrustView is what trusting a dir source records: its folder and the
@@ -743,7 +750,8 @@ func (d *trustDialog) View(p theme.Palette, w, h int) []string {
 			if i == 0 {
 				label = name
 			}
-			for j, l := range theme.Wrap(v, w-10) {
+			// Every character, spaces too: it is what trust records.
+			for j, l := range wrapCells(v, w-10) {
 				if j > 0 {
 					label = ""
 				}

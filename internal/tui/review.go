@@ -190,10 +190,15 @@ type reviewDialog struct {
 	// they couldn't be.
 	sel     int
 	diffGen int
-	diff    []DiffLine
-	diffOK  bool
-	diffErr error
-	layout  diffLayout
+	// diffCancel stops the read of the diff shown before; diffW is the
+	// width the diff was last drawn at, which a read lays its lines out
+	// for.
+	diffCancel context.CancelFunc
+	diffW      int
+	diff       []DiffLine
+	diffOK     bool
+	diffErr    error
+	layout     diffLayout
 	// unread is why a file's diff couldn't be read: the review can't be
 	// accepted or dismissed until it is fetched again.
 	unread string
@@ -244,12 +249,16 @@ func (d *reviewDialog) Keys() []key.Binding {
 	return ks
 }
 
-func (d *reviewDialog) canAccept() bool {
-	return d.state == reviewShown && d.rev.Complete() && !d.stale && d.unread == ""
+// decidable reports whether the review can be accepted or dismissed: it
+// is complete and current, and the diff it shows was read.
+func (d *reviewDialog) decidable() bool {
+	return d.state == reviewShown && d.rev.Complete() && !d.stale && d.unread == "" && (d.sel >= len(d.rev.Files) || d.diffOK)
 }
 
+func (d *reviewDialog) canAccept() bool { return d.decidable() }
+
 func (d *reviewDialog) canDismiss() bool {
-	return d.state == reviewShown && d.rev.Complete() && d.rev.CanDismiss && d.newer.Empty() && d.unread == ""
+	return d.decidable() && d.rev.CanDismiss && d.newer.Empty()
 }
 
 // again reports whether r reviews again: the review can't be decided as it is.
@@ -270,10 +279,11 @@ type (
 		gen int
 	}
 	reviewDiffMsg struct {
-		d     *reviewDialog
-		gen   int
-		lines []DiffLine
-		err   error
+		d      *reviewDialog
+		gen    int
+		lines  []DiffLine
+		layout diffLayout
+		err    error
 	}
 	acceptDoneMsg struct {
 		d    *reviewDialog
@@ -294,6 +304,7 @@ func (d *reviewDialog) fetch() tea.Cmd {
 	}
 	ctx, cancel := context.WithCancel(d.a.ctx)
 	d.gen++
+	d.diffGen++
 	d.state, d.cancel, d.spin = reviewFetching, cancel, 0
 	d.rev, d.err, d.stale, d.newer, d.unread = nil, nil, false, Line{}, ""
 	d.sel, d.diff, d.diffOK, d.diffErr, d.off = 0, nil, false, nil, 0
@@ -315,20 +326,35 @@ func (d *reviewDialog) Close() tea.Cmd {
 	if d.cancel != nil {
 		d.cancel()
 	}
+	if d.diffCancel != nil {
+		d.diffCancel()
+	}
 	return nil
 }
 
 // loadDiff reads the diff of the selected file.
+// The read lays the lines out too, away from the UI, for the width the
+// diff was drawn at; one read at a time.
 func (d *reviewDialog) loadDiff() tea.Cmd {
 	d.diffGen++
+	if d.diffCancel != nil {
+		d.diffCancel()
+	}
 	d.diff, d.diffOK, d.diffErr, d.layout = nil, false, nil, diffLayout{}
 	if d.sel >= len(d.rev.Files) {
 		return nil
 	}
-	b, ctx, rev, i, gen := d.a.backend, d.a.ctx, d.rev, d.sel, d.diffGen
+	ctx, cancel := context.WithCancel(d.a.ctx)
+	d.diffCancel = cancel
+	b, rev, i, gen, w := d.a.backend, d.rev, d.sel, d.diffGen, d.diffW
 	return func() tea.Msg {
+		defer cancel()
 		lines, err := b.FileDiff(ctx, rev, i)
-		return reviewDiffMsg{d, gen, lines, err}
+		var l diffLayout
+		if err == nil && w > 0 {
+			l = layoutDiff(lines, w)
+		}
+		return reviewDiffMsg{d, gen, lines, l, err}
 	}
 }
 
@@ -349,7 +375,7 @@ func (d *reviewDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		if msg.d != d || msg.gen != d.diffGen {
 			return nil, false
 		}
-		d.diff, d.diffOK, d.diffErr, d.layout = msg.lines, msg.err == nil, msg.err, diffLayout{}
+		d.diff, d.diffOK, d.diffErr, d.layout = msg.lines, msg.err == nil, msg.err, msg.layout
 		if msg.err != nil && d.unread == "" {
 			d.unread = "can't read the diff of " + d.rev.Files[d.sel].Path.String() + ": " + NewLine(msg.err.Error()).String()
 		}
@@ -607,8 +633,14 @@ func (d *reviewDialog) statusLines(p theme.Palette, w int) []string {
 	default:
 		return nil
 	}
+	// At most three rows, so that the review and its buttons keep their
+	// room.
+	lines := theme.Wrap(msg, w)
+	if len(lines) > 3 {
+		lines = append(lines[:2], ansi.Truncate(lines[2], w-1, "")+"…")
+	}
 	out := []string{theme.Space(w, c)}
-	for _, l := range theme.Wrap(msg, w) {
+	for _, l := range lines {
 		out = append(out, theme.Row(w, c, theme.Paint(l, fg, c, false)))
 	}
 	return out
@@ -817,10 +849,11 @@ func (v filesView) fileRow(i int) string {
 // diffRows counts the rows of the selected file's diff at width w, laying
 // it out once per width.
 func (d *reviewDialog) diffRows(w int) int {
+	d.diffW = w
 	if d.layout.w != w || d.layout.lines == nil {
 		d.layout = layoutDiff(d.diff, w)
 	}
-	return len(d.header(w)) + max(d.layout.rows(), 1)
+	return len(d.header(w-2)) + max(d.layout.rows(), 1)
 }
 
 // header is the rows above the selected file's diff: its path and what
@@ -888,36 +921,47 @@ func (v filesView) diffRow(i int) string {
 	return d.layout.draw(p, i)
 }
 
-// numWidth is the width of the line numbers of a diff row: two numbers
-// of four digits and their gaps.
-const numWidth = 11
-
 // diffLayout places a diff's lines and warnings in rows of a given width.
+// It keeps little per line: a diff can have millions.
 type diffLayout struct {
 	w     int
 	lines []DiffLine
+	// nw is the width of the line numbers: two numbers of as many digits
+	// as the largest, at least four, and their gaps.
+	nw int
 	// starts has, for each part, its first row; parts are each line and
-	// each of its warnings.
-	starts []int
-	parts  []diffPart
-	total  int
+	// each of its warnings. wrapped has the rows of the parts that take
+	// more than one, by their index.
+	starts  []int
+	parts   []diffPart
+	wrapped map[int][]string
+	total   int
 }
 
 type diffPart struct {
-	line    int // the index in lines
-	warning int // -1 for the line itself
-	// rows are the part's rows, once wrapped.
-	rows []string
+	line    int32 // the index in lines
+	warning int32 // -1 for the line itself
 }
 
 func layoutDiff(lines []DiffLine, w int) diffLayout {
-	l := diffLayout{w: w, lines: lines}
-	tw := max(w-numWidth-2, 2)
+	digits := 4
+	for _, dl := range lines {
+		digits = max(digits, len(lineNum(dl.Old)), len(lineNum(dl.New)))
+	}
+	l := diffLayout{w: w, lines: lines, nw: 2*digits + 3, wrapped: map[int][]string{}}
+	l.parts = make([]diffPart, 0, len(lines))
+	l.starts = make([]int, 0, len(lines))
+	tw := max(w-l.nw-2, 2)
 	add := func(i, j int, s string) {
-		rows := wrapCells(s, tw)
-		l.parts = append(l.parts, diffPart{i, j, rows})
+		n := 1
+		if len(s) > tw {
+			if rows := wrapCells(s, tw); len(rows) > 1 {
+				l.wrapped[len(l.parts)], n = rows, len(rows)
+			}
+		}
+		l.parts = append(l.parts, diffPart{int32(i), int32(j)})
 		l.starts = append(l.starts, l.total)
-		l.total += len(rows)
+		l.total += n
 	}
 	for i, dl := range lines {
 		add(i, -1, dl.Text.String())
@@ -929,6 +973,14 @@ func layoutDiff(lines []DiffLine, w int) diffLayout {
 		l.lines = []DiffLine{}
 	}
 	return l
+}
+
+// row is row sub of part k, whose text is s.
+func (l diffLayout) row(k, sub int, s string) string {
+	if rows, ok := l.wrapped[k]; ok {
+		return rows[sub]
+	}
+	return s
 }
 
 func (l diffLayout) rows() int { return l.total }
@@ -945,11 +997,11 @@ func (l diffLayout) draw(p theme.Palette, r int) string {
 	dl := l.lines[part.line]
 	bg, fg, mark := p.Sunken, p.Sub, "  "
 	if part.warning >= 0 {
-		text := part.rows[sub]
+		text := l.row(k, sub, "⚠ "+dl.Warnings[part.warning].String())
 		if sub > 0 {
 			text = "  " + text
 		}
-		return theme.Row(w, bg, theme.Space(numWidth, bg), theme.Paint(text, p.Warn, bg, true))
+		return theme.Row(w, bg, theme.Space(l.nw, bg), theme.Paint(text, p.Warn, bg, true))
 	}
 	switch dl.Kind {
 	case DiffAdded:
@@ -964,14 +1016,15 @@ func (l diffLayout) draw(p theme.Palette, r int) string {
 	if bg == nil {
 		bg = p.Sunken
 	}
-	num := strings.Repeat(" ", numWidth)
+	num := strings.Repeat(" ", l.nw)
 	if sub == 0 && (dl.Kind == DiffContext || dl.Kind == DiffAdded || dl.Kind == DiffRemoved) {
-		num = fmt.Sprintf("%4s %4s  ", lineNum(dl.Old), lineNum(dl.New))
+		d := (l.nw - 3) / 2
+		num = fmt.Sprintf("%*s %*s  ", d, lineNum(dl.Old), d, lineNum(dl.New))
 	}
 	if sub > 0 {
 		mark = "  "
 	}
-	text := part.rows[sub]
+	text := l.row(k, sub, dl.Text.String())
 	return theme.Row(w, bg, theme.Paint(num, p.Dim, bg, false), theme.Paint(mark, fg, bg, true), theme.Paint(text, fg, bg, false))
 }
 

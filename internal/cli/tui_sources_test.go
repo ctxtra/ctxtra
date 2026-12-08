@@ -326,7 +326,7 @@ func TestTUIUsedBy(t *testing.T) {
 	h := testenv.Home(t)
 	url, _ := teamRepo(t, h, "team", map[string]string{
 		"a.md": "A", "kit/b.md": "B",
-		"ctxtra-source.yaml": "schema: ctxtra/source/v1\ncollections:\n  kit:\n    instructions: [kit/*.md]\n",
+		"ctxtra-source.yaml": "schema: ctxtra/source/v1\ncollections:\n  kit:\n    instructions: [kit/*.md]\nmcp-servers:\n  jira:\n    command: [jira-mcp]\n",
 	})
 	testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n")
 	if code, out, errOut := run("source", "add", "--repo", url); code != 0 {
@@ -337,17 +337,21 @@ func TestTUIUsedBy(t *testing.T) {
 	testenv.Write(t, cfg, string(text)+`collections:
   local-kit:
     collections: ['team:kit']
+mcp-servers:
+  jira_local: {use: 'team:jira'}
 bindings:
   - {name: through-local, location: {dirs: ['~/dev/**']}, collections: [local-kit]}
   - {name: only-not, location: {dirs: ['~/dev/**']}, instructions: ['~/notes.md', '!team:a.md']}
   - {name: direct, location: {dirs: ['~/dev/**']}, instructions: ['team:a.md']}
+  - {name: alias, location: {dirs: ['~/dev/**']}, mcp-servers: [jira_local]}
+  - {name: server-left-out, location: {dirs: ['~/dev/**']}, instructions: ['~/notes.md'], mcp-servers: ['team:jira', '!team:jira']}
 `)
 	testenv.Write(t, filepath.Join(h, "notes.md"), "N")
 	var got []string
 	for _, l := range sourceRow(t, "team").UsedBy {
 		got = append(got, l.String())
 	}
-	if strings.Join(got, ",") != "through-local,direct" {
+	if strings.Join(got, ",") != "through-local,direct,alias" {
 		t.Errorf("used by %q", got)
 	}
 }

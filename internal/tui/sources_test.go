@@ -166,13 +166,14 @@ func TestSourcesAttention(t *testing.T) {
 // update, the trust dialog, or the row of a failed check.
 func TestSourcesItemTargets(t *testing.T) {
 	f := newFake()
+	f.snap.Sources.Sources[0].Missing = true
 	for _, tc := range []struct {
-		row    int
-		dialog string
-	}{{0, "Review team-ctx"}, {1, ""}, {4, "Trust notes"}} {
+		row, item int
+		dialog    string
+	}{{0, 0, "Review team-ctx"}, {0, 1, ""}, {1, 0, ""}, {4, 0, "Trust notes"}} {
 		m := testModel(f, 120, 34, false)
 		r := f.snap.Sources.Sources[tc.row]
-		msg := sourceItemTarget(&r)
+		msg := sourceItems(&r)[tc.item].open
 		_, cmd := m.Update(msg)
 		run(m, cmd)
 		s := m.screens[Sources].(*sourcesScreen)
@@ -828,5 +829,89 @@ func TestReviewLongNames(t *testing.T) {
 	other := ansi.Strip(strings.Join((&otherFilesDialog{rev: rev}).View(theme.Plain(), 60, 40), ""))
 	if !strings.Contains(strings.ReplaceAll(other, " ", ""), strings.ReplaceAll(long, " ", "")) {
 		t.Errorf("a long path is cut:\n%s", other)
+	}
+}
+
+// A diff read that ends after r started a new review is dropped, and a
+// review whose shown diff is still read can't be decided.
+func TestReviewDiffReadOverlaps(t *testing.T) {
+	f := newFake()
+	rev := fakeReview()
+	f.src.reviews = map[string]*Review{"team-ctx": rev}
+	m := onSources(f, 120, 34, false)
+	press(m, kEnter)
+	d := review(m)
+	d.Update(srcKey("n"))
+	gen := d.diffGen
+	press(m, srcKey("a"), srcKey("d"))
+	if got := f.calls(); !slices.Equal(got, []string{"review team-ctx"}) {
+		t.Errorf("decided while the diff is read: %q", got)
+	}
+	d.stale = true
+	d.Update(srcKey("r"))
+	m.Update(reviewDiffMsg{d: d, gen: gen, err: errors.New("read failed")})
+	if d.rev != nil || d.unread != "" {
+		t.Errorf("the read of the earlier review was taken: %+v", d.unread)
+	}
+}
+
+// A failed dismiss leaves only r; the diff's line numbers widen past four
+// digits; a path that fills the pane leaves the last diff row reachable;
+// a long diff error keeps the buttons.
+func TestReviewEdges(t *testing.T) {
+	t.Run("failed dismiss", func(t *testing.T) {
+		f := newFake()
+		f.src.dismissErr = errors.New("team-ctx changed since the update was found; nothing dismissed")
+		m := onSources(f, 120, 34, false)
+		press(m, kEnter, srcKey("d"))
+		if s := dialogText(m); strings.Contains(s, "d Dismiss") || !strings.Contains(s, "r Review again") {
+			t.Errorf("after a failed dismiss:\n%s", plainFrame(m))
+		}
+	})
+	t.Run("wide line numbers", func(t *testing.T) {
+		f := newFake()
+		f.src.diffs = map[string][]DiffLine{"go/style.md": {{Kind: DiffAdded, New: 123456, Text: NewLine("the end of the line")}}}
+		m := onSources(f, 120, 34, false)
+		press(m, kEnter)
+		if s := plainFrame(m); !strings.Contains(s, "123456  + the end of the line") {
+			t.Errorf("wide line numbers:\n%s", s)
+		}
+	})
+	t.Run("long path", func(t *testing.T) {
+		f := newFake()
+		rev := fakeReview()
+		rev.Files = []ReviewFile{{Path: NewLine("skills/" + strings.Repeat("p", 50)), Status: 'A', Added: 30}}
+		rev.Other = nil
+		f.src.reviews = map[string]*Review{"team-ctx": rev}
+		var lines []DiffLine
+		for i := range 30 {
+			lines = append(lines, DiffLine{Kind: DiffAdded, New: i + 1, Text: NewLine(fmt.Sprintf("line %d", i+1))})
+		}
+		f.src.diffs = map[string][]DiffLine{rev.Files[0].Path.String(): lines}
+		m := onSources(f, 120, 34, false)
+		press(m, kEnter, tea.KeyPressMsg{Code: tea.KeyEnd})
+		if s := dialogText(m); !strings.Contains(s, "+ line 30") {
+			t.Errorf("the last line can't be reached:\n%s", plainFrame(m))
+		}
+	})
+	t.Run("long diff error", func(t *testing.T) {
+		m := onSources(newFake(), 90, 26, false)
+		press(m, kEnter)
+		d := review(m)
+		d.Update(reviewDiffMsg{d: d, gen: d.diffGen, err: errors.New(strings.Repeat("git diff failed badly ", 80))})
+		if s := plainFrame(m); !strings.Contains(s, "r  Review again") {
+			t.Errorf("no button after a long diff error:\n%s", s)
+		}
+	})
+}
+
+// The trust dialog shows a remote's spaces as trust records them.
+func TestTrustKeepsSpaces(t *testing.T) {
+	f := newFake()
+	f.src.remotes = []string{"/srv/team  notes.git"}
+	m := onSources(f, 120, 34, false)
+	press(m, kDown, kDown, kDown, kDown, srcKey("t"))
+	if s := plainFrame(m); !strings.Contains(s, "/srv/team  notes.git") {
+		t.Errorf("the remote's spaces aren't kept:\n%s", s)
 	}
 }

@@ -159,17 +159,49 @@ func gives(env *resolve.Env, cs *catalog.Source) (ok bool, out []tui.Line) {
 func usedBy(env *resolve.Env, name string) []tui.Line {
 	var out []tui.Line
 	from := func(e config.Entry) bool { return e.Err == nil && !e.Not && e.InSource && e.Source == name }
+	// The config's names of the source's servers.
+	alias := map[string]bool{}
+	for _, s := range env.Config.MCPServers {
+		if s.UseSource == name && !s.Broken() {
+			alias[s.Name] = true
+		}
+	}
 	for _, b := range env.Config.Bindings {
 		if b.Broken() {
 			continue
 		}
 		ref := env.Referenced(b, name)
-		uses := len(ref.Files)+len(ref.Skills)+len(ref.Used) > 0 || slices.ContainsFunc(b.MCPServers, from)
+		uses := len(ref.Files)+len(ref.Skills)+len(ref.Used) > 0 || len(servers(b.MCPServers, name, alias)) > 0
 		if b.Location != nil {
 			uses = uses || slices.ContainsFunc(b.Location.RepoSets, from)
 		}
 		if uses {
 			out = append(out, tui.NewLine(b.Name))
+		}
+	}
+	return out
+}
+
+// servers are the servers of source name that entries name, after their
+// ! entries: as name:SERVER, or by the config's names in alias.
+func servers(entries []config.Entry, name string, alias map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	for _, e := range entries {
+		var key string
+		switch {
+		case e.Err != nil:
+			continue
+		case e.InSource && e.Source == name:
+			key = name + ":" + e.Value
+		case !e.InSource && alias[e.Value]:
+			key = e.Value
+		default:
+			continue
+		}
+		if e.Not {
+			delete(out, key)
+		} else {
+			out[key] = true
 		}
 	}
 	return out
@@ -404,8 +436,14 @@ func (b tuiBackend) Dismiss(_ context.Context, r *tui.Review) (tui.Line, error) 
 	// The review's commit is dismissed only while the lock still has the
 	// commit it was compared with: an accept since then, here or in a
 	// terminal, makes the review stale.
+	// Under the config's lock, which an accept holds, so that none comes
+	// between the check and the write.
 	_, remote, follows := update.StateKey(d.Source)
-	newer, err := dismissHead(d.Name, remote, follows, d.Old, d.Commit)
+	var newer string
+	err = configFiles().Locked(func() (err error) {
+		newer, err = dismissHead(d.Name, remote, follows, d.Old, d.Commit)
+		return err
+	})
 	if err != nil || newer == "" {
 		return tui.Line{}, err
 	}
