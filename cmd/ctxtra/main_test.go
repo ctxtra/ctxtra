@@ -59,8 +59,12 @@ func TestMain(m *testing.M) {
 }
 
 func TestScript(t *testing.T) {
-	testscript.Run(t, testscript.Params{
-		Dir:                 "testdata/script",
+	testscript.Run(t, scriptParams("testdata/script"))
+}
+
+func scriptParams(dir string) testscript.Params {
+	return testscript.Params{
+		Dir:                 dir,
 		Setup:               setupEnv,
 		RequireExplicitExec: true,
 		RequireUniqueNames:  true,
@@ -73,7 +77,7 @@ func TestScript(t *testing.T) {
 			"mcp":       mcpClient,
 			"fakeauth":  fakeAuth,
 		},
-	})
+	}
 }
 
 // setupEnv makes the script's work folder its HOME, by its path without

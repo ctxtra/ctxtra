@@ -1,0 +1,382 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/iam-team
+[stdout]
+fetched iam-team: main at {commit 1:7} (https://127.0.0.1:{port}/iam-team)
+created ~/.config/ctxtra/config.yaml
+added source iam-team: new commits apply after you accept them in ctxtra source update iam-team
+sessions check iam-team for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+collections: essentials, ops-only
+bind it, for example: ctxtra binding add iam-team --source iam-team --collection essentials
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  iam-team:
+    repo: https://127.0.0.1:{port}/iam-team
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id iam-team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/iam-team"
+    }
+  }
+}
+[store]
+{id iam-team}/{commit 1}
+
+$ ctxtra context files .
+[stdout]
+$WORK/.local/share/ctxtra/store/{id iam-team}/{commit 1}/docs/a.md
+$WORK/.local/share/ctxtra/store/{id iam-team}/{commit 1}/ops.md
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/iam-team)
+collection essentials newly adds MCP server deploy, skill skills/release; binding iam uses it
+warning: new MCP server iam-team:deploy (approval needed); declaring it does not bind or connect it
+MCP definition iam-team:deploy:
+{
+  "ID": "iam-team:deploy",
+  "Name": "deploy",
+  "Source": "iam-team",
+  "Origin": "repo:127.0.0.1/iam-team",
+  "Pinned": true,
+  "URL": "",
+  "Command": [
+    "deploy-mcp"
+  ],
+  "Env": null,
+  "EnvPass": null,
+  "SecretEnv": null,
+  "Headers": null,
+  "SecretHeaders": null,
+  "ClientID": "",
+  "Scopes": null,
+  "Notes": ""
+}
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 4482cda..9a547f5 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -2,5 +2,10 @@ schema: ctxtra/source/v1
+ collections:
+   essentials:
+     instructions: [docs/*.md]
++    skill-dirs: [skills/*]
++    mcp-servers: [deploy]
+   ops-only:
+     instructions: [ops.md]
++mcp-servers:
++  deploy:
++    command: [deploy-mcp]
+diff --git a/skills/release/SKILL.md b/skills/release/SKILL.md
+new file mode 100644
+index 0000000..d756587
+--- /dev/null
++++ b/skills/release/SKILL.md
+@@ -0,0 +1,5 @@
++---
++name: release
++description: Releases a service.
++---
++Release it.
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run --json iam-team
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "iam-team",
+      "accepted": "{commit 1}",
+      "latest": "{commit 2}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "notice",
+      "message": "iam-team: collection essentials newly adds MCP server deploy, skill skills/release; binding iam uses it"
+    }
+  ]
+}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 1:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/iam-team)
+collection essentials newly adds MCP server deploy, skill skills/release, file guides/a.md; binding iam uses it
+warning: new MCP server iam-team:deploy (approval needed); declaring it does not bind or connect it
+MCP definition iam-team:deploy:
+{
+  "ID": "iam-team:deploy",
+  "Name": "deploy",
+  "Source": "iam-team",
+  "Origin": "repo:127.0.0.1/iam-team",
+  "Pinned": true,
+  "URL": "",
+  "Command": [
+    "deploy-mcp"
+  ],
+  "Env": null,
+  "EnvPass": null,
+  "SecretEnv": null,
+  "Headers": null,
+  "SecretHeaders": null,
+  "ClientID": "",
+  "Scopes": null,
+  "Notes": ""
+}
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 4482cda..3d508ee 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,6 +1,11 @@
+ schema: ctxtra/source/v1
+ collections:
+   essentials:
+-    instructions: [docs/*.md]
++    instructions: [guides/*.md]
++    skill-dirs: [skills/*]
++    mcp-servers: [deploy]
+   ops-only:
+     instructions: [ops.md]
++mcp-servers:
++  deploy:
++    command: [deploy-mcp]
+diff --git a/docs/a.md b/guides/a.md
+similarity index 100%
+rename from docs/a.md
+rename to guides/a.md
+diff --git a/skills/release/SKILL.md b/skills/release/SKILL.md
+new file mode 100644
+index 0000000..d756587
+--- /dev/null
++++ b/skills/release/SKILL.md
+@@ -0,0 +1,5 @@
++---
++name: release
++description: Releases a service.
++---
++Release it.
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 1:7} -> {commit 4:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: iam-team:ctxtra-source.yaml: line 6: collection ops-only: unknown key "instrutions" in a collection (known: collections, instructions, skills, skill-dirs, mcp-servers); collection ops-only is left out
+  error: line 11: binding obs: iam-team:ops-only: the collection ops-only of source iam-team has errors; the entry is left out
+collection essentials newly adds file guides/a.md; binding iam uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 4482cda..a592e54 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,6 +1,6 @@
+ schema: ctxtra/source/v1
+ collections:
+   essentials:
+-    instructions: [docs/*.md]
++    instructions: [guides/*.md]
+   ops-only:
+-    instructions: [ops.md]
++    instrutions: [ops.md]
+diff --git a/docs/a.md b/guides/a.md
+similarity index 100%
+rename from docs/a.md
+rename to guides/a.md
+also changed, not used by you:
+  added    skills/release/SKILL.md
+Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 1:7} -> {commit 5:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: line 11: binding obs: source iam-team has no collection ops-only; the entry is left out
+  error: line 13: binding ops: iam-team:ops-* matches no collection of source iam-team; the entry is left out
+collection ops-only is removed; bindings obs, ops use it
+collection essentials newly adds MCP server deploy, skill skills/release, file guides/a.md; binding iam uses it
+warning: new MCP server iam-team:deploy (approval needed); declaring it does not bind or connect it
+MCP definition iam-team:deploy:
+{
+  "ID": "iam-team:deploy",
+  "Name": "deploy",
+  "Source": "iam-team",
+  "Origin": "repo:127.0.0.1/iam-team",
+  "Pinned": true,
+  "URL": "",
+  "Command": [
+    "deploy-mcp"
+  ],
+  "Env": null,
+  "EnvPass": null,
+  "SecretEnv": null,
+  "Headers": null,
+  "SecretHeaders": null,
+  "ClientID": "",
+  "Scopes": null,
+  "Notes": ""
+}
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 4482cda..729c04c 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,6 +1,9 @@
+ schema: ctxtra/source/v1
+ collections:
+   essentials:
+-    instructions: [docs/*.md]
+-  ops-only:
+-    instructions: [ops.md]
++    instructions: [guides/*.md]
++    skill-dirs: [skills/*]
++    mcp-servers: [deploy]
++mcp-servers:
++  deploy:
++    command: [deploy-mcp]
+diff --git a/docs/a.md b/guides/a.md
+similarity index 100%
+rename from docs/a.md
+rename to guides/a.md
+diff --git a/skills/release/SKILL.md b/skills/release/SKILL.md
+new file mode 100644
+index 0000000..d756587
+--- /dev/null
++++ b/skills/release/SKILL.md
+@@ -0,0 +1,5 @@
++---
++name: release
++description: Releases a service.
++---
++Release it.
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run --json iam-team
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "iam-team",
+      "accepted": "{commit 1}",
+      "latest": "{commit 5}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "iam-team: line 11: binding obs: source iam-team has no collection ops-only; the entry is left out"
+    },
+    {
+      "severity": "error",
+      "message": "iam-team: line 13: binding ops: iam-team:ops-* matches no collection of source iam-team; the entry is left out"
+    },
+    {
+      "severity": "warning",
+      "message": "iam-team: collection ops-only is removed; bindings obs, ops use it"
+    },
+    {
+      "severity": "notice",
+      "message": "iam-team: collection essentials newly adds MCP server deploy, skill skills/release, file guides/a.md; binding iam uses it"
+    }
+  ]
+}
+
+$ ctxtra-tty source update iam-team
+[stdout]
+iam-team: {commit 1:7} -> {commit 6:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: line 11: binding obs: source iam-team has no collection ops-only; the entry is left out
+  error: line 13: binding ops: iam-team:ops-* matches no collection of source iam-team; the entry is left out
+collection ops-only is removed; bindings obs, ops use it
+collection essentials newly adds file ops.md, file guides/a.md; binding iam uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 4482cda..bc5014c 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,6 +1,7 @@
+ schema: ctxtra/source/v1
+ collections:
+   essentials:
+-    instructions: [docs/*.md]
+-  ops-only:
++    collections: [sub]
++    instructions: [guides/*.md]
++  sub:
+     instructions: [ops.md]
+diff --git a/docs/a.md b/guides/a.md
+similarity index 100%
+rename from docs/a.md
+rename to guides/a.md
+also changed, not used by you:
+  added    skills/release/SKILL.md
+Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.
+accepted iam-team {commit 6:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  iam-team:
+    repo: https://127.0.0.1:{port}/iam-team
+    branch: main
+    commit: {commit 6}
+[state.json]
+{
+  "sources": {
+    "{id iam-team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 6}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/iam-team"
+    }
+  }
+}
+[store]
+{id iam-team}/{commit 1}
+{id iam-team}/{commit 6}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 6:7} -> {commit 7:7} (main, https://127.0.0.1:{port}/iam-team)
+collection sub is removed; binding iam uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index bc5014c..8a1536a 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,7 +1,4 @@
+ schema: ctxtra/source/v1
+ collections:
+   essentials:
+-    collections: [sub]
+     instructions: [guides/*.md]
+-  sub:
+-    instructions: [ops.md]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 6:7} -> {commit 8:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: iam-team:ctxtra-source.yaml: line 4: collection essentials: source iam-team has no collection sub; the entry is left out (binding iam)
+collection sub is removed; binding iam uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index bc5014c..1481afb 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -3,5 +3,3 @@ collections:
+   essentials:
+     collections: [sub]
+     instructions: [guides/*.md]
+-  sub:
+-    instructions: [ops.md]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team

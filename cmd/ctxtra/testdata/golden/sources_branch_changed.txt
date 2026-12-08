@@ -1,0 +1,95 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team
+[stdout]
+fetched team: main at {commit 1:7} (https://127.0.0.1:{port}/team)
+created ~/.config/ctxtra/config.yaml
+added source team: new commits apply after you accept them in ctxtra source update team
+it has no ctxtra-source.yaml; its files:
+  rules.md
+sessions check team for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add team --source team --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+
+$ ctxtra context files .
+[stdout]
+$WORK/.local/share/ctxtra/store/{id team}/{commit 1}/rules.md
+
+$ ctxtra context files .
+[exit 1]
+[stderr]
+error: ~/.config/ctxtra/config.yaml: line 3: source team: ctxtra.lock has a commit accepted for another branch, tag or rev; run `ctxtra source update team` to review it; source team is left out
+
+$ ctxtra-tty source update team
+[stdout]
+team: {commit 1:7} -> {commit 2:7} (next, https://127.0.0.1:{port}/team)
+ctxtra.lock has {commit 1:7} accepted for branch main; the config now says branch next
+diff --git a/rules.md b/rules.md
+index 5b95a1f..74ab1bc 100644
+--- a/rules.md
++++ b/rules.md
+@@ -1 +1 @@
+-MAIN_RULES
++NEXT_RULES
+accepted team {commit 2:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: next
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    },
+    "{id team}@branch next": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch next",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+{id team}/{commit 2}
+
+$ ctxtra context show .
+[stdout]
+Contents of $WORK/.local/share/ctxtra/store/{id team}/{commit 2}/rules.md (instructions added by ctxtra for every session; binding: team):
+
+NEXT_RULES

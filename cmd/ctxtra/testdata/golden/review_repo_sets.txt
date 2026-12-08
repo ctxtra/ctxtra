@@ -1,0 +1,390 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/iam-team
+[stdout]
+fetched iam-team: main at {commit 1:7} (https://127.0.0.1:{port}/iam-team)
+created ~/.config/ctxtra/config.yaml
+added source iam-team: new commits apply after you accept them in ctxtra source update iam-team
+sessions check iam-team for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+repo sets: services, clients, unused
+bind it, for example: ctxtra binding add iam-team --source iam-team --repo-set services --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  iam-team:
+    repo: https://127.0.0.1:{port}/iam-team
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id iam-team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/iam-team"
+    }
+  }
+}
+[store]
+{id iam-team}/{commit 1}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/iam-team)
+repo set services adds github.com/** and removes github.com/acme/iam-*; binding iam-repos uses it
+repo set services: github.com/** matches every repository on github.com; binding iam-repos uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 1de75d1..21f09b4 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,5 +1,5 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+-  services: [github.com/acme/iam-*]
++  services: [github.com/**]
+   clients: [github.com/acme/client-*]
+-  unused: [github.com/acme/web]
++  unused: [github.com/**]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run --json iam-team
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "iam-team",
+      "accepted": "{commit 1}",
+      "latest": "{commit 2}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "notice",
+      "message": "iam-team: repo set services adds github.com/** and removes github.com/acme/iam-*; binding iam-repos uses it"
+    },
+    {
+      "severity": "warning",
+      "message": "iam-team: repo set services: github.com/** matches every repository on github.com; binding iam-repos uses it"
+    }
+  ]
+}
+
+$ ctxtra-tty source update iam-team
+[stdout]
+iam-team: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/iam-team)
+repo set services adds github.com/** and removes github.com/acme/iam-*; binding iam-repos uses it
+repo set services: github.com/** matches every repository on github.com; binding iam-repos uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 1de75d1..21f09b4 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,5 +1,5 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+-  services: [github.com/acme/iam-*]
++  services: [github.com/**]
+   clients: [github.com/acme/client-*]
+-  unused: [github.com/acme/web]
++  unused: [github.com/**]
+accepted iam-team {commit 2:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  iam-team:
+    repo: https://127.0.0.1:{port}/iam-team
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id iam-team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/iam-team"
+    }
+  }
+}
+[store]
+{id iam-team}/{commit 1}
+{id iam-team}/{commit 2}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 2:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: iam-team:ctxtra-source.yaml: line 3: repo set services: ~/work/** is a folder; a set lists repositories only; the entry is left out (binding iam-repos)
+repo set services adds ~/work/**; binding iam-repos uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 21f09b4..e3eae0e 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,5 +1,4 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+-  services: [github.com/**]
++  services: [github.com/**, ~/work/**]
+   clients: [github.com/acme/client-*]
+-  unused: [github.com/**]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run --json iam-team
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "iam-team",
+      "accepted": "{commit 2}",
+      "latest": "{commit 3}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "iam-team: iam-team:ctxtra-source.yaml: line 3: repo set services: ~/work/** is a folder; a set lists repositories only; the entry is left out (binding iam-repos)"
+    },
+    {
+      "severity": "notice",
+      "message": "iam-team: repo set services adds ~/work/**; binding iam-repos uses it"
+    }
+  ]
+}
+
+$ ctxtra-tty source update iam-team
+[stdout]
+iam-team: {commit 2:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: iam-team:ctxtra-source.yaml: line 3: repo set services: ~/work/** is a folder; a set lists repositories only; the entry is left out (binding iam-repos)
+repo set services adds ~/work/**; binding iam-repos uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 21f09b4..e3eae0e 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,5 +1,4 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+-  services: [github.com/**]
++  services: [github.com/**, ~/work/**]
+   clients: [github.com/acme/client-*]
+-  unused: [github.com/**]
+accepted iam-team {commit 3:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  iam-team:
+    repo: https://127.0.0.1:{port}/iam-team
+    branch: main
+    commit: {commit 3}
+[state.json]
+{
+  "sources": {
+    "{id iam-team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/iam-team"
+    }
+  }
+}
+[store]
+{id iam-team}/{commit 1}
+{id iam-team}/{commit 2}
+{id iam-team}/{commit 3}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 3:7} -> {commit 4:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: iam-team:ctxtra-source.yaml: line 4: repo set clients: unknown key "wrong" in a repos entry (known: repo, subdirs); repo set clients is left out (binding work)
+  error: line 11: binding work: repo-sets !iam-team:clients can't be read: the repo set clients of source iam-team has errors; binding work is left out
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index e3eae0e..1492475 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,4 +1,4 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+   services: [github.com/**, ~/work/**]
+-  clients: [github.com/acme/client-*]
++  clients: [{repo: github.com/acme/client-*, wrong: x}]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run --json iam-team
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "iam-team",
+      "accepted": "{commit 3}",
+      "latest": "{commit 4}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "iam-team: iam-team:ctxtra-source.yaml: line 4: repo set clients: unknown key \"wrong\" in a repos entry (known: repo, subdirs); repo set clients is left out (binding work)"
+    },
+    {
+      "severity": "error",
+      "message": "iam-team: line 11: binding work: repo-sets !iam-team:clients can't be read: the repo set clients of source iam-team has errors; binding work is left out"
+    }
+  ]
+}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 3:7} -> {commit 5:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: line 11: binding work: repo-sets !iam-team:clients can't be read: source iam-team has no repo set clients; binding work is left out
+repo set clients is removed; binding work excludes it; once the commit is accepted, work is left out
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index e3eae0e..72a9215 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,4 +1,3 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+   services: [github.com/**, ~/work/**]
+-  clients: [github.com/acme/client-*]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run --json iam-team
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "iam-team",
+      "accepted": "{commit 3}",
+      "latest": "{commit 5}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "iam-team: line 11: binding work: repo-sets !iam-team:clients can't be read: source iam-team has no repo set clients; binding work is left out"
+    },
+    {
+      "severity": "warning",
+      "message": "iam-team: repo set clients is removed; binding work excludes it; once the commit is accepted, work is left out"
+    }
+  ]
+}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 3:7} -> {commit 6:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: line 8: binding iam-repos: repo-sets iam-team:services can't be read: source iam-team has no repo set services; the entry matches nothing
+repo set services is removed; binding iam-repos uses it; once the commit is accepted, it matches nothing for iam-repos
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index e3eae0e..1160525 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,4 +1,3 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+-  services: [github.com/**, ~/work/**]
+   clients: [github.com/acme/client-*]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra-tty source update iam-team
+[stdout]
+iam-team: {commit 3:7} -> {commit 7:7} (main, https://127.0.0.1:{port}/iam-team)
+  error: line 8: binding iam-repos: repo-sets iam-team:services can't be read: the repo set services of source iam-team has errors; the entry matches nothing
+  error: iam-team:ctxtra-source.yaml: line 3: repo set services: unknown key "wrong" in a repos entry (known: repo, subdirs); repo set services is left out (binding iam-repos)
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index e3eae0e..3921b20 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,4 +1,4 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+-  services: [github.com/**, ~/work/**]
++  services: [github.com/**, {repo: github.com/acme/other, wrong: x}]
+   clients: [github.com/acme/client-*]
+accepted iam-team {commit 7:7} (ctxtra.lock updated)
+[stderr]
+Accept? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  iam-team:
+    repo: https://127.0.0.1:{port}/iam-team
+    branch: main
+    commit: {commit 7}
+[state.json]
+{
+  "sources": {
+    "{id iam-team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 7}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/iam-team"
+    }
+  }
+}
+[store]
+{id iam-team}/{commit 1}
+{id iam-team}/{commit 2}
+{id iam-team}/{commit 3}
+{id iam-team}/{commit 7}
+
+$ ctxtra source update --dry-run iam-team
+[stdout]
+iam-team: {commit 7:7} -> {commit 8:7} (main, https://127.0.0.1:{port}/iam-team)
+repo set services can be read now and adds github.com/**; binding iam-repos uses it
+repo set services: github.com/** matches every repository on github.com; binding iam-repos uses it
+diff --git a/ctxtra-source.yaml b/ctxtra-source.yaml
+index 3921b20..2ace8fb 100644
+--- a/ctxtra-source.yaml
++++ b/ctxtra-source.yaml
+@@ -1,4 +1,4 @@
+ schema: ctxtra/source/v1
+ repo-sets:
+-  services: [github.com/**, {repo: github.com/acme/other, wrong: x}]
++  services: [github.com/**]
+   clients: [github.com/acme/client-*]
+iam-team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update iam-team
+
+$ ctxtra source update --dry-run --json iam-team
+[stdout]
+{
+  "schema_version": 1,
+  "data": [
+    {
+      "name": "iam-team",
+      "accepted": "{commit 7}",
+      "latest": "{commit 8}",
+      "pending": true
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "notice",
+      "message": "iam-team: repo set services can be read now and adds github.com/**; binding iam-repos uses it"
+    },
+    {
+      "severity": "warning",
+      "message": "iam-team: repo set services: github.com/** matches every repository on github.com; binding iam-repos uses it"
+    }
+  ]
+}

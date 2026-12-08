@@ -1,0 +1,47 @@
+# source update reviews the sources one after another: one that fails is
+# reported, and the others are still reviewed and accepted. After a failure
+# the command exits 1.
+
+gitrepo srv/alpha
+gitrepo srv/beta
+exec ctxtra source add --repo $GITSRV/alpha
+exec ctxtra source add --repo $GITSRV/beta
+exec ctxtra binding add notes --instruction alpha:a.md --instruction beta:b.md
+
+# New commits in both; the second source's repository is gone.
+cp a2.md srv/alpha/a.md
+gitcommit srv/alpha
+cp b2.md srv/beta/b.md
+gitcommit srv/beta
+mv srv/beta srv/beta-gone
+cp .config/ctxtra/ctxtra.lock before.lock
+
+! exec ctxtra source update --dry-run
+stdout '^alpha: [0-9a-f]+ -> [0-9a-f]+ '
+stdout '^\+A v2$'
+stderr '^beta: git fetch: '
+cmp .config/ctxtra/ctxtra.lock before.lock
+
+! exec ctxtra source update --dry-run --json
+stdout '"name": "alpha"'
+stdout '"severity": "error",\s+"message": "beta: '
+! stdout '"name": "beta"'
+
+# Accepting the first source keeps it accepted.
+stdin yes.txt
+! exec ctxtra-tty source update
+stdout '^\+A v2$'
+stdout '^accepted alpha '
+stderr 'beta: git fetch: '
+! cmp .config/ctxtra/ctxtra.lock before.lock
+
+-- srv/alpha/a.md --
+A v1
+-- srv/beta/b.md --
+B v1
+-- a2.md --
+A v2
+-- b2.md --
+B v2
+-- yes.txt --
+y

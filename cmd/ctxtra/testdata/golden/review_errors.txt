@@ -1,0 +1,78 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team
+[stdout]
+fetched team: main at {commit 1:7} (https://127.0.0.1:{port}/team)
+created ~/.config/ctxtra/config.yaml
+added source team: new commits apply after you accept them in ctxtra source update team
+it has no ctxtra-source.yaml; its files:
+  a.md
+  b.md
+  keep/k.md
+  skills/good/SKILL.md
+sessions check team for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+skills: 1 skill; ctxtra source skills team lists them
+bind it, for example: ctxtra binding add team --source team --skill good
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+
+$ ctxtra context files notes
+[stdout]
+$WORK/.local/share/ctxtra/store/{id team}/{commit 1}/keep/k.md
+$WORK/.local/share/ctxtra/store/{id team}/{commit 1}/skills/good/SKILL.md
+
+$ ctxtra source update --dry-run
+[stdout]
+team: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/team)
+  error: binding skills: team:skills/bad/SKILL.md: frontmatter has no description; it is left out
+diff --git a/skills/bad/SKILL.md b/skills/bad/SKILL.md
+new file mode 100644
+index 0000000..528c03e
+--- /dev/null
++++ b/skills/bad/SKILL.md
+@@ -0,0 +1,4 @@
++---
++name: bad
++---
++Body.
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team
+
+$ ctxtra source update --dry-run
+[stdout]
+team: {commit 1:7} -> {commit 3:7} (main, https://127.0.0.1:{port}/team)
+  error: line 9: binding notes: !team:a.md excludes nothing; the entry is left out
+  error: binding skills: team:skills/bad/SKILL.md: frontmatter has no description; it is left out
+diff --git a/skills/bad/SKILL.md b/skills/bad/SKILL.md
+new file mode 100644
+index 0000000..528c03e
+--- /dev/null
++++ b/skills/bad/SKILL.md
+@@ -0,0 +1,4 @@
++---
++name: bad
++---
++Body.
+also changed, not used by you:
+  removed  a.md
+Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team

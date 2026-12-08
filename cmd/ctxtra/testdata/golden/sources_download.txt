@@ -1,0 +1,198 @@
+
+$ ctxtra setup --agent claude-code
+[stdout]
+ctxtra is set up for Claude Code:
+  Claude Code   ~/.claude/settings.json
+                ~/.claude/skills/ctxtra/.claude-plugin/plugin.json
+                ~/.claude/skills/ctxtra/hooks/hooks.json
+                ~/.claude/skills/ctxtra/hooks/ctxtra.js
+                ~/.claude.json
+
+For guided setup, run ctxtra onboard.
+Next:
+  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
+  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team --tag v1 --name tagged
+[stdout]
+fetched tagged: tag v1 at {commit 1:7} (https://127.0.0.1:{port}/team)
+added source tagged: if the tag moves, its new commit applies after you accept it in ctxtra source update tagged
+it has no ctxtra-source.yaml; its files:
+  teams/billing/billing.md
+  top.md
+sessions check tagged for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add tagged --source tagged --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  tagged:
+    repo: https://127.0.0.1:{port}/team
+    tag: v1
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id tagged}@tag v1": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id tagged}/{commit 1}
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team --subdir teams/billing
+[stdout]
+fetched team-billing: main at {commit 1:7} (https://127.0.0.1:{port}/team)
+added source team-billing: new commits apply after you accept them in ctxtra source update team-billing
+it has no ctxtra-source.yaml; its files:
+  billing.md
+sessions check team-billing for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add team-billing --source team-billing --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  tagged:
+    repo: https://127.0.0.1:{port}/team
+    tag: v1
+    commit: {commit 1}
+  team-billing:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    subdir: teams/billing
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id tagged}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    },
+    "{id tagged}@tag v1": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "tag v1",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id tagged}/{commit 1}
+{id team-billing:teams/billing}/{commit 1}
+
+$ ctxtra binding add team --instruction tagged:top.md --instruction team-billing:billing.md
+[stdout]
+added binding team to ~/.config/ctxtra/config.yaml:
+  - name: team
+    instructions:
+      - tagged:top.md
+      - team-billing:billing.md
+it applies in every session
+a session there gets:
+  file        tagged:top.md
+  file        team-billing:billing.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra source download
+[stdout]
+tagged: downloaded {commit 1:7} (the commit in ctxtra.lock)
+team-billing: downloaded {commit 1:7} (the commit in ctxtra.lock)
+[state.json]
+(none)
+
+$ ctxtra doctor notes
+[exit 1]
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 1
+  source tagged: repo https://127.0.0.1:{port}/team, tag v1, INACTIVE: the accepted commit {commit 1:7} is not downloaded on this machine; run `ctxtra source download`; not checked of the tag yet
+  source team-billing: repo https://127.0.0.1:{port}/team, branch main, subdir teams/billing, INACTIVE: the accepted commit {commit 1:7} is not downloaded on this machine; run `ctxtra source download`; not checked for new commits yet
+  ERROR: ~/.config/ctxtra/config.yaml: line 3: source tagged: the accepted commit {commit 1:7} is not downloaded on this machine; run `ctxtra source download`; source tagged is left out
+  ERROR: ~/.config/ctxtra/config.yaml: line 6: source team-billing: the accepted commit {commit 1:7} is not downloaded on this machine; run `ctxtra source download`; source team-billing is left out
+
+session folder: $WORK/notes
+  agent: none set up: bindings with agents don't apply
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=0 skills=0 errors=2
+[store]
+(none)
+
+$ ctxtra-tty source update team-billing
+[stdout]
+team-billing: downloaded {commit 1:7} (the commit in ctxtra.lock)
+team-billing: {commit 1:7} -> {commit 2:7} (main, https://127.0.0.1:{port}/team)
+diff --git a/billing.md b/billing.md
+index 0303a1d..663d9cf 100644
+--- a/billing.md
++++ b/billing.md
+@@ -1 +1 @@
+-BILLING_V1
++BILLING_V2
+not accepted; you keep {commit 1:7}
+[stderr]
+Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+[state.json]
+{
+  "sources": {
+    "{id tagged}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "dismissed": "{commit 2}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team-billing:teams/billing}/{commit 1}
+
+$ ctxtra source download tagged team-billing
+[stdout]
+tagged: downloaded {commit 1:7} (the commit in ctxtra.lock)
+team-billing: {commit 1:7} is downloaded
+[store]
+{id tagged}/{commit 1}
+{id team-billing:teams/billing}/{commit 1}
