@@ -84,7 +84,7 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	s.Sources = b.sourcesData(env)
 	s.Context = b.contextData(env)
 	s.Agents = b.agentsData(env)
-	s.MCP = b.mcpData(env)
+	s.MCP = b.mcpData(env, s)
 	s.Profiles = b.profilesData(env)
 	s.Settings = b.settingsData(env)
 	s.About = b.aboutData(env)

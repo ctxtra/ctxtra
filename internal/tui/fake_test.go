@@ -17,6 +17,7 @@ type fake struct {
 	snap  Snapshot
 	err   error
 	reads int
+	mcp   mcpFake
 }
 
 func newFake() *fake {

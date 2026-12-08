@@ -8,6 +8,10 @@
   repository, the active profiles and the version, and keyboard navigation. The screens are still empty. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
   open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+- The app's MCP servers screen shows each server's approval, sign-in and use in this folder, and the last
+  session here. It approves, revokes and signs out after a dialog, and signs in by running
+  `ctxtra mcp login` in the terminal. The approve dialog shows the change from the approved definition
+  when ctxtra still has the previously accepted commit, and warns about new hosts.
 
 ## v0.7.2
 

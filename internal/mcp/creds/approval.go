@@ -80,6 +80,10 @@ func (s *Store) readApproval(srv upstream.Server) (Approval, error) {
 // declined.
 const Declined = "its approval was declined on this machine"
 
+// Changed is what Unapproved says of a server whose definition changed
+// since it was approved.
+const Changed = "its definition changed since it was approved on this machine"
+
 // Unapproved is why srv, a pinned server, may not start: "" when it is
 // approved on this machine. It reads local files only, never a key.
 func (s *Store) Unapproved(srv upstream.Server) string {
@@ -93,7 +97,7 @@ func (s *Store) Unapproved(srv upstream.Server) string {
 		return Declined
 	}
 	if _, err := os.Stat(filepath.Join(s.Dir, "approval", fileID(srv.ID)+".json")); err == nil {
-		return "its definition changed since it was approved on this machine"
+		return Changed
 	}
 	return "it isn't approved on this machine"
 }

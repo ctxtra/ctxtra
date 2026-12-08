@@ -1810,6 +1810,26 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Network: opening the app and moving between screens read only local files. The app starts no background
   checks, and git and ssh never ask for input in its terminal.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- MCP servers: every server that `ctxtra mcp list` knows, with where it comes from, its approval state, its
+  sign-in state and whether a session here gets it. "Here" uses the default agent (the latest hook run in the
+  folder, else the first set-up agent) and the active profiles; a bound server that isn't approved shows as
+  bound but not served. The sign-in state comes from the server's state file only. A remote server without
+  one is "not known yet". A state file that says the server needs sign-in shows the reason and its age. An
+  access token that expired but can be refreshed doesn't count. The screen shows where the key of the
+  credentials is, and the last session here as `ctxtra mcp status` shows it.
+- Home lists the source servers that need approval (never approved, or changed since), and the servers
+  whose state file says they need sign-in. A declined server isn't listed.
+- Approve (`a`) opens a dialog with the definition. When the source's previously accepted commit is still in
+  the store and an allowed approval record holds the server's definition in it, the dialog shows the change
+  from that definition and warns about each host the new one adds. Otherwise it shows the whole definition,
+  says that the earlier approved definition isn't known, and warns about every host. Nothing is stored for
+  this but the previously accepted commit in `state.json`. Opening the dialog creates no key and writes no
+  file. Approving connects to nothing; under the config's lock it saves the approval only if the definition
+  is still the one shown, else it says the definition changed and saves nothing.
+- Revoke (`v`) and sign out (`o`) ask in a dialog first, then do what `ctxtra mcp revoke` and
+  `ctxtra mcp logout` do. Sign in (`l`) hands the terminal to `ctxtra mcp login REF` and reads the state
+  again when it ends, whatever its exit code. `ctrl+c` there ends the sign-in, and an approval it saved
+  before stays.
 
 ## Command line
 

@@ -687,7 +687,7 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version the screens are still empty: they say so.
+In this version only MCP servers is built; the other screens say they are still empty.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.
@@ -704,6 +704,23 @@ Keys:
 | `ctrl+r` | Read ctxtra's state again |
 | `q` | Quit |
 | `ctrl+c` | Quit, also while typing in a field |
+
+MCP servers lists every server with where it comes from, its approval, its sign-in and whether a session
+in this folder gets it. Below the table are the selected server's states in the words of `ctxtra mcp list`,
+and what the last session here got, as `ctxtra mcp status` shows it. A sign-in is "not known yet" until a
+session has tried the server. Home lists the servers to approve and the ones that need you to sign in again.
+
+| Key | Does |
+|---|---|
+| `a` | Approve a source's server: the dialog shows its definition and the hosts it adds |
+| `l` | Sign in: runs `ctxtra mcp login` in the terminal, then comes back |
+| `o` | Sign out, after a dialog that says what it deletes and keeps |
+| `v` | Revoke an approval, after a dialog that says what it keeps |
+
+The approve dialog shows what changed since the definition you approved, when ctxtra still has the commit
+you accepted before. Otherwise it shows the whole definition and warns about every host. Approving connects
+to nothing, and it fails if the definition changed while the dialog was open. Accepting a commit, approving a
+server and signing in stay separate decisions.
 
 The app reads only local files when it opens and when you move between screens. It doesn't save its own
 state: it always opens on the first screen. It needs a terminal of at least 90×26. It follows the terminal's
