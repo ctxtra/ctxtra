@@ -35,11 +35,9 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 				ag.MCP = tui.NewLine("!")
 			}
 		}
-		// A plugin that only the user enables matters once setup has nothing
-		// to repair.
 		off := ""
-		if h.known && !h.repairable() {
-			off = pluginOff(a)
+		if h.known {
+			off = pluginOff(a, h.notices)
 		}
 		switch {
 		case !h.known && rep.setupsErr != nil:
@@ -67,14 +65,17 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 	return d
 }
 
-// pluginOff is the command that enables ctxtra's plugin in a, when a has one
-// that only the user enables and it is off; "" otherwise.
-func pluginOff(a agent.Agent) string {
-	p, ok := a.(interface{ PluginOff() (bool, string) })
+// pluginOff is the command that enables ctxtra's plugin in a, when the only
+// thing a's checks found, notices, is that the plugin isn't enabled: only
+// the user enables it. "" otherwise: setup repairs the rest first.
+func pluginOff(a agent.Agent, notices []string) string {
+	p, ok := a.(interface {
+		PluginOff() (notice, command string)
+	})
 	if !ok {
 		return ""
 	}
-	if off, cmd := p.PluginOff(); off {
+	if n, cmd := p.PluginOff(); len(notices) == 1 && notices[0] == n {
 		return cmd
 	}
 	return ""

@@ -1801,7 +1801,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   at a time), `q` quits. `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
 - Quitting while the app writes (setting up an agent, running a fix, any change a screen makes) waits for
   the write: the app shows what it is finishing, ignores keys, and exits when the writes end, or after 10
-  seconds if one is stuck.
+  seconds if one is stuck. Keys after a quit start nothing.
 - Decisions are dialogs over the dimmed screen that show what changes before anything is written.
 - Size: at least 90×26. A smaller terminal shows only `make the window at least 90×26`. Then only `ctrl+c`
   works, and `q` while the menu has the keyboard. The app continues on the screen it was on when the terminal
@@ -1828,8 +1828,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   `ctxtra setup --agent NAME` for an agent whose setup checks say to run it; Codex's trust of its hooks is
   the user's to give in Codex.
 - Agents lists the agents found on this machine, each with its setup (`set up`, `not set up`, `needs setup`
-  when setup's checks find something, `plugin off` when Hermes doesn't enable ctxtra's plugin and setup has
-  nothing to repair, or `unknown` while `setup.json` can't be read), its MCP entry and a note: found since the
+  when setup's checks find something, `plugin off` when the only thing setup's checks find is that Hermes doesn't
+  enable ctxtra's plugin, or `unknown` while `setup.json` can't be read), its MCP entry and a note: found since the
   last setup, what is wrong, the command that enables the plugin, or that Codex will ask to trust the hooks.
   It doesn't show what setup writes. `enter` sets the agent up, or repairs its setup, as `ctxtra setup --agent
   NAME` does, with no dialog. It does nothing on `plugin off`: only the user enables the plugin, in Hermes.

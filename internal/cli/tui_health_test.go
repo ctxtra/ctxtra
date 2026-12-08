@@ -282,6 +282,27 @@ func TestTUIAgentsPluginOff(t *testing.T) {
 	if !found {
 		t.Error("Doctor has no issue for hermes-agent")
 	}
+	// Anything else wrong comes first: setup repairs it, or the note says
+	// what can't be read.
+	manifest := filepath.Join(h, ".hermes", "plugins", "ctxtra", "plugin.yaml")
+	if err := os.Remove(manifest); err != nil {
+		t.Fatal(err)
+	}
+	if a := hermes(); a.State != tui.AgentBroken || !strings.Contains(a.Note.String(), "run ctxtra setup --agent hermes-agent") {
+		t.Errorf("hermes-agent without plugin.yaml: %+v", a)
+	}
+	if err := os.Mkdir(manifest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if a := hermes(); a.State != tui.AgentBroken || strings.Contains(a.Note.String(), "hermes plugins enable") {
+		t.Errorf("hermes-agent with an unreadable plugin.yaml: %+v", a)
+	}
+	if err := os.Remove(manifest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.SetupAgent(t.Context(), "hermes-agent"); err != nil {
+		t.Fatal(err)
+	}
 	testenv.Write(t, filepath.Join(h, ".hermes", "config.yaml"), "plugins:\n  enabled: [ctxtra]\n")
 	if a := hermes(); a.State != tui.AgentSetUp {
 		t.Errorf("hermes-agent with the plugin on: %+v", a)

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -81,7 +82,65 @@ func TestQuitWithoutWrites(t *testing.T) {
 	m := testModel(newFake(), 120, 34, false)
 	open(m, Agents)
 	press(m, kEnter, kTab)
-	if _, cmd := m.Update(kQ); !quits(cmd) || m.quitting {
+	if _, cmd := m.Update(kQ); !quits(cmd) {
 		t.Error("q doesn't quit at once after the setup ended")
+	}
+}
+
+// Keys queued after a quit, before Bubble Tea ends, start no write.
+func TestQuitIgnoresQueuedKeys(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, false)
+	open(m, Agents)
+	if _, cmd := m.Update(kCtrlC); !quits(cmd) {
+		t.Fatal("ctrl+c doesn't quit")
+	}
+	press(m, kEnter)
+	if len(f.setups) != 0 || len(m.app.writes) != 0 {
+		t.Errorf("enter after a quit started a write: %q", f.setups)
+	}
+}
+
+// Writes on two screens, the first of which fails: the app quits when the
+// last one ends. Doctor's fix counts after its dialog closed.
+func TestQuitWaitsForEveryWrite(t *testing.T) {
+	f := newFake()
+	f.setupErr = errors.New("permission denied")
+	m := testModel(f, 120, 34, false)
+	m.quitWait = 0
+	open(m, Doctor)
+	press(m, kEnter)
+	_, fix := m.Update(kEnter)
+	press(m, kEsc, kTab)
+	open(m, Agents)
+	_, setup := m.Update(kEnter)
+	if len(m.app.writes) != 2 {
+		t.Fatalf("%d writes run, want 2", len(m.app.writes))
+	}
+	press(m, kTab)
+	if _, cmd := m.Update(kQ); quits(cmd) {
+		t.Fatal("the app quits while writes run")
+	}
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "running ctxtra source download…") || !strings.Contains(s, "setting up cursor…") {
+		t.Errorf("the writes aren't shown:\n%s", s)
+	}
+	if _, cmd := m.Update(setup()); quits(cmd) {
+		t.Error("the app quits while the fix runs")
+	}
+	if _, cmd := m.Update(fix()); !quits(cmd) {
+		t.Error("the app doesn't quit when the last write ends")
+	}
+}
+
+// In a terminal that is too small, the wait says so instead of the size.
+func TestQuitTooSmall(t *testing.T) {
+	m := testModel(newFake(), 120, 34, false)
+	m.quitWait = 0
+	open(m, Agents)
+	m.Update(kEnter)
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	m.Update(kCtrlC)
+	if s := m.render(); !strings.Contains(s, "quitting when the writes end") {
+		t.Errorf("a small terminal shows %q while quitting", s)
 	}
 }

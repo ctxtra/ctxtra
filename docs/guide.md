@@ -720,8 +720,8 @@ Keys:
 | `q` | Quit, once what the app is writing is done |
 | `ctrl+c` | Quit, also while typing in a field |
 
-If you quit while the app sets up an agent or runs a fix, it waits for that to finish, at most 10 seconds,
-so that no change is left half made.
+If you quit while the app sets up an agent or runs a fix, it waits for that to finish, so that the change
+isn't left half made. After 10 seconds it quits anyway, in case the change is stuck.
 
 The app reads only local files when it opens and when you move between screens. It doesn't save its own
 state: it always opens on the first screen. It needs a terminal of at least 90×26. It follows the terminal's

@@ -239,10 +239,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 // quit ends the app, once the writes in flight end: a write cut off can
 // leave a change half made.
 func (m *model) quit() tea.Cmd {
+	// Keys that arrive before Bubble Tea ends start nothing.
+	m.quitting = true
 	if len(m.app.writes) == 0 {
 		return tea.Quit
 	}
-	m.quitting = true
 	return tea.Tick(m.quitWait, func(time.Time) tea.Msg { return quitDeadlineMsg{} })
 }
 
@@ -266,6 +267,9 @@ func (m *model) View() tea.View {
 // render draws the whole terminal.
 func (m *model) render() string {
 	if m.tooSmall() {
+		if m.quitting {
+			return "quitting when the writes end…"
+		}
 		return fmt.Sprintf("make the window at least %d×%d", minWidth, minHeight)
 	}
 	p := m.palette()
