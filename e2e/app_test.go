@@ -1,0 +1,85 @@
+package e2e
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Bare ctxtra in a real terminal opens the app, which draws its own
+// screen with no escapes of its own showing, and q quits it with exit code
+// 0. With --no-input, or with TERM=dumb, it prints the help instead.
+func TestApp(t *testing.T) {
+	tmux := tmuxBin(t)
+	t.Run("app", func(t *testing.T) {
+		x := startTUI(t, tmux, appScript(t, "xterm-256color"))
+		sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "Get started isn't built yet") })
+		for _, want := range []string{"ctxtra_", "Home", "MCP servers", "q quit"} {
+			if !strings.Contains(sc, want) {
+				t.Errorf("the app's screen has no %q:\n%s", want, sc)
+			}
+		}
+		for _, escaped := range []string{`\u00`, "^[", "[38;", "[48;", "\x1b"} {
+			if strings.Contains(sc, escaped) {
+				t.Errorf("the app's screen shows %q:\n%s", escaped, sc)
+			}
+		}
+		x.keys("q")
+		sc = until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") })
+		if !strings.Contains(sc, "exit=0") {
+			t.Errorf("q doesn't quit with exit code 0:\n%s", sc)
+		}
+		if strings.Contains(sc, "isn't built yet") {
+			t.Errorf("the terminal isn't restored after q:\n%s", sc)
+		}
+	})
+	for name, script := range map[string]string{
+		"--no-input": appScript(t, "xterm-256color", "--no-input"),
+		"TERM=dumb":  appScript(t, "dumb"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := startTUI(t, tmux, script)
+			sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") })
+			if !strings.Contains(sc, "Help topics (ctxtra help TOPIC)") || !strings.Contains(sc, "exit=0") {
+				t.Errorf("ctxtra %s doesn't print the help and exit 0:\n%s", name, sc)
+			}
+		})
+	}
+}
+
+// appScript writes a script that runs ctxtra with args in an empty home and
+// TERM, prints its exit code, and keeps the pane open.
+func appScript(t *testing.T, term string, args ...string) string {
+	t.Helper()
+	home := t.TempDir()
+	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	var b strings.Builder
+	b.WriteString("#!/bin/sh\ncd " + q(home) + " || exit 1\nenv -i")
+	for _, e := range []string{"HOME=" + home, "PATH=/usr/bin:/bin", "TERM=" + term, "CTXTRA_NO_UPDATE_CHECK=1"} {
+		b.WriteString(" " + q(e))
+	}
+	b.WriteString(" " + q(ctxtraBin))
+	for _, a := range args {
+		b.WriteString(" " + q(a))
+	}
+	b.WriteString("\necho \"exit=$?\"\nexec sleep 600\n")
+	path := filepath.Join(t.TempDir(), "ctxtra.sh")
+	if err := os.WriteFile(path, []byte(b.String()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// until returns the screen once ok holds for it.
+func until(t *testing.T, x *tui, ok func(string) bool) string {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+		if sc := x.screen(); ok(sc) {
+			return sc
+		}
+	}
+	t.Fatalf("the screen didn't get there:\n%s", x.screen())
+	return ""
+}

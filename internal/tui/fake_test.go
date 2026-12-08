@@ -1,0 +1,109 @@
+package tui
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+// now is the fake clock of the tests.
+var now = time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+
+// fake is a Backend with sample data.
+type fake struct {
+	mu    sync.Mutex
+	snap  Snapshot
+	err   error
+	reads int
+}
+
+func newFake() *fake {
+	return &fake{snap: Snapshot{
+		Header: Header{
+			Folder:   NewLine("~/dev/acme/api"),
+			Repo:     NewLine("github.com/acme/api"),
+			Profiles: []Line{NewLine("iam")},
+			Version:  NewLine("v0.7.0"),
+			Release:  NewLine("0.7.1"),
+		},
+		Agent: NewLine("claude-code"),
+		Taken: now,
+	}}
+}
+
+// notUsed is the fake of a machine where ctxtra isn't used yet.
+func (f *fake) notUsed() *fake {
+	f.snap.NotUsed = true
+	f.snap.Header.Profiles, f.snap.Header.Release, f.snap.Agent = nil, Line{}, Line{}
+	return f
+}
+
+func (f *fake) Snapshot(context.Context) (*Snapshot, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reads++
+	if f.err != nil {
+		return nil, f.err
+	}
+	s := f.snap
+	return &s, nil
+}
+
+func (f *fake) readCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.reads
+}
+
+// testModel is the shell over f at w×h, after its first snapshot, as
+// Bubble Tea would run it.
+func testModel(f *fake, w, h int, noColor bool) *model {
+	m := newModel(&app{backend: f, ctx: context.Background(), now: func() time.Time { return now }}, noColor)
+	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+	s, err := f.Snapshot(context.Background())
+	m.Update(snapshotMsg{s, err})
+	return m
+}
+
+// press sends keys to m, as Bubble Tea would, and runs the commands that
+// open and close dialogs.
+func press(m *model, keys ...tea.KeyPressMsg) {
+	for _, k := range keys {
+		_, cmd := m.Update(k)
+		run(m, cmd)
+	}
+}
+
+// run runs cmd and gives m its message, unless it quits or waits.
+func run(m *model, cmd tea.Cmd) {
+	if cmd == nil {
+		return
+	}
+	switch msg := cmd().(type) {
+	case tea.BatchMsg:
+		for _, c := range msg {
+			run(m, c)
+		}
+	case tea.QuitMsg, nil:
+	default:
+		_, next := m.Update(msg)
+		run(m, next)
+	}
+}
+
+// Keys as Bubble Tea reports them.
+var (
+	kUp    = tea.KeyPressMsg{Code: tea.KeyUp}
+	kDown  = tea.KeyPressMsg{Code: tea.KeyDown}
+	kEnter = tea.KeyPressMsg{Code: tea.KeyEnter}
+	kTab   = tea.KeyPressMsg{Code: tea.KeyTab}
+	kEsc   = tea.KeyPressMsg{Code: tea.KeyEscape}
+	kCtrlC = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+	kCtrlR = tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl}
+	kHelp  = tea.KeyPressMsg{Code: '?', Text: "?"}
+	kQ     = tea.KeyPressMsg{Code: 'q', Text: "q"}
+	kJ     = tea.KeyPressMsg{Code: 'j', Text: "j"}
+	kK     = tea.KeyPressMsg{Code: 'k', Text: "k"}
+)

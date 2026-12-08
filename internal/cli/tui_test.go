@@ -1,0 +1,288 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ctxtra/ctxtra/internal/state"
+	"github.com/ctxtra/ctxtra/internal/testenv"
+	"github.com/ctxtra/ctxtra/internal/tui"
+)
+
+func TestTUIWanted(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		noInput   bool
+		terminals bool
+		term      string
+		want      bool
+	}{
+		{"terminal", nil, false, true, "xterm-256color", true},
+		{"no TERM", nil, false, true, "", true},
+		{"not a terminal", nil, false, false, "xterm-256color", false},
+		{"--no-input", nil, true, true, "xterm-256color", false},
+		{"dumb terminal", nil, false, true, "dumb", false},
+		{"an argument", []string{"doctor"}, false, true, "xterm-256color", false},
+	} {
+		if got := tuiWanted(tc.args, tc.noInput, tc.terminals, tc.term); got != tc.want {
+			t.Errorf("%s: tuiWanted = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// New user, existing user: the app opens Get started only while there is
+// no config and setup set up no agent.
+func TestNotUsed(t *testing.T) {
+	for _, tc := range []struct {
+		name, config, setups string
+		want                 bool
+	}{
+		{name: "nothing", want: true},
+		{name: "only an MCP entry", setups: `{"installed": {"claude-code/mcp": ["/h/.claude.json"]}, "detected": ["claude-code"]}`, want: true},
+		{name: "an empty entry", setups: `{"installed": {"claude-code": []}}`, want: true},
+		{name: "broken setup.json", setups: `{"installed":`, want: true},
+		{name: "an agent set up", setups: `{"installed": {"claude-code": ["/h/.claude/settings.json"]}}`},
+		{name: "a config", config: "schema: ctxtra/config/v1\n"},
+		{name: "a broken config", config: "bindings: [\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := testenv.Home(t)
+			if tc.config != "" {
+				testenv.Config(t, h, tc.config)
+			}
+			if tc.setups != "" {
+				testenv.Write(t, state.SetupsPath(), tc.setups)
+			}
+			s := snapshot(t, h)
+			if s.NotUsed != tc.want {
+				t.Errorf("NotUsed = %v, want %v", s.NotUsed, tc.want)
+			}
+		})
+	}
+}
+
+func snapshot(t *testing.T, dir string) *tui.Snapshot {
+	t.Helper()
+	s, err := tuiBackend{version: "v0.7.0", dir: dir}.Snapshot(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// The default agent is the agent of the latest hook run in the folder,
+// else the first agent that setup set up.
+func TestDefaultAgent(t *testing.T) {
+	h := testenv.Home(t)
+	dir := filepath.Join(h, "dev", "api")
+	if got := snapshot(t, dir).Agent.String(); got != "" {
+		t.Errorf("no runs and no setup: agent %q", got)
+	}
+	testenv.Write(t, state.SetupsPath(), `{"installed": {"pi": ["`+h+`/.pi/agent/extensions/ctxtra.ts"], "codex": ["`+h+`/.codex/hooks.json"]}}`)
+	if got := snapshot(t, dir).Agent.String(); got != "codex" {
+		t.Errorf("no runs: agent %q, want codex, the first set-up agent", got)
+	}
+	runs := `{"ts":"2026-12-07T10:00:00Z","harness":"pi","event":"SessionStart","dir":"` + dir + `"}
+{"ts":"2026-12-07T09:00:00Z","harness":"claude-code","event":"SessionStart","dir":"` + dir + `"}
+{"ts":"2026-12-07T11:00:00Z","harness":"opencode","event":"SessionStart","dir":"` + h + `/dev/web"}
+{"ts":"2026-12-07T12:00:00Z","harness":"nobody","event":"SessionStart","dir":"` + dir + `"}
+not json
+`
+	testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl.1"), runs)
+	testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl"),
+		`{"ts":"2026-12-07T09:30:00Z","harness":"claude-code","event":"UserPromptSubmit","dir":"`+dir+`"}`+"\n")
+	if got := snapshot(t, dir).Agent.String(); got != "pi" {
+		t.Errorf("agent %q, want pi, the latest run in the folder", got)
+	}
+}
+
+// The header: the folder with ~, its repository, the active profiles, the
+// version and a newer release that the last check found.
+func TestTUIHeader(t *testing.T) {
+	h := testenv.Home(t)
+	dir := testenv.Repo(t, filepath.Join(h, "dev", "api"), "git@github.com:Acme/API.git")
+	t.Setenv("CTXTRA_PROFILES", "iam, oncall")
+	testenv.Write(t, state.Path(), `{"ctxtra": {"latest": "v0.7.1"}}`)
+	got := snapshot(t, dir).Header
+	want := []string{"~/dev/api", "github.com/acme/api", "iam,oncall", "v0.7.0", "v0.7.1"}
+	var names []string
+	for _, p := range got.Profiles {
+		names = append(names, p.String())
+	}
+	if g := []string{got.Folder.String(), got.Repo.String(), strings.Join(names, ","), got.Version.String(), got.Release.String()}; !slices.Equal(g, want) {
+		t.Errorf("header %q, want %q", g, want)
+	}
+
+	testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n")
+	if r := snapshot(t, dir).Header.Release; !r.Empty() {
+		t.Errorf("release %q with check-releases: false", r)
+	}
+	if r := snapshot(t, h).Header.Repo; !r.Empty() {
+		t.Errorf("repository %q outside git", r)
+	}
+}
+
+// Text from the folder's name and its remote reaches the terminal as
+// escapes: an ANSI and an OSC sequence and a line break.
+func TestTUIOutsideText(t *testing.T) {
+	h := testenv.Home(t)
+	evil := "x\x1b[31mred\x1b]8;;https:x.example\x07\nz"
+	dir := filepath.Join(h, evil)
+	testenv.Repo(t, dir, "https://example.com/"+evil)
+	out := runApp(t, dir, "q")
+	for _, want := range []string{`~/x\u001b[31mred\u001b]8;;https:x.example\u0007\u000az`, `example.com/x\u001b[31mred\u001b]8;;https:x.example\u0007\u000az`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the app doesn't show %q:\n%q", want, out)
+		}
+	}
+	for _, raw := range []string{"\x1b[31mred", "\x1b]8;;https", "\nz"} {
+		if strings.Contains(out, raw) {
+			t.Errorf("the app writes %q from outside text", raw)
+		}
+	}
+}
+
+// runApp runs the app in dir on a pipe instead of a terminal, presses down
+// through the whole menu and then keys, and returns what it wrote.
+func runApp(t *testing.T, dir, keys string) string {
+	t.Helper()
+	in, typed := io.Pipe()
+	out := &syncBuffer{}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- tui.Run(ctx, tuiBackend{version: "v0.7.0", dir: dir}, tui.Options{In: in, Out: out, NoColor: true, Width: 200, Height: 34})
+	}()
+	for !strings.Contains(out.String(), "isn't built yet") {
+		if ctx.Err() != nil {
+			t.Fatalf("the app didn't start:\n%q", out.String())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	io.WriteString(typed, strings.Repeat("\x1b[B", 12)+keys)
+	if err := <-done; err != nil {
+		t.Fatalf("app: %v", err)
+	}
+	return out.String()
+}
+
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// Opening the app and visiting every screen uses no network: git may only
+// read local repositories, gh and connections through the proxy are
+// recorded, and so are the process's own HTTP requests. A source has an
+// update check due, and a newer release was found earlier.
+func TestTUINoNetwork(t *testing.T) {
+	h := testenv.Home(t)
+	log := filepath.Join(h, "network.log")
+	record := func(what string) {
+		f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err == nil {
+			f.WriteString(what + "\n")
+			f.Close()
+		}
+	}
+
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(h, "bin")
+	testenv.Write(t, filepath.Join(bin, "git"), `#!/bin/sh
+for a in "$@"; do
+	case "$a" in fetch|ls-remote|clone|push|pull) echo "git $*" >> '`+log+`'; exit 1;; esac
+done
+exec '`+git+`' "$@"
+`)
+	testenv.Write(t, filepath.Join(bin, "gh"), "#!/bin/sh\necho \"gh $*\" >> '"+log+"'\nexit 1\n")
+	for _, f := range []string{"git", "gh"} {
+		if err := os.Chmod(filepath.Join(bin, f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	proxy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { proxy.Close() })
+	go func() {
+		for {
+			c, err := proxy.Accept()
+			if err != nil {
+				return
+			}
+			record("proxy connection")
+			c.Close()
+		}
+	}()
+	for _, k := range []string{"HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"} {
+		t.Setenv(k, "http://"+proxy.Addr().String())
+	}
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		record("request " + r.URL.String())
+		return nil, errors.New("no network in this test")
+	})
+
+	dir := testenv.Repo(t, filepath.Join(h, "dev", "api"), "https://github.com/acme/api.git")
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+sources:
+  team-ctx: {repo: https://github.com/acme/team-ctx.git, branch: main}
+bindings:
+  - name: team
+    location: {repos: [github.com/acme/api]}
+    instructions: ['team-ctx:AGENTS.md']
+`)
+	testenv.Write(t, state.Path(), `{"ctxtra": {"latest": "v0.7.1", "check": {"at": "2026-01-01T00:00:00Z"}}}`)
+	testenv.Write(t, state.SetupsPath(), `{"installed": {"claude-code": ["`+h+`/.claude/settings.json"]}}`)
+	testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl"),
+		`{"ts":"2026-12-07T10:00:00Z","harness":"claude-code","event":"SessionStart","dir":"`+dir+`"}`+"\n")
+
+	s := snapshot(t, dir)
+	if s.Header.Repo.String() != "github.com/acme/api" || s.Header.Release.String() != "v0.7.1" || s.Agent.String() != "claude-code" {
+		t.Errorf("snapshot header %+v, agent %q", s.Header, s.Agent)
+	}
+	runApp(t, dir, "q")
+	time.Sleep(100 * time.Millisecond) // a connection the proxy is still accepting
+	if b, err := os.ReadFile(log); err == nil {
+		t.Errorf("the app used the network:\n%s", b)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

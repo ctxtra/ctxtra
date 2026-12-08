@@ -1,0 +1,119 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/ctxtra/ctxtra/internal/agent/registry"
+	"github.com/ctxtra/ctxtra/internal/gitrepo"
+	"github.com/ctxtra/ctxtra/internal/hook"
+	"github.com/ctxtra/ctxtra/internal/paths"
+	"github.com/ctxtra/ctxtra/internal/profile"
+	"github.com/ctxtra/ctxtra/internal/setup"
+	"github.com/ctxtra/ctxtra/internal/source"
+	"github.com/ctxtra/ctxtra/internal/state"
+	"github.com/ctxtra/ctxtra/internal/tui"
+	"github.com/ctxtra/ctxtra/internal/update"
+)
+
+// tuiWanted reports whether bare ctxtra opens the app: no arguments, a
+// terminal on stdin and stdout, no --no-input, and a TERM that isn't dumb.
+// Anything else gets the root help, as agents' tool shells do.
+func tuiWanted(args []string, noInput, terminals bool, termVar string) bool {
+	return len(args) == 0 && terminals && !noInput && termVar != "dumb"
+}
+
+// rootRun runs bare ctxtra: the app in a terminal, else the root help.
+func (a *app) rootRun(cmd *cobra.Command, args []string) error {
+	if !tuiWanted(args, a.noInput, isTerminal(a.raw.In) && isTerminal(a.raw.Out), os.Getenv("TERM")) {
+		return cmd.Help()
+	}
+	// Set once, before anything runs in the background: git and ssh never
+	// ask in the app's terminal.
+	source.NoPrompt = true
+	dir, err := os.Getwd()
+	if err != nil {
+		dir = "."
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	o := tui.Options{In: a.raw.In, Out: a.raw.Out, NoColor: os.Getenv("NO_COLOR") != ""}
+	if err := tui.Run(cmd.Context(), tuiBackend{version: a.version, dir: dir}, o); err != nil {
+		fmt.Fprintf(a.Err, "ctxtra: %v\n", err)
+		return exitCode(1)
+	}
+	return nil
+}
+
+// tuiBackend gives the app its data with the CLI's own code. It is the one
+// place where text from files, git and the log becomes the app's Line and
+// Text.
+type tuiBackend struct {
+	version string
+	// dir is the folder ctxtra started in, absolute.
+	dir string
+}
+
+func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
+	taken := time.Now()
+	env := loadEnv()
+	setups, _, _ := state.LoadSetups()
+	s := &tui.Snapshot{Taken: taken, NotUsed: notUsed(setups), Agent: tui.NewLine(defaultAgent(b.dir, setups))}
+	h := &s.Header
+	h.Folder, h.Version = tui.NewLine(paths.Tilde(b.dir)), tui.NewLine(b.version)
+	if _, remote, err := gitrepo.MainRemote(b.dir); err == nil {
+		h.Repo = tui.NewLine(remote)
+	}
+	for _, n := range profile.Current().Names {
+		h.Profiles = append(h.Profiles, tui.NewLine(n))
+	}
+	latest, _ := update.Available(update.FromConfig(env.Config, env.Lock), state.Load(), b.version)
+	h.Release = tui.NewLine(latest)
+	return s, nil
+}
+
+// notUsed reports whether ctxtra isn't used yet: there is no config and
+// setup set up no agent. The MCP entries that setup records don't count,
+// and a missing or broken setup.json counts as none.
+func notUsed(setups state.Setups) bool {
+	if _, err := os.Stat(paths.ConfigPath()); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	for name, paths := range setups.Installed {
+		if len(paths) > 0 && !strings.HasSuffix(name, setup.MCPKey("")) {
+			return false
+		}
+	}
+	return true
+}
+
+// defaultAgent is the agent that the app shows sessions here as: the agent
+// of the latest hook run in dir, else the first agent that setup set up,
+// else "".
+func defaultAgent(dir string, setups state.Setups) string {
+	name, latest := "", time.Time{}
+	for _, e := range hook.LastRuns(dir, "") {
+		at, err := time.Parse(time.RFC3339, e.Ts)
+		if _, ok := registry.Get(e.Harness); ok && err == nil && e.Dir == dir && at.After(latest) {
+			name, latest = e.Harness, at
+		}
+	}
+	if name != "" {
+		return name
+	}
+	for _, ag := range registry.All() {
+		if setups.Known(ag.Name(), ag.ConfigPath()) {
+			return ag.Name()
+		}
+	}
+	return ""
+}

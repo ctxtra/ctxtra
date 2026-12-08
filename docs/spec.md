@@ -1780,10 +1780,41 @@ YAML 1.2 words such as `on` and `no` are strings. Quote entries starting with `!
 Missing local source folders are not errors. Same-named skills or servers are notices.
 A command that would write an error exits 1 and changes nothing.
 
+## The app (experimental)
+
+Bare `ctxtra`, with no command and no arguments, opens a full-screen terminal app when stdin and stdout are
+terminals, `--no-input` isn't set and `TERM` isn't `dumb`. Otherwise it prints the root help and exits 0.
+ctxtra doesn't look for agents in the environment: agents run `ctxtra help`. A config or lock that can't be
+used doesn't stop the app. The app prints no setup notices when it exits.
+
+- First screen: Get started while ctxtra isn't used yet, else Home. Not used yet means that the config file
+  doesn't exist and `setup.json` records no set-up agent. Its MCP entries don't count, and a missing or
+  unreadable `setup.json` counts as none.
+- Shell: a header with the folder ctxtra started in, its repository (its main remote), the active profiles,
+  the version and a newer release that the last check found. A menu in the order Home, Doctor · Sources,
+  Context, Agents, MCP servers, Profiles · Settings, About, Get started; while ctxtra isn't used yet, Get started
+  is first instead of last. A key bar shows the keys of what has the keyboard.
+- Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
+  back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again, `q` quits.
+  `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
+- Decisions are dialogs over the dimmed screen that show what changes before anything is written.
+- Size: at least 90×26. A smaller terminal shows only `make the window at least 90×26`, and the app continues
+  on the screen it was on when the terminal grows.
+- Look: the app paints its own background with the colors of ctxtra.dev, dark or light from the background
+  color the terminal reports (dark when it doesn't answer). With `NO_COLOR`, it writes no colors and marks the
+  selection in reverse video.
+- Text from sources, agent files, the log, server definitions, releases and the folder's name and remotes
+  is shown with control and format characters escaped, as the CLI shows it. In a single-line field, line
+  breaks and tabs are escaped too.
+- Network: opening the app and moving between screens read only local files. The app starts no background
+  checks, and git and ssh never ask for input in its terminal.
+- The app saves no UI state between runs: no screen, selection, size or order.
+
 ## Command line
 
 `ctxtra help` lists the commands, and `ctxtra help COMMAND` (the same as `ctxtra COMMAND --help`) shows one
-with its flags and examples. The commands that change the config are grouped by what they change:
+with its flags and examples. Bare `ctxtra` opens the app in a terminal ([The app](#the-app-experimental)) and
+prints the root help elsewhere. The commands that change the config are grouped by what they change:
 `source`, `binding`, `collection`, `repo-set` and `mcp`, each with `add`, `list` and `remove`, and
 `config set` and `unset` for program settings. `profile` changes the stored selection, never the config.
 

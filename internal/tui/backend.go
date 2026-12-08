@@ -1,0 +1,111 @@
+package tui
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/ctxtra/ctxtra/internal/term"
+)
+
+// Backend gives the TUI its data and does what the user decides.
+// internal/cli implements it with the CLI's own code; tests use a fake.
+//
+// The TUI never reads config, git or agent files itself: everything it
+// shows comes through here, already turned into view types.
+type Backend interface {
+	// Snapshot reads ctxtra's state from local files. It never uses the
+	// network and never waits on it.
+	Snapshot(ctx context.Context) (*Snapshot, error)
+}
+
+// Snapshot is ctxtra's state at one moment: the TUI reads it at start,
+// after each action and on ctrl+r. Each screen shows its part.
+type Snapshot struct {
+	Header Header
+	// NotUsed is set while ctxtra isn't used yet: no config and no set-up
+	// agent. The TUI then opens Get started.
+	NotUsed bool
+	// Agent is the agent that screens about sessions here show by default:
+	// the agent of the latest hook run in the folder, else the first set-up
+	// agent; empty for none.
+	Agent Line
+	// Taken is when the snapshot was read.
+	Taken time.Time
+}
+
+// Header is the line above every screen.
+type Header struct {
+	// Folder is the folder ctxtra started in, with ~ for the home folder.
+	Folder Line
+	// Repo is the folder's repository, as its main remote; empty outside
+	// git or without a remote.
+	Repo Line
+	// Profiles are the active profiles.
+	Profiles []Line
+	Version  Line
+	// Release is a newer ctxtra release that the last check found; empty
+	// for none.
+	Release Line
+}
+
+// Line is one line of text from outside the TUI, cleaned: control and
+// format characters, line breaks and tabs are escapes, so it can't move the
+// cursor, change colors or add rows. Names, paths, table cells and labels
+// are Lines.
+type Line struct{ s string }
+
+// NewLine cleans s for one line.
+func NewLine(s string) Line {
+	s = term.Sanitize(s)
+	if strings.ContainsAny(s, "\n\t") {
+		s = strings.NewReplacer("\n", `\u000a`, "\t", `\u0009`).Replace(s)
+	}
+	return Line{s}
+}
+
+// String is the cleaned text.
+func (l Line) String() string { return l.s }
+
+// Empty reports whether there is no text.
+func (l Line) Empty() bool { return l.s == "" }
+
+// Text is text of several lines from outside the TUI, cleaned like Line
+// but kept in lines: diff lines, notes, release notes, issue details. Tabs
+// are spaces to the next multiple of 8, so that each line's width is known.
+type Text struct{ lines []string }
+
+// NewText cleans s and splits it into lines.
+func NewText(s string) Text {
+	s = term.Sanitize(strings.TrimSuffix(s, "\n"))
+	if s == "" {
+		return Text{}
+	}
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = expandTabs(l)
+	}
+	return Text{lines}
+}
+
+// Lines are the cleaned lines.
+func (t Text) Lines() []string { return t.lines }
+
+func expandTabs(s string) string {
+	if !strings.Contains(s, "\t") {
+		return s
+	}
+	var b strings.Builder
+	col := 0
+	for _, r := range s {
+		if r == '\t' {
+			n := 8 - col%8
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+			continue
+		}
+		b.WriteRune(r)
+		col++
+	}
+	return b.String()
+}
