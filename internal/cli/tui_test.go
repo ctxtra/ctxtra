@@ -107,6 +107,17 @@ not json
 	if got := snapshot(t, dir).Agent.String(); got != "pi" {
 		t.Errorf("agent %q, want pi, the latest run in the folder", got)
 	}
+	// The hook logs the folder without symlinks.
+	link := filepath.Join(h, "link")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(h, "dev"), link); err != nil {
+		t.Fatal(err)
+	}
+	if got := snapshot(t, filepath.Join(link, "api")).Agent.String(); got != "pi" {
+		t.Errorf("through a symlink: agent %q, want pi", got)
+	}
 }
 
 // The header: the folder with ~, its repository, the active profiles, the
@@ -272,6 +283,8 @@ bindings:
 	testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl"),
 		`{"ts":"2026-12-07T10:00:00Z","harness":"claude-code","event":"SessionStart","dir":"`+dir+`"}`+"\n")
 
+	files := []string{state.Path(), state.SetupsPath(), filepath.Join(h, ".config/ctxtra/config.yaml")}
+	before := readAll(t, files)
 	s := snapshot(t, dir)
 	if s.Header.Repo.String() != "github.com/acme/api" || s.Header.Release.String() != "v0.7.1" || s.Agent.String() != "claude-code" {
 		t.Errorf("snapshot header %+v, agent %q", s.Header, s.Agent)
@@ -281,6 +294,27 @@ bindings:
 	if b, err := os.ReadFile(log); err == nil {
 		t.Errorf("the app used the network:\n%s", b)
 	}
+	// A check, of a source or of the release, records its result here even
+	// when it fails, as it does in a test binary before any request.
+	if after := readAll(t, files); !slices.Equal(before, after) {
+		t.Errorf("the app changed its state or config:\nbefore %q\nafter  %q", before, after)
+	}
+	if _, err := os.Stat(filepath.Join(h, ".cache/ctxtra")); err == nil {
+		t.Error("the app wrote to the cache")
+	}
+}
+
+func readAll(t *testing.T, files []string) []string {
+	t.Helper()
+	out := make([]string, len(files))
+	for i, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[i] = string(b)
+	}
+	return out
 }
 
 type roundTrip func(*http.Request) (*http.Response, error)

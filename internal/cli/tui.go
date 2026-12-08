@@ -56,7 +56,7 @@ func (a *app) rootRun(cmd *cobra.Command, args []string) error {
 
 // tuiBackend gives the app its data with the CLI's own code. It is the one
 // place where text from files, git and the log becomes the app's Line and
-// Text.
+// Text. Each screen's part is in its own file, tui_SCREEN.go.
 type tuiBackend struct {
 	version string
 	// dir is the folder ctxtra started in, absolute.
@@ -78,6 +78,16 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	}
 	latest, _ := update.Available(update.FromConfig(env.Config, env.Lock), state.Load(), b.version)
 	h.Release = tui.NewLine(latest)
+
+	s.Doctor = b.doctorData(env)
+	s.Sources = b.sourcesData(env)
+	s.Context = b.contextData(env)
+	s.Agents = b.agentsData(env)
+	s.MCP = b.mcpData(env)
+	s.Profiles = b.profilesData(env)
+	s.Settings = b.settingsData(env)
+	s.About = b.aboutData(env)
+	s.Start = b.startData(env)
 	return s, nil
 }
 
@@ -100,6 +110,8 @@ func notUsed(setups state.Setups) bool {
 // of the latest hook run in dir, else the first agent that setup set up,
 // else "".
 func defaultAgent(dir string, setups state.Setups) string {
+	// The hook logs the folder without symlinks.
+	dir = paths.Real(dir)
 	name, latest := "", time.Time{}
 	for _, e := range hook.LastRuns(dir, "") {
 		at, err := time.Parse(time.RFC3339, e.Ts)

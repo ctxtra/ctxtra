@@ -124,7 +124,12 @@ func Overlay(base, box []string, x, y int) []string {
 			continue
 		}
 		b := out[y+i]
-		out[y+i] = ansi.Truncate(b, x, "") + l + ansi.TruncateLeft(b, x+Width(l), "")
+		// A wide character cut at either edge becomes spaces, so the row
+		// keeps its width.
+		left := ansi.Truncate(b, x, "")
+		right := ansi.TruncateLeft(b, x+Width(l), "")
+		out[y+i] = left + strings.Repeat(" ", max(x-Width(left), 0)) + l +
+			strings.Repeat(" ", max(Width(b)-x-Width(l)-Width(right), 0)) + right
 	}
 	return out
 }

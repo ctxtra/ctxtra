@@ -51,7 +51,7 @@ type screenDef struct {
 	title string
 	make  func(a *app) Screen
 	// attention is what needs the user on this screen, for Home and the
-	// menu's count. nil for none.
+	// menu's count.
 	attention func(s *Snapshot) []Item
 }
 
@@ -59,22 +59,22 @@ type screenDef struct {
 // lists them all and the menu counts them.
 type Item struct {
 	Screen ScreenID
-	Title  string
+	Title  Line
 }
 
 // screens are every screen, in the order of the menu. Each lives in its own
-// file.
+// file, with its part of the backend and of the snapshot.
 var screens = []screenDef{
-	{Home, "Home", newHome, nil},
-	{Doctor, "Doctor", newDoctor, nil},
-	{Sources, "Sources", newSources, nil},
-	{Context, "Context", newContext, nil},
-	{Agents, "Agents", newAgents, nil},
-	{MCP, "MCP servers", newMCP, nil},
-	{Profiles, "Profiles", newProfiles, nil},
-	{Settings, "Settings", newSettings, nil},
-	{About, "About", newAbout, nil},
-	{Start, "Get started", newStart, nil},
+	{Home, "Home", newHome, homeAttention},
+	{Doctor, "Doctor", newDoctor, doctorAttention},
+	{Sources, "Sources", newSources, sourcesAttention},
+	{Context, "Context", newContext, contextAttention},
+	{Agents, "Agents", newAgents, agentsAttention},
+	{MCP, "MCP servers", newMCP, mcpAttention},
+	{Profiles, "Profiles", newProfiles, profilesAttention},
+	{Settings, "Settings", newSettings, settingsAttention},
+	{About, "About", newAbout, aboutAttention},
+	{Start, "Get started", newStart, startAttention},
 }
 
 func def(id ScreenID) screenDef {
@@ -102,7 +102,7 @@ func menuOrder(notUsed bool) []ScreenID {
 func attention(s *Snapshot) []Item {
 	var out []Item
 	for _, d := range screens {
-		if d.attention != nil && s != nil {
+		if s != nil {
 			out = append(out, d.attention(s)...)
 		}
 	}

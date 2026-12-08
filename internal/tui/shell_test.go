@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -157,6 +158,40 @@ func TestFirstScreen(t *testing.T) {
 	})
 }
 
+// Each screen counts its items in the menu; Home counts them all.
+func TestCounts(t *testing.T) {
+	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Sources })
+	old := screens[i].attention
+	screens[i].attention = func(*Snapshot) []Item {
+		return []Item{{Sources, NewLine("Review update · team-ctx")}, {Sources, NewLine("Fetch failed · security-kit")}}
+	}
+	t.Cleanup(func() { screens[i].attention = old })
+	m := testModel(newFake(), 120, 34, false)
+	if m.counts[Sources] != 2 || m.counts[Home] != 2 || m.counts[Doctor] != 0 {
+		t.Errorf("counts %v, want 2 on Sources and Home", m.counts)
+	}
+	lines := strings.Split(ansi.Strip(m.render()), "\n")
+	for _, want := range []string{" ▎ Home          2 ", "   Sources       2 ", "   Doctor          "} {
+		if !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, want) }) {
+			t.Errorf("no menu line %q:\n%s", want, strings.Join(lines, "\n"))
+		}
+	}
+}
+
+// New user and existing user, as Bubble Tea runs the app.
+func TestFirstScreenRun(t *testing.T) {
+	for _, tc := range []struct {
+		f    *fake
+		want string
+	}{{newFake().notUsed(), "Get started isn't built yet"}, {newFake(), "Home isn't built yet"}} {
+		tm := teatest.NewTestModel(t, newModel(&app{backend: tc.f, ctx: t.Context(), now: time.Now}, true),
+			teatest.WithInitialTermSize(120, 34))
+		teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte(tc.want)) })
+		tm.Send(kQ)
+		tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
+	}
+}
+
 func TestTooSmall(t *testing.T) {
 	m := testModel(newFake(), 80, 24, false)
 	if got := m.render(); got != "make the window at least 90×26" {
@@ -165,6 +200,27 @@ func TestTooSmall(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 90, Height: 25})
 	if got := m.render(); got != "make the window at least 90×26" {
 		t.Errorf("at 90×25 the TUI shows %q", got)
+	}
+	// Keys change nothing unseen; q still quits.
+	press(m, kDown, kHelp, kTab)
+	if m.cur != Home || m.onScreen || len(m.dialogs) > 0 {
+		t.Errorf("keys work while too small: screen %v, on screen %v, %d dialogs", m.cur, m.onScreen, len(m.dialogs))
+	}
+	if _, cmd := m.Update(kQ); cmd == nil || cmd() != tea.Quit() {
+		t.Error("q doesn't quit while too small")
+	}
+}
+
+// A long folder at 90×26 is cut; the version and the release stay.
+func TestLongHeader(t *testing.T) {
+	f := newFake()
+	f.snap.Header.Folder = NewLine("~/dev/" + strings.Repeat("very-long-folder-name/", 4) + "api")
+	m := testModel(f, 90, 26, false)
+	frame := m.render()
+	checkFrame(t, frame, 90, 26)
+	header := strings.Split(ansi.Strip(frame), "\n")[1]
+	if !strings.Contains(header, "~/dev/very-long-folder-name/") || !strings.Contains(header, "…") || !strings.HasSuffix(strings.TrimRight(header, " "), "v0.7.0  ↑ 0.7.1") {
+		t.Errorf("header %q, want the folder cut and the version and release at the right", header)
 	}
 }
 
@@ -334,6 +390,9 @@ func TestDialog(t *testing.T) {
 		t.Error("? doesn't close the keys")
 	}
 	press(m, kHelp)
+	if _, cmd := m.Update(kCtrlR); cmd == nil || cmd() != (reloadMsg{}) {
+		t.Error("ctrl+r doesn't reload under a dialog")
+	}
 	if _, cmd := m.Update(kQ); cmd == nil || cmd() != tea.Quit() {
 		t.Error("q doesn't quit from the keys")
 	}
@@ -345,6 +404,29 @@ func TestReload(t *testing.T) {
 	press(m, kCtrlR)
 	if f.readCount() != 2 {
 		t.Errorf("%d reads after ctrl+r, want 2", f.readCount())
+	}
+	// ctrl+r while a read runs asks for one more read after it, not one
+	// at the same time.
+	if _, cmd := m.Update(kCtrlR); cmd == nil {
+		t.Fatal("ctrl+r does nothing")
+	} else if _, load := m.Update(cmd()); load == nil {
+		t.Fatal("ctrl+r reads nothing")
+	} else {
+		for range 3 {
+			if _, c := m.Update(reloadMsg{}); c != nil {
+				t.Fatal("ctrl+r reads while a read runs")
+			}
+		}
+		_, again := m.Update(load())
+		if again == nil {
+			t.Fatal("no read after the one that ran")
+		}
+		if _, c := m.Update(again()); c != nil {
+			t.Error("more than one read after the one that ran")
+		}
+	}
+	if f.readCount() != 4 {
+		t.Errorf("%d reads, want 4", f.readCount())
 	}
 	f.err = errors.New("state.json: permission denied\x1b[2J")
 	press(m, kCtrlR)
@@ -394,5 +476,30 @@ func TestOutsideText(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// With NO_COLOR, the current screen keeps its count when it has the
+// keyboard.
+func TestPlainCount(t *testing.T) {
+	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Home })
+	old := screens[i].attention
+	screens[i].attention = func(*Snapshot) []Item { return []Item{{Home, NewLine("one")}, {Home, NewLine("two")}} }
+	t.Cleanup(func() { screens[i].attention = old })
+	m := testModel(newFake(), 120, 34, true)
+	press(m, kTab)
+	if s := ansi.Strip(m.render()); !strings.Contains(s, " > Home          2 ") {
+		t.Errorf("no count on the current screen:\n%s", s)
+	}
+}
+
+// A dialog over wide characters keeps every row's width.
+func TestOverlayWide(t *testing.T) {
+	got := theme.Overlay([]string{"A界BCD", "界界界"}, []string{"x"}, 2, 0)
+	got = theme.Overlay(got, []string{"y"}, 1, 1)
+	for i, l := range got {
+		if theme.Width(l) != 6 {
+			t.Errorf("row %d %q is %d cells, want 6", i, l, theme.Width(l))
+		}
 	}
 }

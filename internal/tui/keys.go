@@ -22,6 +22,12 @@ var (
 	keyClose     = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close"))
 )
 
+// The same keys with all their names, for the key help.
+var (
+	keyOpenAll   = key.NewBinding(key.WithKeys("enter", "right", "l"), key.WithHelp("enter/→/l", "open"))
+	keySwitchAll = key.NewBinding(key.WithKeys("tab", "shift+tab"), key.WithHelp("tab/⇧tab", "between the menu and the screen"))
+)
+
 // helpDialog shows every key of the screen and the keys that work
 // everywhere.
 type helpDialog struct {
@@ -53,7 +59,7 @@ func (d helpDialog) View(p theme.Palette, w, h int) []string {
 	if len(d.screen) > 0 {
 		out = append(section("This screen", d.screen), theme.Space(w, bg))
 	}
-	out = append(out, section("Everywhere", []key.Binding{keyUp, keyDown, keyOpen, keySwitch, keyBack, keyReload, keyHelp, keyQuit, keyInterrupt})...)
+	out = append(out, section("Everywhere", []key.Binding{keyUp, keyDown, keyOpenAll, keySwitchAll, keyBack, keyReload, keyHelp, keyQuit, keyInterrupt})...)
 	out = append(out, theme.Space(w, bg), buttons(p, w, p.Button("esc", "Close", true, bg)))
 	if len(out) > h {
 		out = append(out[:h-1], out[len(out)-1])

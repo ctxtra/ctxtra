@@ -29,6 +29,9 @@ type model struct {
 	snap    *Snapshot
 	loadErr error
 	counts  map[ScreenID]int
+	// loading is set while a snapshot is read; again asks for one more read
+	// after it, so reloads never overlap.
+	loading, again bool
 
 	screens map[ScreenID]Screen
 	cur     ScreenID
@@ -53,6 +56,7 @@ type tickMsg struct{}
 func tick() tea.Cmd { return tea.Tick(time.Minute, func(time.Time) tea.Msg { return tickMsg{} }) }
 
 func (m *model) Init() tea.Cmd {
+	m.loading = true
 	cmds := []tea.Cmd{m.app.load(), tick()}
 	if !m.plain {
 		cmds = append(cmds, tea.RequestBackgroundColor)
@@ -80,8 +84,18 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case snapshotMsg:
 		m.loaded(msg)
+		m.loading = false
+		if m.again {
+			m.again, m.loading = false, true
+			return m, m.app.load()
+		}
 		return m, nil
 	case reloadMsg:
+		if m.loading {
+			m.again = true
+			return m, nil
+		}
+		m.loading = true
 		return m, m.app.load()
 	case tickMsg:
 		return m, tick()
@@ -110,14 +124,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// loaded takes a new snapshot, unless a newer one is shown already. The
-// first one chooses the first screen.
+// loaded takes a new snapshot. The first one chooses the first screen.
 func (m *model) loaded(msg snapshotMsg) {
 	if msg.err != nil {
 		m.loadErr = msg.err
-		return
-	}
-	if m.snap != nil && msg.snap.Taken.Before(m.snap.Taken) {
 		return
 	}
 	m.snap, m.loadErr = msg.snap, nil
@@ -140,12 +150,21 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(k, keyInterrupt) {
 		return tea.Quit
 	}
+	// Nothing changes unseen while the window is too small.
+	if m.tooSmall() {
+		if key.Matches(k, keyQuit) {
+			return tea.Quit
+		}
+		return nil
+	}
 	if n := len(m.dialogs); n > 0 {
 		d := m.dialogs[n-1]
 		if cmd, used := d.Update(k); used {
 			return cmd
 		}
 		switch {
+		case key.Matches(k, keyReload):
+			return reload
 		case key.Matches(k, keyClose):
 			m.dialogs = m.dialogs[:n-1]
 			if c, ok := d.(closer); ok {
@@ -194,6 +213,8 @@ func (m *model) move(dir int) {
 	}
 }
 
+func (m *model) tooSmall() bool { return m.w < minWidth || m.h < minHeight }
+
 func (m *model) View() tea.View {
 	v := tea.NewView(m.render())
 	v.AltScreen = true
@@ -202,7 +223,7 @@ func (m *model) View() tea.View {
 
 // render draws the whole terminal.
 func (m *model) render() string {
-	if m.w < minWidth || m.h < minHeight {
+	if m.tooSmall() {
 		return fmt.Sprintf("make the window at least %d×%d", minWidth, minHeight)
 	}
 	p := m.palette()
@@ -290,6 +311,9 @@ func (m *model) header(p theme.Palette, w int) string {
 	if !h.Release.Empty() {
 		right += theme.Space(2, bg) + theme.Paint("↑ "+h.Release.String(), p.Warn, bg, true)
 	}
+	if lw := w - theme.Width(right) - 2; theme.Width(left) > lw {
+		left = theme.Fit(left, lw, bg)
+	}
 	return theme.Split(left, right, w, bg)
 }
 
@@ -332,7 +356,7 @@ func (m *model) menu(p theme.Palette) []string {
 			if p.Plain {
 				item = theme.Reverse(item)
 				if m.onScreen {
-					item = theme.Fit("> "+name, w-2, nil)
+					item = theme.Split("> "+name, badge, w-2, nil)
 				}
 			}
 			out = append(out, theme.Space(1, bg)+item+theme.Space(1, bg))

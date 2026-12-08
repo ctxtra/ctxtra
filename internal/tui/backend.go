@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/ctxtra/ctxtra/internal/term"
 )
 
@@ -13,10 +15,21 @@ import (
 //
 // The TUI never reads config, git or agent files itself: everything it
 // shows comes through here, already turned into view types.
+//
+// Each screen's own methods are in its interface, in its file.
 type Backend interface {
 	// Snapshot reads ctxtra's state from local files. It never uses the
 	// network and never waits on it.
 	Snapshot(ctx context.Context) (*Snapshot, error)
+	DoctorBackend
+	SourcesBackend
+	ContextBackend
+	AgentsBackend
+	MCPBackend
+	ProfilesBackend
+	SettingsBackend
+	AboutBackend
+	StartBackend
 }
 
 // Snapshot is ctxtra's state at one moment: the TUI reads it at start,
@@ -32,6 +45,17 @@ type Snapshot struct {
 	Agent Line
 	// Taken is when the snapshot was read.
 	Taken time.Time
+
+	// Each screen's part, as its file defines it.
+	Doctor   DoctorData
+	Sources  SourcesData
+	Context  ContextData
+	Agents   AgentsData
+	MCP      MCPData
+	Profiles ProfilesData
+	Settings SettingsData
+	About    AboutData
+	Start    StartData
 }
 
 // Header is the line above every screen.
@@ -72,7 +96,8 @@ func (l Line) Empty() bool { return l.s == "" }
 
 // Text is text of several lines from outside the TUI, cleaned like Line
 // but kept in lines: diff lines, notes, release notes, issue details. Tabs
-// are spaces to the next multiple of 8, so that each line's width is known.
+// are spaces to the next column that is a multiple of 8, so that each line's
+// width is known.
 type Text struct{ lines []string }
 
 // NewText cleans s and splits it into lines.
@@ -105,7 +130,7 @@ func expandTabs(s string) string {
 			continue
 		}
 		b.WriteRune(r)
-		col++
+		col += ansi.StringWidth(string(r))
 	}
 	return b.String()
 }

@@ -10,11 +10,12 @@ import (
 
 // Bare ctxtra in a real terminal opens the app, which draws its own
 // screen with no escapes of its own showing, and q quits it with exit code
-// 0. With --no-input, or with TERM=dumb, it prints the help instead.
+// 0, also with a broken config. With --no-input, or with TERM=dumb, it
+// prints the help instead.
 func TestApp(t *testing.T) {
 	tmux := tmuxBin(t)
 	t.Run("app", func(t *testing.T) {
-		x := startTUI(t, tmux, appScript(t, "xterm-256color"))
+		x := startTUI(t, tmux, appScript(t, "xterm-256color", ""))
 		sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "Get started isn't built yet") })
 		for _, want := range []string{"ctxtra_", "Home", "MCP servers", "q quit"} {
 			if !strings.Contains(sc, want) {
@@ -35,9 +36,19 @@ func TestApp(t *testing.T) {
 			t.Errorf("the terminal isn't restored after q:\n%s", sc)
 		}
 	})
+	// A config that can't be used doesn't stop the app; with a config,
+	// it opens Home.
+	t.Run("broken config", func(t *testing.T) {
+		x := startTUI(t, tmux, appScript(t, "xterm-256color", "bindings: [\n"))
+		until(t, x, func(sc string) bool { return strings.Contains(sc, "Home isn't built yet") })
+		x.keys("q")
+		if sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") }); !strings.Contains(sc, "exit=0") {
+			t.Errorf("q doesn't quit with exit code 0:\n%s", sc)
+		}
+	})
 	for name, script := range map[string]string{
-		"--no-input": appScript(t, "xterm-256color", "--no-input"),
-		"TERM=dumb":  appScript(t, "dumb"),
+		"--no-input": appScript(t, "xterm-256color", "", "--no-input"),
+		"TERM=dumb":  appScript(t, "dumb", ""),
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := startTUI(t, tmux, script)
@@ -49,11 +60,21 @@ func TestApp(t *testing.T) {
 	}
 }
 
-// appScript writes a script that runs ctxtra with args in an empty home and
-// TERM, prints its exit code, and keeps the pane open.
-func appScript(t *testing.T, term string, args ...string) string {
+// appScript writes a script that runs ctxtra with args and TERM in a home
+// with config, or none for "", prints its exit code, and keeps the pane
+// open.
+func appScript(t *testing.T, term, config string, args ...string) string {
 	t.Helper()
 	home := t.TempDir()
+	if config != "" {
+		path := filepath.Join(home, ".config", "ctxtra", "config.yaml")
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(config), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	var b strings.Builder
 	b.WriteString("#!/bin/sh\ncd " + q(home) + " || exit 1\nenv -i")
