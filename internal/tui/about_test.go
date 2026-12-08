@@ -76,7 +76,7 @@ func TestAbout(t *testing.T) {
 	m := testModel(newFake(), 120, 34, false)
 	toAbout(m)
 	s := ansi.Strip(m.render())
-	for _, want := range []string{"v0.7.0   installed with Homebrew", "/opt/homebrew/bin/ctxtra", "↑ ctxtra v0.7.1 is available",
+	for _, want := range []string{"v0.7.0", "installed with Homebrew", "/opt/homebrew/bin/ctxtra", "↑ ctxtra v0.7.1 is available",
 		"- doctor names each dropped file's binding", "brew upgrade atelpis/tap/ctxtra", "y  Copy the command", "s  Star on GitHub", "f  Send feedback"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("About has no %q:\n%s", want, s)
@@ -297,23 +297,33 @@ func TestHomeStarRun(t *testing.T) {
 	}
 }
 
-// A long upgrade command is shown whole, and a long path keeps its end, at
-// both sizes.
+// A long upgrade command, install method and path are shown whole, on one
+// line each, at every size.
 func TestAboutLongCommand(t *testing.T) {
-	for _, size := range [][2]int{{120, 34}, {90, 26}} {
+	for _, size := range [][2]int{{120, 34}, {116, 30}, {90, 26}} {
 		f := newFake()
-		f.snap.About.Install = NewLine("go install")
-		f.snap.About.Path = NewLine("/opt/homebrew/Cellar/ctxtra/0.7.0/libexec/very/long/folder/bin/ctxtra")
+		f.snap.About.Install = NewLine("Homebrew, the ctxtra-rc formula")
+		f.snap.About.Path = NewLine("/opt/homebrew/Cellar/ctxtra-rc/0.7.1-rc.1/bin/ctxtra")
 		f.snap.About.Release.Command = NewLine("go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest")
 		m := testModel(f, size[0], size[1], false)
 		toAbout(m)
 		frame := m.render()
 		checkFrame(t, frame, size[0], size[1])
 		s := ansi.Strip(frame)
-		for _, want := range []string{"github.com/ctxtra/ctxtra/cmd/ctxtra@latest", "folder/bin/ctxtra"} {
+		for _, want := range []string{"go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest", "/opt/homebrew/Cellar/ctxtra-rc/0.7.1-rc.1/bin/ctxtra", "installed with Homebrew, the ctxtra-rc formula"} {
 			if !strings.Contains(s, want) {
 				t.Errorf("%dx%d: About has no %q:\n%s", size[0], size[1], want, s)
 			}
 		}
+	}
+}
+
+// Resizing keeps the notes that a cut once replaced with its marker.
+func TestAboutNotesResize(t *testing.T) {
+	m := testModel(newFake(), 90, 26, false)
+	toAbout(m)
+	m.Update(tea.WindowSizeMsg{Width: 90, Height: 34})
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "- doctor names each dropped file's binding") || strings.Contains(s, "… n shows all notes") {
+		t.Errorf("after growing, the notes aren't whole:\n%s", s)
 	}
 }

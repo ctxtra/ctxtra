@@ -3,10 +3,10 @@
                                                                                                                         
    Home          [1m1 [m    [1mAbout[m                                                                                            
    Doctor                                                                                                               
-                              ██           ██                             [1mv0.7.0[m   installed with Homebrew              
-   Sources             ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄             /opt/homebrew/bin/ctxtra                      
-   Context             ██     ██    ▄██▄   ██   ██     ▄█▀▀██             github.com/ctxtra/ctxtra                      
-   Agents               ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄                                                     
+                              ██           ██                             [1mv0.7.0[m                                        
+   Sources             ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄             installed with Homebrew                       
+   Context             ██     ██    ▄██▄   ██   ██     ▄█▀▀██             /opt/homebrew/bin/ctxtra                      
+   Agents               ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄       github.com/ctxtra/ctxtra                      
    MCP servers                                                                                                          
    Profiles                                                                                                             
                          [1m↑ ctxtra v0.7.1 is available[m                    [1m☆ Star ctxtra on GitHub[m                        

@@ -240,10 +240,13 @@ func (s *about) View(p theme.Palette, w, h int) []string {
 	}
 	var out []string
 	mark := bigMark(p, bg)
-	if w-markWidth >= 34 {
+	// Beside the wordmark when the install method and the path fit there
+	// whole; else below it.
+	if iw := w - markWidth; iw >= max(theme.Width(install), theme.Width(d.Path.String()), theme.Width(repoPage)) {
 		info := []string{
-			theme.Paint(d.Version.String(), p.Text, bg, true) + theme.Paint("   "+install, p.Dim, bg, false),
-			theme.Paint(cutStart(d.Path.String(), w-markWidth), p.Dim, bg, false),
+			theme.Paint(d.Version.String(), p.Text, bg, true),
+			theme.Paint(install, p.Dim, bg, false),
+			theme.Paint(d.Path.String(), p.Dim, bg, false),
 			theme.Paint(repoPage, p.Info, bg, false),
 		}
 		out = theme.HJoin(theme.Block(mark, markWidth, 4, bg), theme.Block(info, w-markWidth, 4, bg))
@@ -256,7 +259,9 @@ func (s *about) View(p theme.Palette, w, h int) []string {
 	out = append(out, theme.Space(w, bg))
 	// The last two lines are for the result of an action.
 	room := h - len(out) - 2
-	if half := (w - 2) / 2; half >= 44 {
+	// Cards side by side when the upgrade command fits a card on one line.
+	half := (w - 2) / 2
+	if r := s.data.Release; half >= 44 && (r == nil || theme.Width(r.Command.String()) <= half-4) {
 		r := p.Raised
 		upd := s.releaseCard(p, half, room, true)
 		star := s.starCard(p, half)
@@ -340,7 +345,7 @@ func (s *about) releaseCard(p theme.Palette, w, h int, raised bool) []string {
 			if room < 1 {
 				notes = nil
 			} else {
-				notes = append(notes[:room-1], "… n shows all notes")
+				notes = append(slices.Clone(notes[:room-1]), "… n shows all notes")
 			}
 		}
 	}
@@ -497,10 +502,13 @@ func (d *notesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 
 func (d *notesDialog) View(p theme.Palette, w, h int) []string {
 	bg := p.Panel
-	lines := slices.Clone(d.notes.lines(d.release.Notes, w))
-	if !d.release.URL.Empty() {
-		lines = append(lines, "", d.release.URL.String())
+	if d.notes.out == nil || d.notes.w != w {
+		d.notes = wrapped{w, wrapText(d.release.Notes, w)}
+		if !d.release.URL.Empty() {
+			d.notes.out = append(d.notes.out, "", d.release.URL.String())
+		}
 	}
+	lines := d.notes.out
 	// The last line says where the view is.
 	d.page = max(h-1, 1)
 	d.top = min(d.top, max(len(lines)-d.page, 0))
