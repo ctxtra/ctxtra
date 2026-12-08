@@ -32,8 +32,9 @@ func tuiWanted(args []string, noInput, terminals bool, termVar string) bool {
 }
 
 // rootRun runs bare ctxtra: the app in a terminal, else the root help.
-func (a *app) rootRun(cmd *cobra.Command, args []string) error {
-	if !tuiWanted(args, a.noInput, isTerminal(a.raw.In) && isTerminal(a.raw.Out), os.Getenv("TERM")) {
+func (a *app) rootRun(cmd *cobra.Command, _ []string) error {
+	// The command line as given: `ctxtra --` or a flag isn't bare ctxtra.
+	if !tuiWanted(a.args, a.noInput, isTerminal(a.raw.In) && isTerminal(a.raw.Out), os.Getenv("TERM")) {
 		return cmd.Help()
 	}
 	// Set once, before anything runs in the background: git and ssh never
@@ -107,18 +108,19 @@ func notUsed(setups state.Setups) bool {
 }
 
 // defaultAgent is the agent that the app shows sessions here as: the agent
-// of the latest hook run in dir, else the first agent that setup set up,
-// else "".
+// of the hook run in dir that started last, else the first agent that setup
+// set up, else "". Hooks log a run when it ends, so the log isn't in start
+// order.
 func defaultAgent(dir string, setups state.Setups) string {
 	// The hook logs the folder without symlinks.
 	dir = paths.Real(dir)
 	name, latest := "", time.Time{}
-	for _, e := range hook.LastRuns(dir, "") {
+	hook.Runs(dir, func(e hook.Entry) {
 		at, err := time.Parse(time.RFC3339, e.Ts)
-		if _, ok := registry.Get(e.Harness); ok && err == nil && e.Dir == dir && at.After(latest) {
+		if _, ok := registry.Get(e.Harness); ok && err == nil && !at.Before(latest) {
 			name, latest = e.Harness, at
 		}
-	}
+	})
 	if name != "" {
 		return name
 	}

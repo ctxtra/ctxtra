@@ -34,18 +34,12 @@ type helpDialog struct {
 	screen []key.Binding
 }
 
-func (helpDialog) Title() string       { return "Keys" }
-func (helpDialog) Width(int) int       { return 64 }
-func (helpDialog) Keys() []key.Binding { return nil }
+func (*helpDialog) Title() string                  { return "Keys" }
+func (*helpDialog) Width(int) int                  { return 64 }
+func (*helpDialog) Keys() []key.Binding            { return nil }
+func (*helpDialog) Update(tea.Msg) (tea.Cmd, bool) { return nil, false }
 
-func (d helpDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
-	if k, ok := msg.(tea.KeyPressMsg); ok && key.Matches(k, keyHelp) {
-		return closeDialog, true
-	}
-	return nil, false
-}
-
-func (d helpDialog) View(p theme.Palette, w, h int) []string {
+func (d *helpDialog) View(p theme.Palette, w, h int) []string {
 	bg := p.Panel
 	section := func(title string, ks []key.Binding) []string {
 		out := []string{theme.Row(w, bg, theme.Paint(title, p.Sub, bg, true))}

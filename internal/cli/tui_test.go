@@ -36,6 +36,8 @@ func TestTUIWanted(t *testing.T) {
 		{"--no-input", nil, true, true, "xterm-256color", false},
 		{"dumb terminal", nil, false, true, "dumb", false},
 		{"an argument", []string{"doctor"}, false, true, "xterm-256color", false},
+		{"--", []string{"--"}, false, true, "xterm-256color", false},
+		{"a flag", []string{"--no-input=false"}, false, true, "xterm-256color", false},
 	} {
 		if got := tuiWanted(tc.args, tc.noInput, tc.terminals, tc.term); got != tc.want {
 			t.Errorf("%s: tuiWanted = %v, want %v", tc.name, got, tc.want)
@@ -106,6 +108,16 @@ not json
 		`{"ts":"2026-12-07T09:30:00Z","harness":"claude-code","event":"UserPromptSubmit","dir":"`+dir+`"}`+"\n")
 	if got := snapshot(t, dir).Agent.String(); got != "pi" {
 		t.Errorf("agent %q, want pi, the latest run in the folder", got)
+	}
+	// Runs end out of order: the one that started last counts, whatever
+	// its line.
+	testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl"),
+		`{"ts":"2026-12-07T13:00:02Z","harness":"pi","event":"SessionStart","dir":"`+dir+`"}
+{"ts":"2026-12-07T13:00:01Z","harness":"codex","event":"SessionStart","dir":"`+dir+`"}
+{"ts":"2026-12-07T13:00:00Z","harness":"pi","event":"SessionStart","dir":"`+dir+`"}
+`)
+	if got := snapshot(t, dir).Agent.String(); got != "pi" {
+		t.Errorf("runs out of order: agent %q, want pi", got)
 	}
 	// The hook logs the folder without symlinks.
 	link := filepath.Join(h, "link")

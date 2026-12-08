@@ -32,7 +32,9 @@ type app struct {
 	IO
 	// raw is the IO before Run wraps it: the TUI writes its own escape
 	// sequences.
-	raw     IO
+	raw IO
+	// args is the command line after the program name, as given.
+	args    []string
 	version string
 	noInput bool // --no-input
 	ran     *cobra.Command
@@ -65,7 +67,7 @@ func Run(args []string, stdio IO, version string) int {
 	// for the agent and stays as it is.
 	raw := stdio
 	stdio.Out, stdio.Err = term.Writer{W: stdio.Out}, term.Writer{W: stdio.Err}
-	a := &app{IO: stdio, raw: raw, version: version}
+	a := &app{IO: stdio, raw: raw, args: args, version: version}
 	root := a.root()
 	root.SetArgs(args)
 	cmd, err := root.ExecuteC()

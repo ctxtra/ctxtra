@@ -229,6 +229,18 @@ func TestLongHeader(t *testing.T) {
 			t.Errorf("header %q has no %q", header, want)
 		}
 	}
+	// A long repository and profiles too: each field keeps a part.
+	f.snap.Header.Repo = NewLine("github.com/example-organization/enterprise-platform-configuration")
+	f.snap.Header.Profiles = []Line{NewLine("oncall"), NewLine("enterprise-security-reviewers")}
+	m = testModel(f, 90, 26, false)
+	frame = m.render()
+	checkFrame(t, frame, 90, 26)
+	header = strings.Split(ansi.Strip(frame), "\n")[1]
+	for _, want := range []string{"name/api  …", "onfiguration   ◆ oncall, ent", "v0.7.0  ↑ 0.7.1"} {
+		if !strings.Contains(header, want) {
+			t.Errorf("header %q has no %q", header, want)
+		}
+	}
 	if !strings.HasSuffix(strings.TrimRight(header, " "), "v0.7.0  ↑ 0.7.1") {
 		t.Errorf("header %q, want the version and release at the right", header)
 	}
@@ -398,6 +410,22 @@ func TestDialog(t *testing.T) {
 	press(m, kHelp)
 	if len(m.dialogs) != 0 {
 		t.Error("? doesn't close the keys")
+	}
+	// Two ? before a redraw open and close the keys; a late close of one
+	// dialog leaves another open.
+	m.Update(kHelp)
+	m.Update(kHelp)
+	if len(m.dialogs) != 0 {
+		t.Errorf("? ? leaves %d dialogs", len(m.dialogs))
+	}
+	run(m, openDialog(d))
+	run(m, closeDialog(&closing{}))
+	if len(m.dialogs) != 1 {
+		t.Error("closing another dialog closed the one on top")
+	}
+	run(m, closeDialog(d))
+	if len(m.dialogs) != 0 {
+		t.Error("closeDialog doesn't close its dialog")
 	}
 	press(m, kHelp)
 	if _, cmd := m.Update(kCtrlR); cmd == nil || cmd() != (reloadMsg{}) {

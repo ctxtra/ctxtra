@@ -104,8 +104,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.dialogs = append(m.dialogs, msg.d)
 		return m, nil
 	case closeDialogMsg:
-		if len(m.dialogs) > 0 {
-			m.dialogs = m.dialogs[:len(m.dialogs)-1]
+		if n := len(m.dialogs); n > 0 && m.dialogs[n-1] == msg.d {
+			m.dialogs = m.dialogs[:n-1]
 		}
 		return m, nil
 	case tea.KeyPressMsg:
@@ -164,10 +164,11 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		if cmd, used := d.Update(k); used {
 			return cmd
 		}
+		_, help := d.(*helpDialog)
 		switch {
 		case key.Matches(k, keyReload):
 			return reload
-		case key.Matches(k, keyClose):
+		case key.Matches(k, keyClose), help && key.Matches(k, keyHelp):
 			m.dialogs = m.dialogs[:n-1]
 			if c, ok := d.(closer); ok {
 				return c.Close()
@@ -190,7 +191,10 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		if m.started {
 			ks = m.screens[m.cur].Keys()
 		}
-		return openDialog(helpDialog{screen: ks})
+		// At once, not through a command, so that a ? right after it
+		// closes it.
+		m.dialogs = append(m.dialogs, &helpDialog{screen: ks})
+		return nil
 	case key.Matches(k, keyReload):
 		return reload
 	case !m.started:
@@ -294,17 +298,6 @@ func (m *model) header(p theme.Palette, w int) string {
 		return theme.Space(w, bg)
 	}
 	h := m.snap.Header
-	tail := ""
-	if !h.Repo.Empty() {
-		tail += theme.Paint("  "+h.Repo.String(), p.Dim, bg, false)
-	}
-	if len(h.Profiles) > 0 {
-		names := make([]string, len(h.Profiles))
-		for i, n := range h.Profiles {
-			names[i] = n.String()
-		}
-		tail += theme.Paint("   ◆ ", p.Accent, bg, true) + theme.Paint(strings.Join(names, ", "), p.Text, bg, false)
-	}
 	right := ""
 	if age := m.app.now().Sub(m.snap.Taken); !m.snap.Taken.IsZero() && age >= time.Minute {
 		right = theme.Paint("read "+ago(age)+" ago", p.Dim, bg, false) + theme.Space(3, bg)
@@ -313,19 +306,50 @@ func (m *model) header(p theme.Palette, w int) string {
 	if !h.Release.Empty() {
 		right += theme.Space(2, bg) + theme.Paint("↑ "+h.Release.String(), p.Warn, bg, true)
 	}
-	// The right side always shows. A long folder loses its start first, so
-	// that its end, the repository and the profiles stay; then the
-	// repository and the profiles are cut.
-	lw := w - theme.Width(right) - 2
-	folder := h.Folder.String()
-	if fw := max(lw-theme.Width(tail), 16); theme.Width(folder) > fw {
-		folder = "…" + ansi.TruncateLeft(folder, theme.Width(folder)-fw+1, "")
+	names := make([]string, len(h.Profiles))
+	for i, n := range h.Profiles {
+		names[i] = n.String()
 	}
-	left := theme.Paint(folder, p.Text, bg, true) + tail
-	if theme.Width(left) > lw {
-		left = theme.Fit(left, lw, bg)
+	folder, repo, profiles := h.Folder.String(), h.Repo.String(), strings.Join(names, ", ")
+	gaps := 0
+	if repo != "" {
+		gaps += 2
+	}
+	if profiles != "" {
+		gaps += 5
+	}
+	// The right side always shows. The left fields share the rest: the
+	// longest loses a cell at a time, so that each stays recognizable. The
+	// folder and the repository keep their end, the profiles their start.
+	ws := []int{theme.Width(folder), theme.Width(repo), theme.Width(profiles)}
+	for avail := w - theme.Width(right) - 2 - gaps; ws[0]+ws[1]+ws[2] > avail; {
+		i := 0
+		for j := range ws {
+			if ws[j] > ws[i] {
+				i = j
+			}
+		}
+		if ws[i] <= 8 {
+			break
+		}
+		ws[i]--
+	}
+	left := theme.Paint(cutStart(folder, ws[0]), p.Text, bg, true)
+	if repo != "" {
+		left += theme.Paint("  "+cutStart(repo, ws[1]), p.Dim, bg, false)
+	}
+	if profiles != "" {
+		left += theme.Paint("   ◆ ", p.Accent, bg, true) + theme.Paint(ansi.Truncate(profiles, ws[2], "…"), p.Text, bg, false)
 	}
 	return theme.Split(left, right, w, bg)
+}
+
+// cutStart cuts s to w cells from its start, with … for what is left out.
+func cutStart(s string, w int) string {
+	if n := theme.Width(s); n > w {
+		return "…" + ansi.TruncateLeft(s, n-w+1, "")
+	}
+	return s
 }
 
 // ago is a short age: 4m, 3h, 2d.

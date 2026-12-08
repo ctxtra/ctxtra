@@ -8,7 +8,8 @@ import (
 )
 
 // dialog is a box over the dimmed screen: a decision, or the key help. It
-// has the keyboard while it is open; esc closes it.
+// has the keyboard while it is open; esc closes it. Dialogs are pointers, so
+// that a close names the dialog it is for.
 type dialog interface {
 	Title() string
 	// Width is the dialog's width, border included, on a screen w cells
@@ -16,7 +17,7 @@ type dialog interface {
 	Width(w int) int
 	// Update handles a message, and reports whether the dialog used it; the
 	// shell handles the global keys it leaves. A dialog that is done returns
-	// closeDialog.
+	// closeDialog with itself.
 	Update(msg tea.Msg) (tea.Cmd, bool)
 	// View draws the content, w cells wide and at most h lines.
 	View(p theme.Palette, w, h int) []string
@@ -32,13 +33,13 @@ type closer interface {
 
 type openDialogMsg struct{ d dialog }
 
-type closeDialogMsg struct{}
+type closeDialogMsg struct{ d dialog }
 
 // openDialog opens d over the screen.
 func openDialog(d dialog) tea.Cmd { return func() tea.Msg { return openDialogMsg{d} } }
 
-// closeDialog closes the dialog on top.
-func closeDialog() tea.Msg { return closeDialogMsg{} }
+// closeDialog closes d, if it is still open on top.
+func closeDialog(d dialog) tea.Cmd { return func() tea.Msg { return closeDialogMsg{d} } }
 
 // drawDialog draws d over base, a screen of w×h cells drawn with p.Under():
 // a box with the accent border, centered, with a shadow to the right and
