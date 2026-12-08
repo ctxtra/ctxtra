@@ -90,6 +90,11 @@ func recordGoldens(t *testing.T, p *testscript.Params) {
 		if real, err := filepath.EvalSymlinks(bin); err == nil {
 			roots[real] = "$BINDIR"
 		}
+		// As they are in JSON output, which escapes some characters.
+		for root, placeholder := range maps.Clone(roots) {
+			quoted, _ := json.Marshal(root)
+			roots[string(quoted[1:len(quoted)-1])] = placeholder
+		}
 		rec := &recorder{roots: roots, ids: map[string]string{}, last: map[string]string{}}
 		mu.Lock()
 		recs[name] = rec
@@ -294,6 +299,10 @@ func storeList(home string) string {
 			fmt.Fprintf(&b, "%s: (%v)\n", id.Name(), err)
 		}
 		for _, c := range commits {
+			if !c.IsDir() {
+				fmt.Fprintf(&b, "%s/%s (not a folder)\n", id.Name(), c.Name())
+				continue
+			}
 			fmt.Fprintf(&b, "%s/%s\n", id.Name(), c.Name())
 		}
 	}
