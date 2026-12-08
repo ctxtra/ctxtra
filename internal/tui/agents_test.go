@@ -2,9 +2,11 @@ package tui
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/key"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -104,5 +106,27 @@ func TestAgentsSetupFails(t *testing.T) {
 	press(m, kEnter)
 	if r := row(m, "cursor"); strings.Contains(r, "permission denied") {
 		t.Errorf("cursor's row keeps the error after a setup that worked: %q", r)
+	}
+}
+
+// An agent whose plugin only the user enables: enter doesn't run setup.
+func TestAgentsPluginOff(t *testing.T) {
+	f := newFake()
+	f.snap.Agents.Agents = append(f.snap.Agents.Agents, Agent{Name: NewLine("hermes-agent"), ID: "hermes-agent", State: AgentPluginOff,
+		Note: NewLine("enable ctxtra's plugin: run hermes plugins enable ctxtra")})
+	m := testModel(f, 120, 34, false)
+	open(m, Agents)
+	for range len(f.snap.Agents.Agents) - 1 {
+		press(m, kDown)
+	}
+	if r := row(m, "hermes-agent"); !strings.Contains(r, "plugin off") || strings.Contains(r, "needs setup") {
+		t.Errorf("hermes-agent's row %q", r)
+	}
+	if slices.ContainsFunc(m.screens[Agents].Keys(), func(k key.Binding) bool { return k.Help().Desc == "set up" }) {
+		t.Error("the key bar offers setup")
+	}
+	press(m, kEnter)
+	if len(f.setups) != 0 {
+		t.Errorf("enter set up %q", f.setups)
 	}
 }

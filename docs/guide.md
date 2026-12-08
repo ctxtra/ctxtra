@@ -698,7 +698,8 @@ it. Other fixes are shown as commands to run in a terminal.
 
 Agents lists the agents found on this machine, with their setup, their MCP entry and a note. Press `enter` on
 an agent to set it up, or to repair its setup, as `ctxtra setup --agent NAME` does. There is no dialog: the
-row shows the result. Codex then asks you to trust the hooks once, in Codex.
+row shows the result. Codex then asks you to trust the hooks once, in Codex. An agent marked `plugin off`
+needs a step only you can take: the note gives the Hermes command that enables ctxtra's plugin.
 
 The menu counts what needs you: 1 on Doctor while doctor finds errors, and on Agents the agents found since
 the last setup that aren't set up. Home's count adds them up.
@@ -716,8 +717,11 @@ Keys:
 | `esc` | Go back; close a dialog without deciding |
 | `?` | Show every key |
 | `ctrl+r` | Read ctxtra's state again |
-| `q` | Quit |
+| `q` | Quit, once what the app is writing is done |
 | `ctrl+c` | Quit, also while typing in a field |
+
+If you quit while the app sets up an agent or runs a fix, it waits for that to finish, at most 10 seconds,
+so that no change is left half made.
 
 The app reads only local files when it opens and when you move between screens. It doesn't save its own
 state: it always opens on the first screen. It needs a terminal of at least 90×26. It follows the terminal's

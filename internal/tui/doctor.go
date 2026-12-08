@@ -390,10 +390,10 @@ func (d *issueDialog) open() tea.Cmd {
 	case f.Action == FixRun:
 		d.running, d.screen.running = true, true
 		b, ctx := d.app.backend, d.app.ctx
-		return func() tea.Msg {
+		return d.app.write("running "+f.Command.String(), func() tea.Msg {
 			out, err := b.RunFix(ctx, f)
 			return fixDoneMsg{d, out, err}
-		}
+		})
 	}
 	screen := Sources
 	if f.Action == FixApprove || f.Action == FixSignIn {

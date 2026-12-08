@@ -239,3 +239,51 @@ func TestTUIChecksAgentsOnce(t *testing.T) {
 		t.Errorf("codex --version ran %d times for one snapshot", n)
 	}
 }
+
+// Hermes with ctxtra's plugin set up but not enabled: the user enables it,
+// so Agents doesn't offer setup for it.
+func TestTUIAgentsPluginOff(t *testing.T) {
+	h := testenv.Home(t)
+	t.Setenv("PATH", t.TempDir())
+	bin := fakeBin(t, filepath.Join(h, "bin", "ctxtra"))
+	binary = func() (string, []string, error) { return bin, nil, nil }
+	running = func() string { return bin }
+	t.Cleanup(func() { running, binary = setup.Running, setup.Binary })
+	if err := os.MkdirAll(filepath.Join(h, ".hermes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b := tuiBackend{version: "test", dir: h}
+	if _, err := b.SetupAgent(t.Context(), "hermes-agent"); err != nil {
+		t.Fatal(err)
+	}
+	hermes := func() tui.Agent {
+		t.Helper()
+		for _, a := range agentsOf(b) {
+			if a.ID == "hermes-agent" {
+				return a
+			}
+		}
+		t.Fatal("hermes-agent isn't listed")
+		return tui.Agent{}
+	}
+	if a := hermes(); a.State != tui.AgentPluginOff || a.Note.String() != "enable ctxtra's plugin: run hermes plugins enable ctxtra" {
+		t.Errorf("hermes-agent with the plugin off: %+v", a)
+	}
+	// Doctor's issue for it has no setup fix.
+	found := false
+	for _, it := range doctor(b).Issues {
+		if strings.HasPrefix(it.Message.String(), "hermes-agent:") {
+			found = true
+			if it.Fix.Action != tui.FixNone {
+				t.Errorf("hermes-agent's issue has the fix %+v", it.Fix)
+			}
+		}
+	}
+	if !found {
+		t.Error("Doctor has no issue for hermes-agent")
+	}
+	testenv.Write(t, filepath.Join(h, ".hermes", "config.yaml"), "plugins:\n  enabled: [ctxtra]\n")
+	if a := hermes(); a.State != tui.AgentSetUp {
+		t.Errorf("hermes-agent with the plugin on: %+v", a)
+	}
+}

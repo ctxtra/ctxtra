@@ -20,6 +20,12 @@ import (
 	"github.com/ctxtra/ctxtra/internal/update"
 )
 
+// repairable reports whether a check says to run setup for the agent:
+// Hermes, for one, asks the user to enable its plugin in Hermes instead.
+func (h hookInfo) repairable() bool {
+	return slices.ContainsFunc(h.notices, func(n string) bool { return strings.Contains(n, "ctxtra setup --agent "+h.Agent) })
+}
+
 // hookInfo is an agent's setup in doctor --json.
 type hookInfo struct {
 	Agent   string   `json:"agent"`
@@ -241,9 +247,7 @@ func (d *doctorReport) checkSetups(setupsErr error) {
 		msg := fmt.Sprintf("%s: %s (%s)", a.Agent, a.State, paths.Tilde(a.Config))
 		it := plain("error", msg, fix.Fix{})
 		it.Details = a.Details
-		// Setup is the fix only when a check says so: Hermes, for one, asks
-		// the user to enable its plugin in Hermes.
-		if slices.ContainsFunc(a.notices, func(n string) bool { return strings.Contains(n, "ctxtra setup --agent "+a.Agent) }) {
+		if a.repairable() {
 			it.Fix = fix.Fix{Kind: fix.Setup, Arg: a.Agent}
 		}
 		d.setups = append(d.setups, it)

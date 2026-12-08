@@ -35,6 +35,9 @@ const (
 	AgentBroken
 	// AgentUnknown: the record of setups can't be read.
 	AgentUnknown
+	// AgentPluginOff is set up, but the agent doesn't enable ctxtra's
+	// plugin: only the user enables it, in the agent. Setup doesn't help.
+	AgentPluginOff
 )
 
 // Agent is an agent found on this machine.
@@ -99,8 +102,11 @@ func (s *agents) Load(snap *Snapshot) {
 }
 
 func (s *agents) Keys() []key.Binding {
-	if len(s.data.Agents) == 0 {
+	switch {
+	case len(s.data.Agents) == 0:
 		return nil
+	case s.data.Agents[s.sel].State == AgentPluginOff:
+		return []key.Binding{keyMove}
 	}
 	return []key.Binding{keyMove, keySetup}
 }
@@ -108,7 +114,7 @@ func (s *agents) Keys() []key.Binding {
 func (s *agents) Status(p theme.Palette) (string, string) {
 	set := 0
 	for _, a := range s.data.Agents {
-		if a.State == AgentSetUp || a.State == AgentBroken {
+		if a.State == AgentSetUp || a.State == AgentBroken || a.State == AgentPluginOff {
 			set++
 		}
 	}
@@ -140,7 +146,7 @@ func (s *agents) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case key.Matches(msg, keyUp):
 			s.sel = max(s.sel-1, 0)
 		case key.Matches(msg, keyOpen):
-			if s.busy != "" {
+			if s.busy != "" || s.data.Agents[s.sel].State == AgentPluginOff {
 				return nil, true
 			}
 			id := s.data.Agents[s.sel].ID
@@ -148,10 +154,10 @@ func (s *agents) Update(msg tea.Msg) (tea.Cmd, bool) {
 			delete(s.errs, id)
 			delete(s.outs, id)
 			b, ctx := s.app.backend, s.app.ctx
-			return func() tea.Msg {
+			return s.app.write("setting up "+s.data.Agents[s.sel].Name.String(), func() tea.Msg {
 				out, err := b.SetupAgent(ctx, id)
 				return setupDoneMsg{id, out, err}
-			}, true
+			}), true
 		default:
 			return nil, false
 		}
@@ -178,6 +184,8 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 			icon, ic, state, sc = "✕", p.Err, "needs setup", p.Err
 		case AgentUnknown:
 			icon, ic, state, sc = "?", p.Warn, "unknown", p.Warn
+		case AgentPluginOff:
+			icon, ic, state, sc = "!", p.Warn, "plugin off", p.Warn
 		}
 		mc := p.Ok
 		if !a.MCPOK {

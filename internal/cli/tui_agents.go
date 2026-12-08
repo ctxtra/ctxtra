@@ -35,6 +35,12 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 				ag.MCP = tui.NewLine("!")
 			}
 		}
+		// A plugin that only the user enables matters once setup has nothing
+		// to repair.
+		off := ""
+		if h.known && !h.repairable() {
+			off = pluginOff(a)
+		}
 		switch {
 		case !h.known && rep.setupsErr != nil:
 			ag.State, ag.Note = tui.AgentUnknown, tui.NewLine("setup.json can't be read: see Doctor")
@@ -43,6 +49,8 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 			if rep.readable && !rep.records.Seen(h.Agent) {
 				ag.New, ag.Note = true, tui.NewLine("found since the last setup")
 			}
+		case off != "":
+			ag.State, ag.Note = tui.AgentPluginOff, tui.NewLine("enable ctxtra's plugin: run "+off)
 		case len(h.notices) > 0:
 			// Setup repairs what its checks find.
 			ag.State, ag.Note = tui.AgentBroken, tui.NewLine(h.notices[0])
@@ -57,6 +65,19 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 		d.Agents = append(d.Agents, ag)
 	}
 	return d
+}
+
+// pluginOff is the command that enables ctxtra's plugin in a, when a has one
+// that only the user enables and it is off; "" otherwise.
+func pluginOff(a agent.Agent) string {
+	p, ok := a.(interface{ PluginOff() (bool, string) })
+	if !ok {
+		return ""
+	}
+	if off, cmd := p.PluginOff(); off {
+		return cmd
+	}
+	return ""
 }
 
 // SetupAgent sets up the agent name with the code of ctxtra setup --agent

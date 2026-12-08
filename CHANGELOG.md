@@ -13,6 +13,7 @@
 - The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
   issue and runs its fix when it needs no decision: setting up an agent, downloading sources, enabling a skill or
   clearing the stored profiles. Agents lists the agents on this machine with their setup; `enter` sets one up.
+  Quitting while the app writes waits for the write, at most 10 seconds.
 
 ## v0.7.2
 

@@ -150,9 +150,23 @@ func (a Agent) Check(bin string, known bool) []string {
 	case err != nil:
 		notices = append(notices, fmt.Sprintf("can't tell whether the ctxtra plugin is enabled: %v", err))
 	case !on:
-		notices = append(notices, "the ctxtra plugin is installed but not enabled; run hermes plugins enable "+pluginName)
+		notices = append(notices, "the ctxtra plugin is installed but not enabled; run "+enableCommand)
 	}
 	return notices
+}
+
+// enableCommand enables ctxtra's plugin in Hermes: only the user does.
+const enableCommand = "hermes plugins enable " + pluginName
+
+// PluginOff reports whether Hermes doesn't enable ctxtra's plugin, and the
+// command that enables it. It doesn't check that the plugin is set up.
+func (Agent) PluginOff() (bool, string) {
+	doc, err := readConfig()
+	if err != nil {
+		return false, ""
+	}
+	on, err := enabled(doc)
+	return err == nil && !on, enableCommand
 }
 
 // enabled reports whether config.yaml, doc, lists the plugin in
