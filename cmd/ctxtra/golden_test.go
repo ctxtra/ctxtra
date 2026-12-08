@@ -96,7 +96,7 @@ func recordGoldens(t *testing.T, p *testscript.Params) {
 		mu.Unlock()
 		e.Values[recorderKey{}] = rec
 		// Before the work folder is removed.
-		e.Defer(func() { rec.objects = gitObjects(home) })
+		e.Defer(func() { rec.objects, rec.objectsErr = gitObjects(home) })
 		return nil
 	}
 
@@ -107,6 +107,10 @@ func recordGoldens(t *testing.T, p *testscript.Params) {
 			return
 		}
 		for _, name := range slices.Sorted(maps.Keys(recs)) {
+			if err := recs[name].objectsErr; err != nil {
+				t.Errorf("%s: %v", name, err)
+				continue
+			}
 			file := filepath.Join("testdata", "golden", name+".txt")
 			got := []byte(recs[name].text())
 			if *update {
@@ -155,7 +159,8 @@ type recorder struct {
 	ids map[string]string
 	// objects are the hashes of the commits and tags of every git
 	// repository in the work folder, with their type.
-	objects map[string]string
+	objects    map[string]string
+	objectsErr error
 }
 
 type part struct {
@@ -194,6 +199,7 @@ func recordCmd(ts *testscript.TestScript, neg bool, args []string) {
 func (r *recorder) add(ts *testscript.TestScript, args []string, err error) {
 	var quoted []string
 	for _, a := range args {
+		a = r.unroot(a)
 		if a == "" || strings.ContainsAny(a, " \t\n'\"\\") {
 			a = strconv.Quote(a)
 		}
@@ -216,7 +222,7 @@ func (r *recorder) add(ts *testscript.TestScript, args []string, err error) {
 	home := ts.Getenv("HOME")
 	lockData := readFile(filepath.Join(home, ".config", "ctxtra", "ctxtra.lock"))
 	stateData := readFile(filepath.Join(home, ".local", "state", "ctxtra", "state.json"))
-	r.learnIDs(home, lockData, stateData)
+	r.learnIDs(home, strings.TrimPrefix(lockData, absent), strings.TrimPrefix(stateData, absent))
 	r.changed("ctxtra.lock", lockData, plain)
 	r.changed("state.json", stateData, jsonText)
 	r.changed("store", storeList(home), sortedLines)
@@ -225,12 +231,20 @@ func (r *recorder) add(ts *testscript.TestScript, args []string, err error) {
 // changed records a file's content when it differs from the last one
 // recorded; at first, from no file.
 func (r *recorder) changed(name, data string, kind partKind) {
-	if data == r.last[name] {
+	last, ok := r.last[name]
+	if !ok {
+		last = absent
+	}
+	if data == last {
 		return
 	}
 	r.last[name] = data
-	if data == "" {
+	switch data {
+	case absent:
 		r.parts = append(r.parts, part{text: "[" + name + "]\n(none)\n"})
+		return
+	case "":
+		r.parts = append(r.parts, part{text: "[" + name + "]\n(empty)\n"})
 		return
 	}
 	r.parts = append(r.parts, part{text: "[" + name + "]\n"}, part{text: data, kind: kind})
@@ -249,18 +263,36 @@ func section(b *strings.Builder, name, data string) {
 	}
 }
 
+// absent is the content of a file that doesn't exist.
+const absent = "\x00absent"
+
 func readFile(path string) string {
-	data, _ := os.ReadFile(path)
+	data, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return absent
+	case err != nil:
+		return fmt.Sprintf("(%v)\n", err)
+	}
 	return string(data)
 }
 
 // storeList has a line ID/COMMIT for each commit in the store.
 func storeList(home string) string {
 	store := filepath.Join(home, ".local", "share", "ctxtra", "store")
-	ids, _ := os.ReadDir(store)
+	ids, err := os.ReadDir(store)
+	if errors.Is(err, fs.ErrNotExist) {
+		return absent
+	}
 	var b strings.Builder
+	if err != nil {
+		fmt.Fprintf(&b, "(%v)\n", err)
+	}
 	for _, id := range ids {
-		commits, _ := os.ReadDir(filepath.Join(store, id.Name()))
+		commits, err := os.ReadDir(filepath.Join(store, id.Name()))
+		if err != nil {
+			fmt.Fprintf(&b, "%s: (%v)\n", id.Name(), err)
+		}
 		for _, c := range commits {
 			fmt.Fprintf(&b, "%s/%s\n", id.Name(), c.Name())
 		}
@@ -298,10 +330,13 @@ var reStateURL = regexp.MustCompile(`"url": "((?:[^"\\]|\\.)*)"`)
 
 // gitObjects finds the commits and tags of the git repositories under
 // root.
-func gitObjects(root string) map[string]string {
+func gitObjects(root string) (map[string]string, error) {
 	objects := map[string]string{}
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || !d.IsDir() {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
 			return nil
 		}
 		if !isFile(filepath.Join(path, "HEAD")) {
@@ -311,8 +346,12 @@ func gitObjects(root string) map[string]string {
 			return nil
 		}
 		cmd := exec.Command("git", "--git-dir="+path, "cat-file", "--batch-all-objects", "--batch-check=%(objecttype) %(objectname)")
-		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
-		out, _ := cmd.Output()
+		// Nothing of the environment that could point git elsewhere.
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + root, "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"}
+		out, err := cmd.Output()
+		if err != nil {
+			return fmt.Errorf("%s: git cat-file: %w", path, err)
+		}
 		for line := range strings.Lines(string(out)) {
 			kind, hash, _ := strings.Cut(strings.TrimSpace(line), " ")
 			if kind == "commit" || kind == "tag" {
@@ -321,7 +360,7 @@ func gitObjects(root string) map[string]string {
 		}
 		return filepath.SkipDir
 	})
-	return objects
+	return objects, err
 }
 
 var (
@@ -335,6 +374,15 @@ var (
 	}
 )
 
+// unroot replaces the temporary folders' paths by their placeholders.
+func (r *recorder) unroot(s string) string {
+	// The longest first, so that no path is left half replaced.
+	for _, root := range slices.SortedFunc(maps.Keys(r.roots), func(a, b string) int { return len(b) - len(a) }) {
+		s = strings.ReplaceAll(s, root, r.roots[root])
+	}
+	return s
+}
+
 // text is the record with the replacements made: store IDs by {id NAME},
 // the work folder by $WORK, the binary's folder by $BINDIR, ports by {port},
 // a context's total size by {size}, timestamps by {time}, and
@@ -342,8 +390,6 @@ var (
 // appear, with the length of a short hash: {commit N:7}.
 func (r *recorder) text() string {
 	ids := slices.Sorted(maps.Keys(r.ids))
-	// The longest first, so that no path is left half replaced.
-	roots := slices.SortedFunc(maps.Keys(r.roots), func(a, b string) int { return len(b) - len(a) })
 	labels := map[string]string{}
 	count := map[string]int{}
 	label := func(tok string) string {
@@ -377,9 +423,7 @@ func (r *recorder) text() string {
 		for _, id := range ids {
 			s = strings.ReplaceAll(s, id, "{id "+r.ids[id]+"}")
 		}
-		for _, root := range roots {
-			s = strings.ReplaceAll(s, root, r.roots[root])
-		}
+		s = r.unroot(s)
 		s = rePort.ReplaceAllString(s, "$1:{port}")
 		s = reTotal.ReplaceAllString(s, "$1 {size}")
 		for _, re := range reTimes {
