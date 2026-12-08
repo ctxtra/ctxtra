@@ -29,6 +29,7 @@ type Source struct {
 	Follows   string    `json:"follows"`
 	LastCheck time.Time `json:"lastCheck,omitzero"`  // the last fetch of the branch or tag that worked
 	Dismissed string    `json:"dismissed,omitempty"` // the last commit the user didn't accept
+	Previous  string    `json:"previous,omitempty"`  // the commit accepted before the current one
 	Check
 	Head string `json:"head,omitempty"` // the branch's or tag's commit at Checked
 	// Unchanged is a commit whose files under the source's subdir are
