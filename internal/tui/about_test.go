@@ -296,3 +296,24 @@ func TestHomeStarRun(t *testing.T) {
 		t.Errorf("not now: calls %q\n%s", f.callList(), ansi.Strip(m.render()))
 	}
 }
+
+// A long upgrade command is shown whole, and a long path keeps its end, at
+// both sizes.
+func TestAboutLongCommand(t *testing.T) {
+	for _, size := range [][2]int{{120, 34}, {90, 26}} {
+		f := newFake()
+		f.snap.About.Install = NewLine("go install")
+		f.snap.About.Path = NewLine("/opt/homebrew/Cellar/ctxtra/0.7.0/libexec/very/long/folder/bin/ctxtra")
+		f.snap.About.Release.Command = NewLine("go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest")
+		m := testModel(f, size[0], size[1], false)
+		toAbout(m)
+		frame := m.render()
+		checkFrame(t, frame, size[0], size[1])
+		s := ansi.Strip(frame)
+		for _, want := range []string{"github.com/ctxtra/ctxtra/cmd/ctxtra@latest", "folder/bin/ctxtra"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("%dx%d: About has no %q:\n%s", size[0], size[1], want, s)
+			}
+		}
+	}
+}

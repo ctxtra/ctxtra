@@ -702,7 +702,7 @@ Otherwise it opens github.com/ctxtra/ctxtra in your browser, and sends nothing. 
 opens a new GitHub issue in your browser with only the ctxtra version and the OS filled in, such as
 "ctxtra v0.7.1, darwin". No paths, config or names. Nothing goes to GitHub before you press a key.
 
-After a week of use and 20 sessions, Home asks once whether ctxtra is useful to you: `s` stars it, `n` asks
+After a week of use and 20 hook runs, Home asks whether ctxtra is useful to you: `s` stars it, `n` asks
 again in 30 days, and `x` never asks again. It doesn't ask on the app's first run, or after you starred ctxtra
 through `gh`. A newer release counts in the menu on Home and on About.
 

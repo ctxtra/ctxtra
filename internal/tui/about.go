@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"image/color"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -169,9 +170,11 @@ type about struct {
 	note note
 	// starring is set while a star runs.
 	starring bool
+	// notes are the release notes wrapped to the width of the last view.
+	notes wrapped
 }
 
-func (s *about) Load(snap *Snapshot) { s.data = snap.About }
+func (s *about) Load(snap *Snapshot) { s.data, s.notes = snap.About, wrapped{} }
 
 func (s *about) Keys() []key.Binding {
 	var ks []key.Binding
@@ -240,14 +243,15 @@ func (s *about) View(p theme.Palette, w, h int) []string {
 	if w-markWidth >= 34 {
 		info := []string{
 			theme.Paint(d.Version.String(), p.Text, bg, true) + theme.Paint("   "+install, p.Dim, bg, false),
-			theme.Paint(d.Path.String(), p.Dim, bg, false),
+			theme.Paint(cutStart(d.Path.String(), w-markWidth), p.Dim, bg, false),
 			theme.Paint(repoPage, p.Info, bg, false),
 		}
 		out = theme.HJoin(theme.Block(mark, markWidth, 4, bg), theme.Block(info, w-markWidth, 4, bg))
 	} else {
 		out = theme.Block(mark, w, 4, bg)
 		out = append(out, theme.Space(w, bg),
-			theme.Row(w, bg, theme.Paint(d.Version.String(), p.Text, bg, true), theme.Paint("   "+install+"   ", p.Dim, bg, false), theme.Paint(d.Path.String(), p.Dim, bg, false)))
+			theme.Row(w, bg, theme.Paint(d.Version.String(), p.Text, bg, true), theme.Paint("   "+install, p.Dim, bg, false)),
+			theme.Row(w, bg, theme.Paint(cutStart(d.Path.String(), w), p.Dim, bg, false)))
 	}
 	out = append(out, theme.Space(w, bg))
 	// The last two lines are for the result of an action.
@@ -292,7 +296,12 @@ func (s *about) releaseCard(p theme.Palette, w, h int, raised bool) []string {
 		if r.Command.Empty() {
 			tail = []string{"", theme.Paint("Upgrade ctxtra the way you installed it: ctxtra can't tell how.", p.Text, bg, false)}
 		} else {
-			tail = []string{"", theme.Paint("Upgrade in your terminal: ", p.Dim, bg, false) + theme.Paint(r.Command.String(), p.Text, bg, true)}
+			label := "Upgrade in your terminal: "
+			if theme.Width(label+r.Command.String()) <= iw {
+				tail = []string{"", theme.Paint(label, p.Dim, bg, false) + theme.Paint(r.Command.String(), p.Text, bg, true)}
+			} else {
+				tail = append([]string{"", theme.Paint(label, p.Dim, bg, false)}, command(p, r.Command, iw, bg)...)
+			}
 		}
 	default:
 		head = []string{theme.Paint("↑ ctxtra "+r.Version.String()+" is available", p.Warn, bg, true)}
@@ -304,7 +313,7 @@ func (s *about) releaseCard(p theme.Palette, w, h int, raised bool) []string {
 			tail = []string{"", theme.Paint("ctxtra can't tell how it was installed:", p.Dim, bg, false),
 				theme.Paint("upgrade it the way you installed it.", p.Text, bg, false)}
 		} else {
-			tail = []string{"", theme.Paint("Upgrade in your terminal:", p.Dim, bg, false), theme.Paint(r.Command.String(), p.Text, bg, true)}
+			tail = append([]string{"", theme.Paint("Upgrade in your terminal:", p.Dim, bg, false)}, command(p, r.Command, iw, bg)...)
 		}
 		var bs []string
 		if !r.Command.Empty() {
@@ -323,7 +332,7 @@ func (s *about) releaseCard(p theme.Palette, w, h int, raised bool) []string {
 	}
 	var notes []string
 	if r != nil {
-		notes = wrapText(r.Notes, iw)
+		notes = s.notes.lines(r.Notes, iw)
 		if len(r.Notes.Lines()) == 0 {
 			notes = []string{"No notes are stored for this release."}
 		}
@@ -408,6 +417,30 @@ func (s *about) feedbackRow(p theme.Palette, w int) string {
 		theme.Paint("  Feedback: an issue with your version and OS, nothing else.", p.Sub, bg, false))
 }
 
+// command is the upgrade command, whole: wrapped at its spaces when it is
+// wider than w.
+func command(p theme.Palette, c Line, w int, bg color.Color) []string {
+	var out []string
+	for _, l := range theme.Wrap(c.String(), w) {
+		out = append(out, theme.Paint(l, p.Text, bg, true))
+	}
+	return out
+}
+
+// wrapped keeps text wrapped to one width, so that each frame doesn't wrap
+// it again.
+type wrapped struct {
+	w   int
+	out []string
+}
+
+func (c *wrapped) lines(t Text, w int) []string {
+	if c.out == nil || c.w != w {
+		c.w, c.out = w, wrapText(t, w)
+	}
+	return c.out
+}
+
 // wrapText wraps each line of t to w cells, keeping its indent.
 func wrapText(t Text, w int) []string {
 	var out []string
@@ -426,7 +459,8 @@ type notesDialog struct {
 	release *NewRelease
 	top     int
 	// page is the number of lines the last view showed.
-	page int
+	page  int
+	notes wrapped
 }
 
 var (
@@ -463,7 +497,7 @@ func (d *notesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 
 func (d *notesDialog) View(p theme.Palette, w, h int) []string {
 	bg := p.Panel
-	lines := wrapText(d.release.Notes, w)
+	lines := slices.Clone(d.notes.lines(d.release.Notes, w))
 	if !d.release.URL.Empty() {
 		lines = append(lines, "", d.release.URL.String())
 	}
