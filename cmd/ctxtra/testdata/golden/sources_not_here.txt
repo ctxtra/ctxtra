@@ -45,6 +45,14 @@ sources:
 [store]
 {id iam-dev}/{commit 1}
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id iam-dev}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: me):\n\nIAM_RULES\n\nContents of $WORK/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  iam-dev\n  - rules.md\n  local\n  - ~/me.md"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  local\n  - ~/me.md"}
+
 $ ctxtra doctor notes
 [stdout]
 ctxtra dev: release check off (check-releases: false)
@@ -179,3 +187,7 @@ warning: ~/.config/ctxtra/config.yaml: line 4: source iam-dev: repo ~/dev/iam-ct
     }
   }
 }
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id iam-dev}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: me):\n\nIAM_RULES\n\nContents of $WORK/dev/dotfiles/agents/a.md (instructions added by ctxtra for every session; binding: me):\n\nDOT_AGENT\n\nContents of $WORK/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 3 instructions\nInstructions:\n  iam-dev\n  - rules.md\n  dotfiles\n  - agents/a.md\n  local\n  - ~/me.md"}

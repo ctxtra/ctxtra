@@ -105,11 +105,38 @@ a session there gets:
   file        team-billing:billing.md
 new sessions get it; a running session keeps what it got at its start
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id tagged}/{commit 1}/top.md (instructions added by ctxtra for every session; binding: team):\n\nTOP_V1\n\nContents of $WORK/.local/share/ctxtra/store/{id team-billing:teams/billing}/{commit 1}/billing.md (instructions added by ctxtra for every session; binding: team):\n\nBILLING_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  tagged\n  - top.md\n  team-billing\n  - billing.md"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"systemMessage":"ctxtra added nothing; 2 errors (run ctxtra doctor)\n\n⚠ source tagged: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download\n⚠ source team-billing: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download"}
+[state.json]
+(none)
+[store]
+(none)
+
 $ ctxtra source download
 [stdout]
 tagged: downloaded {commit 1:7} (the commit in ctxtra.lock)
 team-billing: downloaded {commit 1:7} (the commit in ctxtra.lock)
-[state.json]
+[store]
+{id tagged}/{commit 1}
+{id team-billing:teams/billing}/{commit 1}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id tagged}/{commit 1}/top.md (instructions added by ctxtra for every session; binding: team):\n\nTOP_V1\n\nContents of $WORK/.local/share/ctxtra/store/{id team-billing:teams/billing}/{commit 1}/billing.md (instructions added by ctxtra for every session; binding: team):\n\nBILLING_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  tagged\n  - top.md\n  team-billing\n  - billing.md"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id tagged}/{commit 1}/top.md (instructions added by ctxtra for every session; binding: team):\n\nTOP_V1\n\nContents of $WORK/.local/share/ctxtra/store/{id team-billing:teams/billing}/{commit 1}/billing.md (instructions added by ctxtra for every session; binding: team):\n\nBILLING_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  tagged\n  - top.md\n  team-billing\n  - billing.md"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"systemMessage":"ctxtra added nothing; 2 errors (run ctxtra doctor)\n\n⚠ source tagged: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download\n⚠ source team-billing: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download"}
+[store]
 (none)
 
 $ ctxtra doctor notes
@@ -154,8 +181,6 @@ hooks:
 
 last hook runs here:
   claude-code SessionStart: {time} files=0 skills=0 errors=2
-[store]
-(none)
 
 $ ctxtra-tty source update team-billing
 [stdout]
@@ -196,3 +221,7 @@ team-billing: {commit 1:7} is downloaded
 [store]
 {id tagged}/{commit 1}
 {id team-billing:teams/billing}/{commit 1}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id tagged}/{commit 1}/top.md (instructions added by ctxtra for every session; binding: team):\n\nTOP_V1\n\nContents of $WORK/.local/share/ctxtra/store/{id team-billing:teams/billing}/{commit 1}/billing.md (instructions added by ctxtra for every session; binding: team):\n\nBILLING_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  tagged\n  - top.md\n  team-billing\n  - billing.md\n\nℹ team-billing has a newer commit that you didn't accept\n  run `ctxtra source update team-billing` to review it again."}

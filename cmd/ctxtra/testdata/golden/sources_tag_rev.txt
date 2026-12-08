@@ -56,6 +56,10 @@ a session there gets:
   file        obs:conventions.md
 new sessions get it; a running session keeps what it got at its start
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 1}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md"}
+
 $ ctxtra source add --repo https://127.0.0.1:{port}/obs --tag v2 --name obs-two
 [stdout]
 fetched obs-two: tag v2 at {commit 1:7} (https://127.0.0.1:{port}/obs)
@@ -158,6 +162,10 @@ obs-two: the tag has not moved (checked {time})
   }
 }
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 1}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md\n\nℹ obs: the tag v1.4.0 moved to another commit\n  run `ctxtra source update obs` to review it."}
+
 $ ctxtra source update obs --dry-run
 [stdout]
 obs: {commit 1:7} -> {commit 2:7} (v1.4.0, https://127.0.0.1:{port}/obs)
@@ -221,6 +229,10 @@ sources:
 [store]
 {id obs}/{commit 1}
 {id obs}/{commit 2}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 2}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V2","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md"}
 
 $ ctxtra source update obs --dry-run
 [exit 1]

@@ -63,6 +63,14 @@ a session there gets:
   skill       deploy (team-ctx:skills/deploy/SKILL.md)
 new sessions get it; a running session keeps what it got at its start
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>deploy</name>\n    <description>Deploy.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/skills/deploy/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions and 1 skill\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md\nSkills:\n  team-ctx\n  - deploy"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>deploy</name>\n    <description>Deploy.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/skills/deploy/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions and 1 skill\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md\nSkills:\n  team-ctx\n  - deploy"}
+
 $ ctxtra source update
 [exit 1]
 [stderr]
@@ -103,6 +111,10 @@ $ ctxtra source update --dry-run --json
 $ ctxtra source show team-ctx
 [stdout]
 source team-ctx: repo https://127.0.0.1:{port}/team-ctx, branch main, at {commit 1:7} (new commits apply after you accept them in ctxtra source update), last fetched {time}; no new commits (checked {time})
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>deploy</name>\n    <description>Deploy.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/skills/deploy/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions and 1 skill\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md\nSkills:\n  team-ctx\n  - deploy"}
 
 $ ctxtra-tty source update
 [exit 1]
@@ -207,6 +219,10 @@ sources:
 {id team-ctx}/{commit 1}
 {id team-ctx}/{commit 2}
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-NEW\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>deploy</name>\n    <description>Deploy.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/skills/deploy/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions and 1 skill\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md\nSkills:\n  team-ctx\n  - deploy"}
+
 $ ctxtra-tty source update
 [stdout]
 team-ctx: up to date (main at {commit 2:7})
@@ -226,6 +242,12 @@ claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/
     }
   }
 }
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ source team-ctx: the accepted commit {commit 2:7} is not downloaded on this machine; run ctxtra source download"}
+[store]
+(none)
 
 $ ctxtra doctor notes
 [exit 1]
@@ -268,14 +290,16 @@ hooks:
 
 last hook runs here:
   claude-code SessionStart: {time} files=1 skills=0 errors=1
-[store]
-(none)
 
 $ ctxtra source download
 [stdout]
 team-ctx: downloaded {commit 2:7} (the commit in ctxtra.lock)
 [store]
 {id team-ctx}/{commit 2}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-NEW\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>deploy</name>\n    <description>Deploy.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/skills/deploy/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions and 1 skill\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md\nSkills:\n  team-ctx\n  - deploy"}
 
 $ ctxtra source download
 [stdout]

@@ -165,6 +165,14 @@ team-ctx: no new commits (checked {time})
   }
 }
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
+
 $ ctxtra check-updates
 [stdout]
 team-ctx: new commits (checked {time}); run `ctxtra source update team-ctx` to review them
@@ -189,6 +197,10 @@ team-ctx: new commits (checked {time}); run `ctxtra source update team-ctx` to r
     }
   }
 }
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-OVERVIEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md\n\nℹ team-ctx has new commits on main\n  run `ctxtra source update team-ctx` to review them."}
 
 $ ctxtra doctor notes
 [stdout]
@@ -284,6 +296,10 @@ sources:
 {id team-ctx}/{commit 2}
 {id team-ctx}/{commit 3}
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 3}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-NEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
+
 $ ctxtra check-updates
 [exit 1]
 [stdout]
@@ -359,6 +375,10 @@ hooks:
 
 last hook runs here:
   claude-code SessionStart: {time} files=2 skills=0 errors=0
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine\n\nContents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 3}/services-overview.md (instructions added by ctxtra for every session; binding: billing):\n\nCTXMARK-NEW","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  local\n  - ~/notes/me.md\n  team-ctx\n  - services-overview.md"}
 
 $ ctxtra check-updates
 [stdout]

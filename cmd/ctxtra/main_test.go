@@ -260,6 +260,9 @@ func runHook(ts *testscript.TestScript, neg bool, args []string) {
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
+	if rec, ok := ts.Value(recorderKey{}).(*recorder); ok {
+		rec.add(ts, append([]string{"runhook"}, args...), stdout.String(), stderr.String(), err)
+	}
 	fmt.Fprint(ts.Stdout(), stdout.String())
 	fmt.Fprint(ts.Stderr(), stderr.String())
 	if (err != nil) != neg {

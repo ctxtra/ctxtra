@@ -93,6 +93,10 @@ a session there gets:
   file        team-ctx:services-overview.md
 new sessions get it; a running session keeps what it got at its start
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 1}/jira-ticket.md (instructions added by ctxtra for every session; binding: me):\n\nLOCAL-COMMIT","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  team-ctx\n  - jira-ticket.md"}
+
 $ ctxtra doctor notes
 [stdout]
 ctxtra dev: a dev build, which sessions don't check for new releases

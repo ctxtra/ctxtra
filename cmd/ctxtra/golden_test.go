@@ -34,8 +34,9 @@ var goldenScripts = []string{"review_*.txtar", "sources_*.txtar", "check_updates
 
 // recordGoldens guards what the review, source and update-check commands
 // print and write. In the review_*, sources_* and check_updates scripts, it
-// records for each ctxtra command its stdout, stderr and exit status, and
-// then ctxtra.lock, state.json and the store's commits where they changed.
+// records for each ctxtra command and hook run its stdout, stderr and exit
+// status, and then ctxtra.lock, state.json and the store's commits where
+// they changed.
 // After the scripts ran, each record must equal its file in
 // testdata/golden: all output byte for byte, --dry-run --json included,
 // after timestamps, loopback ports, temporary folders, commit hashes and
@@ -192,7 +193,7 @@ func recordCmd(ts *testscript.TestScript, neg bool, args []string) {
 	}
 	rec := ts.Value(recorderKey{}).(*recorder)
 	err := ts.Exec(args[0], args[1:]...)
-	rec.add(ts, args, err)
+	rec.add(ts, args, ts.ReadFile("stdout"), ts.ReadFile("stderr"), err)
 	switch {
 	case err == nil && neg:
 		ts.Fatalf("unexpected command success")
@@ -201,7 +202,7 @@ func recordCmd(ts *testscript.TestScript, neg bool, args []string) {
 	}
 }
 
-func (r *recorder) add(ts *testscript.TestScript, args []string, err error) {
+func (r *recorder) add(ts *testscript.TestScript, args []string, stdout, stderr string, err error) {
 	var quoted []string
 	for _, a := range args {
 		a = r.unroot(a)
@@ -220,8 +221,8 @@ func (r *recorder) add(ts *testscript.TestScript, args []string, err error) {
 			fmt.Fprintf(&b, "[%v]\n", err)
 		}
 	}
-	section(&b, "stdout", ts.ReadFile("stdout"))
-	section(&b, "stderr", ts.ReadFile("stderr"))
+	section(&b, "stdout", stdout)
+	section(&b, "stderr", stderr)
 	r.parts = append(r.parts, part{text: b.String()})
 
 	home := ts.Getenv("HOME")

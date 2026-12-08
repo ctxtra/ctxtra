@@ -135,6 +135,10 @@ a session there gets:
   skill       invoice (agent-context-billing:skills/invoice/SKILL.md)
 new sessions get it; a running session keeps what it got at its start
 
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id agent-context-obs:teams/obs}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: billing):\n\nOBS_RULES\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction and 1 skill\nInstructions:\n  agent-context-obs\n  - rules.md\nSkills:\n  agent-context-billing\n  - invoice"}
+
 $ ctxtra check-updates
 [stdout]
 agent-context-billing: no new commits (checked {time})
@@ -162,6 +166,10 @@ agent-context-obs: no new commits (checked {time})
     }
   }
 }
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id agent-context-obs:teams/obs}/{commit 1}/rules.md (instructions added by ctxtra for every session; binding: billing):\n\nOBS_RULES\n\nSkills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction and 1 skill\nInstructions:\n  agent-context-obs\n  - rules.md\nSkills:\n  agent-context-billing\n  - invoice"}
 
 $ ctxtra source update agent-context-billing --dry-run
 [stdout]
@@ -303,6 +311,10 @@ sources:
     }
   }
 }
+
+$ runhook claude-code SessionStart notes
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Skills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 skill; 1 error (run ctxtra doctor)\nSkills:\n  agent-context-billing\n  - invoice\n\n⚠ source agent-context-obs: ctxtra.lock has a commit accepted for another branch, tag or rev; run ctxtra source update agent-context-obs to review it"}
 
 $ ctxtra context files notes
 [exit 1]
