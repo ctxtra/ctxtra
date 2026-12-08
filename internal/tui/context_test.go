@@ -258,3 +258,18 @@ func TestContextLongName(t *testing.T) {
 		t.Errorf("the name's end is cut:\n%s", s)
 	}
 }
+
+// Two long paths with the same end: the selected one is shown in full.
+func TestContextFullName(t *testing.T) {
+	f := newFake()
+	long := "/some/very/long/folder/that/the/table/cuts/AGENTS.md"
+	f.snap.Context.View.Entries[0].Name = NewLine("~/dev/one" + long)
+	f.snap.Context.View.Entries[1].Name = NewLine("~/dev/two" + long)
+	m := testModel(f, 200, 34, true)
+	toContext(m)
+	press(m, kDown)
+	s := screenText(t, m, 200, 34)
+	if !strings.Contains(s, "~/dev/two/some/very/long/folder/that/the/table/cuts/AGENTS.md · from team-ctx · binding go-repos") {
+		t.Errorf("the selected entry isn't shown in full:\n%s", s)
+	}
+}

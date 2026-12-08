@@ -690,7 +690,7 @@ While ctxtra isn't used yet (no config and no agent set up), the app opens Get s
 In this version only Context and Profiles are built; the other screens say that they aren't yet.
 
 **Context** shows what a new session in the folder gets, as `ctxtra context explain` does: each instruction
-file, skill and MCP server, with its source, its binding and its size in characters. A bar shows the whole text,
+file, skill and MCP server, with its source, its binding and, for files and skills, its size in characters. A bar shows the whole text,
 file headers included, against `max-ctx-chars`, before anything is left out. Without `max-ctx-chars` it shows the
 total and says there is no limit. When the text is over `max-ctx-chars`, or over the agent's own limit, the screen
 says which files the session leaves out; the agent's limit is in its own unit, such as bytes for Copilot. It also

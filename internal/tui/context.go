@@ -119,7 +119,7 @@ func newContext(a *app) Screen { return &contextScreen{app: a} }
 func contextAttention(*Snapshot) []Item { return nil }
 
 var (
-	keyScroll   = key.NewBinding(key.WithKeys("up", "down", "k", "j", "pgup", "pgdown"), key.WithHelp("↑↓", "scroll"))
+	keyScroll   = key.NewBinding(key.WithKeys("up", "down", "k", "j", "pgup", "pgdown"), key.WithHelp("↑↓", "move"))
 	keyAgent    = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "as agent"))
 	keyProfiles = key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "with profiles"))
 	keyPageUp   = key.NewBinding(key.WithKeys("pgup"))
@@ -142,6 +142,10 @@ type contextScreen struct {
 	// seq numbers the reads, so that only the latest one is shown.
 	seq     int
 	loading bool
+	// sel is the selected entry, shown in full below the table; follow
+	// brings it into view at the next View, after it moved.
+	sel    int
+	follow bool
 	// top is the first line in view; h and bottom, the height and the
 	// last top of the latest View.
 	top, h, bottom int
@@ -197,7 +201,7 @@ func (s *contextScreen) read() tea.Cmd {
 func (s *contextScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case contextPickMsg:
-		s.agent, s.profiles, s.top = msg.agent, msg.profiles, 0
+		s.agent, s.profiles, s.top, s.sel = msg.agent, msg.profiles, 0, 0
 		return s.read(), true
 	case contextViewMsg:
 		if msg.seq == s.seq {
@@ -209,8 +213,14 @@ func (s *contextScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case tea.KeyPressMsg:
 		switch {
+		// Past the first or the last entry, the arrows scroll the rest of
+		// the screen into view.
+		case key.Matches(msg, keyUp) && s.sel > 0:
+			s.sel, s.follow = s.sel-1, true
 		case key.Matches(msg, keyUp):
 			s.top = max(s.top-1, 0)
+		case key.Matches(msg, keyDown) && s.sel < len(s.view.Entries)-1:
+			s.sel, s.follow = s.sel+1, true
 		case key.Matches(msg, keyDown):
 			s.top = min(s.top+1, s.bottom)
 		case key.Matches(msg, keyPageUp):
@@ -270,17 +280,28 @@ func chip(p theme.Palette, label, value string) string {
 func (s *contextScreen) Keys() []key.Binding { return []key.Binding{keyScroll, keyAgent, keyProfiles} }
 
 func (s *contextScreen) View(p theme.Palette, w, h int) []string {
-	lines := s.body(p, w)
+	s.sel = min(s.sel, max(len(s.view.Entries)-1, 0))
+	lines, selLine := s.body(p, w)
+	if s.follow && selLine >= 0 {
+		s.follow = false
+		// The row and the line below it, which shows it in full.
+		s.top = min(s.top, selLine)
+		if selLine+1 >= s.top+h {
+			s.top = selLine + 2 - h
+		}
+	}
 	s.h, s.bottom = h, max(len(lines)-h, 0)
 	s.top = min(s.top, s.bottom)
 	return theme.Block(lines[s.top:], w, h, p.Bg)
 }
 
-// body is every line of the screen; View shows those that fit.
-func (s *contextScreen) body(p theme.Palette, w int) []string {
+// body is every line of the screen, and the line of the selected entry,
+// -1 for none; View shows those that fit.
+func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 	bg := p.Bg
 	v := s.view
 	var out []string
+	selLine := -1
 	para := func(text string, fg color.Color, bold bool) {
 		for _, l := range theme.Wrap(text, w-4) {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, bold)))
@@ -376,7 +397,19 @@ func (s *contextScreen) body(p theme.Palette, w int) []string {
 			}
 			rows = append(rows, []theme.Cell{{S: icon, C: ic}, name, {S: e.Source.String(), C: p.Sub}, {S: e.Binding.String(), C: p.Sub}, size})
 		}
-		out = append(out, p.Table(w, []string{"", "NAME", "FROM", "VIA BINDING", "SIZE"}, widths, rows, -1)...)
+		selLine = len(out) + 2 + s.sel
+		out = append(out, p.Table(w, []string{"", "NAME", "FROM", "VIA BINDING", "SIZE"}, widths, rows, s.sel)...)
+		e := v.Entries[s.sel]
+		full := e.Name.String() + " · from " + e.Source.String() + " · binding " + e.Binding.String()
+		switch {
+		case !e.Left.Empty():
+			full += " · left out, over " + e.Left.String()
+		case !e.Note.Empty():
+			full += " · " + e.Note.String()
+		case e.Kind != Server:
+			full += " · " + commas(e.Chars) + " chars"
+		}
+		para(full, p.Dim, false)
 	}
 
 	if len(v.NotHere) > 0 {
@@ -402,7 +435,7 @@ func (s *contextScreen) body(p theme.Palette, w int) []string {
 			}
 		}
 	}
-	return out
+	return out, selLine
 }
 
 // meter is a bar of w cells: n against the limit of, filled; over the

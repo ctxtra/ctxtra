@@ -230,3 +230,51 @@ func TestProfilesWhileSaving(t *testing.T) {
 		t.Errorf("saved %q", f.saved)
 	}
 }
+
+// Right after a save, before the snapshot reads it back, nothing is
+// unsaved: leaving says nothing was dropped.
+func TestProfilesAfterSave(t *testing.T) {
+	f := noneStored()
+	m := testModel(f, 120, 34, true)
+	toProfiles(m)
+	press(m, kDown, kSpace)
+	s := m.screens[Profiles].(*profilesScreen)
+	_, save := m.Update(kEnter)
+	m.Update(save()) // the save ends; its reload isn't run
+	if s.dirty() {
+		t.Error("the saved selection counts as a change")
+	}
+	press(m, kEsc)
+	if txt := screenText(t, m, 120, 34); strings.Contains(txt, "wasn't saved") || !strings.Contains(txt, "Saved: iam.") {
+		t.Errorf("after the save:\n%s", txt)
+	}
+}
+
+// Leaving from the end of the screen shows the note at the top.
+func TestProfilesDropFromFooter(t *testing.T) {
+	m := testModel(noneStored(), 90, 26, true)
+	toProfiles(m)
+	press(m, kDown, kSpace)
+	for range 20 {
+		press(m, kDown)
+		screenText(t, m, 90, 26)
+	}
+	press(m, kEsc)
+	if s := screenText(t, m, 90, 26); !strings.Contains(s, "Your change wasn't saved") {
+		t.Errorf("the note isn't in view:\n%s", s)
+	}
+}
+
+// space brings the row it changes into view.
+func TestProfilesToggleInView(t *testing.T) {
+	m := testModel(newFake(), 90, 26, true)
+	toProfiles(m)
+	for range 20 {
+		press(m, kDown)
+		screenText(t, m, 90, 26)
+	}
+	press(m, kSpace)
+	if s := screenText(t, m, 90, 26); !strings.Contains(s, "oncall        oncall") {
+		t.Errorf("the changed row isn't in view:\n%s", s)
+	}
+}

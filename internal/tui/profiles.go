@@ -144,6 +144,12 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.note, s.noteErr = "Not saved: "+NewLine(msg.err.Error()).String(), true
 			return nil, true
 		}
+		// Stored now, before the snapshot that reads it back: nothing is
+		// unsaved in between.
+		s.data.Stored = make([]Line, len(msg.names))
+		for i, n := range msg.names {
+			s.data.Stored[i] = NewLine(n)
+		}
 		s.note, s.noteErr = "Saved: "+orNone(strings.Join(msg.names, ", "))+". New sessions use it.", false
 		return reload, true
 	case tea.KeyPressMsg:
@@ -167,10 +173,10 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case key.Matches(msg, keyToggle) && len(s.data.Profiles) > 0:
 			n := s.data.Profiles[s.sel].Name.String()
 			s.on[n] = !s.on[n]
-			s.note = ""
+			s.note, s.follow = "", true
 		case key.Matches(msg, keyNone):
 			s.on = map[string]bool{}
-			s.note = ""
+			s.note, s.follow = "", true
 		case key.Matches(msg, keySave):
 			if !s.dirty() {
 				return nil, true
@@ -183,6 +189,7 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			// saved stays behind.
 			if s.dirty() && !s.saving {
 				s.reset()
+				s.top = 0
 				s.note, s.noteErr = "Your change wasn't saved: the stored selection is as it was.", true
 			}
 			return nil, false
