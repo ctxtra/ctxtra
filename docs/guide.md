@@ -690,7 +690,22 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version only Context and Profiles are built; the other screens say that they aren't yet.
+Screens that aren't built yet say so.
+
+Doctor shows what `ctxtra doctor` finds for the folder you started the app in: errors and notices with the
+agents they affect and their fix, the latest hook runs, and ctxtra's folders and config file. Press `enter` on
+an issue to read it in full, and `enter` again to run its fix. The app runs only fixes that need no decision:
+`ctxtra setup --agent NAME`, `ctxtra source download`, `ctxtra skill install NAME` and `ctxtra profile clear`.
+A fix that is a decision, such as accepting a commit or approving a server, opens the screen where you make
+it. Other fixes are shown as commands to run in a terminal.
+
+Agents lists the agents found on this machine, with their setup, their MCP entry and a note. Press `enter` on
+an agent to set it up, or to repair its setup, as `ctxtra setup --agent NAME` does. There is no dialog: the
+row shows the result. Codex then asks you to trust the hooks once, in Codex. An agent marked `plugin off`
+needs a step only you can take: the note gives the Hermes command that enables ctxtra's plugin.
+
+The menu counts what needs you: 1 on Doctor while doctor finds errors, and on Agents the agents found since
+the last setup that aren't set up. Home's count adds them up.
 
 **Context** shows what a new session in the folder gets, as `ctxtra context explain` does: each instruction
 file, skill and MCP server, with its source, its binding and, for files and skills, its size in characters. A bar shows the whole text,
@@ -723,8 +738,11 @@ Keys:
 | `esc` | Go back; close a dialog without deciding |
 | `?` | Show every key |
 | `ctrl+r` | Read ctxtra's state again |
-| `q` | Quit |
+| `q` | Quit, once what the app is writing is done |
 | `ctrl+c` | Quit, also while typing in a field |
+
+If you quit while the app sets up an agent or runs a fix, it waits for that to finish, so that the change
+isn't left half made. After 10 seconds it quits anyway, in case the change is stuck.
 
 The app reads only local files when it opens and when you move between screens. It doesn't save its own
 state: it always opens on the first screen. It needs a terminal of at least 90×26. It follows the terminal's

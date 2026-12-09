@@ -1752,7 +1752,9 @@ that hangs.
 `setup --remove` removes it), and every agent it found (`detected`, also those left out with `--agent`). The
 notices use it to tell a setup that is gone from one that never was, and to find new agents (and add the ones
 they told about to `detected`): without the file there are no such notices, and a broken one is one notice, `~/.local/state/ctxtra/setup.json is unreadable: notices
-about new or removed setups are off until the next ctxtra setup`. The file never decides a change of an
+about new or removed setups are off until the next ctxtra setup`. `doctor` reports a broken one as an error under
+`hooks:`, `ERROR: ~/.local/state/ctxtra/setup.json: …: which agents ctxtra set up isn't known; ctxtra setup writes it again`, and exits 1.
+The file never decides a change of an
 agent config. One setup runs at a time (`~/.local/state/ctxtra/setup.lock`); `--dry-run` doesn't write the file. When
 setup can't write it, setup fails with exit code 1, and the config changes it made stay.
 
@@ -1809,6 +1811,9 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
   back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read
   at a time), `q` quits. `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
+- Quitting while the app writes (setting up an agent, running a fix, any change a screen makes) waits for
+  the write: the app shows what it is finishing, ignores keys, and exits when the writes end, or after 10
+  seconds if one is stuck. Keys after a quit start nothing.
 - Decisions are dialogs over the dimmed screen that show what changes before anything is written.
 - Size: at least 90×26. A smaller terminal shows only `make the window at least 90×26`. Then only `ctrl+c`
   works, and `q` while the menu has the keyboard. The app continues on the screen it was on when the terminal
@@ -1822,6 +1827,28 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Network: opening the app and moving between screens read only local files. The app starts no background
   checks, and git and ssh never ask for input in its terminal.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- Doctor shows what `ctxtra doctor` reports for the folder ctxtra started in: its errors and notices, each with
+  the agents it affects and its fix; the latest hook runs in any folder, from the current and the rotated log;
+  and the config, data, state and cache folders with the config file. The warnings of an agent whose setup
+  works, such as an old Codex, are notices. Doctor's errors are one item for Home, with their count. `enter` shows an issue in full. There, `enter` runs the fix when it is `ctxtra setup --agent
+  NAME`, `ctxtra source download`, `ctxtra skill install NAME` or `ctxtra profile clear`, with the code of that
+  command, and shows what it printed. Doctor gives each fix as a kind with its name, and the app chooses by the
+  kind, never by the text. A fix that is a decision opens where it is made: reviewing and accepting a commit or
+  trusting a source opens Sources, approving a server or signing in opens MCP servers. Any other fix, and a
+  command that only appears in an issue's text, is shown as a command to run in a terminal. Doctor gives
+  `ctxtra profile clear` for a stored profile that no binding uses, not for one in `CTXTRA_PROFILES`. It gives
+  `ctxtra setup --agent NAME` for an agent whose setup checks say to run it; Codex's trust of its hooks is
+  the user's to give in Codex.
+- Agents lists the agents found on this machine, each with its setup (`set up`, `not set up`, `needs setup`
+  when setup's checks find something, `plugin off` when the only thing setup's checks find is that Hermes doesn't
+  enable ctxtra's plugin, or `unknown` while `setup.json` can't be read), its MCP entry and a note: found since the
+  last setup, what is wrong, the command that enables the plugin, or that Codex will ask to trust the hooks.
+  It doesn't show what setup writes. `enter` sets the agent up, or repairs its setup, as `ctxtra setup --agent
+  NAME` does, with no dialog. It does nothing on `plugin off`: only the user enables the plugin, in Hermes.
+  The row shows the error, and what setup said shows below the list until the next setup of that agent, such
+  as that Codex asks to review the changed hooks. The agents found since the last setup that aren't set up are
+  items for Home. The app doesn't record them as found, as the setup notices do. One snapshot checks each
+  agent's setup once, for Doctor and Agents.
 - Context: what a new session in the folder ctxtra started in gets, as `context explain --agent ID --profile
   NAME...` shows it: each instruction file, skill and MCP server with its source and binding, and the characters
   of each file and of each skill's entry in the list of skills. A bar shows the characters of the whole text,

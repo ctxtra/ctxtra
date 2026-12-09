@@ -41,10 +41,20 @@ type model struct {
 	// onScreen is set while the screen has the keyboard, not the menu.
 	onScreen bool
 	dialogs  []dialog
+	// quitting is set once the user quit while writes ran: the app ends when
+	// they end, or after quitWait.
+	quitting bool
+	quitWait time.Duration
 }
 
+// quitWait is how long quitting waits for writes, in case one is stuck.
+const quitWait = 10 * time.Second
+
+// quitDeadlineMsg ends the wait for writes.
+type quitDeadlineMsg struct{}
+
 func newModel(a *app, noColor bool) *model {
-	m := &model{app: a, plain: noColor, screens: map[ScreenID]Screen{}}
+	m := &model{app: a, plain: noColor, screens: map[ScreenID]Screen{}, quitWait: quitWait}
 	for _, d := range screens {
 		m.screens[d.id] = d.make(a)
 	}
@@ -100,6 +110,19 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.app.load()
 	case tickMsg:
 		return m, tick()
+	case writeDoneMsg:
+		delete(m.app.writes, msg.id)
+		_, cmd := m.Update(msg.msg)
+		if m.quitting && len(m.app.writes) == 0 {
+			return m, tea.Quit
+		}
+		return m, cmd
+	case quitDeadlineMsg:
+		return m, tea.Quit
+	case goToMsg:
+		m.cur, m.onScreen = msg.screen, true
+		cmd, _ := m.screens[msg.screen].Update(msg)
+		return m, cmd
 	case openDialogMsg:
 		m.dialogs = append(m.dialogs, msg.d)
 		return m, nil
@@ -158,14 +181,17 @@ func (m *model) loaded(msg snapshotMsg) tea.Cmd {
 // key handles a key press: the dialog on top or the screen with the
 // keyboard gets it first, then the shell's keys.
 func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
+	if m.quitting {
+		return nil
+	}
 	if key.Matches(k, keyInterrupt) {
-		return tea.Quit
+		return m.quit()
 	}
 	// Nothing changes unseen while the window is too small. q quits only
 	// from the menu, as a text field on the screen or in a dialog takes it.
 	if m.tooSmall() {
 		if key.Matches(k, keyQuit) && !m.onScreen && len(m.dialogs) == 0 {
-			return tea.Quit
+			return m.quit()
 		}
 		return nil
 	}
@@ -184,7 +210,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 				return c.Close()
 			}
 		case key.Matches(k, keyQuit):
-			return tea.Quit
+			return m.quit()
 		}
 		return nil
 	}
@@ -195,7 +221,7 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	}
 	switch {
 	case key.Matches(k, keyQuit):
-		return tea.Quit
+		return m.quit()
 	case key.Matches(k, keyHelp):
 		var ks []key.Binding
 		if m.started {
@@ -220,6 +246,17 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
+// quit ends the app, once the writes in flight end: a write cut off can
+// leave a change half made.
+func (m *model) quit() tea.Cmd {
+	// Keys that arrive before Bubble Tea ends start nothing.
+	m.quitting = true
+	if len(m.app.writes) == 0 {
+		return tea.Quit
+	}
+	return tea.Tick(m.quitWait, func(time.Time) tea.Msg { return quitDeadlineMsg{} })
+}
+
 // move selects the screen dir items up or down the menu.
 func (m *model) move(dir int) {
 	order := slices.DeleteFunc(menuOrder(m.snap.NotUsed), func(id ScreenID) bool { return id == separator })
@@ -240,9 +277,15 @@ func (m *model) View() tea.View {
 // render draws the whole terminal.
 func (m *model) render() string {
 	if m.tooSmall() {
+		if m.quitting {
+			return "quitting when the writes end…"
+		}
 		return fmt.Sprintf("make the window at least %d×%d", minWidth, minHeight)
 	}
 	p := m.palette()
+	if m.quitting {
+		return strings.Join(drawDialog(p, m.frame(p.Under(), p.Under()), &finishing{m.app}, m.w, m.h), "\n")
+	}
 	if len(m.dialogs) == 0 {
 		return strings.Join(m.frame(p, p), "\n")
 	}

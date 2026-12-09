@@ -117,3 +117,24 @@ func TestLastRunsUnreadableLog(t *testing.T) {
 		t.Errorf("current log is a folder: runs %q", got)
 	}
 }
+
+// Runs reads the rotated log first, skips broken lines and other records,
+// and gives every folder's runs for "".
+func TestRuns(t *testing.T) {
+	h := testenv.Home(t)
+	dir, other := filepath.Join(h, "svc"), filepath.Join(h, "other")
+	log := paths.LogPath()
+	writeLog(t, log+".1", Entry{Ts: "1", Harness: "codex", Event: "SessionStart", Dir: dir}, "{not json")
+	writeLog(t, log, `{"ts": 5`, Entry{Ts: "2", Harness: "pi", Event: "SessionStart", Dir: other},
+		Entry{Ts: "3", Harness: "codex", Event: "SessionStart", Dir: dir, Kind: "mcp"}, Entry{Ts: "4", Harness: "claude-code", Event: "SubagentStart", Dir: dir})
+	for _, tc := range []struct{ dir, want string }{
+		{"", "codex SessionStart 1, pi SessionStart 2, claude-code SubagentStart 4"},
+		{dir, "codex SessionStart 1, claude-code SubagentStart 4"},
+	} {
+		var got []Entry
+		Runs(tc.dir, func(e Entry) { got = append(got, e) })
+		if s := runsString(got); s != tc.want {
+			t.Errorf("Runs(%q) = %q, want %q", tc.dir, s, tc.want)
+		}
+	}
+}
