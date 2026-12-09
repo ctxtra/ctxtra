@@ -24,7 +24,7 @@ type fake struct {
 	// saved are the selections SetProfiles stored; saveErr fails it.
 	saved   [][]string
 	saveErr error
-	src   sourcesFake
+	src     sourcesFake
 }
 
 func newFake() *fake {
@@ -40,6 +40,7 @@ func newFake() *fake {
 		Taken:    now,
 		Context:  sampleContext(),
 		Profiles: sampleProfiles(),
+		Sources:  fakeSources(),
 	}}
 }
 
@@ -115,10 +116,6 @@ func (f *fake) SetProfiles(_ context.Context, names []string) error {
 	f.saved = append(f.saved, names)
 	f.snap.Profiles.Stored = lines(names...)
 	return nil
-		Agent:   NewLine("claude-code"),
-		Taken:   now,
-		Sources: fakeSources(),
-	}}
 }
 
 // bare is f without any screen's part: only the header.

@@ -690,7 +690,6 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version only Context and Profiles are built; the other screens say that they aren't yet.
 
 **Context** shows what a new session in the folder gets, as `ctxtra context explain` does: each instruction
 file, skill and MCP server, with its source, its binding and, for files and skills, its size in characters. A bar shows the whole text,

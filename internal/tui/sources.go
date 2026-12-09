@@ -500,13 +500,13 @@ func (s *sourcesScreen) card(p theme.Palette, w int) []string {
 	if r.Manifest {
 		gives = "nothing in its manifest"
 		if len(r.Gives) > 0 {
-			gives = joinLines(r.Gives, " · ")
+			gives = joinSep(r.Gives, " · ")
 		}
 	}
 	field("gives", gives, p.Sub)
 	usedBy := "no binding uses it"
 	if len(r.UsedBy) > 0 {
-		usedBy = "bindings " + joinLines(r.UsedBy, ", ")
+		usedBy = "bindings " + joinSep(r.UsedBy, ", ")
 	}
 	field("used by", usedBy, p.Sub)
 	label, value, fg := s.stateField(r)
@@ -572,7 +572,7 @@ func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
 	return "update", v, false
 }
 
-func joinLines(ls []Line, sep string) string {
+func joinSep(ls []Line, sep string) string {
 	ss := make([]string, len(ls))
 	for i, l := range ls {
 		ss[i] = l.String()
