@@ -290,6 +290,9 @@ Read the repository before adding it: its first commit is accepted without revie
 Later commits reach sessions only after you review and accept them in your terminal.
 `--dry-run` shows the review without accepting or dismissing it, and writes only to ctxtra's cache. Accepting covers every file in the commit,
 also files shown only by name. The warnings help you read; they do not prove the text is safe.
+Accepting takes the commit you reviewed, even when a newer one was pushed meanwhile. It fails when the config or
+the source's entry in `ctxtra.lock` changed while you read the review: run `source update` again. Answering no dismisses nothing
+when a check found a newer commit meanwhile.
 
 `SOURCE:PATH` always means content from that source. An absolute, `~` or relative disk path stays a disk
 path; it does not map to the reviewed copy. Use `./draft:notes.md` for a disk filename with a colon.

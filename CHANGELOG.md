@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `source update` accepts only while the config and the source's entry in `ctxtra.lock` are as the review read
+  them; otherwise it says to review again. Answering no dismisses nothing when an update check found a newer
+  commit meanwhile, and says so. `state.json` records the commit that an accept replaced.
+
 ### Experimental
 
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
