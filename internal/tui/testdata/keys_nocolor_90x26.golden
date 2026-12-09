@@ -1,10 +1,10 @@
                                                                                           
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam      v0.7.0  [1m↑ 0.7.1[m   
                                                                                           
- [7m▎ Home          2 [m    [1mHome[m                                                               
+ [7m▎ Home          5 [m    [1mHome[m                                                               
    Doctor        [1m1 [m                                                                       
                          Home isn't built yet.                                            
-   Sources   ╭─ [1mKeys[m ───────────────────────────────────────────────────────╮             
+   Sources   [1m[m╭─ [1mKeys[m ───────────────────────────────────────────────────────╮  [1m[m           
    Context   │ [1mEverywhere[m                                                   │             
    Agents    [1m[m│ [1m↑/k[m       up                                                 │  [1m[m           
    MCP server│ [1m↓/j[m       down                                               │             

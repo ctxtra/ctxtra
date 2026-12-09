@@ -1825,7 +1825,30 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   is shown with control and format characters escaped, as the CLI shows it. In a single-line field, line
   breaks and tabs are escaped too.
 - Network: opening the app and moving between screens read only local files. The app starts no background
-  checks, and git and ssh never ask for input in its terminal.
+  checks, and git and ssh never ask for input in its terminal. Reviewing, checking and downloading a source
+  use the network, each when the user asks.
+- Sources: a table of the config's sources (name, type, follows, accepted commit, state, last check) and a
+  card for the selected one: its commit, what its manifest gives, the bindings that use it and its update
+  or failed check, from the data `source list --json` has. The menu counts an update to review, a source
+  that needs a review before it is used, a failed fetch, a dir source to trust or trust again, and an
+  accepted commit that isn't downloaded. `enter` or `r` reviews a repo source, `c` checks it now (not a rev
+  source, nor one whose lock entry isn't what the config says), `t` trusts a dir source, `D` downloads the
+  accepted commit. The app doesn't add or remove sources.
+- Review: the review of `source update` as data, the same items: the header and its notes, what the
+  commit changes besides files, the files the bindings use with their warnings, the diff of the selected
+  file with warnings under their lines, and the changed files no binding uses (`f`, with the `--full`
+  command). The diff is beside the file list from 110 columns, below it otherwise. The whole review is one
+  scrolling view: a file's diff is read when it is shown, and only visible lines are drawn. Long lines wrap
+  and keep every character; tabs show as spaces. The fetch runs with a spinner; `esc` stops it. A failed
+  fetch shows the error and the `source update --dry-run NAME` command that shows the prompts.
+- Accept and dismiss: `a` accepts a complete review only, and only while the config and the lock entry are
+  as the review read them; otherwise it writes nothing and says to review again. After an accept the store
+  is cleaned as after `source update`. `d` is offered only where `source update` records a dismissal; it
+  dismisses nothing when the lock entry changed or a check found a newer commit since the review, and says
+  so. A file whose diff can't be read keeps the review from being accepted or dismissed until it is
+  fetched again, and neither works while the shown file's diff is still read. The review's fetch is recorded as an update check.
+- Trust: the dialog shows the folder and the remotes of its repository, and trusting records exactly
+  those, once all of them were shown: when they don't fit, `t` shows the rest first. When they changed since the dialog opened, nothing is recorded and the dialog shows the new ones.
 - The app saves no UI state between runs: no screen, selection, size or order.
 - Doctor shows what `ctxtra doctor` reports for the folder ctxtra started in: its errors and notices, each with
   the agents it affects and its fix; the latest hook runs in any folder, from the current and the rotated log;

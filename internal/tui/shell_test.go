@@ -258,7 +258,7 @@ func TestResize(t *testing.T) {
 	tm.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("make the window at least 90×26")) })
 	tm.Send(tea.WindowSizeMsg{Width: 120, Height: 34})
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Sources isn't built yet")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
 	tm.Send(kQ)
 	m := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second)).(*model)
 	if m.cur != Sources {

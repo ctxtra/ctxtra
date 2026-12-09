@@ -913,29 +913,10 @@ func (s *sources) trust(name string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	src := env.Config.Source(name)
-	switch {
-	case src == nil:
-		return fmt.Errorf("no source named %s", name)
-	case src.Dir == "":
-		return fmt.Errorf("%s is a repo source: its commits are reviewed with ctxtra source update; only a dir source is trusted", name)
-	case src.Broken():
-		return fmt.Errorf("the source %s has errors; see ctxtra doctor", name)
-	}
-	dir := paths.Expand(src.Dir)
-	if st, err := os.Stat(dir); err != nil {
-		return err
-	} else if !st.IsDir() {
-		return fmt.Errorf("%s is not a folder", src.Dir)
-	}
-	real := paths.Real(dir)
-	if why := env.Catalog.Route(name); why != "" {
-		return errors.New(why)
-	}
-	repo, remotes, err := trust.Remotes(real)
+	src, real, remotes, err := trustTarget(env, name)
 	switch {
 	case err != nil:
-		return fmt.Errorf("the remotes of %s can't be read: %w", paths.Tilde(repo), err)
+		return err
 	case len(remotes) == 0:
 		fmt.Fprintf(s.Out, "%s has no remotes: it is read live without trust\n", src.Dir)
 		return nil
@@ -951,6 +932,36 @@ func (s *sources) trust(name string, dryRun bool) error {
 	fmt.Fprintf(s.Out, "trusted %s: %s is read live while its repository has the remotes %s; when they change, ctxtra stops reading it until you trust it again\n",
 		name, src.Dir, strings.Join(remotes, ", "))
 	return nil
+}
+
+// trustTarget is what trusting dir source name of env records: its folder
+// without symlinks and the remotes of its repository, none when it has
+// none.
+func trustTarget(env *resolve.Env, name string) (src *config.Source, real string, remotes []string, err error) {
+	src = env.Config.Source(name)
+	switch {
+	case src == nil:
+		return nil, "", nil, fmt.Errorf("no source named %s", name)
+	case src.Dir == "":
+		return nil, "", nil, fmt.Errorf("%s is a repo source: its commits are reviewed with ctxtra source update; only a dir source is trusted", name)
+	case src.Broken():
+		return nil, "", nil, fmt.Errorf("the source %s has errors; see ctxtra doctor", name)
+	}
+	dir := paths.Expand(src.Dir)
+	if st, err := os.Stat(dir); err != nil {
+		return nil, "", nil, err
+	} else if !st.IsDir() {
+		return nil, "", nil, fmt.Errorf("%s is not a folder", src.Dir)
+	}
+	real = paths.Real(dir)
+	if why := env.Catalog.Route(name); why != "" {
+		return nil, "", nil, errors.New(why)
+	}
+	repo, remotes, err := trust.Remotes(real)
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("the remotes of %s can't be read: %w", paths.Tilde(repo), err)
+	}
+	return src, real, remotes, nil
 }
 
 // removeSource is source remove: the source and its lock entry go; entries

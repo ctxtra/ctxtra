@@ -36,12 +36,22 @@ type closer interface {
 	Close() tea.Cmd
 }
 
-type openDialogMsg struct{ d dialog }
+// openDialogMsg opens d; then runs once d is open, so that what it
+// starts reaches d.
+type openDialogMsg struct {
+	d    dialog
+	then tea.Cmd
+}
 
 type closeDialogMsg struct{ d dialog }
 
 // openDialog opens d over the screen.
-func openDialog(d dialog) tea.Cmd { return func() tea.Msg { return openDialogMsg{d} } }
+func openDialog(d dialog) tea.Cmd { return openDialogThen(d, nil) }
+
+// openDialogThen opens d and then runs then.
+func openDialogThen(d dialog, then tea.Cmd) tea.Cmd {
+	return func() tea.Msg { return openDialogMsg{d, then} }
+}
 
 // closeDialog closes d, if it is still open on top.
 func closeDialog(d dialog) tea.Cmd { return func() tea.Msg { return closeDialogMsg{d} } }
@@ -54,7 +64,9 @@ func drawDialog(p theme.Palette, base []string, d dialog, w, h int) []string {
 	dw := min(d.Width(w), w-4)
 	iw := dw - 4
 	inner := p.Panel
-	content := d.View(p, iw, h-6)
+	// At most h-7 rows: the box, its border and its shadow end above the
+	// key bar.
+	content := d.View(p, iw, h-7)
 	dh := len(content) + 2
 	title := theme.Paint(d.Title(), p.Accent, under.Bg, true)
 	box := theme.Frame(title, content, dw, dh, p.Accent, under.Bg, inner)

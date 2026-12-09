@@ -125,11 +125,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	case openDialogMsg:
 		m.dialogs = append(m.dialogs, msg.d)
-		return m, nil
+		return m, msg.then
 	case closeDialogMsg:
-		if n := len(m.dialogs); n > 0 && m.dialogs[n-1] == msg.d {
-			m.dialogs = m.dialogs[:n-1]
-		}
+		// Wherever it is: a dialog opened above it doesn't keep it open.
+		m.dialogs = slices.DeleteFunc(m.dialogs, func(d dialog) bool { return d == msg.d })
 		return m, nil
 	case tea.KeyPressMsg:
 		return m, m.key(msg)

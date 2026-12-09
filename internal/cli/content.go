@@ -29,16 +29,20 @@ type diffLine struct {
 	removed bool
 	file    string
 	header  bool // the +++ line that names path
+	// hunk is a hunk header, context a line that both versions have. old
+	// and new are a content line's numbers in each version, 0 for none.
+	hunk, context bool
+	old, new      int
 }
 
-var reHunk = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
+var reHunk = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 
 // walkDiff calls fn for each line of a diff, with the added lines numbered.
 // The hunk headers' line counts decide which lines are content, so a content
 // line never passes for a header.
 func walkDiff(d string, fn func(diffLine)) {
 	path, from := "", ""
-	oldLeft, newLeft, n := 0, 0, 0
+	oldLeft, newLeft, n, o := 0, 0, 0, 0
 	for text := range strings.SplitAfterSeq(d, "\n") {
 		if text == "" {
 			continue
@@ -49,15 +53,18 @@ func walkDiff(d string, fn func(diffLine)) {
 		case oldLeft > 0 || newLeft > 0:
 			switch {
 			case strings.HasPrefix(t, "+"):
-				l.added, l.line = true, n
+				l.added, l.line, l.new = true, n, n
 				n++
 				newLeft--
 			case strings.HasPrefix(t, "-"):
-				l.removed = true
+				l.removed, l.old = true, o
+				o++
 				oldLeft--
 			case strings.HasPrefix(t, `\`):
 			default: // context; an empty line too, with diff.suppressBlankEmpty
+				l.context, l.old, l.new = true, o, n
 				n++
+				o++
 				oldLeft--
 				newLeft--
 			}
@@ -69,8 +76,10 @@ func walkDiff(d string, fn func(diffLine)) {
 			path, l.header = diffPath(t[len("+++ "):], "b/"), true
 		case reHunk.MatchString(t):
 			m := reHunk.FindStringSubmatch(t)
-			oldLeft, newLeft = count(m[1]), count(m[3])
-			n, _ = strconv.Atoi(m[2])
+			oldLeft, newLeft = count(m[2]), count(m[4])
+			o, _ = strconv.Atoi(m[1])
+			n, _ = strconv.Atoi(m[3])
+			l.hunk = true
 		}
 		l.path, l.file = path, path
 		if path == "" {

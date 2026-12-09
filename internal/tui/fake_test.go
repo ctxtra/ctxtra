@@ -29,6 +29,7 @@ type fake struct {
 	// saved are the selections SetProfiles stored; saveErr fails it.
 	saved   [][]string
 	saveErr error
+	src     sourcesFake
 }
 
 func newFake() *fake {
@@ -46,6 +47,7 @@ func newFake() *fake {
 		Agents:   fakeAgents(),
 		Context:  sampleContext(),
 		Profiles: sampleProfiles(),
+		Sources:  fakeSources(),
 	}}
 }
 
