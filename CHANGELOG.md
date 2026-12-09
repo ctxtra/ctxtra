@@ -9,9 +9,12 @@
 ### Experimental
 
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
-  repository, the active profiles and the version, and keyboard navigation. The screens are still empty. Without a
+  repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
   open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+- The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
+  limits leave out and the bindings that don't apply, as any agent and with any profiles, without storing them.
+  Its Profiles screen changes the stored selection of profiles: changes are saved on `enter` only.
 
 ## v0.7.2
 

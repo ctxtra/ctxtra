@@ -156,6 +156,15 @@ type Result struct {
 // max-ctx-chars.
 func Chars(s string) int { return utf8.RuneCountInString(s) }
 
+// FitMaxChars drops files as Fit does until the text is at most m
+// characters, the config's max-ctx-chars; nil or 0 is no limit.
+func (r *Result) FitMaxChars(m *int) {
+	if m != nil && *m > 0 {
+		r.MaxChars = *m
+		r.Fit(func(res *Result) bool { return Chars(res.Render()) <= res.MaxChars }, "max-ctx-chars")
+	}
+}
+
 // Fit drops whole files from the end until fits accepts the result, and
 // marks them as over the limit over. Files dropped before stay after them:
 // they came later. The skill list is never dropped, so the result may still
