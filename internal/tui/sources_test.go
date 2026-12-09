@@ -674,7 +674,7 @@ func TestReviewNearLimit(t *testing.T) {
 	press(m, tea.KeyPressMsg{Code: tea.KeyEnd})
 	m.render()
 	press(m, kEsc)
-	if d := time.Since(start); d > 5*time.Second {
+	if d := time.Since(start); !raceEnabled && d > 5*time.Second {
 		t.Errorf("scrolling, resizing and closing a near-limit review took %v", d)
 	}
 	if review(m) != nil {
@@ -782,7 +782,7 @@ func TestWrapLongLine(t *testing.T) {
 	long := strings.Repeat("abcdefghij", 2<<20) + " end"
 	start := time.Now()
 	rows := wrapCells(long, 77)
-	if took := time.Since(start); took > 5*time.Second {
+	if took := time.Since(start); !raceEnabled && took > 5*time.Second {
 		t.Errorf("wrapping took %v", took)
 	}
 	if strings.Join(rows, "") != long {
