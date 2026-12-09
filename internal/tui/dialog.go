@@ -1,6 +1,11 @@
 package tui
 
 import (
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
@@ -95,4 +100,27 @@ func buttons(p theme.Palette, w int, bs ...string) string {
 		s += b
 	}
 	return theme.Split("", s, w, p.Panel)
+}
+
+// finishing is what the app shows after a quit while writes run.
+type finishing struct{ app *app }
+
+func (*finishing) Title() string                  { return "Quitting" }
+func (*finishing) Width(w int) int                { return min(w-12, 72) }
+func (*finishing) Update(tea.Msg) (tea.Cmd, bool) { return nil, false }
+func (*finishing) Keys() []key.Binding            { return nil }
+
+func (f *finishing) View(p theme.Palette, w, _ int) []string {
+	bg := p.Panel
+	var out []string
+	for _, l := range theme.Wrap(fmt.Sprintf("ctxtra quits when this ends, or in %d seconds at most:", int(quitWait/time.Second)), w) {
+		out = append(out, theme.Row(w, bg, theme.Paint(l, p.Text, bg, false)))
+	}
+	ids := slices.Sorted(maps.Keys(f.app.writes))
+	for _, id := range ids {
+		for _, l := range theme.Wrap(f.app.writes[id]+"…", w-2) {
+			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Sub, bg, false)))
+		}
+	}
+	return out
 }

@@ -85,10 +85,9 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	latest, _ := update.Available(update.FromConfig(env.Config, env.Lock), state.Load(), b.version)
 	h.Release = tui.NewLine(latest)
 
-	s.Doctor = b.doctorData(env)
+	s.Doctor, s.Agents = b.healthData(env)
 	s.Sources = b.sourcesData(env)
 	s.Context = b.contextData(env, agent, active)
-	s.Agents = b.agentsData(env)
 	s.MCP = b.mcpData(env)
 	s.Profiles = b.profilesData(env, active)
 	s.Settings = b.settingsData(env)

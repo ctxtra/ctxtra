@@ -93,12 +93,13 @@ func LastRuns(dir, repo string) []Entry {
 	return out
 }
 
-// Runs calls fn for each logged hook run in dir, the rotated log first.
+// Runs calls fn for each logged hook run in dir, or in any folder for "",
+// the rotated log first.
 func Runs(dir string, fn func(Entry)) {
 	path := paths.LogPath()
 	for _, p := range []string{path + ".1", path} {
 		scanLog(p, func(e Entry) {
-			if e.Kind == "" && e.Dir == dir {
+			if e.Kind == "" && (dir == "" || e.Dir == dir) {
 				fn(e)
 			}
 		})

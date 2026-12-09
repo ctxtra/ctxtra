@@ -2,11 +2,11 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
           ╭─ [1mReview team-ctx[m ────────────────────────────────────────────────────────────────────────────────╮          
    Home   [1m[m[1m[m│ [1mteam-ctx[m  3f2a91c → 8b01d77                                                                      │  [1m[m[1m[mround   
-   Doctor │ branch main · git@github.com:acme/team-ctx.git                                                   │          
+   Doctor [1m[m│ branch main · git@github.com:acme/team-ctx.git                                                   │  [1m[m        
           [1m[m[1m[m[1m[m[1m[m[1m[m[1m[m│                                                                                                  │  [1m[m[1m[m[1m[m[1m[m[1m[m[1mCKED[m    
  > Sources│ [1mWhat it changes[m                                                                                  │  ─────   
    Context[7m[m│ [1m+ [mcollection essentials newly adds skill skills/deploy; binding go-repos uses it                 │  [7m     [m   
-   Agents [1m[m[1m[m│ [1m+ [mrepo set services adds github.com/acme/billing; binding go-repos uses it                       │  [1m[m[1m[m        
+   Agents [1m[m[1m[m[1m[m│ [1m+ [mrepo set services adds github.com/acme/billing; binding go-repos uses it                       │  [1m[m[1m[m[1m[m        
    MCP ser[1m[m[1m[m│ [1m⚠ [mnew MCP server jira (needs approval); declaring it does not bind or connect it                 │  [1m[m[1m[m        
    Profile[1m[m[1m[m│                                                                                                  │  [1m[m[1m[m        
           [1m[m[1m[m│ 5 changed files that no binding uses: accepting accepts them too, and a file you reference       │  [1m[m[1m[m        

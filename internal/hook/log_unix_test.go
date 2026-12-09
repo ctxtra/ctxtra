@@ -38,4 +38,5 @@ func TestLogFIFODoesNotBlock(t *testing.T) {
 	if runs := LastRuns(h, ""); len(runs) != 0 {
 		t.Errorf("runs from a FIFO: %v", runs)
 	}
+	Runs("", func(e Entry) { t.Errorf("a run from a FIFO: %v", e) })
 }

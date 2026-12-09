@@ -1,0 +1,265 @@
+
+$ ctxtra setup --agent claude-code
+[stdout]
+ctxtra is set up for Claude Code:
+  Claude Code   ~/.claude/settings.json
+                ~/.claude/skills/ctxtra/.claude-plugin/plugin.json
+                ~/.claude/skills/ctxtra/hooks/hooks.json
+                ~/.claude/skills/ctxtra/hooks/ctxtra.js
+                ~/.claude.json
+
+For guided setup, run ctxtra onboard.
+Next:
+  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
+  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+
+$ runhook claude-code SessionStart work
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out"}
+
+$ ctxtra context explain work
+[exit 1]
+[stdout]
+config: $WORK/.config/ctxtra/config.yaml
+profiles: none
+session folder: $WORK/work
+  agent: none given (--agent): bindings with agents don't apply
+
++ me: no conditions: every session
+    file     $WORK/notes/me.md (9 chars)
+    error    ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out
+
+errors:
+  ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out
+
+total: 1 files, 0 skills, {size}
+
+$ ctxtra doctor work
+[exit 1]
+[stdout]
+ctxtra dev: a dev build, which sessions don't check for new releases
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 1
+  ERROR: ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out (claude-code)
+
+session folder: $WORK/work
+  agents: claude-code
+  file: $WORK/notes/me.md (9 chars, me)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=1
+
+$ runhook claude-code SessionStart work
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 7: binding broken: unknown agent \"claude-cod\" (known: claude-code, codex, pi, opencode, muse, hermes-agent, dsh, cursor, github-copilot, antigravity, devin); binding broken is left out"}
+
+$ ctxtra doctor work
+[exit 1]
+[stdout]
+ctxtra dev: a dev build, which sessions don't check for new releases
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 2
+  ERROR: ~/.config/ctxtra/config.yaml: line 7: binding broken: unknown agent "claude-cod" (known: claude-code, codex, pi, opencode, muse, hermes-agent, dsh, cursor, github-copilot, antigravity, devin); binding broken is left out (claude-code)
+
+session folder: $WORK/work
+  agents: claude-code
+  file: $WORK/notes/me.md (9 chars, me)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=1
+
+$ runhook claude-code SessionStart work
+[stdout]
+{"systemMessage":"ctxtra added nothing; 1 error (run ctxtra doctor)\n\n⚠ ~/.config/ctxtra/config.yaml: line 3: YAML syntax: did not find expected '-' indicator; nothing in the file is used"}
+
+$ ctxtra doctor work
+[exit 1]
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 0
+  ERROR: ~/.config/ctxtra/config.yaml: line 3: YAML syntax: did not find expected '-' indicator; nothing in the file is used (claude-code)
+
+session folder: $WORK/work
+  agents: claude-code
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=0 skills=0 errors=1
+
+$ runhook claude-code SessionStart work
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 2 errors (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 5: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out\n⚠ ~/.config/ctxtra/config.yaml: line 7: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out"}
+
+$ ctxtra doctor work
+[exit 1]
+[stdout]
+ctxtra dev: a dev build, which sessions don't check for new releases
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 3
+  ERROR: ~/.config/ctxtra/config.yaml: line 5: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out (claude-code)
+  ERROR: ~/.config/ctxtra/config.yaml: line 7: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out (claude-code)
+
+session folder: $WORK/work
+  agents: claude-code
+  file: $WORK/notes/me.md (9 chars, me)
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=2
+
+$ runhook claude-code SessionStart work
+[stdout]
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 2 errors (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 8: binding folder: work/** is a relative folder; dirs are absolute or start with ~; the entry matches nothing\n⚠ ~/.config/ctxtra/config.yaml: line 11: binding folder-ex: clients/** is a relative folder; dirs are absolute or start with ~; binding folder-ex is left out"}
+
+$ ctxtra doctor work
+[exit 1]
+[stdout]
+ctxtra dev: a dev build, which sessions don't check for new releases
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 3
+  ERROR: ~/.config/ctxtra/config.yaml: line 8: binding folder: work/** is a relative folder; dirs are absolute or start with ~; the entry matches nothing (claude-code)
+  ERROR: ~/.config/ctxtra/config.yaml: line 11: binding folder-ex: clients/** is a relative folder; dirs are absolute or start with ~; binding folder-ex is left out (claude-code)
+
+session folder: $WORK/work
+  agents: claude-code
+  file: $WORK/notes/me.md (9 chars, me)
+
+MCP servers:
+  credentials: none stored yet
+  jira: remote, not signed in
+
+hooks:
+  claude-code: set up for [SessionStart SubagentStart], runs $BINDIR/ctxtra (ok)  ($WORK/.claude/settings.json)
+    MCP: MCP entry runs $BINDIR/ctxtra (ok) (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  claude-code SessionStart: {time} files=1 skills=0 errors=2
+
+$ runhook claude-code SessionStart work
+[stdout]
+{"systemMessage":"ctxtra added nothing; 4 errors (run ctxtra doctor)\n\n⚠ ~/.config/ctxtra/config.yaml: line 3: binding a: ~/notes/a.md is not a file; the entry is left out\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding b: ~/notes/b.md is not a file; the entry is left out\n⚠ ~/.config/ctxtra/config.yaml: line 5: binding c: ~/notes/c.md is not a file; the entry is left out\n⚠ 1 more error (run ctxtra doctor)"}
