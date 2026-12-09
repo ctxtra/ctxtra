@@ -639,97 +639,53 @@ func (s *sources) update(names []string, dryRun, asJSON bool) int {
 // at all.
 func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (string, bool, error) {
 	src := cs.Source
-	switch cs.State {
-	case catalog.Broken:
-		return "", false, errors.New("the source has errors; see ctxtra doctor")
-	}
-	subdir := config.CleanSubdir(src.Subdir)
-	r := source.Open(resolve.RemoteOf(src))
-	was := env.Lock.Entry(src.Name)
-	var ch lock.Changes
-	if was != nil {
-		ch = lock.Compare(was, src)
-	}
-	if was != nil && ch.Same() && src.Ref.Kind == config.Rev {
-		fmt.Fprintf(s.Out, "%s: up to date (rev %s); it changes only when you edit rev\n", src.Name, source.Short(was.Commit))
-		return was.Commit, false, nil
-	}
-	started := time.Now()
-	commit, err := s.fetchRef(r, src.Ref)
+	p, err := prepareReview(s.ctx, env, cs)
 	if err != nil {
 		return "", false, err
 	}
-	old := ""
-	if was != nil && !ch.NewSource() {
-		old = was.Commit
-		// The accepted commit may come from another spelling of the
-		// address, or be gone from the cache.
-		if err := r.FetchCommit(s.ctx, old); err != nil {
+	if !p.fetched {
+		fmt.Fprintf(s.Out, "%s: up to date (rev %s); it changes only when you edit rev\n", src.Name, source.Short(p.commit))
+		return p.commit, false, nil
+	}
+	commit, old := p.commit, p.old
+	if p.same() && !dryRun {
+		s.checked(src, commit, p.unchanged, p.started)
+		if err := s.restore(p.r, p.was); err != nil {
 			return "", false, err
 		}
 	}
-	// Before anything uses or records the new commit: one over the limits
-	// changes nothing.
-	if err := r.Validate(s.ctx, commit); err != nil {
-		return "", false, err
-	}
-	if was != nil && ch.Same() {
-		unchanged := ""
-		if commit != old && src.Ref.Kind == config.Branch && subdir != "" && s.sameFolder(r, old, commit, subdir) {
-			unchanged = old
-		}
-		if !dryRun {
-			s.checked(src, commit, unchanged, started)
-		}
-		if !dryRun {
-			if err := s.restore(r, was); err != nil {
-				return "", false, err
-			}
-		}
-		switch {
-		case commit == old:
-			if !dryRun {
-				// Back at the accepted commit: nothing is dismissed.
-				s.record(src, func(e *state.Source) { e.Dismissed = "" })
-			}
-			fmt.Fprintf(s.Out, "%s: up to date (%s at %s)\n", src.Name, src.Ref.Name, source.Short(commit))
-			return commit, false, nil
-		case unchanged != "":
-			fmt.Fprintf(s.Out, "%s: up to date: %s at %s changes nothing under %s since %s\n",
-				src.Name, src.Ref.Name, source.Short(commit), source.Sanitize(subdir), source.Short(old))
-			s.forcePushed(r, old, commit)
-			return commit, false, nil
-		}
-	}
-	now, err := r.Snapshot(s.ctx, commit, subdir)
-	if err != nil {
-		return "", false, err
-	}
-	var prev *source.Snapshot
 	switch {
-	case was == nil:
-		fmt.Fprintf(s.Out, "%s: no accepted commit for it yet; %s is at %s (%s)\n", src.Name, refName(src.Ref), source.Short(commit), src.Repo)
-	case old == "":
-		// Another repository or folder: everything is new, as in source add.
-		fmt.Fprintf(s.Out, "%s: a new source: %s at %s; %s has %s accepted for %s\n", src.Name, describeEntry(src), source.Short(commit),
-			lock.FileName, source.Short(was.Commit), describeEntry(&config.Source{Repo: was.Repo, Ref: was.Ref, Subdir: was.Subdir}))
-		fmt.Fprintln(s.Out, "its MCP servers need approval and sign-in again")
-	default:
-		s.showChange(r, src, was, commit)
-		if prev, err = r.Snapshot(s.ctx, old, subdir); err != nil {
-			return "", false, err
+	case p.same() && commit == old:
+		if !dryRun {
+			// Back at the accepted commit: nothing is dismissed, unless a
+			// check found a commit since.
+			id, remote, follows := update.StateKey(src)
+			if err := state.ClearDismissed(id, remote, follows, old); err != nil {
+				s.warnState(err)
+			}
 		}
+		fmt.Fprintf(s.Out, "%s: up to date (%s at %s)\n", src.Name, src.Ref.Name, source.Short(commit))
+		return commit, false, nil
+	case p.upToDate():
+		fmt.Fprintf(s.Out, "%s: up to date: %s at %s changes nothing under %s since %s\n",
+			src.Name, src.Ref.Name, source.Short(commit), source.Sanitize(config.CleanSubdir(src.Subdir)), source.Short(old))
+		if p.forcePushed(s.ctx) {
+			printForcePushed(s.Out, old, commit)
+		}
+		return commit, false, nil
 	}
-	if err := s.review(env, r, cs, old, commit, prev, now); err != nil {
+	doc := startReview(s.ctx, env, p, s.full)
+	if err := s.printReview(doc); err != nil {
 		return "", false, err
 	}
 	if dryRun {
 		fmt.Fprintf(s.Out, "%s: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update %s\n", src.Name, src.Name)
 		return commit, true, nil
 	}
-	if !ch.Same() && src.Ref.Kind != config.Rev {
-		s.checked(src, commit, "", started)
+	if !p.ch.Same() && src.Ref.Kind != config.Rev {
+		s.checked(src, commit, "", p.started)
 	}
+	was := p.was
 	q := "Accept? [y/N] "
 	switch {
 	case was == nil:
@@ -751,21 +707,24 @@ func (s *sources) sync(env *resolve.Env, cs *catalog.Source, dryRun bool) (strin
 			return commit, true, nil
 		}
 		fmt.Fprintf(s.Out, "not accepted; you keep %s\n", source.Short(old))
-		if ch.Same() {
-			s.record(src, func(e *state.Source) { e.Dismissed = commit })
+		if p.ch.Same() {
+			newer, err := dismissCommit(src, commit, old)
+			switch {
+			case err != nil:
+				s.warnState(err)
+			case newer != "":
+				fmt.Fprintf(s.Out, "%s is not dismissed: a check found a newer commit of %s, %s; ctxtra source update %s reviews it\n",
+					source.Short(commit), src.Name, source.Short(newer), src.Name)
+			}
 		}
 		return commit, true, nil
 	}
-	// The files reach the store only now, before the lock names them.
-	if _, err := r.Materialize(s.ctx, commit, subdir); err != nil {
+	stateErr, err := acceptCommit(s.ctx, s.files, doc)
+	if err != nil {
 		return commit, true, err
 	}
-	accepted := &lock.Entry{Name: src.Name, Repo: src.Repo, Ref: src.Ref, Subdir: subdir, Commit: commit}
-	if err := s.files.Accept(accepted, was); err != nil {
-		return commit, true, err
-	}
-	if src.Ref.Kind != config.Rev {
-		s.record(src, func(e *state.Source) { e.Dismissed = "" })
+	if stateErr != nil {
+		s.warnState(stateErr)
 	}
 	fmt.Fprintf(s.Out, "accepted %s %s (%s updated)\n", src.Name, source.Short(commit), lock.FileName)
 	return commit, false, nil
@@ -808,47 +767,22 @@ func (s *sources) storedMap(e *lock.Entry, stored, subdir string) (bool, error) 
 }
 
 // fetchRef fetches the commit that ref names into the cache.
-func (s *sources) fetchRef(r *source.Repo, ref config.Ref) (string, error) {
+func fetchRef(ctx context.Context, r *source.Repo, ref config.Ref) (string, error) {
 	switch ref.Kind {
 	case config.Tag:
-		return r.FetchTag(s.ctx, ref.Name)
+		return r.FetchTag(ctx, ref.Name)
 	case config.Rev:
-		return ref.Name, r.FetchCommit(s.ctx, ref.Name)
+		return ref.Name, r.FetchCommit(ctx, ref.Name)
 	}
-	return r.FetchBranch(s.ctx, ref.Name)
+	return r.FetchBranch(ctx, ref.Name)
 }
 
 // sameFolder reports whether the folder subdir has the same files at both
 // commits.
-func (s *sources) sameFolder(r *source.Repo, a, b, subdir string) bool {
-	ta, err1 := r.TreeID(s.ctx, a, subdir)
-	tb, err2 := r.TreeID(s.ctx, b, subdir)
+func sameFolder(ctx context.Context, r *source.Repo, a, b, subdir string) bool {
+	ta, err1 := r.TreeID(ctx, a, subdir)
+	tb, err2 := r.TreeID(ctx, b, subdir)
 	return err1 == nil && err2 == nil && ta == tb
-}
-
-// showChange says what changed from the lock entry was to commit of source
-// src, the same repository and folder: the commits, and a changed branch,
-// tag or rev, a moved tag or a force-pushed branch.
-func (s *sources) showChange(r *source.Repo, src *config.Source, was *lock.Entry, commit string) {
-	old := was.Commit
-	fmt.Fprintf(s.Out, "%s: %s -> %s (%s, %s)\n", src.Name, source.Short(old), source.Short(commit), src.Ref.Name, src.Repo)
-	switch {
-	case was.Ref != src.Ref:
-		fmt.Fprintf(s.Out, "%s has %s accepted for %s; the config now says %s\n", lock.FileName, source.Short(old), was.Ref, src.Ref)
-	case src.Ref.Kind == config.Tag:
-		fmt.Fprintf(s.Out, "the tag %s moved: it was at %s, it is at %s now\n", src.Ref.Name, source.Short(old), source.Short(commit))
-	case src.Ref.Kind == config.Branch:
-		s.forcePushed(r, old, commit)
-	}
-}
-
-// forcePushed warns when commit of a branch doesn't continue old, the
-// accepted one.
-func (s *sources) forcePushed(r *source.Repo, old, commit string) {
-	if !r.IsAncestor(s.ctx, old, commit) {
-		fmt.Fprintf(s.Out, "warning: %s doesn't continue %s: the branch was force-pushed, or %s was never pushed\n",
-			source.Short(commit), source.Short(old), source.Short(old))
-	}
 }
 
 // ask asks a yes/no question on stderr; the answer is no unless it is y or
@@ -869,8 +803,13 @@ func (s *sources) ask(q string) (bool, error) {
 func (s *sources) record(src *config.Source, change func(*state.Source)) {
 	id, remote, follows := update.StateKey(src)
 	if err := state.Update(id, remote, follows, change); err != nil {
-		fmt.Fprintf(s.Err, "warning: can't write %s: %v\n", paths.Tilde(state.Path()), err)
+		s.warnState(err)
 	}
+}
+
+// warnState warns about a failed write of the state.
+func (s *sources) warnState(err error) {
+	fmt.Fprintf(s.Err, "warning: can't write %s: %v\n", paths.Tilde(state.Path()), err)
 }
 
 // checked records a fetch of what src follows that worked, and the commit
@@ -878,7 +817,16 @@ func (s *sources) record(src *config.Source, change func(*state.Source)) {
 // that started at started counts as an update check too: the next one
 // waits, and an update check that started later keeps its result.
 func (s *sources) checked(src *config.Source, head, unchanged string, started time.Time) {
-	s.record(src, func(e *state.Source) {
+	if err := recordFetch(src, head, unchanged, started); err != nil {
+		s.warnState(err)
+	}
+}
+
+// recordFetch records a fetch of what src follows that started at started
+// and found head; see sources.checked.
+func recordFetch(src *config.Source, head, unchanged string, started time.Time) error {
+	id, remote, follows := update.StateKey(src)
+	return state.Update(id, remote, follows, func(e *state.Source) {
 		e.LastCheck = time.Now()
 		if update.Record(&e.Check, started, nil) {
 			e.Head, e.Unchanged = head, unchanged

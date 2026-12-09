@@ -514,8 +514,20 @@ store only when you accept it. The question goes to stderr. Nonterminal use and 
 fetching; `--dry-run` reviews without asking, and writes only to the cache: not the config, the lock, the
 store or the state folder.
 Answering no records a dismissed commit. Sessions using that source show a notice; the next review still
-offers it. Input ending without an answer accepts and dismisses nothing. Accepting writes `ctxtra.lock`.
-It accepts every file in the commit, including files the review lists only by name.
+offers it. When an update check found a newer commit while the question was open, answering no dismisses
+nothing and says so: `8b01d77 is not dismissed: a check found a newer commit of team-ctx, c94e2a0; ctxtra
+source update team-ctx reviews it`. A fetch back at the accepted commit clears the dismissed commit, unless a
+check found another commit since. Input ending without an answer accepts and dismisses nothing.
+
+Accepting accepts the reviewed commit, not a newer one pushed meanwhile, and doesn't fetch again: the commit
+goes from the cache to the store, then into `ctxtra.lock`. It accepts every file in the commit, including files
+the review lists only by name. It fails when the config file or the source's lock entry changed since the
+review read them, because the review may then show other files than the config now uses. The config and the
+lock stay as they are, and the error says to review again: `the config changed since you reviewed team-ctx;
+review it again`, or `team-ctx changed since you reviewed it; review it again`. The store may keep the
+unused copy of the commit until its cleanup. Accepting clears the dismissed commit when it is the reviewed
+commit or one that the reviewed commit continues; a newer commit that a check found and you dismissed stays
+dismissed. It records the commit it replaced in `state.json`.
 
 ### Content warnings
 
@@ -599,8 +611,8 @@ Accepting it is still your choice.
   cleaning decides about that commit, the session waits up to a second, and else skips the source's files
   for this session. A session that runs longer than 30 days on an old commit can lose its skill files.
 - `~/.local/state/ctxtra/state.json`: per source, by its address, its branch or tag and its `subdir`: the last
-  fetch, the dismissed commit and what the update checks found; what the release check found. Losing it loses
-  the notices.
+  fetch, the dismissed commit, the commit accepted before the current one and what the update checks found;
+  what the release check found. Losing it loses the notices.
 
 ### How ctxtra runs git
 
@@ -1837,6 +1849,23 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   as that Codex asks to review the changed hooks. The agents found since the last setup that aren't set up are
   items for Home. The app doesn't record them as found, as the setup notices do. One snapshot checks each
   agent's setup once, for Doctor and Agents.
+- Context: what a new session in the folder ctxtra started in gets, as `context explain --agent ID --profile
+  NAME...` shows it: each instruction file, skill and MCP server with its source and binding, and the characters
+  of each file and of each skill's entry in the list of skills. A bar shows the characters of the whole text,
+  headers included, before `max-ctx-chars` or the agent's capacity leaves anything out, against `max-ctx-chars`;
+  unset or zero is no limit. The screen names the files that `max-ctx-chars` leaves out, and those that the
+  agent's capacity leaves out after it, in the agent's unit, and the session's errors and unavailable sources,
+  as `context explain` does. "Not here" lists each binding that doesn't apply,
+  with its entries as written and its conditions that fail; such bindings are never resolved. The agent is the
+  agent of the latest hook run in the folder, else the first set-up agent, else none; the profiles are the active
+  ones. `a` and `p` show the session as another agent or with other profiles, none included. They change only
+  this screen, and store nothing.
+- Profiles: the profiles that bindings name, then stored names that no binding uses, each with a checkbox for
+  the selection in `profiles.json` (read from the file also while `CTXTRA_PROFILES` is set), the bindings that
+  use it, and the entries of the bindings that need it. `space` toggles, `c` unchecks all, and `enter` saves as
+  `profile set` does, or clears as `profile clear` does when nothing is checked. `esc` or `tab` leaves the screen
+  and drops an unsaved change, and the screen says so. A selection file that can't be read is not overwritten.
+  The screen says where the active profiles come from.
 
 ## Command line
 

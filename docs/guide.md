@@ -290,6 +290,9 @@ Read the repository before adding it: its first commit is accepted without revie
 Later commits reach sessions only after you review and accept them in your terminal.
 `--dry-run` shows the review without accepting or dismissing it, and writes only to ctxtra's cache. Accepting covers every file in the commit,
 also files shown only by name. The warnings help you read; they do not prove the text is safe.
+Accepting takes the commit you reviewed, even when a newer one was pushed meanwhile. It fails when the config or
+the source's entry in `ctxtra.lock` changed while you read the review: run `source update` again. Answering no dismisses nothing
+when a check found a newer commit meanwhile.
 
 `SOURCE:PATH` always means content from that source. An absolute, `~` or relative disk path stays a disk
 path; it does not map to the reviewed copy. Use `./draft:notes.md` for a disk filename with a colon.
@@ -703,6 +706,24 @@ needs a step only you can take: the note gives the Hermes command that enables c
 
 The menu counts what needs you: 1 on Doctor while doctor finds errors, and on Agents the agents found since
 the last setup that aren't set up. Home's count adds them up.
+
+**Context** shows what a new session in the folder gets, as `ctxtra context explain` does: each instruction
+file, skill and MCP server, with its source, its binding and, for files and skills, its size in characters. A bar shows the whole text,
+file headers included, against `max-ctx-chars`, before anything is left out. Without `max-ctx-chars` it shows the
+total and says there is no limit. When the text is over `max-ctx-chars`, or over the agent's own limit, the screen
+says which files the session leaves out; the agent's limit is in its own unit, such as bytes for Copilot. It also
+shows the session's errors, and sources a binding names that can't be used yet. "Not
+here" lists the bindings that don't apply in the folder, with their entries and the condition that fails.
+Context opens as the agent of the latest session in the folder (else the first agent set up) with the active
+profiles. Press `a` to see it as another agent and `p` to pick other profiles, or none. This is a preview:
+it stores nothing.
+
+**Profiles** lists the profiles your bindings name, with a checkbox for the selection stored on this machine,
+the bindings that use each, and what they add. `space` checks or unchecks a profile, `c` unchecks all, and
+`enter` saves, as `ctxtra profile set` and `ctxtra profile clear` do. Leaving the screen with `esc` or `tab`
+drops a change that isn't saved, and the screen says so. A selection file that can't be read is shown and never
+overwritten. The screen says where the active profiles come from. `CTXTRA_PROFILES` overrides the stored
+selection for one launch, and running sessions keep their profiles until they end or you run `/clear`.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.

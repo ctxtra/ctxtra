@@ -94,13 +94,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.light = !msg.IsDark()
 		return m, nil
 	case snapshotMsg:
-		m.loaded(msg)
+		cmd := m.loaded(msg)
 		m.loading = false
 		if m.again {
 			m.again, m.loading = false, true
-			return m, m.app.load()
+			return m, tea.Batch(cmd, m.app.load())
 		}
-		return m, nil
+		return m, cmd
 	case reloadMsg:
 		if m.loading {
 			m.again = true
@@ -148,15 +148,24 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+// refresher is a screen that reads more of its own after each snapshot.
+type refresher interface {
+	Refresh() tea.Cmd
+}
+
 // loaded takes a new snapshot. The first one chooses the first screen.
-func (m *model) loaded(msg snapshotMsg) {
+func (m *model) loaded(msg snapshotMsg) tea.Cmd {
 	if msg.err != nil {
 		m.loadErr = msg.err
-		return
+		return nil
 	}
 	m.snap, m.loadErr = msg.snap, nil
+	var cmds []tea.Cmd
 	for _, d := range screens {
 		m.screens[d.id].Load(m.snap)
+		if r, ok := m.screens[d.id].(refresher); ok {
+			cmds = append(cmds, r.Refresh())
+		}
 	}
 	m.counts = counts(attention(m.snap))
 	if !m.started {
@@ -166,6 +175,7 @@ func (m *model) loaded(msg snapshotMsg) {
 			m.cur = Start
 		}
 	}
+	return tea.Batch(cmds...)
 }
 
 // key handles a key press: the dialog on top or the screen with the

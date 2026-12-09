@@ -12,7 +12,6 @@ import (
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/resolve"
-	"github.com/ctxtra/ctxtra/internal/source"
 )
 
 // mcpOrphans are notices about stored credentials of source servers that
@@ -44,6 +43,14 @@ func mcpOrphans(env *resolve.Env) []string {
 // before (nil for a new source): new, removed and changed definitions,
 // and values that look like secrets.
 func (s *sources) mcpDefinitionWarnings(name string, before, after *catalog.Catalog) {
+	for _, n := range mcpNotes(name, before, after) {
+		s.printNote(name, n, false)
+	}
+}
+
+// mcpNotes are the review's notes about the MCP servers of source name: see
+// mcpDefinitionWarnings.
+func mcpNotes(name string, before, after *catalog.Catalog) []reviewNote {
 	servers := func(cat *catalog.Catalog) map[string]upstream.Server {
 		out := map[string]upstream.Server{}
 		if cat != nil {
@@ -65,25 +72,30 @@ func (s *sources) mcpDefinitionWarnings(name string, before, after *catalog.Cata
 		}
 	}
 	slices.Sort(ids)
+	var notes []reviewNote
+	warn := func(format string, args ...any) {
+		notes = append(notes, reviewNote{Kind: noteMCP, Severity: "warning", Text: fmt.Sprintf(format, args...)})
+	}
 	for _, id := range ids {
 		prev, had := old[id]
 		srv, has := now[id]
 		switch {
 		case !has:
-			fmt.Fprintf(s.Out, "warning: removed MCP server %s; stored credentials remain for explicit cleanup\n", source.Sanitize(id))
+			warn("removed MCP server %s; stored credentials remain for explicit cleanup", id)
 		case !had:
-			fmt.Fprintf(s.Out, "warning: new MCP server %s (%s); declaring it does not bind or connect it\n", source.Sanitize(id), approvalState(srv))
+			warn("new MCP server %s (%s); declaring it does not bind or connect it", id, approvalState(srv))
 		case creds.Fingerprint(prev) != creds.Fingerprint(srv):
-			fmt.Fprintf(s.Out, "warning: MCP server %s changed its operational definition; servers of repo sources need approval again, and a changed URL or argv needs new credentials\n", source.Sanitize(id))
+			warn("MCP server %s changed its operational definition; servers of repo sources need approval again, and a changed URL or argv needs new credentials", id)
 		}
 		if has {
 			for _, n := range secretNotes(id, srv, "manifest") {
-				fmt.Fprintf(s.Out, "warning: %s\n", source.Sanitize(n))
+				warn("%s", n)
 			}
 			data, _ := json.MarshalIndent(srv, "", "  ")
-			fmt.Fprintf(s.Out, "MCP definition %s:\n%s\n", source.Sanitize(id), source.Sanitize(string(data)))
+			notes = append(notes, reviewNote{Kind: noteDefinition, Severity: "notice", Text: id, Definition: string(data)})
 		}
 	}
+	return notes
 }
 
 // secretNotes are notes about the headers and variables of server id whose

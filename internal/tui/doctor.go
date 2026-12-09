@@ -152,23 +152,16 @@ func (d *doctor) Status(p theme.Palette) (string, string) {
 	notes := len(d.data.Issues) - errs
 	var parts []string
 	if errs > 0 {
-		parts = append(parts, plural(errs, "error", "errors"))
+		parts = append(parts, plural(errs, "error"))
 	}
 	if notes > 0 {
-		parts = append(parts, plural(notes, "notice", "notices"))
+		parts = append(parts, plural(notes, "notice"))
 	}
 	sub := "nothing wrong"
 	if len(parts) > 0 {
 		sub = strings.Join(parts, " · ")
 	}
 	return theme.Paint(sub, p.Sub, p.Bg, false), theme.Paint("checks every binding, for each agent you set up", p.Dim, p.Bg, false)
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
 }
 
 func (d *doctor) Update(msg tea.Msg) (tea.Cmd, bool) {
@@ -268,14 +261,6 @@ func (d *doctor) View(p theme.Palette, w, h int) []string {
 	}
 	out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Fit(theme.Paint("file", p.Dim, bg, false), 8, bg), cfg))
 	return theme.Block(out, w, h, bg)
-}
-
-func joinLines(ls []Line) string {
-	s := make([]string, len(ls))
-	for i, l := range ls {
-		s[i] = l.String()
-	}
-	return strings.Join(s, ", ")
 }
 
 // fixDoneMsg is the result of a fix that ran.
