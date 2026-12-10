@@ -154,8 +154,9 @@ python3 -I mcpprobe/analyze.py /tmp/probe
 
 ## Update the pinned agents
 
-Dependabot opens a PR for new agent versions every week; the e2e workflow runs on it. Dependabot doesn't
-know Muse Code. By hand:
+Dependabot opens a PR for new agent versions every week; the e2e workflow runs on it. OpenCode's hosted
+free models are disabled so its TUI uses the configured mock provider without contacting opencode.ai.
+Dependabot doesn't know Muse Code. By hand:
 
 ```bash
 cd e2e/agents

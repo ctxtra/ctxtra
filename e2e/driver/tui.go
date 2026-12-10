@@ -71,7 +71,8 @@ func (OpenCode) Interactive(_, home, mockURL string, env []string) (Interactive,
 		return Interactive{}, err
 	}
 	return Interactive{Pre: []string{"--standalone"}, Env: append(env, "E2E_MOCK_KEY=mock",
-		"OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_FILEWATCHER=1")}, nil
+		"OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_FREE_MODELS=1", "OPENCODE_DISABLE_AUTOUPDATE=1",
+		"OPENCODE_DISABLE_FILEWATCHER=1")}, nil
 }
 
 func (OpenCode) Answer(string) []string { return nil }
