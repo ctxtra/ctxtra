@@ -50,6 +50,7 @@ const (
 	brewUpgrade   = "brew upgrade atelpis/tap/ctxtra"
 	brewUpgradeRC = "brew upgrade atelpis/tap/ctxtra-rc"
 	goInstall     = "go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest"
+	curlInstall   = "curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh"
 )
 
 // Variables for tests.
@@ -315,8 +316,7 @@ func ReleaseNotice(cfg Config, st state.State, version string) string {
 	return n
 }
 
-// upgradeCommand is the command that upgrades the ctxtra at exe, when its
-// install method is known: Homebrew or go install.
+// upgradeCommand returns the command to upgrade ctxtra when its install method is known.
 func upgradeCommand(exe string) string {
 	real, err := filepath.EvalSymlinks(exe)
 	if err != nil {
@@ -328,12 +328,19 @@ func upgradeCommand(exe string) string {
 	case inCellar(real, "ctxtra-rc"):
 		return brewUpgradeRC
 	}
+	home, homeErr := os.UserHomeDir()
+	if homeErr == nil {
+		dir, err := filepath.EvalSymlinks(filepath.Join(home, ".local", "lib", "ctxtra"))
+		if err == nil && real == filepath.Join(dir, "ctxtra") {
+			return curlInstall
+		}
+	}
 	gobin := os.Getenv("GOBIN")
 	if gobin == "" {
 		gopath := filepath.SplitList(os.Getenv("GOPATH"))
 		if len(gopath) > 0 && gopath[0] != "" {
 			gobin = filepath.Join(gopath[0], "bin")
-		} else if home, err := os.UserHomeDir(); err == nil {
+		} else if homeErr == nil {
 			gobin = filepath.Join(home, "go", "bin")
 		}
 	}

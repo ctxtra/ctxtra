@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Install and upgrade the latest stable release on macOS and Linux with `https://ctxtra.dev/install.sh`.
+  The installer sets up PATH for Bash, Zsh, and Fish when needed. Release notices for this install show
+  the command to run again.
+
 ## v0.7.2
 
 - Bundled skills are enabled by name in `system-skills` and apply to every session.

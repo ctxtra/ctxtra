@@ -78,10 +78,36 @@ show a separate message to the user. `ctxtra doctor` and `ctxtra context explain
 
 ## Install
 
+On macOS and Linux (Intel or ARM64), install the latest stable release:
+
 ```bash
-brew install atelpis/tap/ctxtra   # or: go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest
-ctxtra setup --dry-run            # show what would change
-ctxtra setup                      # every agent found on this machine, or --agent claude-code --agent codex
+curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
+```
+
+The installer downloads the GitHub release archive, checks its SHA-256 checksum, and links
+`~/.local/bin/ctxtra` to the binary in `~/.local/lib/ctxtra`. If the directory is missing from `PATH`,
+the installer adds it to the startup files for Bash, Zsh, or Fish and prints the files it changed.
+Open a new terminal to use `ctxtra` by name or run `~/.local/bin/ctxtra` in your current terminal.
+For other shells, configure `PATH` in the shell's startup file. To leave startup files alone,
+pass `CTXTRA_NO_MODIFY_PATH=1` to the installer.
+
+```bash
+curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | CTXTRA_NO_MODIFY_PATH=1 sh
+```
+
+Run the installer again to upgrade in place. You can fetch the script without `| sh` to read it first.
+To verify the signed release provenance, see [Releasing](../RELEASING.md).
+
+You can also install with Homebrew (`brew install atelpis/tap/ctxtra`) or Go 1.27.3+
+(`go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest`). To upgrade, run
+`brew upgrade atelpis/tap/ctxtra` or repeat the `go install` command. If you build from a clone,
+check out the version you want and rebuild it.
+
+Set up the agent hooks after installing:
+
+```bash
+ctxtra setup --dry-run  # show what would change
+ctxtra setup            # every agent found on this machine, or --agent claude-code --agent codex
 ```
 
 `setup` adds hooks that run the binary you started it from, by its full path: agents started from the Dock

@@ -464,6 +464,12 @@ func TestReleaseNotice(t *testing.T) {
 	if got := ReleaseNotice(on, st, "v0.2.3"); got != "ctxtra update v0.3.0 is available - https://github.com/ctxtra/ctxtra/releases\nrun `go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest` to update." {
 		t.Errorf("Go: %q", got)
 	}
+	managed := filepath.Join(h, ".local", "lib", "ctxtra", "ctxtra")
+	testenv.Write(t, managed, "")
+	executable = func() string { return managed }
+	if got := ReleaseNotice(on, st, "v0.2.3"); got != "ctxtra update v0.3.0 is available - "+Releases+"\nrun `"+curlInstall+"` to update." {
+		t.Errorf("curl: %q", got)
+	}
 	off := load(t, testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n"))
 	if got := ReleaseNotice(off, st, "v0.2.3"); got != "" {
 		t.Errorf("check-releases: false: %q", got)
@@ -472,6 +478,9 @@ func TestReleaseNotice(t *testing.T) {
 	// A release candidate is offered only to a ctxtra from the ctxtra-rc
 	// formula, with its upgrade command.
 	cand := state.State{Ctxtra: state.Release{Latest: "v0.3.0-rc.2"}}
+	if got := ReleaseNotice(on, cand, "v0.2.3"); got != "" {
+		t.Errorf("candidate for a curl install: %q", got)
+	}
 	executable = func() string { return brew }
 	if got := ReleaseNotice(on, cand, "v0.2.3"); got != "" {
 		t.Errorf("candidate for the ctxtra formula: %q", got)
@@ -507,11 +516,27 @@ func TestUpgradeCommand(t *testing.T) {
 	testenv.Write(t, gobin, "")
 	other := filepath.Join(h, "opt", "ctxtra")
 	testenv.Write(t, other, "")
+	managed := filepath.Join(h, ".local", "lib", "ctxtra", "ctxtra")
+	testenv.Write(t, managed, "")
+	curlLink := filepath.Join(h, ".local", "bin", "ctxtra")
+	if err := os.MkdirAll(filepath.Dir(curlLink), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(managed, curlLink); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("GOBIN", filepath.Dir(gobin))
-	for exe, want := range map[string]string{link: brewUpgrade, rc: brewUpgradeRC, gobin: goInstall, other: "", filepath.Join(h, "none"): ""} {
+	for exe, want := range map[string]string{
+		link: brewUpgrade, rc: brewUpgradeRC, gobin: goInstall, managed: curlInstall, curlLink: curlInstall,
+		other: "", filepath.Join(h, "none"): "",
+	} {
 		if got := upgradeCommand(exe); got != want {
 			t.Errorf("%s: %q, want %q", exe, got, want)
 		}
+	}
+	testenv.Write(t, curlLink+"-manual", "")
+	if got := upgradeCommand(curlLink + "-manual"); got != "" {
+		t.Errorf("manual install in ~/.local/bin: %q", got)
 	}
 	t.Setenv("GOBIN", "")
 	t.Setenv("GOPATH", filepath.Join(h, "gp"))
