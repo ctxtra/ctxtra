@@ -291,6 +291,9 @@ Read the repository before adding it: its first commit is accepted without revie
 Later commits reach sessions only after you review and accept them in your terminal.
 `--dry-run` shows the review without accepting or dismissing it, and writes only to ctxtra's cache. Accepting covers every file in the commit,
 also files shown only by name. The warnings help you read; they do not prove the text is safe.
+Accepting takes the commit you reviewed, even when a newer one was pushed meanwhile. It fails when the config or
+the source's entry in `ctxtra.lock` changed while you read the review: run `source update` again. Answering no dismisses nothing
+when a check found a newer commit meanwhile.
 
 `SOURCE:PATH` always means content from that source. An absolute, `~` or relative disk path stays a disk
 path; it does not map to the reviewed copy. Use `./draft:notes.md` for a disk filename with a colon.
@@ -688,7 +691,6 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
-In this version only Settings is built; the other screens say that they aren't yet.
 
 **Settings** lists the program settings that `ctxtra config set` changes, with their values in the config and
 their defaults. `enter` changes the selected setting: it turns `check-releases` on or off, and opens a field for
@@ -701,6 +703,39 @@ enables the skill and whether its files are installed. `space` on a disabled ski
 and leaves the rest of the file as written; the skill's files stay. When an enabled skill's files are missing,
 the row says so, and `space` installs them. `v` shows the skill as `ctxtra skill show NAME` prints it. Enabled
 skills apply to every session.
+
+Doctor shows what `ctxtra doctor` finds for the folder you started the app in: errors and notices with the
+agents they affect and their fix, the latest hook runs, and ctxtra's folders and config file. Press `enter` on
+an issue to read it in full, and `enter` again to run its fix. The app runs only fixes that need no decision:
+`ctxtra setup --agent NAME`, `ctxtra source download`, `ctxtra skill install NAME` and `ctxtra profile clear`.
+A fix that is a decision, such as accepting a commit or approving a server, opens the screen where you make
+it. Other fixes are shown as commands to run in a terminal.
+
+Agents lists the agents found on this machine, with their setup, their MCP entry and a note. Press `enter` on
+an agent to set it up, or to repair its setup, as `ctxtra setup --agent NAME` does. There is no dialog: the
+row shows the result. Codex then asks you to trust the hooks once, in Codex. An agent marked `plugin off`
+needs a step only you can take: the note gives the Hermes command that enables ctxtra's plugin.
+
+The menu counts what needs you: 1 on Doctor while doctor finds errors, and on Agents the agents found since
+the last setup that aren't set up. Home's count adds them up.
+
+**Context** shows what a new session in the folder gets, as `ctxtra context explain` does: each instruction
+file, skill and MCP server, with its source, its binding and, for files and skills, its size in characters. A bar shows the whole text,
+file headers included, against `max-ctx-chars`, before anything is left out. Without `max-ctx-chars` it shows the
+total and says there is no limit. When the text is over `max-ctx-chars`, or over the agent's own limit, the screen
+says which files the session leaves out; the agent's limit is in its own unit, such as bytes for Copilot. It also
+shows the session's errors, and sources a binding names that can't be used yet. "Not
+here" lists the bindings that don't apply in the folder, with their entries and the condition that fails.
+Context opens as the agent of the latest session in the folder (else the first agent set up) with the active
+profiles. Press `a` to see it as another agent and `p` to pick other profiles, or none. This is a preview:
+it stores nothing.
+
+**Profiles** lists the profiles your bindings name, with a checkbox for the selection stored on this machine,
+the bindings that use each, and what they add. `space` checks or unchecks a profile, `c` unchecks all, and
+`enter` saves, as `ctxtra profile set` and `ctxtra profile clear` do. Leaving the screen with `esc` or `tab`
+drops a change that isn't saved, and the screen says so. A selection file that can't be read is shown and never
+overwritten. The screen says where the active profiles come from. `CTXTRA_PROFILES` overrides the stored
+selection for one launch, and running sessions keep their profiles until they end or you run `/clear`.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.
@@ -715,11 +750,62 @@ Keys:
 | `esc` | Go back; close a dialog without deciding |
 | `?` | Show every key |
 | `ctrl+r` | Read ctxtra's state again |
-| `q` | Quit |
+| `q` | Quit, once what the app is writing is done |
 | `ctrl+c` | Quit, also while typing in a field |
 
-The app reads only local files when it opens and when you move between screens. It doesn't save its own
-state: it always opens on the first screen. It needs a terminal of at least 90×26. It follows the terminal's
+If you quit while the app sets up an agent or runs a fix, it waits for that to finish, so that the change
+isn't left half made. After 10 seconds it quits anyway, in case the change is stuck.
+
+### Sources in the app
+
+Sources lists your sources: name, type, what it follows, the accepted commit, its state and when it was
+last checked. The card under the list shows the selected source: its commit, what its manifest gives, the
+bindings that use it, and an update or a failed check. The menu counts what needs you: an update to
+review, a source to review before it is used, a failed fetch, a dir source to trust or trust again, and an
+accepted commit that isn't downloaded.
+
+| Key | Does |
+|---|---|
+| `enter` or `r` | Review the selected repo source: fetch it and open its review |
+| `c` | Check now: look for a new commit of the selected source, also with `check-updates: false` |
+| `t` | Trust the selected dir source, or trust it again after its remotes changed |
+| `D` | Download the accepted commit, as `ctxtra source download NAME` does |
+
+`c` works for a repo source whose accepted commit matches the config. A source at a `rev` has nothing to
+check: it changes only when you edit `rev`. The app doesn't add or remove sources: run `ctxtra source add`
+and `ctxtra source remove`.
+
+The review shows what `ctxtra source update` shows: the commits, what the commit changes besides files,
+the changed files you use with their warnings, and each file's diff with warnings under their lines. Tabs
+in a diff are shown as spaces. The diff is beside the file list from 110 columns, below it in a narrower
+terminal. `f` lists the changed files that no binding uses; `ctxtra source update --full NAME` shows them
+with content warnings.
+
+| Key | Does |
+|---|---|
+| `↑` `↓`, `pgup` `pgdn`, `home` `end` | Scroll the review |
+| `n` `p` | Show the next or previous file |
+| `f` | List the changed files you don't use |
+| `a` | Accept the commit |
+| `d` | Dismiss the commit: you keep the accepted one |
+| `r` | Review again, when the review can't be decided as it is: see below |
+| `esc` | Close without deciding; while it fetches, stop the fetch |
+
+Git doesn't ask for passwords or passphrases in the app. When a fetch fails, run
+`ctxtra source update --dry-run NAME` in a terminal to see it with its prompts. `a` accepts only a
+complete review, and only while the config and the source's lock entry are as the review read them;
+otherwise nothing is accepted and `r` reviews again. `d` is there only where `source update` records a
+dismissal: for an update of a source with an accepted commit. It dismisses nothing when the lock changed
+since the review, or when a check found a newer commit; the app says so. When a file's diff can't be read,
+the review can't be accepted or dismissed until `r` reviews it again.
+
+`t` opens a dialog with the folder and the remotes of its repository. Trusting records exactly those.
+When they don't all fit, `t` shows the rest first. When they changed while the dialog was open, nothing is
+trusted and the dialog shows the new ones.
+
+The app reads only local files when it opens and when you move between screens. It uses the network
+only when you review, check or download a source. It doesn't save its own state: it always opens on the
+first screen. It needs a terminal of at least 90×26. It follows the terminal's
 light or dark background, and uses no colors when `NO_COLOR` is set.
 
 ## Follow the agent to another folder

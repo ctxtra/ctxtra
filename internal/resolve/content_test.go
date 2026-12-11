@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
@@ -267,8 +268,8 @@ func TestSameNames(t *testing.T) {
 		env, h := approval(t)
 		res := start(env, h.dir, "")
 		e := oneError(t, res, "binding x: MCP server iam-team:jira: it isn't approved on this machine; run `ctxtra mcp approve iam-team:jira`; it is left out")
-		if e.Err.Mistake != yamlx.NotApproved {
-			t.Errorf("mistake %v", e.Err.Mistake)
+		if e.Err.Mistake != yamlx.NotApproved || e.Err.Fix != (fix.Fix{Kind: fix.Approve, Arg: "iam-team:jira"}) {
+			t.Errorf("mistake %v, fix %+v", e.Err.Mistake, e.Err.Fix)
 		}
 		if len(res.MCPServers) != 1 || res.MCPServers[0].ID != "iam-team:jira" || res.MCPServers[0].Unapproved == "" ||
 			res.MCPServers[0].Server.Origin != "repo:github.com/acme/iam-ctx" || len(res.MCPConflicts) != 1 {

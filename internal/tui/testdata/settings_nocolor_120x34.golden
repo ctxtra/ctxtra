@@ -1,12 +1,12 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home                [1mSettings[m   in ~/.config/ctxtra/config.yaml                                                       
-   Doctor                                                                                                               
+   Home          [1m5 [m    [1mSettings[m   in ~/.config/ctxtra/config.yaml                                                       
+   Doctor        [1m1 [m                                                                                                     
                          [1mSETTING[m                             [1mVALUE[m         [1mDEFAULT[m                                      
-   Sources             ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
    Context               check-releases                      [1mtrue[m          true                                         
-   Agents                max-ctx-chars                       [1m40000[m         0                                            
+   Agents        [1m1 [m      max-ctx-chars                       [1m40000[m         0                                            
    MCP servers           session-message.max-instructions    default       30                                           
    Profiles            [7m▌ session-message.max-skills          default       30                                        [m   
                                                                                                                         

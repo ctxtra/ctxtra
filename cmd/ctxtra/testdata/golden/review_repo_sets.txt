@@ -111,6 +111,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 2}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/iam-team"
     }
   }
@@ -197,6 +198,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 3}",
       "lastCheck": "{time}",
+      "previous": "{commit 2}",
       "url": "https://127.0.0.1:{port}/iam-team"
     }
   }
@@ -338,6 +340,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 7}",
       "lastCheck": "{time}",
+      "previous": "{commit 3}",
       "url": "https://127.0.0.1:{port}/iam-team"
     }
   }

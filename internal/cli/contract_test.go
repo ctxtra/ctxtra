@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -16,10 +17,13 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/rogpeppe/go-internal/testscript"
+
 	"github.com/ctxtra/ctxtra/internal/agent"
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/chunk"
 	"github.com/ctxtra/ctxtra/internal/hook"
+	"github.com/ctxtra/ctxtra/internal/mcp/creds"
 	"github.com/ctxtra/ctxtra/internal/mcp/mcptest"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
@@ -38,7 +42,19 @@ func TestMain(m *testing.M) {
 	if os.Getenv("CTXTRA_TEST_HOOK") != "" {
 		os.Exit(Run(os.Args[1:], IO{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}, "test"))
 	}
-	os.Exit(m.Run())
+	// The programs of the scripts that TestTUIFixtures replays.
+	run := func() {
+		creds.MockKeychain(errors.New("no keychain in tests"))
+		os.Exit(Run(os.Args[1:], IO{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}, "dev"))
+	}
+	testscript.Main(m, map[string]func(){
+		"ctxtra": run,
+		"ctxtra-tty": func() {
+			Interactive = func(IO) bool { return true }
+			run()
+		},
+		"ctxtra-tuicheck": func() { os.Exit(tuiCheck()) },
+	})
 }
 
 // shellHook is the argv after the binary in a hook command of any version.

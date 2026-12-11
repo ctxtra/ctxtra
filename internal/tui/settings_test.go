@@ -16,7 +16,6 @@ import (
 )
 
 var (
-	kSpace     = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
 	kBackspace = tea.KeyPressMsg{Code: tea.KeyBackspace}
 	kCtrlU     = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
 	kEnd       = tea.KeyPressMsg{Code: tea.KeyEnd}

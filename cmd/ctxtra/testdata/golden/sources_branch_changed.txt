@@ -80,6 +80,7 @@ sources:
       "follows": "branch next",
       "head": "{commit 2}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/team"
     }
   }

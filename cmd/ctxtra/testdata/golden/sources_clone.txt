@@ -288,6 +288,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 2}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "$WORK/dev/team-ctx"
     }
   }

@@ -1,6 +1,11 @@
 package tui
 
 import (
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
@@ -31,12 +36,22 @@ type closer interface {
 	Close() tea.Cmd
 }
 
-type openDialogMsg struct{ d dialog }
+// openDialogMsg opens d; then runs once d is open, so that what it
+// starts reaches d.
+type openDialogMsg struct {
+	d    dialog
+	then tea.Cmd
+}
 
 type closeDialogMsg struct{ d dialog }
 
 // openDialog opens d over the screen.
-func openDialog(d dialog) tea.Cmd { return func() tea.Msg { return openDialogMsg{d} } }
+func openDialog(d dialog) tea.Cmd { return openDialogThen(d, nil) }
+
+// openDialogThen opens d and then runs then.
+func openDialogThen(d dialog, then tea.Cmd) tea.Cmd {
+	return func() tea.Msg { return openDialogMsg{d, then} }
+}
 
 // closeDialog closes d, if it is still open on top.
 func closeDialog(d dialog) tea.Cmd { return func() tea.Msg { return closeDialogMsg{d} } }
@@ -49,7 +64,9 @@ func drawDialog(p theme.Palette, base []string, d dialog, w, h int) []string {
 	dw := min(d.Width(w), w-4)
 	iw := dw - 4
 	inner := p.Panel
-	content := d.View(p, iw, h-6)
+	// At most h-7 rows: the box, its border and its shadow end above the
+	// key bar.
+	content := d.View(p, iw, h-7)
 	dh := len(content) + 2
 	title := theme.Paint(d.Title(), p.Accent, under.Bg, true)
 	box := theme.Frame(title, content, dw, dh, p.Accent, under.Bg, inner)
@@ -83,4 +100,27 @@ func buttons(p theme.Palette, w int, bs ...string) string {
 		s += b
 	}
 	return theme.Split("", s, w, p.Panel)
+}
+
+// finishing is what the app shows after a quit while writes run.
+type finishing struct{ app *app }
+
+func (*finishing) Title() string                  { return "Quitting" }
+func (*finishing) Width(w int) int                { return min(w-12, 72) }
+func (*finishing) Update(tea.Msg) (tea.Cmd, bool) { return nil, false }
+func (*finishing) Keys() []key.Binding            { return nil }
+
+func (f *finishing) View(p theme.Palette, w, _ int) []string {
+	bg := p.Panel
+	var out []string
+	for _, l := range theme.Wrap(fmt.Sprintf("ctxtra quits when this ends, or in %d seconds at most:", int(quitWait/time.Second)), w) {
+		out = append(out, theme.Row(w, bg, theme.Paint(l, p.Text, bg, false)))
+	}
+	ids := slices.Sorted(maps.Keys(f.app.writes))
+	for _, id := range ids {
+		for _, l := range theme.Wrap(f.app.writes[id]+"…", w-2) {
+			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Sub, bg, false)))
+		}
+	}
+	return out
 }

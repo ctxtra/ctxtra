@@ -115,7 +115,7 @@ func TestFirstScreen(t *testing.T) {
 	menu := func(m *model) []string {
 		var out []string
 		for _, l := range strings.Split(ansi.Strip(m.render()), "\n")[3:] {
-			if name := strings.Trim(string([]rune(l)[:menuWidth]), " ▎"); name != "" {
+			if name := strings.TrimRight(strings.Trim(string([]rune(l)[:menuWidth]), " ▎"), " 0123456789"); name != "" {
 				out = append(out, name)
 			}
 		}
@@ -166,7 +166,7 @@ func TestCounts(t *testing.T) {
 		return []Item{{Sources, NewLine("Review update · team-ctx")}, {Sources, NewLine("Fetch failed · security-kit")}}
 	}
 	t.Cleanup(func() { screens[i].attention = old })
-	m := testModel(newFake(), 120, 34, false)
+	m := testModel(newFake().bare(), 120, 34, false)
 	if m.counts[Sources] != 2 || m.counts[Home] != 2 || m.counts[Doctor] != 0 {
 		t.Errorf("counts %v, want 2 on Sources and Home", m.counts)
 	}
@@ -258,7 +258,7 @@ func TestResize(t *testing.T) {
 	tm.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("make the window at least 90×26")) })
 	tm.Send(tea.WindowSizeMsg{Width: 120, Height: 34})
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Sources isn't built yet")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
 	tm.Send(kQ)
 	m := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second)).(*model)
 	if m.cur != Sources {
@@ -524,7 +524,7 @@ func TestPlainCount(t *testing.T) {
 	old := screens[i].attention
 	screens[i].attention = func(*Snapshot) []Item { return []Item{{Home, NewLine("one")}, {Home, NewLine("two")}} }
 	t.Cleanup(func() { screens[i].attention = old })
-	m := testModel(newFake(), 120, 34, true)
+	m := testModel(newFake().bare(), 120, 34, true)
 	press(m, kTab)
 	if s := ansi.Strip(m.render()); !strings.Contains(s, " > Home          2 ") {
 		t.Errorf("no count on the current screen:\n%s", s)

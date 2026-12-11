@@ -287,6 +287,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 3}",
       "lastCheck": "{time}",
+      "previous": "{commit 2}",
       "url": "https://127.0.0.1:{port}/team-ctx"
     }
   }
@@ -329,6 +330,7 @@ team-ctx: can't check: git ls-remote: fatal: repository 'https://127.0.0.1:{port
       "follows": "branch main",
       "head": "{commit 3}",
       "lastCheck": "{time}",
+      "previous": "{commit 2}",
       "url": "https://127.0.0.1:{port}/team-ctx"
     }
   }

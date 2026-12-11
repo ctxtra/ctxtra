@@ -338,6 +338,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 6}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/iam-team"
     }
   }

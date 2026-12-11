@@ -31,10 +31,13 @@ func tuiWanted(args []string, noInput, terminals bool, termVar string) bool {
 	return len(args) == 0 && terminals && !noInput && termVar != "dumb"
 }
 
+// runTUI runs the app; a variable so tests can replace it.
+var runTUI = tui.Run
+
 // rootRun runs bare ctxtra: the app in a terminal, else the root help.
 func (a *app) rootRun(cmd *cobra.Command, _ []string) error {
 	// The command line as given: `ctxtra --` or a flag isn't bare ctxtra.
-	if !tuiWanted(a.args, a.noInput, isTerminal(a.raw.In) && isTerminal(a.raw.Out), os.Getenv("TERM")) {
+	if !tuiWanted(a.args, a.noInput, Interactive(a.raw), os.Getenv("TERM")) {
 		return cmd.Help()
 	}
 	// Set once, before anything runs in the background: git and ssh never
@@ -48,7 +51,7 @@ func (a *app) rootRun(cmd *cobra.Command, _ []string) error {
 		dir = abs
 	}
 	o := tui.Options{In: a.raw.In, Out: a.raw.Out, NoColor: os.Getenv("NO_COLOR") != ""}
-	if err := tui.Run(cmd.Context(), tuiBackend{version: a.version, dir: dir}, o); err != nil {
+	if err := runTUI(cmd.Context(), tuiBackend{version: a.version, dir: dir}, o); err != nil {
 		fmt.Fprintf(a.Err, "ctxtra: %v\n", err)
 		return exitCode(1)
 	}
@@ -68,24 +71,25 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	taken := time.Now()
 	env := loadEnv()
 	setups, _, _ := state.LoadSetups()
-	s := &tui.Snapshot{Taken: taken, NotUsed: notUsed(setups), Agent: tui.NewLine(defaultAgent(b.dir, setups))}
+	agent := defaultAgent(b.dir, setups)
+	s := &tui.Snapshot{Taken: taken, NotUsed: notUsed(setups), Agent: tui.NewLine(agent)}
 	h := &s.Header
 	h.Folder, h.Version = tui.NewLine(paths.Tilde(b.dir)), tui.NewLine(b.version)
 	if _, remote, err := gitrepo.MainRemote(b.dir); err == nil {
 		h.Repo = tui.NewLine(remote)
 	}
-	for _, n := range profile.Current().Names {
+	active := profile.Current()
+	for _, n := range active.Names {
 		h.Profiles = append(h.Profiles, tui.NewLine(n))
 	}
 	latest, _ := update.Available(update.FromConfig(env.Config, env.Lock), state.Load(), b.version)
 	h.Release = tui.NewLine(latest)
 
-	s.Doctor = b.doctorData(env)
+	s.Doctor, s.Agents = b.healthData(env)
 	s.Sources = b.sourcesData(env)
-	s.Context = b.contextData(env)
-	s.Agents = b.agentsData(env)
+	s.Context = b.contextData(env, agent, active)
 	s.MCP = b.mcpData(env)
-	s.Profiles = b.profilesData(env)
+	s.Profiles = b.profilesData(env, active)
 	s.Settings = b.settingsData(env)
 	s.About = b.aboutData(env)
 	s.Start = b.startData(env)
