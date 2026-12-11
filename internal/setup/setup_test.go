@@ -72,3 +72,36 @@ func TestRunLocks(t *testing.T) {
 		t.Errorf("setup.json %+v, %v, %v", s, ok, err)
 	}
 }
+
+// Setup records when it first set up an agent, and keeps that time. A setup
+// from an earlier version, without it, gets the time of the next setup.
+func TestRunRecordsFirst(t *testing.T) {
+	testenv.Home(t)
+	t.Setenv("PATH", t.TempDir())
+	o := Options{Agents: []string{"claude-code"}}
+	o.Binary = "/bin/ctxtra"
+	o.Remove = true
+	if _, err := Run(o); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, _ := state.LoadSetups(); !s.First.IsZero() {
+		t.Errorf("a removal recorded a first setup: %v", s.First)
+	}
+	testenv.Write(t, state.SetupsPath(), `{"installed": {}, "detected": []}`)
+	o.Remove = false
+	before := time.Now()
+	if _, err := Run(o); err != nil {
+		t.Fatal(err)
+	}
+	s, _, _ := state.LoadSetups()
+	if s.First.Before(before.Add(-time.Second)) || s.First.After(time.Now()) {
+		t.Fatalf("first setup %v", s.First)
+	}
+	first := s.First
+	if _, err := Run(o); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, _ := state.LoadSetups(); !s.First.Equal(first) {
+		t.Errorf("a later setup changed the first setup from %v to %v", first, s.First)
+	}
+}

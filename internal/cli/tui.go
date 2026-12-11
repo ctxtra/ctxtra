@@ -51,7 +51,7 @@ func (a *app) rootRun(cmd *cobra.Command, _ []string) error {
 		dir = abs
 	}
 	o := tui.Options{In: a.raw.In, Out: a.raw.Out, NoColor: os.Getenv("NO_COLOR") != ""}
-	if err := runTUI(cmd.Context(), tuiBackend{version: a.version, dir: dir}, o); err != nil {
+	if err := runTUI(cmd.Context(), tuiBackend{version: a.version, dir: dir, star: &starRun{}}, o); err != nil {
 		fmt.Fprintf(a.Err, "ctxtra: %v\n", err)
 		return exitCode(1)
 	}
@@ -65,6 +65,9 @@ type tuiBackend struct {
 	version string
 	// dir is the folder ctxtra started in, absolute.
 	dir string
+	// star is what this run remembers about the star request; nil never
+	// asks and records nothing.
+	star *starRun
 }
 
 func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {

@@ -613,6 +613,8 @@ Accepting it is still your choice.
 - `~/.local/state/ctxtra/state.json`: per source, by its address, its branch or tag and its `subdir`: the last
   fetch, the dismissed commit, the commit accepted before the current one and what the update checks found;
   what the release check found. Losing it loses the notices.
+- `~/.local/state/ctxtra/release-notes.json`: the notes and the page of the release that the release check
+  offers (see [Update checks](#update-checks)).
 
 ### How ctxtra runs git
 
@@ -636,7 +638,7 @@ Accepting it is still your choice.
 ## Update checks
 
 ctxtra can tell you about a new ctxtra release, and about new commits or a moved tag of a repo source. A
-check reads only a version number or a commit ID, changes nothing in the config, and accepts nothing: you
+check reads only a release's version, notes and page, or a commit ID, changes nothing in the config, and accepts nothing: you
 still upgrade ctxtra and review commits yourself. For a branch source with `subdir`, a check that finds a new
 commit also fetches the branch into ctxtra's cache, to tell whether anything changed under `subdir`.
 
@@ -680,6 +682,11 @@ The notices go only to you, never to the model, in the agents that show a messag
 - `CTXTRA_NO_UPDATE_CHECK=1` stops the checks that sessions start when the hook inherits the variable.
   Muse clears its hook environment: use top-level `check-releases: false` for release checks and
   `check-updates: false` on each repo source instead. Notices from earlier checks still show.
+- The release check also stores, in `release-notes.json` in the state folder, the notes and the page of the
+  release it found: the GitHub release's body, at most 16 KiB, cut at the start of a character. From the
+  `ctxtra-rc` formula, these are the notes of the release candidate or the release it offers. When the notes
+  can't be stored, the version is still recorded. The notice doesn't change; the app shows the notes (see
+  [The app](#the-app-experimental)).
 - Only the config can turn checks on or off. A config that is
   ignored as a whole (see [Validation](#validation)) runs no checks, because its `check-releases: false`
   may be what failed.
@@ -1850,6 +1857,27 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Trust: the dialog shows the folder and the remotes of its repository, and trusting records exactly
   those, once all of them were shown: when they don't fit, `t` shows the rest first. When they changed since the dialog opened, nothing is recorded and the dialog shows the new ones.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- About: the version, the install method (Homebrew, the `ctxtra-rc` formula, `go install`, or another way) and
+  the binary's path. A newer release that the last check found, chosen as for the session
+  notice, with its stored notes as cleaned plain text and the upgrade command; for an install without one, it
+  says to upgrade the way ctxtra was installed. Notes stored for another version aren't shown. `y` copies the
+  command through the terminal's clipboard sequence (OSC 52) and leaves it on screen. The app never fetches the
+  release and never runs the upgrade. A newer release is an item of About and of Home.
+- Star request: Home shows it as a dim line when ctxtra was first set up at least 7 days ago, the log and the
+  rotated log have at least 20 hook runs of any agent together, the user didn't answer "don't ask again" (`x`)
+  or star ctxtra through `gh`, and "not now" (`n`) is unset or at least 30 days old. Setup records the time of
+  its first agent setup as `first` in `setup.json`. The app copies it to `star-request.json` in the state
+  folder the first time it sees a setup; for a setup from an earlier version, which has no `first`, that time
+  stands in. The run that copies it never asks. The answers live in `star-request.json`, which older versions
+  don't rewrite. A broken file never asks and stays as it is.
+- Star (`s` on the request or on About): when `gh` is on `PATH` and `gh auth token --hostname github.com`
+  succeeds, with its output discarded, `gh api --hostname github.com user/starred/ctxtra/ctxtra` tells whether
+  ctxtra is starred, and the same address with `--method PUT` stars it. Both run only on the key. After a star
+  through `gh`, or an existing one, the request doesn't show again. Otherwise the app opens
+  `https://github.com/ctxtra/ctxtra` with `$BROWSER`, `open` or `xdg-open`.
+- Feedback (`f` on About) opens `https://github.com/ctxtra/ctxtra/issues/new` with a body of the version and
+  the OS only, such as "ctxtra v0.7.1, darwin".
+
 - Doctor shows what `ctxtra doctor` reports for the folder ctxtra started in: its errors and notices, each with
   the agents it affects and its fix; the latest hook runs in any folder, from the current and the rotated log;
   and the config, data, state and cache folders with the config file. The warnings of an agent whose setup
