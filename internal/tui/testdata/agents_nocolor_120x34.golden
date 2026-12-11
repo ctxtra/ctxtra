@@ -1,7 +1,7 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m5 [m    [1mAgents[m   4 of 5 agents found here set up                    hooks run /opt/homebrew/bin/ctxtra   
+   Home          [1m6 [m    [1mAgents[m   4 of 5 agents found here set up                    hooks run /opt/homebrew/bin/ctxtra   
    Doctor        [1m1 [m                                                                                                     
                             [1mAGENT[m           [1mSETUP[m        [1mMCP[m   [1mNOTE[m                                                     
    Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
@@ -11,7 +11,7 @@
    Profiles              [1m✓[m  opencode        set up       ✓                                                              
                          [1m✓[m  pi              set up       ✓                                                              
    Settings                                                                                                             
-   About                 cursor: found since the last setup                                                             
+   About         [1m1 [m      cursor: found since the last setup                                                             
    Get started                                                                                                          
                                                                                                                         
                                                                                                                         

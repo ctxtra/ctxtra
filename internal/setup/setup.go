@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ctxtra/ctxtra/internal/agent"
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
@@ -122,6 +123,9 @@ func record(remove bool, done []agent.Agent) error {
 	s, _, err := state.LoadSetups()
 	if err != nil {
 		s = state.Setups{}
+	}
+	if !remove && len(done) > 0 && s.First.IsZero() {
+		s.First = time.Now().UTC()
 	}
 	for _, a := range done {
 		if remove {

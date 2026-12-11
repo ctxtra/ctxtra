@@ -16,6 +16,11 @@
   open the app, and ctxtra's skill tells agents to run `ctxtra help`. Its Settings screen changes program
   settings as `ctxtra config set` and `ctxtra config unset` do, and enables or disables ctxtra's own skills.
   Disabling removes the skill's name from `system-skills`; its files stay.
+- The app's About screen shows the version, how ctxtra was installed, and a newer release with its notes and the
+  upgrade command, which `y` copies. It stars ctxtra on GitHub through `gh`, or opens the page in the browser,
+  and opens a feedback issue with only the version and the OS. After a week of use and 20 hook runs, Home asks
+  for a star, until you star ctxtra through `gh` or answer `x`. The release check now also stores the release's notes and page in `release-notes.json`;
+  setup records the time of the first setup in `setup.json`.
 - The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
   issue and runs its fix when it needs no decision: setting up an agent, downloading sources, enabling a skill or
   clearing the stored profiles. Agents lists the agents on this machine with their setup; `enter` sets up the

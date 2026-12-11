@@ -11,7 +11,7 @@
    Profile[1m[m[1m[m│                                                                                                  │  [1m[m[1m[m        
           [1m[m[1m[m│ 5 changed files that no binding uses: accepting accepts them too, and a file you reference       │  [1m[m[1m[m        
    Setting│ later is used without review. f lists them; ctxtra source update --full team-ctx shows them      │          
-   About  │ with content warnings.                                                                           │          
+   About  [1m[m│ with content warnings.                                                                           │  [1m[m        
    Get sta[1m[m│                                                                                                  │  [1m[m        
           │ [7m▌ M go/style.md             ⚠ +12 −3[m   [1mgo/style.md[m                                               │          
           │   [1mA [mskills/deploy/SKILL.md     [1m⚠ [m+40             [1m  [m@@ -10,6 +10,11 @@ ## Errors                  │          

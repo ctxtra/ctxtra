@@ -38,6 +38,12 @@ type fake struct {
 	// changeErr fails the next one.
 	changes   []string
 	changeErr error
+	// aboutCalls are the About actions run, in order: star, later, never,
+	// feedback.
+	aboutCalls []string
+	// starRes and starErr are what Star returns.
+	starRes Starred
+	starErr error
 }
 
 func newFake() *fake {
@@ -57,6 +63,7 @@ func newFake() *fake {
 		Profiles: sampleProfiles(),
 		Sources:  fakeSources(),
 		Settings: sampleSettings(),
+		About:    fakeAbout(),
 	}}
 }
 
@@ -288,6 +295,65 @@ func (f *fake) ShowSkill(_ context.Context, name string) (Text, error) {
 		fmt.Fprintf(&b, "Line %d of the sample skill, long enough to wrap in a narrow dialog: \x1b[31mred\x1b[0m stays text.\n", i)
 	}
 	return NewText(b.String()), nil
+}
+
+// fakeAbout is the previews' About.
+func fakeAbout() AboutData {
+	return AboutData{
+		Version: NewLine("v0.7.0"),
+		Install: NewLine("Homebrew"),
+		Path:    NewLine("/opt/homebrew/bin/ctxtra"),
+		Release: &NewRelease{
+			Version: NewLine("v0.7.1"),
+			Notes:   NewText("## What's changed\n- source update lists renamed files once\n- doctor names each dropped file's binding\n- fixes for Windows paths in import\n"),
+			URL:     NewLine("https://github.com/ctxtra/ctxtra/releases/tag/v0.7.1"),
+			Command: NewLine("brew upgrade atelpis/tap/ctxtra"),
+		},
+		Checked: now.Add(-2 * time.Hour),
+	}
+}
+
+func (f *fake) aboutCall(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.aboutCalls = append(f.aboutCalls, name)
+}
+
+func (f *fake) callList() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.aboutCalls...)
+}
+
+func (f *fake) Star(context.Context) (Starred, error) {
+	f.aboutCall("star")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.starErr == nil && f.starRes != StarOpened {
+		f.snap.About.Star = StarData{Starred: true}
+	}
+	return f.starRes, f.starErr
+}
+
+func (f *fake) StarLater(context.Context) error {
+	f.aboutCall("later")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snap.About.Star.Ask = false
+	return nil
+}
+
+func (f *fake) StarNever(context.Context) error {
+	f.aboutCall("never")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snap.About.Star.Ask = false
+	return nil
+}
+
+func (f *fake) Feedback(context.Context) error {
+	f.aboutCall("feedback")
+	return nil
 }
 
 // bare is f without any screen's part: only the header.

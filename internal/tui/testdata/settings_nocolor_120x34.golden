@@ -1,7 +1,7 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m5 [m    [1mSettings[m   in ~/.config/ctxtra/config.yaml                                                       
+   Home          [1m6 [m    [1mSettings[m   in ~/.config/ctxtra/config.yaml                                                       
    Doctor        [1m1 [m                                                                                                     
                          [1mSETTING[m                             [1mVALUE[m         [1mDEFAULT[m                                      
    Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
@@ -11,7 +11,7 @@
    Profiles            [7m▌ session-message.max-skills          default       30                                        [m   
                                                                                                                         
  > Settings              [1mCTXTRA'S SKILLS[m   system-skills: enabled ones apply to every session                           
-   About                 [1mSKILL[m             [1mENABLED[m   [1mFILES[m          [1mWHAT IT DOES[m                                        
+   About         [1m1 [m      [1mSKILL[m             [1mENABLED[m   [1mFILES[m          [1mWHAT IT DOES[m                                        
    Get started         ──────────────────────────────────────────────────────────────────────────────────────────────   
                          ctxtra            [1m✓ yes[m     installed      Teaches agents ctxtra's commands and safe confi…    
                          ctxtra-follow     [1m✓ yes[m     installed      Gets your context for another folder the agent …    

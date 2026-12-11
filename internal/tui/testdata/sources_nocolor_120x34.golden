@@ -1,7 +1,7 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m5 [m    [1mSources[m   5 sources · checked 4m ago                              checks run in the background   
+   Home          [1m6 [m    [1mSources[m   5 sources · checked 4m ago                              checks run in the background   
    Doctor        [1m1 [m                                                                                                     
                             [1mNAME[m            [1mTYPE[m  [1mFOLLOWS[m         [1mACCEPTED[m  [1mSTATE[m                            [1mCHECKED[m    
  > Sources       3     ──────────────────────────────────────────────────────────────────────────────────────────────   
@@ -11,7 +11,7 @@
    Profiles              [1m○[m  [1mdotfiles[m        dir   live                      read live, no review                        
                          [1m![m  [1mnotes[m           dir   live                      remotes changed: trust it again             
    Settings                                                                                                             
-   About                                                                                                                
+   About         [1m1 [m                                                                                                     
    Get started           [1mteam-ctx[m   git@github.com:acme/team-ctx.git                                                    
                                                                                                                         
                          commit    follows branch main · accepted 3f2a91c                                               

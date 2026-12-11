@@ -1,7 +1,7 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m5 [m    [1mDoctor[m   3 errors · 1 notice                   checks every binding, for each agent you set up   
+   Home          [1m6 [m    [1mDoctor[m   3 errors · 1 notice                   checks every binding, for each agent you set up   
  > Doctor        1                                                                                                      
                             [1mISSUE[m                                      [1mAGENTS[m            [1mFIX[m                            
    Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
@@ -11,7 +11,7 @@
    Profiles              [1m![m  team-ctx has new commits on main; run `ct…                   ctxtra source update team-…    
                                                                                                                         
    Settings              [1mRECENT HOOK RUNS[m  ~/.local/state/ctxtra/log.jsonl                                              
-   About                 [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
+   About         [1m1 [m      [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
    Get started         ──────────────────────────────────────────────────────────────────────────────────────────────   
                          4m     claude-code   SessionStart   ~/dev/acme/api         4 files, 3 skills                   
                          1h     codex         SessionStart   ~/dev/acme/api         2 errors: binding infra: securi…    
