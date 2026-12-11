@@ -1,12 +1,12 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m2 [m    [1mMCP servers[m   6 servers · 2 used here                                                            
-   Doctor                                                                                                               
+   Home          [1m7 [m    [1mMCP servers[m   6 servers · 2 used here                                                            
+   Doctor        [1m1 [m                                                                                                     
                             [1mSERVER[m            [1mFROM[m            [1mAPPROVAL[m       [1mSIGN-IN[m             [1mHERE[m                   
-   Sources             ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
    Context             [7m▌ !  obs:grafana       source obs      approve again  signed in           no                  [m   
-   Agents                [1m![m  [1mlinear[m            config          not needed     needs sign-in · 2d  yes                    
+   Agents        [1m1 [m      [1m![m  [1mlinear[m            config          not needed     needs sign-in · 2d  yes                    
  > MCP servers   2       [1m✓[m  [1mgithub[m            config          not needed     signed in           no                     
    Profiles              [1m✓[m  [1miam-team:jira[m     source iam-team approved       signed in           no                     
                          [1m✓[m  [1msentry[m            config          not needed     not known yet       no                     

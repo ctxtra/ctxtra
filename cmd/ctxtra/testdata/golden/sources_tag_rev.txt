@@ -214,6 +214,7 @@ sources:
       "follows": "tag v1.4.0",
       "head": "{commit 2}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/obs"
     },
     "{id obs}@tag v2": {
@@ -340,6 +341,7 @@ obs-two: the tag has not moved (checked {time})
       "follows": "tag v1.4.0",
       "head": "{commit 2}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/obs"
     },
     "{id obs}@tag v2": {

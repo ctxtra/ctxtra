@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
@@ -25,6 +26,19 @@ const (
 	maxSearchBytes   = 16 << 20
 	maxSearchTotal   = 4 * maxGlobEntries
 )
+
+// ErrNoSkillMap is a downloaded commit without the skill map that source
+// download writes.
+var ErrNoSkillMap = errors.New("the accepted commit has no skill map yet")
+
+// EntryFix is the fix of an entry's error err: download a commit without a
+// skill map.
+func EntryFix(err error) fix.Fix {
+	if errors.Is(err, ErrNoSkillMap) {
+		return fix.Fix{Kind: fix.Download}
+	}
+	return fix.Fix{}
+}
 
 // SkillMap is the skill map of active source s: the stored one of its
 // accepted commit, the one given for another commit in a review, or a
@@ -67,7 +81,7 @@ func (c *Catalog) readSkillMap(s *Source) (*skillmap.Map, error) {
 		var err error
 		if m, err = skillmap.Read(s.Top); err != nil {
 			if errors.Is(err, skillmap.ErrNoMap) {
-				return nil, fmt.Errorf("source %s: the accepted commit has no skill map yet; run `ctxtra source download`", s.Name)
+				return nil, fmt.Errorf("source %s: %w; run `ctxtra source download`", s.Name, ErrNoSkillMap)
 			}
 			return nil, fmt.Errorf("source %s: its skill map can't be read: %v", s.Name, err)
 		}

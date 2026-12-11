@@ -118,7 +118,7 @@ const (
 type Here int
 
 const (
-	NotHere Here = iota
+	NotServed Here = iota
 	Served
 	// BoundUnapproved is bound here but not served until it is approved.
 	BoundUnapproved
@@ -388,13 +388,6 @@ func (s *mcpScreen) Status(p theme.Palette) (string, string) {
 	}
 	sub := theme.Paint(fmt.Sprintf("%s · %d used here", plural(len(s.data.Servers), "server"), here), p.Sub, p.Bg, false)
 	return sub, ""
-}
-
-func plural(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
 }
 
 func (s *mcpScreen) View(p theme.Palette, w, h int) []string {
@@ -673,9 +666,9 @@ type approveDialog struct {
 func (d *approveDialog) Title() string   { return "Approve " + short(d.view.ID.String()) }
 func (d *approveDialog) Width(w int) int { return min(w-20, 88) }
 
-var keyScroll = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "scroll"))
+var keyMCPScroll = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "scroll"))
 
-func (d *approveDialog) Keys() []key.Binding { return []key.Binding{keyScroll, keyApprove} }
+func (d *approveDialog) Keys() []key.Binding { return []key.Binding{keyMCPScroll, keyApprove} }
 
 func (d *approveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {

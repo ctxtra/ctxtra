@@ -307,6 +307,7 @@ sources:
       "follows": "branch next subdir teams/billing",
       "head": "{commit 1}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/agent-context"
     }
   }

@@ -47,30 +47,34 @@ func (a *app) storeProfiles(names []string) int {
 	if len(names) == 0 {
 		verb = "clear"
 	}
-	fail := func(err error) int {
+	if err := setProfiles(loadEnv().Config, names); err != nil {
 		fmt.Fprintf(a.Err, "ctxtra profile %s: %v\n", verb, err)
 		return 1
 	}
-	used := profile.Used(loadEnv().Config)
+	active, _ := profile.Given(names)
+	active.Origin = profile.FromStored
+	fmt.Fprintf(a.Out, "stored profiles: %s\n", active)
+	return 0
+}
+
+// setProfiles stores names as the selection for new sessions, none clears
+// it: each must be a valid name that a binding of c uses. A selection file
+// that can't be read is left as it is.
+func setProfiles(c *config.Config, names []string) error {
+	used := profile.Used(c)
 	for _, name := range names {
 		if err := config.CheckName(name); err != nil {
-			return fail(fmt.Errorf("%q is not a valid profile name: %w", name, err))
+			return fmt.Errorf("%q is not a valid profile name: %w", name, err)
 		}
 		if _, ok := used[name]; !ok {
 			known := strings.Join(slices.Sorted(maps.Keys(used)), ", ")
 			if known == "" {
 				known = "none"
 			}
-			return fail(fmt.Errorf("no binding uses %q; profiles the config uses: %s; selection unchanged", name, known))
+			return fmt.Errorf("no binding uses %q; profiles the config uses: %s; selection unchanged", name, known)
 		}
 	}
-	if err := profile.Store(names); err != nil {
-		return fail(err)
-	}
-	active, _ := profile.Given(names)
-	active.Origin = profile.FromStored
-	fmt.Fprintf(a.Out, "stored profiles: %s\n", active)
-	return 0
+	return profile.Store(names)
 }
 
 type profileInfo struct {

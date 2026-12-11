@@ -154,7 +154,7 @@ func (b tuiBackend) MCPApproval(_ context.Context, ref string) (*tui.MCPApproval
 	now, hosts := definition(cur), serverHosts(cur)
 	if prev := approvedEarlier(env, cur); prev != nil {
 		v.Known = true
-		for _, l := range diffLines(definition(*prev), now) {
+		for _, l := range definitionDiffLines(definition(*prev), now) {
 			v.Lines = append(v.Lines, tui.DefLine{Op: l.op, Text: tui.NewLine(l.text)})
 		}
 		old := serverHosts(*prev)
@@ -316,13 +316,13 @@ type defLine struct {
 	text string
 }
 
-// maxDiffCells bounds the table of diffLines: past it, the lines between
+// maxDiffCells bounds the table of definitionDiffLines: past it, the lines between
 // the common start and end show as removed, then added.
 const maxDiffCells = 1 << 20
 
-// diffLines is the change from a to b, line by line: the lines of a
+// definitionDiffLines is the change from a to b, line by line: the lines of a
 // longest common subsequence as ' ', the others as '-' and '+'.
-func diffLines(a, b []string) []defLine {
+func definitionDiffLines(a, b []string) []defLine {
 	var head, tail []defLine
 	for len(a) > 0 && len(b) > 0 && a[0] == b[0] {
 		head = append(head, defLine{' ', a[0]})

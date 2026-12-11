@@ -34,3 +34,40 @@ func TestState(t *testing.T) {
 		}
 	}
 }
+
+// A dismissal writes only while the head is the dismissed commit, the
+// accepted one or none; clearing one only while the head is the accepted
+// commit.
+func TestGuardedDismissal(t *testing.T) {
+	for _, tc := range []struct {
+		head, dismissed string
+		want, newer     string
+	}{
+		{"", "", "B", ""},
+		{"B", "", "B", ""},
+		{"A", "", "B", ""},
+		{"C", "C", "C", "C"},
+		{"C", "", "", "C"},
+	} {
+		testenv.Home(t)
+		if err := Update("id", "u", "branch main", func(e *Source) { e.Head, e.Dismissed = tc.head, tc.dismissed }); err != nil {
+			t.Fatal(err)
+		}
+		newer, err := Dismiss("id", "u", "branch main", "B", "A")
+		if got := Load().Get("id", "u", "branch main").Dismissed; err != nil || newer != tc.newer || got != tc.want {
+			t.Errorf("head %q: dismissed %q, newer %q, %v; want %q, %q", tc.head, got, newer, err, tc.want, tc.newer)
+		}
+	}
+	for head, want := range map[string]string{"A": "", "C": "C"} {
+		testenv.Home(t)
+		if err := Update("id", "u", "branch main", func(e *Source) { e.Head, e.Dismissed = head, "C" }); err != nil {
+			t.Fatal(err)
+		}
+		if err := ClearDismissed("id", "u", "branch main", "A"); err != nil {
+			t.Fatal(err)
+		}
+		if got := Load().Get("id", "u", "branch main").Dismissed; got != want {
+			t.Errorf("head %s: dismissed %q after clearing, want %q", head, got, want)
+		}
+	}
+}

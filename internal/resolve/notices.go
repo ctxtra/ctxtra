@@ -7,6 +7,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/update"
@@ -87,14 +88,24 @@ func (r *Result) updateNotices(env *Env) {
 		switch {
 		case !checks || !info.New(e.Commit):
 		case src.Ref.Kind == config.Tag:
-			r.Notices = append(r.Notices, fmt.Sprintf("%s: the tag %s moved to another commit\nrun `ctxtra source update %s` to review it.", src.Name, src.Ref.Name, src.Name))
+			r.notice(fix.Fix{Kind: fix.Review, Arg: src.Name}, "%s: the tag %s moved to another commit\nrun `ctxtra source update %s` to review it.", src.Name, src.Ref.Name, src.Name)
 		default:
-			r.Notices = append(r.Notices, fmt.Sprintf("%s has new commits on %s\nrun `ctxtra source update %s` to review them.", src.Name, src.Ref.Name, src.Name))
+			r.notice(fix.Fix{Kind: fix.Review, Arg: src.Name}, "%s has new commits on %s\nrun `ctxtra source update %s` to review them.", src.Name, src.Ref.Name, src.Name)
 		}
 		if info.Dismissed != "" && info.Dismissed != e.Commit {
-			r.Notices = append(r.Notices, fmt.Sprintf("%s has a newer commit that you didn't accept\nrun `ctxtra source update %s` to review it again.", src.Name, src.Name))
+			r.notice(fix.Fix{Kind: fix.Review, Arg: src.Name}, "%s has a newer commit that you didn't accept\nrun `ctxtra source update %s` to review it again.", src.Name, src.Name)
 		}
 	}
+}
+
+// notice adds a notice whose fix is f.
+func (r *Result) notice(f fix.Fix, format string, args ...any) {
+	n := fmt.Sprintf(format, args...)
+	r.Notices = append(r.Notices, n)
+	if r.NoticeFixes == nil {
+		r.NoticeFixes = map[string]fix.Fix{}
+	}
+	r.NoticeFixes[n] = f
 }
 
 // usesSource reports whether the session gets a file, skill or server of

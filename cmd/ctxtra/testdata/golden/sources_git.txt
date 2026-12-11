@@ -211,6 +211,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 2}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/team-ctx"
     }
   }
@@ -238,6 +239,7 @@ claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/
       "follows": "branch main",
       "head": "{commit 2}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/team-ctx"
     }
   }
@@ -333,6 +335,7 @@ claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/
       "follows": "branch main",
       "head": "{commit 3}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/team-ctx"
     }
   }

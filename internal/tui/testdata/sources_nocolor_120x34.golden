@@ -1,0 +1,34 @@
+                                                                                                                        
+   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
+                                                                                                                        
+   Home          [1m7 [m    [1mSources[m   5 sources · checked 4m ago                              checks run in the background   
+   Doctor        [1m1 [m                                                                                                     
+                            [1mNAME[m            [1mTYPE[m  [1mFOLLOWS[m         [1mACCEPTED[m  [1mSTATE[m                            [1mCHECKED[m    
+ > Sources       3     ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Context             [7m▌ ●  team-ctx        repo  branch main     3f2a91c   new commit 8b01d77               4m      [m   
+   Agents        [1m1 [m      [1m✕[m  [1msecurity-kit[m    repo  tag v1.4.0      9f8e7d6   fetch failed                     26h        
+   MCP servers   [1m2 [m      [1m✓[m  [1mopenspec[m        repo  branch main     1a2b3c4   update checks off                4m         
+   Profiles              [1m○[m  [1mdotfiles[m        dir   live                      read live, no review                        
+                         [1m![m  [1mnotes[m           dir   live                      remotes changed: trust it again             
+   Settings                                                                                                             
+   About                                                                                                                
+   Get started           [1mteam-ctx[m   git@github.com:acme/team-ctx.git                                                    
+                                                                                                                        
+                         commit    follows branch main · accepted 3f2a91c                                               
+                         gives     collection essentials · repo set services · server jira                              
+                         used by   bindings go-repos, review                                                            
+                         update    3f2a91c → 8b01d77 · found 4m ago; review it to accept or dismiss it                  
+                                                                                                                        
+                         [7m enter  Review the update [m  [c  Check now]                                                     
+                                                                                                                        
+                                                                                                                        
+                         Add or remove sources with ctxtra source add and ctxtra source remove.                         
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                       [1m↑↓[m move    [1menter[m review    [1mc[m check now    [1mesc[m menu    [1m?[m keys    [1mq[m quit                           
+                                                                                                                        

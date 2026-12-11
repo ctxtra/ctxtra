@@ -162,6 +162,7 @@ sources:
       "follows": "branch main",
       "head": "{commit 3}",
       "lastCheck": "{time}",
+      "previous": "{commit 1}",
       "url": "https://127.0.0.1:{port}/alpha"
     },
     "{id beta}@branch main": {

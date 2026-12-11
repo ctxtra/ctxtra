@@ -123,13 +123,12 @@ func (f *fake) withMCP() *fake {
 var toMCP = []tea.KeyPressMsg{kDown, kDown, kDown, kDown, kDown, kEnter}
 
 var (
-	kA = tea.KeyPressMsg{Code: 'a', Text: "a"}
 	kV = tea.KeyPressMsg{Code: 'v', Text: "v"}
 	kO = tea.KeyPressMsg{Code: 'o', Text: "o"}
 	kL = tea.KeyPressMsg{Code: 'l', Text: "l"}
 )
 
-func screenText(m *model) string { return ansi.Strip(m.render()) }
+func mcpScreenText(m *model) string { return ansi.Strip(m.render()) }
 
 func TestMCPGoldenFrames(t *testing.T) {
 	for _, tc := range []struct {
@@ -160,7 +159,7 @@ func TestMCPGoldenFrames(t *testing.T) {
 func TestMCPScreen(t *testing.T) {
 	m := testModel(newFake().withMCP(), 120, 34, false)
 	press(m, toMCP...)
-	sc := screenText(m)
+	sc := mcpScreenText(m)
 	for _, want := range []string{
 		"6 servers · 2 used here", "credentials: encrypted, the key in the OS keychain",
 		"obs:grafana", "source obs", "approve again",
@@ -176,7 +175,7 @@ func TestMCPScreen(t *testing.T) {
 	}
 	// A line break in the notes stays on its row.
 	press(m, kDown, kDown, kDown, kDown, kDown)
-	if sc := screenText(m); !strings.Contains(sc, `the dev database\u000anot prod`) {
+	if sc := mcpScreenText(m); !strings.Contains(sc, `the dev database\u000anot prod`) {
 		t.Errorf("pg's notes aren't one escaped line:\n%s", sc)
 	}
 }
@@ -204,7 +203,7 @@ func TestMCPBoundButNotServed(t *testing.T) {
 	f.snap.MCP.Servers[0].Here = BoundUnapproved
 	m := testModel(f, 120, 34, false)
 	press(m, toMCP...)
-	sc := screenText(m)
+	sc := mcpScreenText(m)
 	for _, want := range []string{"bound, unapproved", "bound here, but sessions don't get it until it is approved"} {
 		if !strings.Contains(sc, want) {
 			t.Errorf("no %q:\n%s", want, sc)
@@ -226,7 +225,7 @@ func TestMCPLateServer(t *testing.T) {
 		m := testModel(f, 120, 34, false)
 		press(m, toMCP...)
 		want := "later: too slow for the first tool list, after 15.2 s; " + tc.want
-		if sc := strings.Join(strings.Fields(screenText(m)), " "); !strings.Contains(sc, want) {
+		if sc := strings.Join(strings.Fields(mcpScreenText(m)), " "); !strings.Contains(sc, want) {
 			t.Errorf("%s: no %q:\n%s", tc.agent, want, sc)
 		}
 	}
@@ -239,7 +238,7 @@ func TestMCPApprove(t *testing.T) {
 	m := testModel(f, 120, 34, false)
 	press(m, toMCP...)
 	press(m, kA)
-	sc := screenText(m)
+	sc := mcpScreenText(m)
 	for _, want := range []string{"Approve obs:grafana", "from source obs at 4c2e1aa", "- url: https://grafana.acme.dev/mcp",
 		"+ url: https://mcp.grafana-cloud.example/acme", "⚠ new host: mcp.grafana-cloud.example", "Approving connects to nothing",
 		"Accepting the commit, this approval and the sign-in are separate"} {
@@ -259,7 +258,7 @@ func TestMCPApprove(t *testing.T) {
 	if len(m.dialogs) != 0 || f.readCount() == reads {
 		t.Errorf("after approving: dialogs %d, reads %d → %d", len(m.dialogs), reads, f.readCount())
 	}
-	sc = screenText(m)
+	sc = mcpScreenText(m)
 	if !strings.Contains(sc, "approved obs:grafana on this machine; no connection or command started") || strings.Contains(sc, "approve again") {
 		t.Errorf("after approving:\n%s", sc)
 	}
@@ -273,7 +272,7 @@ func TestMCPApproveChanged(t *testing.T) {
 	m := testModel(f, 120, 34, false)
 	press(m, toMCP...)
 	press(m, kA, kA)
-	sc := screenText(m)
+	sc := mcpScreenText(m)
 	if !strings.Contains(sc, "✕ obs:grafana changed while you considered approval; nothing saved") || !strings.Contains(sc, "approve again") {
 		t.Errorf("after a changed definition:\n%s", sc)
 	}
@@ -324,7 +323,7 @@ func TestMCPRevoke(t *testing.T) {
 	m := testModel(f, 120, 34, false)
 	press(m, toMCP...)
 	press(m, kDown, kDown, kDown, kV)
-	sc := screenText(m)
+	sc := mcpScreenText(m)
 	for _, want := range []string{"Revoke iam-team:jira", "Its credentials and the provider's grants stay", "keep their connections"} {
 		if !strings.Contains(sc, want) {
 			t.Errorf("no %q:\n%s", want, sc)
@@ -338,7 +337,7 @@ func TestMCPRevoke(t *testing.T) {
 	if calls := f.mcpCalls(); !slices.Equal(calls, []string{"revoke iam-team:jira"}) {
 		t.Errorf("calls %q", calls)
 	}
-	if sc := screenText(m); !strings.Contains(sc, "approval declined") {
+	if sc := mcpScreenText(m); !strings.Contains(sc, "approval declined") {
 		t.Errorf("the row doesn't show the revoke:\n%s", sc)
 	}
 }
@@ -349,7 +348,7 @@ func TestMCPSignOut(t *testing.T) {
 	m := testModel(f, 120, 34, false)
 	press(m, toMCP...)
 	press(m, kDown, kO)
-	sc := screenText(m)
+	sc := mcpScreenText(m)
 	for _, want := range []string{"Sign out of linear", "deletes the tokens and secret values of linear", "The provider isn't told"} {
 		if !strings.Contains(sc, want) {
 			t.Errorf("no %q:\n%s", want, sc)
@@ -389,7 +388,7 @@ func TestMCPSignIn(t *testing.T) {
 		if f.readCount() == reads {
 			t.Errorf("exit %v: the state wasn't read again", exit)
 		}
-		if sc := screenText(m); exit == nil && !strings.Contains(sc, "signed in with https://linear.example") {
+		if sc := mcpScreenText(m); exit == nil && !strings.Contains(sc, "signed in with https://linear.example") {
 			t.Errorf("linear's row doesn't say signed in:\n%s", sc)
 		}
 	}
@@ -422,7 +421,7 @@ func TestMCPScrollBelow(t *testing.T) {
 	press(m, toMCP...)
 	seen := ""
 	for range 60 {
-		seen += screenText(m)
+		seen += mcpScreenText(m)
 		press(m, kDown)
 	}
 	for _, w := range want {
@@ -475,8 +474,8 @@ func TestMCPSignOutSaysWhatStays(t *testing.T) {
 	m := testModel(f, 120, 34, false)
 	press(m, toMCP...)
 	press(m, kDown, kO)
-	if sc := strings.Join(strings.Fields(screenText(m)), " "); !strings.Contains(sc, "client registration and callback port stay") {
-		t.Errorf("the dialog doesn't say what stays:\n%s", screenText(m))
+	if sc := strings.Join(strings.Fields(mcpScreenText(m)), " "); !strings.Contains(sc, "client registration and callback port stay") {
+		t.Errorf("the dialog doesn't say what stays:\n%s", mcpScreenText(m))
 	}
 }
 

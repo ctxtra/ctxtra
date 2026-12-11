@@ -248,7 +248,7 @@ func TestMCPApproveFromApp(t *testing.T) {
 }
 
 func TestDiffLines(t *testing.T) {
-	got := diffLines([]string{"a", "b", "c", "d"}, []string{"a", "x", "c", "d", "e"})
+	got := definitionDiffLines([]string{"a", "b", "c", "d"}, []string{"a", "x", "c", "d", "e"})
 	var s []string
 	for _, l := range got {
 		s = append(s, string(l.op)+l.text)
@@ -314,11 +314,11 @@ bindings:
 			here     tui.Here
 		}{
 			"linear":      {tui.ApprovalNotRequired, tui.SignInNeeded, tui.Served},
-			"github":      {tui.ApprovalNotRequired, tui.SignedIn, tui.NotHere},
-			"sentry":      {tui.ApprovalNotRequired, tui.SignInNotKnown, tui.NotHere},
+			"github":      {tui.ApprovalNotRequired, tui.SignedIn, tui.NotServed},
+			"sentry":      {tui.ApprovalNotRequired, tui.SignInNotKnown, tui.NotServed},
 			"pg":          {tui.ApprovalNotRequired, tui.SignInNotNeeded, tui.Served},
 			"obs:grafana": {tui.ApprovalChanged, tui.SignInNotKnown, tui.BoundUnapproved},
-			"obs:build":   {tui.Approved, tui.SignInNotNeeded, tui.NotHere},
+			"obs:build":   {tui.Approved, tui.SignInNotNeeded, tui.NotServed},
 		} {
 			r, ok := rows[ref]
 			if !ok {
@@ -399,7 +399,7 @@ func TestDiffLinesBound(t *testing.T) {
 		a[i], b[i] = fmt.Sprint("a", i), fmt.Sprint("b", i)
 	}
 	a[0], b[0] = "same", "same"
-	got := diffLines(a, b)
+	got := definitionDiffLines(a, b)
 	if len(got) != 39999 || got[0] != (defLine{' ', "same"}) || got[1].op != '-' || got[len(got)-1] != (defLine{'+', "b19999"}) {
 		t.Errorf("%d lines, %v … %v", len(got), got[:2], got[len(got)-1])
 	}
