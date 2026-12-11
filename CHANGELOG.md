@@ -2,10 +2,15 @@
 
 ## Unreleased
 
+- `ctxtra doctor` reports an unreadable `setup.json` as an error.
+- `source update` accepts only while the config and the source's entry in `ctxtra.lock` are as the review read
+  them; otherwise it says to review again. Answering no dismisses nothing when an update check found a newer
+  commit meanwhile, and says so. `state.json` records the commit that an accept replaced.
+
 ### Experimental
 
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
-  repository, the active profiles and the version, and keyboard navigation. The screens are still empty. Without a
+  repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
   open the app, and ctxtra's skill tells agents to run `ctxtra help`.
 - The app's About screen shows the version, how ctxtra was installed, and a newer release with its notes and the
@@ -13,6 +18,17 @@
   and opens a feedback issue with only the version and the OS. After a week of use and 20 hook runs, Home asks
   for a star, until you star ctxtra through `gh` or answer `x`. The release check now also stores the release's notes and page in `release-notes.json`;
   setup records the time of the first setup in `setup.json`.
+- The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
+  issue and runs its fix when it needs no decision: setting up an agent, downloading sources, enabling a skill or
+  clearing the stored profiles. Agents lists the agents on this machine with their setup; `enter` sets up the
+  selected one or repairs its setup, except a Hermes plugin that only you can enable. Quitting while the app
+  writes waits for the write, at most 10 seconds.
+- The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
+  limits leave out and the bindings that don't apply, as any agent and with any profiles, without storing them.
+  Its Profiles screen changes the stored selection of profiles: changes are saved on `enter` only.
+- The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or
+  dismisses an update in a dialog with the diff and its warnings. It checks a source now, trusts a dir
+  source again, and downloads an accepted commit.
 
 ## v0.7.2
 

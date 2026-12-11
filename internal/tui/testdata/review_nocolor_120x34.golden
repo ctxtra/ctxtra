@@ -1,0 +1,34 @@
+                                                                                                                        
+   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
+          ╭─ [1mReview team-ctx[m ────────────────────────────────────────────────────────────────────────────────╮          
+   Home   [1m[m[1m[m│ [1mteam-ctx[m  3f2a91c → 8b01d77                                                                      │  [1m[m[1m[mround   
+   Doctor [1m[m│ branch main · git@github.com:acme/team-ctx.git                                                   │  [1m[m        
+          [1m[m[1m[m[1m[m[1m[m[1m[m[1m[m│                                                                                                  │  [1m[m[1m[m[1m[m[1m[m[1m[m[1mCKED[m    
+ > Sources│ [1mWhat it changes[m                                                                                  │  ─────   
+   Context[7m[m│ [1m+ [mcollection essentials newly adds skill skills/deploy; binding go-repos uses it                 │  [7m     [m   
+   Agents [1m[m[1m[m[1m[m│ [1m+ [mrepo set services adds github.com/acme/billing; binding go-repos uses it                       │  [1m[m[1m[m[1m[m        
+   MCP ser[1m[m[1m[m│ [1m⚠ [mnew MCP server jira (needs approval); declaring it does not bind or connect it                 │  [1m[m[1m[m        
+   Profile[1m[m[1m[m│                                                                                                  │  [1m[m[1m[m        
+          [1m[m[1m[m│ 5 changed files that no binding uses: accepting accepts them too, and a file you reference       │  [1m[m[1m[m        
+   Setting│ later is used without review. f lists them; ctxtra source update --full team-ctx shows them      │          
+   About  [1m[m│ with content warnings.                                                                           │  [1m[m        
+   Get sta[1m[m│                                                                                                  │  [1m[m        
+          │ [7m▌ M go/style.md             ⚠ +12 −3[m   [1mgo/style.md[m                                               │          
+          │   [1mA [mskills/deploy/SKILL.md     [1m⚠ [m+40             [1m  [m@@ -10,6 +10,11 @@ ## Errors                  │          
+          │   [1mA [mskills/deploy/sync.sh      [1m⚠ [m+18    10   10  [1m  [mWrap errors with context: fmt.Errorf("load    │          
+          │ + 5 files you don't use                          [1m  [mconfig: %w", err).                            │          
+          │                                         11       [1m- [mReturn early on errors.                       │          
+          │                                              11  [1m+ [mReturn early on errors; keep the happy path   │          
+          [7m[m│                                                  [1m  [munindented.                                   │  [7m[m        
+          │                                         12   12  [1m  [mDon't panic in library code.                  │          
+          │                                              13  [1m+ [m                                              │          
+          │                                              14  [1m+ [m## Logging                                    │          
+          │                                              15  [1m+ [m                                              │          
+          │                                              16  [1m+ [mUse log/slog. Log at the edge, not in         │          
+          │                                                  [1m  [mlibraries.                                    │          
+          │                                                                                                  │          
+          │ rows 1–25 of 32      [esc  Cancel]  [f  Other files]  [d  Dismiss]  [7m a  Accept commit · 8 files [m │          
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯          
+                                                                                                                        
+                       [1m↑↓[m scroll    [1mn/p[m files    [1mf[m unused files    [1md[m dismiss    [1ma[m accept    [1mesc[m close                   
+                                                                                                                        

@@ -119,7 +119,7 @@ func (b tuiBackend) starData(now time.Time) tui.StarData {
 		}
 		return d
 	}
-	d.Ask = !b.star.isFirst() && starDue(r, now, hookRuns)
+	d.Ask = !b.star.isFirst() && starDue(r, now, hookRunCount)
 	return d
 }
 
@@ -133,9 +133,9 @@ func starDue(r state.StarRequest, now time.Time, runs func() int) bool {
 		(r.Later.IsZero() || now.Sub(r.Later) >= starLater) && runs() >= starAfterRuns
 }
 
-// hookRuns is the number of hook runs in the log and the rotated log, of
+// hookRunCount is the number of hook runs in the log and the rotated log, of
 // any agent in any folder.
-func hookRuns() int {
+func hookRunCount() int {
 	n := 0
 	hook.Runs("", func(hook.Entry) { n++ })
 	return n

@@ -11,6 +11,7 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -29,6 +30,9 @@ type Source struct {
 	Follows   string    `json:"follows"`
 	LastCheck time.Time `json:"lastCheck,omitzero"`  // the last fetch of the branch or tag that worked
 	Dismissed string    `json:"dismissed,omitempty"` // the last commit the user didn't accept
+	// Previous is the commit accepted before the one in the lock, by the
+	// review that replaced it.
+	Previous string `json:"previous,omitempty"`
 	Check
 	Head string `json:"head,omitempty"` // the branch's or tag's commit at Checked
 	// Unchanged is a commit whose files under the source's subdir are
@@ -153,6 +157,39 @@ func UpdateWithin(wait time.Duration, id, url, follows string, change func(*Sour
 	})
 }
 
+// Dismiss records commit as the dismissed commit of the source id unless
+// a check found another commit since: it writes only when the entry's head
+// is commit, accepted (the source's accepted commit) or none. Otherwise it
+// writes nothing and returns that head.
+func Dismiss(id, url, follows, commit, accepted string) (newer string, err error) {
+	err = updateWithin(0, func(s *State) error {
+		e := s.Get(id, url, follows)
+		if e.Head != "" && e.Head != commit && e.Head != accepted {
+			newer = e.Head
+			return errUnchanged
+		}
+		e.Dismissed = commit
+		s.Put(id, e)
+		return nil
+	})
+	return newer, err
+}
+
+// ClearDismissed clears the dismissed commit of the source id when its head
+// is accepted, the source's accepted commit: one that a check found later
+// stays dismissed.
+func ClearDismissed(id, url, follows, accepted string) error {
+	return updateWithin(0, func(s *State) error {
+		e := s.Get(id, url, follows)
+		if e.Head != accepted || e.Dismissed == "" {
+			return errUnchanged
+		}
+		e.Dismissed = ""
+		s.Put(id, e)
+		return nil
+	})
+}
+
 // Claim is a source to claim a check of, by the arguments of Get. Name is
 // the caller's, returned with the claims.
 type Claim struct{ Name, ID, URL, Follows string }
@@ -209,7 +246,10 @@ func updateWithin(wait time.Duration, change func(*State) error, after ...func()
 	}
 	defer unlock()
 	s := Load()
-	if err := change(&s); err != nil {
+	switch err := change(&s); {
+	case errors.Is(err, errUnchanged):
+		return nil
+	case err != nil:
 		return err
 	}
 	if err := writeJSON(Path(), s); err != nil {
@@ -220,6 +260,10 @@ func updateWithin(wait time.Duration, change func(*State) error, after ...func()
 	}
 	return nil
 }
+
+// errUnchanged is a change that leaves the file as it is: nothing is
+// written.
+var errUnchanged = errors.New("unchanged")
 
 // writeJSON writes v to path atomically, if it fits the size the readers
 // accept.

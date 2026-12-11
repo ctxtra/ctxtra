@@ -36,11 +36,35 @@ func Run(ctx context.Context, b Backend, o Options) error {
 	return err
 }
 
-// app is what screens share: the backend and the clock.
+// app is what screens share: the backend, the clock and the writes in
+// flight.
 type app struct {
 	backend Backend
 	ctx     context.Context
 	now     func() time.Time
+	// writes are the writes that run, by their number, with what each does:
+	// quitting waits for them. Only the shell's Update changes them.
+	writes    map[int]string
+	lastWrite int
+}
+
+// writeDoneMsg is the result msg of the write id.
+type writeDoneMsg struct {
+	id  int
+	msg tea.Msg
+}
+
+// write runs fn in the background as a write that quitting waits for; what
+// says what it does, as "setting up cursor". Screens start every write that
+// changes files through it, in Update.
+func (a *app) write(what string, fn func() tea.Msg) tea.Cmd {
+	if a.writes == nil {
+		a.writes = map[int]string{}
+	}
+	a.lastWrite++
+	id := a.lastWrite
+	a.writes[id] = what
+	return func() tea.Msg { return writeDoneMsg{id, fn()} }
 }
 
 // snapshotMsg is a snapshot that the backend read, or why it couldn't.

@@ -473,14 +473,14 @@ type notesDialog struct {
 }
 
 var (
-	keyPageUp   = key.NewBinding(key.WithKeys("pgup", "b"), key.WithHelp("pgup", "page up"))
-	keyPageDown = key.NewBinding(key.WithKeys("pgdown", "space"), key.WithHelp("pgdn", "page down"))
-	keyScroll   = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "scroll"))
+	keyNotesPageUp   = key.NewBinding(key.WithKeys("pgup", "b"), key.WithHelp("pgup", "page up"))
+	keyNotesPageDown = key.NewBinding(key.WithKeys("pgdown", "space"), key.WithHelp("pgdn", "page down"))
+	keyNotesScroll   = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "scroll"))
 )
 
 func (d *notesDialog) Title() string       { return "ctxtra " + d.release.Version.String() }
 func (d *notesDialog) Width(w int) int     { return min(w-8, 96) }
-func (d *notesDialog) Keys() []key.Binding { return []key.Binding{keyScroll, keyPageDown} }
+func (d *notesDialog) Keys() []key.Binding { return []key.Binding{keyNotesScroll, keyNotesPageDown} }
 
 func (d *notesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	k, ok := msg.(tea.KeyPressMsg)
@@ -493,9 +493,9 @@ func (d *notesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		d.top++
 	case key.Matches(k, keyUp):
 		d.top--
-	case key.Matches(k, keyPageDown):
+	case key.Matches(k, keyNotesPageDown):
 		d.top += page
-	case key.Matches(k, keyPageUp):
+	case key.Matches(k, keyNotesPageUp):
 		d.top -= page
 	default:
 		return nil, false

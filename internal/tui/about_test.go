@@ -114,7 +114,9 @@ func TestAbout(t *testing.T) {
 
 // A newer release is one item: About's count, and Home's.
 func TestAboutAttention(t *testing.T) {
-	m := testModel(newFake(), 120, 34, false)
+	f := newFake().bare()
+	f.snap.About = fakeAbout()
+	m := testModel(f, 120, 34, false)
 	if m.counts[About] != 1 || m.counts[Home] != 1 {
 		t.Errorf("counts %v, want 1 on About and Home", m.counts)
 	}

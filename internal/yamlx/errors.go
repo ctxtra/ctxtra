@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/ctxtra/ctxtra/internal/fix"
 )
 
 // Mistake is a kind of error in ctxtra's files. Each kind leaves out a fixed
@@ -162,6 +164,8 @@ type Error struct {
 	Mistake Mistake
 	Part    Part
 	Msg     string
+	// Fix is the command that Msg names to fix it, if any.
+	Fix fix.Fix
 }
 
 // Out is what the error leaves out.

@@ -1,12 +1,12 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m1 [m    [1mAbout[m                                                                                            
-   Doctor                                                                                                               
+   Home          [1m6 [m    [1mAbout[m                                                                                            
+   Doctor        [1m1 [m                                                                                                     
                               ██           ██                             [1mv0.7.0[m                                        
-   Sources             ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄             installed with Homebrew                       
+   Sources       [1m3 [m    ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄             installed with Homebrew                       
    Context             ██     ██    ▄██▄   ██   ██     ▄█▀▀██             /opt/homebrew/bin/ctxtra                      
-   Agents               ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄       github.com/ctxtra/ctxtra                      
+   Agents        [1m1 [m     ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄       github.com/ctxtra/ctxtra                      
    MCP servers                                                                                                          
    Profiles                                                                                                             
                          [1m↑ ctxtra v0.7.1 is available[m                    [1m☆ Star ctxtra on GitHub[m                        

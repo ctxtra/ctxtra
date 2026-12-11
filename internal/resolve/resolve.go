@@ -11,6 +11,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/caserule"
 	"github.com/ctxtra/ctxtra/internal/catalog"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/gitrepo"
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/profile"
@@ -128,10 +129,13 @@ type Result struct {
 	// Notices are for the user, not the model: new commits of the sources
 	// the session uses, same names. A notice's command to run, if any, is on
 	// its second line.
-	Notices  []string
-	Trace    []Trace
-	MaxChars int
-	Summary  SessionMessage
+	Notices []string
+	// NoticeFixes are the fixes of the notices that name a command, by the
+	// notice.
+	NoticeFixes map[string]fix.Fix
+	Trace       []Trace
+	MaxChars    int
+	Summary     SessionMessage
 	// Errors are every error the session reports: in the config, the lock,
 	// the sources and their manifests, and in what the bindings add.
 	Errors []*catalog.Error
@@ -155,6 +159,15 @@ type Result struct {
 // Chars is the length of s in characters (Unicode code points), the unit of
 // max-ctx-chars.
 func Chars(s string) int { return utf8.RuneCountInString(s) }
+
+// FitMaxChars drops files as Fit does until the text is at most m
+// characters, the config's max-ctx-chars; nil or 0 is no limit.
+func (r *Result) FitMaxChars(m *int) {
+	if m != nil && *m > 0 {
+		r.MaxChars = *m
+		r.Fit(func(res *Result) bool { return Chars(res.Render()) <= res.MaxChars }, "max-ctx-chars")
+	}
+}
 
 // Fit drops whole files from the end until fits accepts the result, and
 // marks them as over the limit over. Files dropped before stay after them:
