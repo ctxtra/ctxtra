@@ -13,6 +13,10 @@
   repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
   open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+- The app's MCP servers screen shows each server's approval, sign-in and use in this folder, and the last
+  session here. It approves, revokes and signs out after a dialog, and signs in by running
+  `ctxtra mcp login` in the terminal. The approve dialog shows the change from the approved definition
+  when ctxtra still has the previously accepted commit, and warns about new hosts.
 - The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
   issue and runs its fix when it needs no decision: setting up an agent, downloading sources, enabling a skill or
   clearing the stored profiles. Agents lists the agents on this machine with their setup; `enter` sets up the
@@ -21,9 +25,6 @@
 - The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
   limits leave out and the bindings that don't apply, as any agent and with any profiles, without storing them.
   Its Profiles screen changes the stored selection of profiles: changes are saved on `enter` only.
-  repository, the active profiles and the version, and keyboard navigation. Most screens are still empty. Without a
-  terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
-  open the app, and ctxtra's skill tells agents to run `ctxtra help`.
 - The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or
   dismisses an update in a dialog with the diff and its warnings. It checks a source now, trusts a dir
   source again, and downloads an accepted commit.

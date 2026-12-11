@@ -285,10 +285,13 @@ exec '`+git+`' "$@"
 	testenv.Config(t, h, `schema: ctxtra/config/v1
 sources:
   team-ctx: {repo: https://github.com/acme/team-ctx.git, branch: main}
+mcp-servers:
+  linear: {url: 'https://mcp.linear.example/mcp'}
 bindings:
   - name: team
     location: {repos: [github.com/acme/api]}
     instructions: ['team-ctx:AGENTS.md']
+    mcp-servers: [linear]
 `)
 	testenv.Write(t, state.Path(), `{"ctxtra": {"latest": "v0.7.1", "check": {"at": "2026-01-01T00:00:00Z"}}}`)
 	testenv.Write(t, state.SetupsPath(), `{"installed": {"claude-code": ["`+h+`/.claude/settings.json"]}}`)

@@ -314,11 +314,8 @@ the config.`,
 			if err := checkServerRef(name); err != nil {
 				return err
 			}
-			s, ok := findServer(name)
-			if !ok {
-				s = upstream.Server{ID: name, Name: name}
-			}
-			if err := withLock(func() error { return openStore().Logout(s) }); err != nil {
+			s, err := logoutMCP(name)
+			if err != nil {
 				fmt.Fprintf(a.Err, "ctxtra mcp logout: %v\n", err)
 				return exitCode(1)
 			}
@@ -329,4 +326,14 @@ the config.`,
 			return nil
 		}),
 	}
+}
+
+// logoutMCP deletes the sign-in and secret values of server ref, also of
+// one the config doesn't declare any more.
+func logoutMCP(ref string) (upstream.Server, error) {
+	s, ok := findServer(ref)
+	if !ok {
+		s = upstream.Server{ID: ref, Name: ref}
+	}
+	return s, withLock(func() error { return openStore().Logout(s) })
 }

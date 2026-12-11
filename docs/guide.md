@@ -723,7 +723,6 @@ the bindings that use each, and what they add. `space` checks or unchecks a prof
 drops a change that isn't saved, and the screen says so. A selection file that can't be read is shown and never
 overwritten. The screen says where the active profiles come from. `CTXTRA_PROFILES` overrides the stored
 selection for one launch, and running sessions keep their profiles until they end or you run `/clear`.
-In this version Sources is built; the other screens are still empty and say so.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.
@@ -740,6 +739,24 @@ Keys:
 | `ctrl+r` | Read ctxtra's state again |
 | `q` | Quit, once what the app is writing is done |
 | `ctrl+c` | Quit, also while typing in a field |
+
+MCP servers lists every server with where it comes from, its approval, its sign-in and whether a session
+in this folder gets it. Below the table are the selected server's states in the words of `ctxtra mcp list`,
+and what the last session here got, as `ctxtra mcp status` shows it. A sign-in is "not known yet" until a
+session has tried the server. The menu counts the servers to approve and the ones that need you to sign in
+again.
+
+| Key | Does |
+|---|---|
+| `a` | Approve a source's server: the dialog shows its definition and the hosts it adds |
+| `l` | Sign in: runs `ctxtra mcp login` in the terminal, then comes back |
+| `o` | Sign out, after a dialog that says what it deletes and keeps |
+| `v` | Revoke an approval, after a dialog that says what it keeps |
+
+The approve dialog shows what changed since the definition you approved, when ctxtra still has the commit
+you accepted before. Otherwise it shows the whole definition and warns about every host. Approving connects
+to nothing, and it fails if the definition changed while the dialog was open. Accepting a commit, approving a
+server and signing in stay separate decisions.
 
 If you quit while the app sets up an agent or runs a fix, it waits for that to finish, so that the change
 isn't left half made. After 10 seconds it quits anyway, in case the change is stuck.
