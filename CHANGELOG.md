@@ -13,7 +13,9 @@
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
   repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
-  open the app, and ctxtra's skill tells agents to run `ctxtra help`.
+  open the app, and ctxtra's skill tells agents to run `ctxtra help`. Its Settings screen changes program
+  settings as `ctxtra config set` and `ctxtra config unset` do, and enables or disables ctxtra's own skills.
+  Disabling removes the skill's name from `system-skills`; its files stay.
 - The app's About screen shows the version, how ctxtra was installed, and a newer release with its notes and the
   upgrade command, which `y` copies. It stars ctxtra on GitHub through `gh`, or opens the page in the browser,
   and opens a feedback issue with only the version and the OS. After a week of use and 20 hook runs, Home asks
