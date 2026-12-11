@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Building from source requires Go 1.27.5 or newer. Go and `golang.org/x/net` include security fixes.
 - `ctxtra doctor` reports an unreadable `setup.json` as an error.
 - `source update` accepts only while the config and the source's entry in `ctxtra.lock` are as the review read
   them; otherwise it says to review again. Answering no dismisses nothing when an update check found a newer
