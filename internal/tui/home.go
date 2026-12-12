@@ -229,9 +229,9 @@ func (s *home) View(p theme.Palette, w, h int) []string {
 			bottom = append(bottom, theme.Row(w, bg, lead, theme.Paint(l, p.Sub, bg, false)))
 		}
 		bottom = append(bottom,
-			theme.Row(w, bg, theme.Space(4, bg), theme.Paint("s", p.Accent, bg, true), star,
-				theme.Paint("n", p.Accent, bg, true), theme.Paint(" not now   ", p.Dim, bg, false),
-				theme.Paint("x", p.Accent, bg, true), theme.Paint(" don't ask again", p.Dim, bg, false)))
+			theme.Row(w, bg, theme.Space(4, bg), theme.Paint("s", p.Detail, bg, true), star,
+				theme.Paint("n", p.Detail, bg, true), theme.Paint(" not now   ", p.Dim, bg, false),
+				theme.Paint("x", p.Detail, bg, true), theme.Paint(" don't ask again", p.Dim, bg, false)))
 	}
 	if s.dismissing != "" {
 		bottom = append(bottom, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("dismissing…", p.Sub, bg, false)))

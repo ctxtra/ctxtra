@@ -224,7 +224,7 @@ func (d *doctor) View(p theme.Palette, w, h int) []string {
 			if it.Error {
 				icon, c = "✕", p.Err
 			}
-			cells = append(cells, []theme.Cell{{S: icon, C: c, Bold: true}, {S: it.Message.String()}, {S: joinLines(it.Agents), C: p.Sub}, {S: it.Fix.Label.String(), C: p.Accent}})
+			cells = append(cells, []theme.Cell{{S: icon, C: c, Bold: true}, {S: it.Message.String()}, {S: joinLines(it.Agents), C: p.Sub}, {S: it.Fix.Label.String(), C: p.Detail}})
 		}
 		agents := 18
 		if w < 80 {
@@ -418,7 +418,7 @@ func (d *issueDialog) View(p theme.Palette, w, h int) []string {
 	f := d.it.Fix
 	if f.Action != FixNone {
 		body = append(body, theme.Space(w, bg))
-		body = append(body, theme.Row(w, bg, theme.Paint("Fix: ", p.Dim, bg, true), theme.Paint(f.Label.String(), p.Accent, bg, false)))
+		body = append(body, theme.Row(w, bg, theme.Paint("Fix: ", p.Dim, bg, true), theme.Paint(f.Label.String(), p.Detail, bg, false)))
 	}
 	switch {
 	case d.running:

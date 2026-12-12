@@ -379,15 +379,12 @@ func (s *sourcesScreen) View(p theme.Palette, w, h int) []string {
 		}
 		return out
 	}
-	foot := text("Add or remove sources with ctxtra source add and ctxtra source remove.", p.Dim)
 	if len(s.data.Sources) == 0 {
 		out := text("No sources in the config.", p.Sub)
-		return theme.Block(append(append(out, s.noteLines(p, w)...), foot...), w, h, bg)
+		return theme.Block(append(out, s.noteLines(p, w)...), w, h, bg)
 	}
 	below := append([]string{theme.Space(w, bg)}, s.card(p, w)...)
 	below = append(below, s.noteLines(p, w)...)
-	below = append(below, theme.Space(w, bg))
-	below = append(below, foot...)
 	// The table keeps at least three rows; what is below it gives way.
 	below = below[:min(len(below), max(h-2-min(len(s.data.Sources), 3), 0))]
 	n := max(h-2-len(below), 1)
@@ -421,7 +418,7 @@ func (s *sourcesScreen) table(p theme.Palette, w, top, n int) []string {
 		}
 		row = append(row, theme.Cell{S: r.Follows.String(), C: p.Sub})
 		if wide {
-			row = append(row, theme.Cell{S: r.Accepted.String(), C: p.Accent})
+			row = append(row, theme.Cell{S: r.Accepted.String(), C: p.Detail})
 		}
 		rows = append(rows, append(row, state, checked))
 	}
@@ -442,7 +439,7 @@ func (s *sourcesScreen) stateCells(p theme.Palette, r *Source) (icon, state them
 		if strings.HasPrefix(r.Follows.String(), "tag ") {
 			t = "the tag moved to " + r.Head.String()
 		}
-		return theme.Cell{S: "●", C: p.Warn, Bold: true}, theme.Cell{S: t, C: p.Warn}
+		return theme.Cell{S: "●", C: p.Detail, Bold: true}, theme.Cell{S: t, C: p.Detail}
 	case SourceToReview:
 		return warn("review it to use it")
 	case SourceCheckFailed:
@@ -514,8 +511,15 @@ func (s *sourcesScreen) card(p theme.Palette, w int) []string {
 		usedBy = "bindings " + joinSep(r.UsedBy, ", ")
 	}
 	field("used by", usedBy, p.Sub)
-	label, value, fg := s.stateField(r)
-	field(label, value, map[bool]color.Color{true: p.Warn, false: p.Sub}[fg])
+	label, value, warn := s.stateField(r)
+	fg := p.Sub
+	switch {
+	case r.State == SourceUpdate:
+		fg = p.Detail
+	case warn:
+		fg = p.Warn
+	}
+	field(label, value, fg)
 	if !r.CheckErr.Empty() {
 		field("check", "the last check failed: "+r.CheckErr.String(), p.Err)
 	}
@@ -702,6 +706,9 @@ func (d *trustDialog) Title() string       { return "Trust " + d.name }
 func (d *trustDialog) Width(w int) int     { return min(w-20, 76) }
 func (d *trustDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll, keyTrustConfirm} }
 
+// Busy is set while the trust is written.
+func (d *trustDialog) Busy() bool { return d.busy }
+
 func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case trustDoneMsg:
@@ -738,10 +745,10 @@ func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		d.busy = true
 		b, ctx, name, v := d.a.backend, d.a.ctx, d.name, d.view
-		return func() tea.Msg {
+		return d.a.write("trusting "+name, func() tea.Msg {
 			fresh, err := b.Trust(ctx, name, v)
 			return trustDoneMsg{d, fresh, err}
-		}, true
+		}), true
 	}
 	return nil, false
 }
@@ -806,6 +813,9 @@ func (d *trustDialog) View(p theme.Palette, w, h int) []string {
 	case !d.seen:
 		label = "Show the rest"
 	}
-	bs := p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + p.Button("t", label, true, c)
+	bs := p.Button("t", label, true, c)
+	if !d.busy {
+		bs = p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + bs
+	}
 	return append(out, theme.Split(where, bs, w, c))
 }

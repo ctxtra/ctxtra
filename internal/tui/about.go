@@ -248,7 +248,7 @@ func (s *about) View(p theme.Palette, w, h int) []string {
 			theme.Paint(d.Version.String(), p.Text, bg, true),
 			theme.Paint(install, p.Dim, bg, false),
 			theme.Paint(d.Path.String(), p.Dim, bg, false),
-			theme.Paint(repoPage, p.Info, bg, false),
+			theme.Paint(repoPage, p.Detail, bg, false),
 		}
 		out = theme.HJoin(theme.Block(mark, markWidth, 4, bg), theme.Block(info, w-markWidth, 4, bg))
 	} else {
@@ -299,7 +299,7 @@ func (s *about) releaseCard(p theme.Palette, w, h int, raised bool) []string {
 	case !raised:
 		// Flat, at narrow sizes, the release keeps room for its notes: the
 		// page is in the notes dialog, and the keys in the key bar.
-		head = []string{theme.Paint("↑ ctxtra "+r.Version.String()+" is available", p.Warn, bg, true)}
+		head = []string{theme.Paint("↑ ctxtra "+r.Version.String()+" is available", p.Detail, bg, true)}
 		if r.Command.Empty() {
 			tail = []string{"", theme.Paint("Upgrade ctxtra the way you installed it: ctxtra can't tell how.", p.Text, bg, false)}
 		} else {
@@ -311,7 +311,7 @@ func (s *about) releaseCard(p theme.Palette, w, h int, raised bool) []string {
 			}
 		}
 	default:
-		head = []string{theme.Paint("↑ ctxtra "+r.Version.String()+" is available", p.Warn, bg, true)}
+		head = []string{theme.Paint("↑ ctxtra "+r.Version.String()+" is available", p.Detail, bg, true)}
 		if !r.URL.Empty() {
 			head = append(head, theme.Paint(r.URL.String(), p.Dim, bg, false))
 		}
@@ -418,12 +418,12 @@ func (s *about) starRow(p theme.Palette, w int) string {
 	if s.data.Star.Starred {
 		text = "You starred ctxtra on GitHub. Thank you!"
 	}
-	return theme.Row(w, bg, theme.Paint("☆ ", p.Skill, bg, true), theme.Paint("s", p.Accent, bg, true), theme.Paint("  "+text, p.Sub, bg, false))
+	return theme.Row(w, bg, theme.Paint("☆ ", p.Skill, bg, true), theme.Paint("s", p.Detail, bg, true), theme.Paint("  "+text, p.Sub, bg, false))
 }
 
 func (s *about) feedbackRow(p theme.Palette, w int) string {
 	bg := p.Bg
-	return theme.Row(w, bg, theme.Space(2, bg), theme.Paint("f", p.Accent, bg, true),
+	return theme.Row(w, bg, theme.Space(2, bg), theme.Paint("f", p.Detail, bg, true),
 		theme.Paint("  Feedback: an issue with your version and OS, nothing else.", p.Sub, bg, false))
 }
 
