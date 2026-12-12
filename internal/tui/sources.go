@@ -554,8 +554,11 @@ func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
 			v += "; the last one that worked was " + s.age(r.Checked) + " ago"
 		}
 		return "update", v, true
-	case SourceToTrust, SourceTrustAgain:
-		return "trust", r.Why.String() + " Press t to trust it.", true
+	case SourceToTrust:
+		// Why names the CLI's command; the app has t.
+		return "trust", "it is in a repository that others can push to, so it is not read until you trust it. Press t to see its remotes and trust it.", true
+	case SourceTrustAgain:
+		return "trust", "its remotes changed since you trusted it, so it is not read until you trust it again. Press t to see them and trust it.", true
 	case SourceLive:
 		return "state", "read live: its changes apply without review", false
 	}
@@ -696,6 +699,9 @@ func (d *trustDialog) Title() string       { return "Trust " + d.name }
 func (d *trustDialog) Width(w int) int     { return min(w-20, 76) }
 func (d *trustDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll, keyTrustConfirm} }
 
+// Busy is set while the trust is written.
+func (d *trustDialog) Busy() bool { return d.busy }
+
 func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case trustDoneMsg:
@@ -732,10 +738,10 @@ func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		d.busy = true
 		b, ctx, name, v := d.a.backend, d.a.ctx, d.name, d.view
-		return func() tea.Msg {
+		return d.a.write("trusting "+name, func() tea.Msg {
 			fresh, err := b.Trust(ctx, name, v)
 			return trustDoneMsg{d, fresh, err}
-		}, true
+		}), true
 	}
 	return nil, false
 }

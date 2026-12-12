@@ -283,22 +283,23 @@ func (m *model) render() string {
 	}
 	p := m.palette()
 	if m.quitting {
-		return strings.Join(drawDialog(p, m.frame(p.Under()), &finishing{m.app}, m.w, m.h), "\n")
+		return strings.Join(drawDialog(p, m.frame(p.Under(), true), &finishing{m.app}, m.w, m.h, true), "\n")
 	}
 	if len(m.dialogs) == 0 {
-		return strings.Join(m.frame(p), "\n")
+		return strings.Join(m.frame(p, false), "\n")
 	}
-	lines := m.frame(p.Under())
-	for _, d := range m.dialogs {
-		lines = drawDialog(p, lines, d, m.w, m.h)
+	lines := m.frame(p.Under(), true)
+	for i, d := range m.dialogs {
+		lines = drawDialog(p, lines, d, m.w, m.h, i == len(m.dialogs)-1)
 	}
 	return strings.Join(lines, "\n")
 }
 
 // frame draws the shell and the screen: the menu at the left, and the
 // header, the title row, the screen and the key bar at the right. Under a
-// dialog it is drawn dimmed, and the dialog has its own key bar.
-func (m *model) frame(p theme.Palette) []string {
+// dialog it is drawn dimmed, and the dialog has its own key bar: without
+// colors, the screen's key bar is left out.
+func (m *model) frame(p theme.Palette, under bool) []string {
 	bg := p.Bg
 	cw := m.w - menuWidth - 6
 	ch := m.h - 7
@@ -321,7 +322,11 @@ func (m *model) frame(p theme.Palette) []string {
 	tl := theme.Split(theme.Paint(title, p.Text, bg, true)+theme.Space(3, bg)+sub, right, cw, bg)
 	main := []string{theme.Space(cw, bg), m.header(p, cw), theme.Space(cw, bg), tl, theme.Space(cw, bg)}
 	main = append(main, theme.Block(body, cw, ch, bg)...)
-	main = append(main, m.keyBar(p, cw), theme.Space(cw, bg))
+	kb := m.keyBar(p, cw)
+	if under && p.Plain {
+		kb = theme.Space(cw, bg)
+	}
+	main = append(main, kb, theme.Space(cw, bg))
 	return theme.HJoin(m.menu(p), theme.Block(theme.Indent(main, 3, 3, bg), m.w-menuWidth, m.h, bg))
 }
 

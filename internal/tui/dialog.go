@@ -30,6 +30,12 @@ type dialog interface {
 	Keys() []key.Binding
 }
 
+// busier is a dialog that can be busy writing: then it takes no keys, and
+// its key bar is empty.
+type busier interface {
+	Busy() bool
+}
+
 // closer is a dialog that has something to stop when esc closes it, such
 // as a fetch.
 type closer interface {
@@ -57,22 +63,31 @@ func openDialogThen(d dialog, then tea.Cmd) tea.Cmd {
 func closeDialog(d dialog) tea.Cmd { return func() tea.Msg { return closeDialogMsg{d} } }
 
 // drawDialog draws d over base, a screen of w×h cells drawn with p.Under():
-// a box with the accent border and the dialog's own key bar at its bottom,
-// centered, with a shadow to the right and below.
-func drawDialog(p theme.Palette, base []string, d dialog, w, h int) []string {
+// a box with the teal border and the dialog's own key bar at its bottom,
+// centered, with a shadow to the right and below. A dialog under the top
+// one is drawn dimmed, without its keys.
+func drawDialog(p theme.Palette, base []string, d dialog, w, h int, top bool) []string {
 	under := p.Under()
+	cp := p
+	if !top {
+		cp = under
+	}
 	dw := min(d.Width(w), w-4)
 	iw := dw - 4
-	inner := p.Panel
+	inner := cp.Panel
 	// At most h-7 rows: with the key bar, the border and the shadow, the box
 	// keeps a row free above and below it.
-	content := d.View(p, iw, h-7)
+	content := d.View(cp, iw, h-7)
 	if _, quitting := d.(*finishing); !quitting {
-		content = append(content, theme.Paint(theme.Repeat("─", iw), p.Faint, inner, false), dialogKeyBar(p, iw, d.Keys()))
+		kb := theme.Space(iw, inner)
+		if b, ok := d.(busier); top && (!ok || !b.Busy()) {
+			kb = dialogKeyBar(cp, iw, d.Keys())
+		}
+		content = append(content, theme.Paint(theme.Repeat("─", iw), cp.Faint, inner, false), kb)
 	}
 	dh := len(content) + 2
-	title := theme.Paint(d.Title(), p.Detail, under.Bg, true)
-	box := theme.Frame(title, content, dw, dh, p.Detail, under.Bg, inner)
+	title := theme.Paint(d.Title(), cp.Detail, under.Bg, true)
+	box := theme.Frame(title, content, dw, dh, cp.Detail, under.Bg, inner)
 	shadow := p.Shadow()
 	for i := range box {
 		if i == 0 {

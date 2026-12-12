@@ -501,9 +501,9 @@ func (d *reviewDialog) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		d.off--
 	case key.Matches(k, keyDown):
 		d.off++
-	case k.String() == "pgup":
+	case !files && k.String() == "pgup":
 		d.off -= max(d.page-1, 1)
-	case k.String() == "pgdown" || k.String() == "space":
+	case !files && (k.String() == "pgdown" || k.String() == "space"):
 		d.off += max(d.page-1, 1)
 	case !files && key.Matches(k, keyReviewTop):
 		d.off = 0
@@ -514,17 +514,17 @@ func (d *reviewDialog) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	case key.Matches(k, keyAccept) && d.canAccept():
 		d.state, d.err = reviewAccepting, nil
 		b, ctx, rev := d.a.backend, d.a.ctx, d.rev
-		return func() tea.Msg {
+		return d.a.write("accepting "+d.name+" "+rev.Commit.String(), func() tea.Msg {
 			warn, err := b.Accept(ctx, rev)
 			return acceptDoneMsg{d, warn, err}
-		}, true
+		}), true
 	case key.Matches(k, keyDismiss) && d.canDismiss():
 		d.state, d.err = reviewDismissing, nil
 		b, ctx, rev := d.a.backend, d.a.ctx, d.rev
-		return func() tea.Msg {
+		return d.a.write("dismissing "+d.name+" "+rev.Commit.String(), func() tea.Msg {
 			newer, err := b.Dismiss(ctx, rev)
 			return dismissDoneMsg{d, newer, err}
-		}, true
+		}), true
 	case key.Matches(k, keyReviewAgain) && d.again():
 		return d.fetch(), true
 	case key.Matches(k, keyClose):
@@ -544,6 +544,9 @@ func (d *reviewDialog) choose(i int) tea.Cmd {
 }
 
 // paneName is the name of what the pane shows.
+// Busy is set while an accept or a dismiss is written.
+func (d *reviewDialog) Busy() bool { return d.state == reviewAccepting || d.state == reviewDismissing }
+
 func (d *reviewDialog) paneName() string {
 	if d.sel < 0 {
 		return "Overview"
@@ -614,6 +617,10 @@ func (d *reviewDialog) listRows(p theme.Palette, w, h int) []string {
 	if r < d.listOff {
 		d.listOff = r
 	}
+	// The last file brings the line about the files nobody uses with it.
+	if d.sel == len(d.rev.Files)-1 {
+		r = d.listLen() - 1
+	}
 	if r >= d.listOff+h {
 		d.listOff = r - h + 1
 	}
@@ -629,6 +636,8 @@ func (d *reviewDialog) listRows(p theme.Palette, w, h int) []string {
 // are in it when it has more.
 func (d *reviewDialog) paneRows(p theme.Palette, w, h int) ([]string, string) {
 	c := p.Panel
+	// A diff read lays its lines out for this width, also the first one.
+	d.diffW = w
 	var total int
 	var row func(int) string
 	if d.sel < 0 {
@@ -675,7 +684,7 @@ func (d *reviewDialog) buttonList(p theme.Palette, c color.Color) []string {
 	if d.again() {
 		bs = append(bs, p.Button("r", "Review again", true, c))
 	}
-	if d.canDismiss() {
+	if d.canDismiss() || d.state == reviewDismissing {
 		label := "Dismiss"
 		if d.state == reviewDismissing {
 			label = "Dismissing…"
@@ -721,6 +730,10 @@ func (d *reviewDialog) fetchView(p theme.Palette, w, h int) []string {
 		bs = append(bs, p.Button("r", "Review again", true, c))
 	}
 	out = append(out[:min(len(out), max(h-2, 0))], theme.Space(w, c))
+	// The dialog keeps the size it has once the review is shown.
+	for len(out) < h-1 {
+		out = append(out, theme.Space(w, c))
+	}
 	return append(out, buttons(p, w, bs...))
 }
 
@@ -1160,9 +1173,11 @@ type otherFilesDialog struct {
 	off, page int
 }
 
-func (d *otherFilesDialog) Title() string       { return "Files you don't use · " + d.rev.Name }
-func (d *otherFilesDialog) Width(w int) int     { return min(w-16, 92) }
-func (d *otherFilesDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll} }
+func (d *otherFilesDialog) Title() string   { return "Files you don't use · " + d.rev.Name }
+func (d *otherFilesDialog) Width(w int) int { return min(w-16, 92) }
+func (d *otherFilesDialog) Keys() []key.Binding {
+	return []key.Binding{keyReviewScroll, keyReviewPage}
+}
 
 func (d *otherFilesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	k, ok := msg.(tea.KeyPressMsg)

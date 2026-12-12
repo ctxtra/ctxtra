@@ -112,7 +112,7 @@ func TestSourcesTable(t *testing.T) {
 	}
 	press(m, kDown, kDown, kDown, kDown)
 	s = plainFrame(m)
-	if !strings.Contains(s, "Press t to trust it.") {
+	if !strings.Contains(s, "Press t to see them and trust it.") || strings.Contains(s, "ctxtra source") {
 		t.Errorf("the card of notes doesn't say to press t:\n%s", s)
 	}
 }
@@ -227,7 +227,7 @@ func TestReviewDialog(t *testing.T) {
 	}
 	press(m, srcKey("f"))
 	s = plainFrame(m)
-	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "↑↓ scroll   esc close"} {
+	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "↑↓ scroll   pgup/pgdn page   esc close"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("f doesn't list %q:\n%s", want, s)
 		}
@@ -282,6 +282,54 @@ func TestReviewFocus(t *testing.T) {
 	press(m, srcKey("g"), kTab, kDown)
 	if d.sel != 1 || d.off != 0 || d.focus != focusFiles {
 		t.Errorf("tab back and ↓: file %d, row %d, focus %d", d.sel, d.off, d.focus)
+	}
+}
+
+// Accept and dismiss are writes: ctrl+c while one runs waits for it, and
+// the dialog shows no keys meanwhile.
+func TestReviewWritesHoldQuit(t *testing.T) {
+	for _, k := range []string{"a", "d"} {
+		m := onSources(newFake(), 120, 34, false)
+		press(m, kEnter)
+		_, write := m.Update(srcKey(k))
+		if len(m.app.writes) != 1 {
+			t.Fatalf("%s: %d writes run, want 1", k, len(m.app.writes))
+		}
+		if s := dialogText(m); strings.Contains(s, "esc close") {
+			t.Errorf("%s: keys shown while it writes:\n%s", k, plainFrame(m))
+		}
+		if _, cmd := m.Update(kCtrlC); quits(cmd) {
+			t.Errorf("%s: ctrl+c quits while it writes", k)
+		}
+		if _, cmd := m.Update(write()); !quits(cmd) {
+			t.Errorf("%s: the app doesn't quit when the write ends", k)
+		}
+	}
+}
+
+// With more files than the list shows, the line about the files nobody
+// uses shows with the last file; page keys scroll the pane only while it
+// has the focus.
+func TestReviewLongList(t *testing.T) {
+	f := newFake()
+	rev := fakeReview()
+	rev.Files = nil
+	for i := range 20 {
+		rev.Files = append(rev.Files, ReviewFile{Path: NewLine(fmt.Sprintf("f%02d.md", i)), Status: 'A', Added: 1})
+	}
+	f.src.reviews = map[string]*Review{"team-ctx": rev}
+	m := onSources(f, 90, 26, false)
+	press(m, kEnter)
+	d := review(m)
+	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if d.off != 0 {
+		t.Errorf("pgdn in the list scrolls the pane to row %d", d.off)
+	}
+	for range 20 {
+		press(m, kDown)
+	}
+	if s := plainFrame(m); d.sel != 19 || !strings.Contains(s, "f19.md") || !strings.Contains(s, "+ 5 files you don't use") {
+		t.Errorf("the end of the list, file %d:\n%s", d.sel, s)
 	}
 }
 
