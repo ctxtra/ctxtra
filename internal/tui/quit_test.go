@@ -121,7 +121,7 @@ func TestQuitWaitsForEveryWrite(t *testing.T) {
 	if _, cmd := m.Update(kQ); quits(cmd) {
 		t.Fatal("the app quits while writes run")
 	}
-	if s := ansi.Strip(m.render()); !strings.Contains(s, "running ctxtra source download…") || !strings.Contains(s, "setting up cursor…") {
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "doctor: download…") || !strings.Contains(s, "setting up cursor…") {
 		t.Errorf("the writes aren't shown:\n%s", s)
 	}
 	if _, cmd := m.Update(setup()); quits(cmd) {

@@ -722,16 +722,19 @@ again in 30 days, and `x` never asks again. It doesn't ask on the app's first ru
 through `gh`. A newer release counts in the menu on Home and on About.
 
 Doctor shows what `ctxtra doctor` finds for the folder you started the app in: errors and notices with the
-agents they affect and their fix, the latest hook runs, and ctxtra's folders and config file. Press `enter` on
-an issue to read it in full, and `enter` again to run its fix. The app runs only fixes that need no decision:
-`ctxtra setup --agent NAME`, `ctxtra source download`, `ctxtra skill install NAME` and `ctxtra profile clear`.
-A fix that is a decision, such as accepting a commit or approving a server, opens the screen where you make
-it. Other fixes are shown as commands to run in a terminal.
+agents they affect and their fix, the latest hook runs, and ctxtra's folders and config file. The FIX column
+says what `enter` does for an issue, and is empty when the app has no fix for it. Press `enter` on an issue
+to read it in full, and `enter` again to fix it. The app runs fixes that need no decision itself: `set up
+NAME` and `set up agents` set up agents as `ctxtra setup` does, `download` downloads accepted commits,
+`enable skill` enables a skill, and `clear profiles` clears the stored profiles. `review` and `trust` are
+decisions: they open the review or trust dialog on Sources. The app shows messages without the CLI commands
+that fix them.
 
 Agents lists the agents found on this machine, with their setup, their MCP entry and a note. Press `enter` on
-an agent to set it up, or to repair its setup, as `ctxtra setup --agent NAME` does. There is no dialog: the
-row shows the result. Codex then asks you to trust the hooks once, in Codex. An agent marked `plugin off`
-needs a step only you can take: the note gives the Hermes command that enables ctxtra's plugin.
+an agent to set it up, or to repair its setup, as `ctxtra setup --agent NAME` does. The note of a setup that
+needs repair says what is wrong. There is no dialog: the row shows the result. Codex then asks you to trust
+the hooks once, in Codex. An agent marked `plugin off` needs a step only you can take: the note gives the
+Hermes command that enables ctxtra's plugin.
 
 The menu counts what needs you: 1 on Doctor while doctor finds errors, and on Agents the agents found since
 the last setup that aren't set up. Home's count adds them up.

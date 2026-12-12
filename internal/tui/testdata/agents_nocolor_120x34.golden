@@ -8,7 +8,7 @@
    Context             [7m▌ ▣  cursor          not set up   —     found since the last setup                            [m   
  > Agents        1       [1m✓[m  claude-code     set up       ✓                                                              
    MCP servers   [1m2 [m      [1m✓[m  codex           set up       ✓     Codex asks to trust the hooks once, in /hooks            
-   Profiles              [1m✓[m  opencode        set up       ✓                                                              
+   Profiles              [1m✕[m  opencode        needs setup  ✓     ~/.config/opencode/plugins/ctxtra.js is missing; pre…    
                          [1m✓[m  pi              set up       ✓                                                              
    Settings                                                                                                             
    About         [1m1 [m      cursor: found since the last setup                                                             

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/profile"
 	"github.com/ctxtra/ctxtra/internal/resolve"
+	"github.com/ctxtra/ctxtra/internal/setup"
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
 
@@ -47,39 +49,42 @@ func doctorData(env *resolve.Env, rep *doctorReport) tui.DoctorData {
 		d.ConfigMissing = true
 	}
 	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
-		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(it.Message), Fix: tuiFix(it.Fix)}
+		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(withoutCommand(it.Message)), Fix: tuiFix(it.Fix)}
 		for _, a := range it.Agents {
 			ti.Agents = append(ti.Agents, tui.NewLine(a))
 		}
 		for _, l := range it.Details {
-			ti.Details = append(ti.Details, tui.NewLine(l))
+			ti.Details = append(ti.Details, tui.NewLine(withoutCommand(l)))
 		}
 		d.Issues = append(d.Issues, ti)
 	}
 	return d
 }
 
-// tuiFix is what the app does with f: it runs only fixes that need no
-// decision, opens the dialog or flow of a decision, and shows the others
-// as commands.
+// tuiFix is what the app does with f: it runs the fixes that need no
+// decision, and opens the dialog or flow of a decision. Label is what enter
+// does, in a few words.
 func tuiFix(f fix.Fix) tui.Fix {
-	if f.None() {
-		return tui.Fix{}
-	}
-	t := tui.Fix{Kind: string(f.Kind), Name: f.Arg, Command: tui.NewLine(f.Command())}
+	t := tui.Fix{Kind: string(f.Kind), Name: f.Arg}
 	switch f.Kind {
-	case fix.Setup, fix.Download, fix.SkillInstall, fix.ProfileClear:
-		t.Action = tui.FixRun
+	case fix.Setup:
+		t.Action, t.Label = tui.FixRun, tui.NewLine("set up "+f.Arg)
+	case fix.SetupAll:
+		t.Action, t.Label = tui.FixRun, tui.NewLine("set up agents")
+	case fix.Download:
+		t.Action, t.Label = tui.FixRun, tui.NewLine("download")
+	case fix.SkillInstall:
+		t.Action, t.Label = tui.FixRun, tui.NewLine("enable skill")
+	case fix.ProfileClear:
+		t.Action, t.Label = tui.FixRun, tui.NewLine("clear profiles")
 	case fix.Review:
-		t.Action = tui.FixReview
+		t.Action, t.Label = tui.FixReview, tui.NewLine("review")
 	case fix.Trust:
-		t.Action = tui.FixTrust
-	case fix.Approve:
-		t.Action = tui.FixApprove
-	case fix.SignIn:
-		t.Action = tui.FixSignIn
+		t.Action, t.Label = tui.FixTrust, tui.NewLine("trust")
 	default:
-		t.Action = tui.FixCommand
+		// Approve and SignIn have none until MCP servers opens its
+		// dialogs for Doctor.
+		return tui.Fix{}
 	}
 	return t
 }
@@ -93,6 +98,8 @@ func (b tuiBackend) RunFix(ctx context.Context, f tui.Fix) (tui.Text, error) {
 	switch fix.Kind(f.Kind) {
 	case fix.Setup:
 		return b.SetupAgent(ctx, f.Name)
+	case fix.SetupAll:
+		code = setupHooks(stdio, setup.Options{})
 	case fix.Download:
 		s := newSources(stdio)
 		s.ctx = ctx
@@ -102,18 +109,84 @@ func (b tuiBackend) RunFix(ctx context.Context, f tui.Fix) (tui.Text, error) {
 	case fix.ProfileClear:
 		code = (&app{IO: stdio}).storeProfiles(nil)
 	default:
-		return tui.Text{}, fmt.Errorf("the app doesn't run %s; run it in a terminal", f.Command)
+		return tui.Text{}, errors.New("the app can't run this fix")
 	}
 	return commandResult(out.String(), code)
 }
 
-// commandResult is what a command printed, and an error when it failed:
-// its last line.
-func commandResult(out string, code int) (tui.Text, error) {
-	if code == 0 {
-		return tui.NewText(out), nil
+// ctxtraCommand is advice to run a ctxtra command that fixes a problem:
+// "run `ctxtra source download`", "ctxtra setup writes it again", "see
+// ctxtra doctor". Commands are lowercase: "the ctxtra MCP proxy" is none.
+var ctxtraCommand = regexp.MustCompile("(?i:\\brun )?`?\\bctxtra (setup|source|skill|mcp|profile|doctor)([ `]|$)")
+
+// clauseSep separates the clauses of a message.
+var clauseSep = regexp.MustCompile(`; |\n|\. `)
+
+// withoutCommand is msg without its advice to run ctxtra commands, for the
+// app: there a key fixes the problem, or nothing does. A clause with a
+// command is left out, but for the step before ", then", "and" or ", or".
+func withoutCommand(msg string) string {
+	if !ctxtraCommand.MatchString(msg) {
+		return msg
 	}
+	var clauses, seps []string
+	last := 0
+	for _, l := range clauseSep.FindAllStringIndex(msg, -1) {
+		clauses, seps = append(clauses, msg[last:l[0]]), append(seps, msg[l[0]:l[1]])
+		last = l[1]
+	}
+	clauses = append(clauses, msg[last:])
+	var b strings.Builder
+	for i, c := range clauses {
+		if at := adviceAt(c); at >= 0 {
+			c = stepBefore(c[:at])
+		}
+		if c == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString(seps[i-1])
+		}
+		b.WriteString(c)
+	}
+	if b.Len() == 0 {
+		return msg
+	}
+	return b.String()
+}
+
+// adviceAt is where clause c advises a ctxtra command, -1 for nowhere: "a
+// hook that doesn't run ctxtra mcp proxy" says what is wrong.
+func adviceAt(c string) int {
+	for _, loc := range ctxtraCommand.FindAllStringIndex(c, -1) {
+		if !strings.HasSuffix(c[:loc[0]], "doesn't ") {
+			return loc[0]
+		}
+	}
+	return -1
+}
+
+// stepBefore is what lead asks to do before a command: "delete it" of
+// "delete it, then "; "" when it asks nothing else.
+func stepBefore(lead string) string {
+	for _, link := range []string{", then ", " and ", ", or ", " with "} {
+		if s, ok := strings.CutSuffix(lead, link); ok {
+			return s
+		}
+	}
+	return ""
+}
+
+// commandResult is what a command printed, and an error when it failed:
+// its last line. Advice to run ctxtra commands is left out.
+func commandResult(out string, code int) (tui.Text, error) {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
+	for i, l := range lines {
+		lines[i] = withoutCommand(l)
+	}
+	if code == 0 {
+		return tui.NewText(strings.Join(lines, "\n")), nil
+	}
 	last := lines[len(lines)-1]
 	if last == "" {
 		last = fmt.Sprintf("exit status %d", code)
@@ -140,11 +213,11 @@ func hookRuns() []tui.HookRun {
 		case e.Skipped != "":
 			r.Result = tui.NewLine("skipped: " + e.Skipped)
 		case e.Error != "":
-			r.Result, r.Failed = tui.NewLine(e.Error), true
+			r.Result, r.Failed = tui.NewLine(withoutCommand(e.Error)), true
 		case len(e.Errors) == 1:
-			r.Result, r.Failed = tui.NewLine(e.Errors[0]), true
+			r.Result, r.Failed = tui.NewLine(withoutCommand(e.Errors[0])), true
 		case len(e.Errors) > 1:
-			r.Result, r.Failed = tui.NewLine(fmt.Sprintf("%d errors: %s", len(e.Errors), e.Errors[0])), true
+			r.Result, r.Failed = tui.NewLine(fmt.Sprintf("%d errors: %s", len(e.Errors), withoutCommand(e.Errors[0]))), true
 		case len(e.Files)+len(e.Skills) == 0:
 			r.Result = tui.NewLine("nothing added")
 		default:
