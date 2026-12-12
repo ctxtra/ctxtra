@@ -45,7 +45,7 @@ func (d *helpDialog) View(p theme.Palette, w, h int) []string {
 		out := []string{theme.Row(w, bg, theme.Paint(title, p.Sub, bg, true))}
 		for _, k := range ks {
 			hl := k.Help()
-			out = append(out, theme.Row(w, bg, theme.Fit(theme.Paint(hl.Key, p.Accent, bg, true), 10, bg), theme.Paint(hl.Desc, p.Sub, bg, false)))
+			out = append(out, theme.Row(w, bg, theme.Fit(theme.Paint(hl.Key, p.Detail, bg, true), 10, bg), theme.Paint(hl.Desc, p.Sub, bg, false)))
 		}
 		return out
 	}

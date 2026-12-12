@@ -30,6 +30,12 @@ type dialog interface {
 	Keys() []key.Binding
 }
 
+// busier is a dialog that can be busy writing: then it takes no keys, and
+// its key bar is empty.
+type busier interface {
+	Busy() bool
+}
+
 // closer is a dialog that has something to stop when esc closes it, such
 // as a fetch.
 type closer interface {
@@ -57,19 +63,31 @@ func openDialogThen(d dialog, then tea.Cmd) tea.Cmd {
 func closeDialog(d dialog) tea.Cmd { return func() tea.Msg { return closeDialogMsg{d} } }
 
 // drawDialog draws d over base, a screen of w×h cells drawn with p.Under():
-// a box with the accent border, centered, with a shadow to the right and
-// below.
-func drawDialog(p theme.Palette, base []string, d dialog, w, h int) []string {
+// a box with the teal border and the dialog's own key bar at its bottom,
+// centered, with a shadow to the right and below. A dialog under the top
+// one is drawn dimmed, without its keys.
+func drawDialog(p theme.Palette, base []string, d dialog, w, h int, top bool) []string {
 	under := p.Under()
+	cp := p
+	if !top {
+		cp = under
+	}
 	dw := min(d.Width(w), w-4)
 	iw := dw - 4
-	inner := p.Panel
-	// At most h-7 rows: the box, its border and its shadow end above the
-	// key bar.
-	content := d.View(p, iw, h-7)
+	inner := cp.Panel
+	// At most h-7 rows: with the key bar, the border and the shadow, the box
+	// keeps a row free above and below it.
+	content := d.View(cp, iw, h-7)
+	if _, quitting := d.(*finishing); !quitting {
+		kb := theme.Space(iw, inner)
+		if b, ok := d.(busier); top && (!ok || !b.Busy()) {
+			kb = dialogKeyBar(cp, iw, d.Keys())
+		}
+		content = append(content, theme.Paint(theme.Repeat("─", iw), cp.Faint, inner, false), kb)
+	}
 	dh := len(content) + 2
-	title := theme.Paint(d.Title(), p.Accent, under.Bg, true)
-	box := theme.Frame(title, content, dw, dh, p.Accent, under.Bg, inner)
+	title := theme.Paint(d.Title(), cp.Detail, under.Bg, true)
+	box := theme.Frame(title, content, dw, dh, cp.Detail, under.Bg, inner)
 	shadow := p.Shadow()
 	for i := range box {
 		if i == 0 {
@@ -87,6 +105,27 @@ func drawDialog(p theme.Palette, base []string, d dialog, w, h int) []string {
 		}
 	}
 	return theme.Overlay(base, box, (w-dw)/2, max((h-dh)/2, 1), under.Bg)
+}
+
+// dialogKeyBar is a dialog's keys and esc, w cells wide. When they don't
+// fit, the last keys before esc give way: the dialog's buttons have them.
+func dialogKeyBar(p theme.Palette, w int, ks []key.Binding) string {
+	bg := p.Panel
+	part := func(k key.Binding) string {
+		h := k.Help()
+		return theme.Paint(h.Key, p.Detail, bg, true) + theme.Paint(" "+h.Desc, p.Sub, bg, false)
+	}
+	esc := part(keyClose)
+	gap := theme.Space(3, bg)
+	s := ""
+	for _, k := range ks {
+		next := s + part(k) + gap
+		if theme.Width(next)+theme.Width(esc) > w {
+			break
+		}
+		s = next
+	}
+	return theme.Row(w, bg, s, esc)
 }
 
 // buttons puts the dialog's buttons at the right end of a line w cells

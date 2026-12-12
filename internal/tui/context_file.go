@@ -95,18 +95,17 @@ func (d *contextFileDialog) View(p theme.Palette, w, h int) []string {
 		lines = theme.Wrap("Can't read this file: "+NewLine(d.err.Error()).String(), w)
 		fg = p.Err
 	}
-	d.page = max(h-len(out)-2, 1)
+	d.page = max(h-len(out)-1, 1)
 	d.bottom = max(len(lines)-d.page, 0)
 	d.top = min(d.top, d.bottom)
 	end := min(d.top+d.page, len(lines))
 	for _, l := range lines[d.top:end] {
 		out = append(out, theme.Row(w, bg, theme.Paint(l, fg, bg, false)))
 	}
-	out = theme.Block(out, w, h-2, bg)
+	out = theme.Block(out, w, h-1, bg)
 	where := "all of the file"
 	if len(lines) > d.page {
 		where = fmt.Sprintf("lines %d–%d of %d", d.top+1, end, len(lines))
 	}
-	return append(out, theme.Row(w, bg, theme.Paint(where, p.Dim, bg, false)),
-		theme.Row(w, bg, theme.Paint("↑↓/jk scroll · pgup/pgdn page · g/G start/end · esc close", p.Dim, bg, false)))
+	return append(out, theme.Row(w, bg, theme.Paint(where, p.Dim, bg, false)))
 }

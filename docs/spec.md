@@ -1822,12 +1822,15 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Quitting while the app writes (setting up an agent, running a fix, any change a screen makes) waits for
   the write: the app shows what it is finishing, ignores keys, and exits when the writes end, or after 10
   seconds if one is stuck. Keys after a quit start nothing.
-- Decisions are dialogs over the dimmed screen that show what changes before anything is written.
+- Decisions are dialogs over the dimmed screen that show what changes before anything is written. Each
+  dialog has its own key bar at its bottom with the keys that work in it; the key bar of the screen under it
+  is dimmed with the screen.
 - Size: at least 90×26. A smaller terminal shows only `make the window at least 90×26`. Then only `ctrl+c`
   works, and `q` while the menu has the keyboard. The app continues on the screen it was on when the terminal
   grows.
 - Look: the app paints its own background with the colors of ctxtra.dev, dark or light from the background
-  color the terminal reports (dark when it doesn't answer). With `NO_COLOR`, it writes no colors and marks the
+  color the terminal reports (dark when it doesn't answer): stone grays, the site's dark teal for borders,
+  keys and counts, violet for the selection, the focus and the main button, and amber for warnings only. With `NO_COLOR`, it writes no colors and marks the
   selection in reverse video.
 - Text from sources, agent files, the log, server definitions, releases and the folder's name and remotes
   is shown with control and format characters escaped, as the CLI shows it. In a single-line field, line
@@ -1845,11 +1848,14 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   accepted commit. The app doesn't add or remove sources.
 - Review: the review of `source update` as data, the same items: the header and its notes, what the
   commit changes besides files, the files the bindings use with their warnings, the diff of the selected
-  file with warnings under their lines, and the changed files no binding uses (`f`, with the `--full`
-  command). The diff is beside the file list from 110 columns, below it otherwise. The whole review is one
-  scrolling view: a file's diff is read when it is shown, and only visible lines are drawn. Long lines wrap
-  and keep every character; tabs show as spaces. The fetch runs with a spinner; `esc` stops it. A failed
-  fetch shows the error and the `source update --dry-run NAME` command that shows the prompts.
+  file with warnings under their lines, and the changed files no binding uses (`f`). The dialog takes the
+  whole terminal but a margin. It has a list (Overview, then the files) and a pane that shows the selected
+  item: the header, its notes and what the commit changes, or the file's diff. The pane is beside the list
+  from 110 columns, below it otherwise. `tab` moves the focus between them, and the focused one is marked:
+  in the list `↑` `↓` select, in the pane they scroll it, as do `pgup` `pgdn` and `g` `G`; `n` `p` select
+  in both. Each scrolls on its own: a file's diff is read when it is shown, and only visible lines are
+  drawn. Long lines wrap and keep every character; tabs show as spaces. The fetch runs with a spinner;
+  `esc` stops it. A failed fetch shows the error and that git can't ask for passwords here.
 - Accept and dismiss: `a` accepts a complete review only, and only while the config and the lock entry are
   as the review read them; otherwise it writes nothing and says to review again. After an accept the store
   is cleaned as after `source update`. `d` is offered only where `source update` records a dismissal; it

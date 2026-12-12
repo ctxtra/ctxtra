@@ -299,7 +299,7 @@ func (s *settingsScreen) View(p theme.Palette, w, h int) []string {
 	for i, set := range s.data.Settings {
 		value := theme.Cell{S: "default", C: p.Dim}
 		if !set.Value.Empty() {
-			value = theme.Cell{S: set.Value.String(), C: p.Info, Bold: true}
+			value = theme.Cell{S: set.Value.String(), C: p.Detail, Bold: true}
 		}
 		rows[i] = []theme.Cell{{S: set.Key, Bold: i == s.sel}, value, {S: set.Default.String(), C: p.Dim}}
 	}

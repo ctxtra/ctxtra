@@ -690,6 +690,9 @@ var keyMCPScroll = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑�
 
 func (d *approveDialog) Keys() []key.Binding { return []key.Binding{keyMCPScroll, keyApprove} }
 
+// Busy is set while the approval is written.
+func (d *approveDialog) Busy() bool { return d.busy }
+
 func (d *approveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case mcpDoneMsg:
@@ -743,11 +746,11 @@ func (d *approveDialog) View(p theme.Palette, w, h int) []string {
 	if len(lines) > page {
 		where = theme.Paint(fmt.Sprintf("lines %d–%d of %d", d.off+1, end, len(lines)), p.Dim, c, false)
 	}
-	label := "Approve"
+	bs := p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + p.Button("a", "Approve", true, c)
 	if d.busy {
-		label = "Approving…"
+		bs = p.Button("a", "Approving…", true, c)
 	}
-	return append(out, theme.Split(where, p.Button("esc", "Cancel", false, c)+theme.Space(2, c)+p.Button("a", label, true, c), w, c))
+	return append(out, theme.Split(where, bs, w, c))
 }
 
 // content is every line of the dialog, w cells wide.
@@ -857,6 +860,9 @@ func (d *confirmDialog) Title() string       { return d.title }
 func (d *confirmDialog) Width(w int) int     { return min(w-20, 72) }
 func (d *confirmDialog) Keys() []key.Binding { return []key.Binding{d.key} }
 
+// Busy is set while the confirmed action runs.
+func (d *confirmDialog) Busy() bool { return d.busy }
+
 func (d *confirmDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case mcpDoneMsg:
@@ -891,5 +897,9 @@ func (d *confirmDialog) View(p theme.Palette, w, h int) []string {
 		}
 	}
 	out = append(out[:min(len(out), max(h-2, 0))], theme.Space(w, c))
-	return append(out, buttons(p, w, p.Button("esc", "Cancel", false, c), p.Button(d.key.Help().Key, d.label, true, c)))
+	ok := p.Button(d.key.Help().Key, d.label, true, c)
+	if d.busy {
+		return append(out, buttons(p, w, ok))
+	}
+	return append(out, buttons(p, w, p.Button("esc", "Cancel", false, c), ok))
 }

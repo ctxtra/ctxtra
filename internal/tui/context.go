@@ -361,7 +361,7 @@ func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 			size += ", over by " + kilo(v.Total-v.Limit)
 		}
 	}
-	meterColor := p.Info
+	meterColor := p.Detail
 	if v.Limit > 0 && v.Total > v.Limit {
 		meterColor = p.Warn
 	}
@@ -481,13 +481,13 @@ func meter(p theme.Palette, n, of, w int) string {
 	bg := p.Bg
 	switch {
 	case of <= 0:
-		return theme.Paint(theme.Repeat("█", w), p.Info, bg, false)
+		return theme.Paint(theme.Repeat("█", w), p.Detail, bg, false)
 	case n <= of:
 		k := w * n / of
-		return theme.Paint(theme.Repeat("█", k), p.Info, bg, false) + theme.Paint(theme.Repeat("░", w-k), p.Faint, bg, false)
+		return theme.Paint(theme.Repeat("█", k), p.Detail, bg, false) + theme.Paint(theme.Repeat("░", w-k), p.Faint, bg, false)
 	}
 	k := w * of / n
-	return theme.Paint(theme.Repeat("█", k), p.Info, bg, false) + theme.Paint(theme.Repeat("█", w-k), p.Err, bg, false)
+	return theme.Paint(theme.Repeat("█", k), p.Detail, bg, false) + theme.Paint(theme.Repeat("█", w-k), p.Err, bg, false)
 }
 
 // agentPicker chooses the agent that Context shows a session as.
