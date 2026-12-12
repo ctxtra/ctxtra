@@ -55,12 +55,14 @@ type Agent struct {
 	Note Line
 	// New is set for an agent found since the last setup.
 	New bool
+	// Repair is set when setup repairs what the note says is wrong.
+	Repair bool
 }
 
-// note is a's note, with the key that repairs a broken setup.
+// note is a's note, with the key that repairs its setup.
 func (a Agent) note() string {
 	n := a.Note.String()
-	if a.State == AgentBroken && n != "" {
+	if a.Repair && n != "" {
 		n += "; press enter to set it up again"
 	}
 	return n

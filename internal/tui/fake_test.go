@@ -105,7 +105,7 @@ func fakeAgents() AgentsData {
 			set("claude-code", ""),
 			set("codex", "Codex asks to trust the hooks once, in /hooks"),
 			{Name: NewLine("opencode"), ID: "opencode", State: AgentBroken, MCP: NewLine("✓"), MCPOK: true,
-				Note: NewLine("~/.config/opencode/plugins/ctxtra.js is missing")},
+				Note: NewLine("~/.config/opencode/plugins/ctxtra.js is missing"), Repair: true},
 			set("pi", ""),
 		},
 		Binary: NewLine("/opt/homebrew/bin/ctxtra"),

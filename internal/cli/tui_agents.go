@@ -51,7 +51,7 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 			ag.State, ag.Note = tui.AgentPluginOff, tui.NewLine("enable ctxtra's plugin: run "+off)
 		case len(h.notices) > 0:
 			// Setup repairs what its checks find.
-			ag.State, ag.Note = tui.AgentBroken, tui.NewLine(withoutCommand(h.notices[0]))
+			ag.State, ag.Note, ag.Repair = tui.AgentBroken, tui.NewLine(withoutCommand(h.notices[0])), h.repairable()
 		default:
 			ag.State = tui.AgentSetUp
 			// Set up, but the agent doesn't run the hooks yet: Codex asks

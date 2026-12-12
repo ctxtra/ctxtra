@@ -137,8 +137,8 @@ func withoutCommand(msg string) string {
 	clauses = append(clauses, msg[last:])
 	var b strings.Builder
 	for i, c := range clauses {
-		if loc := ctxtraCommand.FindStringIndex(c); loc != nil {
-			c = stepBefore(c[:loc[0]])
+		if at := adviceAt(c); at >= 0 {
+			c = stepBefore(c[:at])
 		}
 		if c == "" {
 			continue
@@ -154,10 +154,21 @@ func withoutCommand(msg string) string {
 	return b.String()
 }
 
+// adviceAt is where clause c advises a ctxtra command, -1 for nowhere: "a
+// hook that doesn't run ctxtra mcp proxy" says what is wrong.
+func adviceAt(c string) int {
+	for _, loc := range ctxtraCommand.FindAllStringIndex(c, -1) {
+		if !strings.HasSuffix(c[:loc[0]], "doesn't ") {
+			return loc[0]
+		}
+	}
+	return -1
+}
+
 // stepBefore is what lead asks to do before a command: "delete it" of
 // "delete it, then "; "" when it asks nothing else.
 func stepBefore(lead string) string {
-	for _, link := range []string{", then ", " and ", ", or "} {
+	for _, link := range []string{", then ", " and ", ", or ", " with "} {
 		if s, ok := strings.CutSuffix(lead, link); ok {
 			return s
 		}
@@ -201,11 +212,11 @@ func hookRuns() []tui.HookRun {
 		case e.Skipped != "":
 			r.Result = tui.NewLine("skipped: " + e.Skipped)
 		case e.Error != "":
-			r.Result, r.Failed = tui.NewLine(e.Error), true
+			r.Result, r.Failed = tui.NewLine(withoutCommand(e.Error)), true
 		case len(e.Errors) == 1:
-			r.Result, r.Failed = tui.NewLine(e.Errors[0]), true
+			r.Result, r.Failed = tui.NewLine(withoutCommand(e.Errors[0])), true
 		case len(e.Errors) > 1:
-			r.Result, r.Failed = tui.NewLine(fmt.Sprintf("%d errors: %s", len(e.Errors), e.Errors[0])), true
+			r.Result, r.Failed = tui.NewLine(fmt.Sprintf("%d errors: %s", len(e.Errors), withoutCommand(e.Errors[0]))), true
 		case len(e.Files)+len(e.Skills) == 0:
 			r.Result = tui.NewLine("nothing added")
 		default:
