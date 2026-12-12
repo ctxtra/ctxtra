@@ -377,3 +377,76 @@ bindings:
 		t.Errorf("problems %q, want %q", got, all.MCPConflicts[0].Notice())
 	}
 }
+
+func TestContextFilePreview(t *testing.T) {
+	h := testenv.Home(t)
+	file := filepath.Join(h, "instructions.md")
+	skill := "---\ndescription: Deploy.\n---\n\nDeploy steps.\n"
+	testenv.Write(t, file, "hello\x1b[31m\nworld\n")
+	testenv.Write(t, filepath.Join(h, "deploy/SKILL.md"), skill)
+	testenv.Config(t, h, "schema: ctxtra/config/v1\nbindings:\n  - name: work\n    instructions: [~/instructions.md]\n    skill-dirs: [~/deploy]\n")
+	b := tuiBackend{dir: h}
+	v := contextOf(t, h, "")
+	for i, want := range []string{`hello\u001b[31m` + "\nworld", strings.TrimSuffix(skill, "\n")} {
+		got, err := b.ContextFile(t.Context(), v.Entries[i])
+		if err != nil || strings.Join(got.Text.Lines(), "\n") != want {
+			t.Fatalf("entry %d: %q, %v; want %q", i, got.Text.Lines(), err, want)
+		}
+		wantBytes := int64(len("hello\x1b[31m\nworld\n"))
+		if i == 1 {
+			wantBytes = int64(len(skill))
+		}
+		if got.Bytes != wantBytes {
+			t.Fatalf("entry %d: size %d, want %d", i, got.Bytes, wantBytes)
+		}
+	}
+	testenv.Write(t, file, strings.Repeat("a", contextPreviewLimit-1)+"éTAIL")
+	got, err := b.ContextFile(t.Context(), v.Entries[0])
+	if got.Bytes != contextPreviewLimit+5 {
+		t.Fatalf("full size %d", got.Bytes)
+	}
+	if want := strings.Repeat("a", contextPreviewLimit-1) + "\n… cut"; err != nil || strings.Join(got.Text.Lines(), "\n") != want {
+		t.Fatalf("capped preview length %d, error %v", len(strings.Join(got.Text.Lines(), "\n")), err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.ContextFile(t.Context(), v.Entries[0]); err == nil {
+		t.Fatal("missing file has no error")
+	}
+}
+
+func TestContextFileAcceptedSource(t *testing.T) {
+	h, dir := reviewSetup(t, map[string]string{"a.md": "ACCEPTED", "skills/x/SKILL.md": "---\ndescription: X.\n---\nACCEPTED SKILL"})
+	testenv.Write(t, filepath.Join(dir, "a.md"), "UNACCEPTED")
+	testenv.Write(t, filepath.Join(dir, "skills/x/SKILL.md"), "UNACCEPTED SKILL")
+	v := contextOf(t, h, "")
+	for i, want := range []string{"ACCEPTED", "---\ndescription: X.\n---\nACCEPTED SKILL"} {
+		got, err := (tuiBackend{}).ContextFile(t.Context(), v.Entries[i])
+		if err != nil || strings.Join(got.Text.Lines(), "\n") != want {
+			t.Fatalf("preview %q, %v; want %q", got.Text.Lines(), err, want)
+		}
+	}
+}
+
+func TestContextProblemsWithoutCommands(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Repo(t, filepath.Join(h, "team"), "https://example.com/team")
+	testenv.Write(t, filepath.Join(h, "team/a.md"), "instructions")
+	testenv.Config(t, h, "schema: ctxtra/config/v1\nsources: {team: {dir: ~/team}}\nbindings:\n  - {name: files, instructions: ['team:a.md']}\n")
+	v := contextOf(t, h, "")
+	problems := joined(v.Problems)
+	if !strings.Contains(problems, "which others can push to") || strings.Contains(problems, "ctxtra source trust") {
+		t.Fatal(problems)
+	}
+	for _, text := range []string{
+		"accepted commit not downloaded; run `ctxtra source download`",
+		"skill missing; run ctxtra skill install ctxtra",
+		"remotes changed; it is not read until you run `ctxtra source trust team` again",
+		"repository is untrusted; to read it live, run `ctxtra source trust team`; to read reviewed commits, use a repo source: `ctxtra source add --repo URL`",
+	} {
+		if got := withoutCommand(text); strings.Contains(got, "ctxtra ") {
+			t.Fatal(got)
+		}
+	}
+}

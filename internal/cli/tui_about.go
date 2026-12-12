@@ -99,10 +99,13 @@ func installWords(m update.Method) string {
 // now for a setup from an earlier version, which has none.
 func (b tuiBackend) starData(now time.Time) tui.StarData {
 	r, err := state.LoadStarRequest()
-	if err != nil || b.star == nil {
+	if err != nil {
 		return tui.StarData{}
 	}
 	d := tui.StarData{Starred: r.Starred}
+	if b.star == nil {
+		return d
+	}
 	if r.Since.IsZero() {
 		setups, _, _ := state.LoadSetups()
 		since := setups.First
@@ -159,11 +162,26 @@ func (b tuiBackend) StarNever(context.Context) error {
 	return state.ChangeStarRequest(func(r *state.StarRequest) { r.Never = true })
 }
 
+func (b tuiBackend) CheckStar(ctx context.Context) (bool, error) {
+	r, err := state.LoadStarRequest()
+	if err != nil || r.Starred {
+		return r.Starred, err
+	}
+	starred, err := starWithGH(ctx, false)
+	if errors.Is(err, errNoGH) {
+		return false, nil
+	}
+	if err != nil || !starred {
+		return false, err
+	}
+	return true, state.ChangeStarRequest(func(r *state.StarRequest) { r.Starred = true })
+}
+
 // Star stars ctxtra through gh when gh is signed in to github.com, else
 // opens its GitHub page in the browser. gh's token is never read: its
 // output is discarded.
 func (b tuiBackend) Star(ctx context.Context) (tui.Starred, error) {
-	already, err := starWithGH(ctx)
+	already, err := starWithGH(ctx, true)
 	if errors.Is(err, errNoGH) {
 		return tui.StarOpened, openBrowser(repoURL)
 	}
@@ -183,9 +201,8 @@ var errNoGH = errors.New("gh isn't signed in to github.com")
 // ghTimeout limits each gh call.
 const ghTimeout = 30 * time.Second
 
-// starWithGH stars ctxtra through gh, unless it is starred already, and
-// reports which.
-func starWithGH(ctx context.Context) (already bool, err error) {
+// starWithGH checks for an existing star and, when requested, adds it.
+func starWithGH(ctx context.Context, add bool) (already bool, err error) {
 	gh, err := exec.LookPath("gh")
 	if err != nil {
 		return false, errNoGH
@@ -213,6 +230,9 @@ func starWithGH(ctx context.Context) (already bool, err error) {
 	}
 	if !strings.Contains(out, "HTTP 404") {
 		return false, ghError(out, err)
+	}
+	if !add {
+		return false, nil
 	}
 	if out, err := run("api", "--hostname", "github.com", "--method", "PUT", ghStarred); err != nil {
 		return false, ghError(out, err)

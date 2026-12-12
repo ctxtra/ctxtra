@@ -17,6 +17,9 @@ import (
 
 // AboutBackend is what About asks the backend for and does through it.
 type AboutBackend interface {
+	// CheckStar checks an existing star through signed-in gh and records it.
+	// It never stars the repository or opens a browser.
+	CheckStar(ctx context.Context) (bool, error)
 	// Star stars ctxtra on GitHub through gh when gh is signed in to
 	// github.com, and else opens ctxtra's GitHub page in the browser.
 	Star(ctx context.Context) (Starred, error)
@@ -142,6 +145,7 @@ type (
 		err  error
 	}
 	feedbackDoneMsg struct{ err error }
+	starCheckedMsg  struct{ starred bool }
 )
 
 func (a *app) star(from ScreenID) tea.Cmd {
@@ -171,11 +175,23 @@ type about struct {
 	note note
 	// starring is set while a star runs.
 	starring bool
+	checked  bool
 	// notes are the release notes wrapped to the width of the last view.
 	notes wrapped
 }
 
 func (s *about) Load(snap *Snapshot) { s.data, s.notes = snap.About, wrapped{} }
+
+func (s *about) Open() tea.Cmd {
+	if s.checked || s.data.Star.Starred {
+		return nil
+	}
+	s.checked = true
+	return func() tea.Msg {
+		starred, _ := s.app.backend.CheckStar(s.app.ctx)
+		return starCheckedMsg{starred}
+	}
+}
 
 func (s *about) Keys() []key.Binding {
 	var ks []key.Binding
@@ -187,13 +203,22 @@ func (s *about) Keys() []key.Binding {
 			ks = append(ks, keyNotes)
 		}
 	}
-	return append(ks, keyStar, keyFeedback)
+	if !s.data.Star.Starred {
+		ks = append(ks, keyStar)
+	}
+	return append(ks, keyFeedback)
 }
 
 func (s *about) Status(theme.Palette) (string, string) { return "", "" }
 
 func (s *about) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
+	case starCheckedMsg:
+		if msg.starred {
+			s.data.Star = StarData{Starred: true}
+			return reload, true
+		}
+		return nil, true
 	case starDoneMsg:
 		if msg.from == About {
 			s.starring, s.note = false, starNote(msg)
@@ -215,7 +240,7 @@ func (s *about) Update(msg tea.Msg) (tea.Cmd, bool) {
 			return tea.SetClipboard(r.Command.String()), true
 		case key.Matches(msg, keyNotes) && r != nil && len(r.Notes.Lines()) > 0:
 			return openDialog(&notesDialog{release: r}), true
-		case key.Matches(msg, keyStar):
+		case key.Matches(msg, keyStar) && !s.data.Star.Starred:
 			if s.starring {
 				return nil, true
 			}
@@ -271,7 +296,11 @@ func (s *about) View(p theme.Palette, w, h int) []string {
 		out = append(out, theme.HJoin(theme.Block(upd, half, n, r), theme.Block(nil, 2, n, bg), theme.Block(star, half, n, r))...)
 	} else {
 		out = append(out, s.releaseCard(p, w, room-3, false)...)
-		out = append(out, theme.Space(w, bg), s.starRow(p, w), s.feedbackRow(p, w))
+		out = append(out, theme.Space(w, bg))
+		if !s.data.Star.Starred {
+			out = append(out, s.starRow(p, w))
+		}
+		out = append(out, s.feedbackRow(p, w))
 	}
 	out = theme.Block(out, w, h-2, bg)
 	if s.note.text != "" {
@@ -398,6 +427,9 @@ func (s *about) starCard(p theme.Palette, w int) []string {
 	star := p.Button("s", "Star on GitHub", false, r)
 	if s.starring {
 		star = theme.Paint("starring…", p.Sub, r, false)
+	}
+	if s.data.Star.Starred {
+		star = ""
 	}
 	return p.Card(w,
 		theme.Paint(title, p.Skill, r, true),

@@ -35,7 +35,7 @@ func typed(s string) []tea.KeyPressMsg {
 // on the screen and row selected.
 func settingsModel(f *fake, w, h int, plain bool, row int) *model {
 	m := testModel(f, w, h, plain)
-	for range 7 {
+	for range 6 {
 		press(m, kDown)
 	}
 	press(m, kTab)
@@ -252,7 +252,7 @@ func TestSettingsRun(t *testing.T) {
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
-	for range 7 {
+	for range 6 {
 		tm.Send(kDown)
 	}
 	tm.Send(kTab)

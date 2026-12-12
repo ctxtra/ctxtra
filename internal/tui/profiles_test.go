@@ -12,9 +12,9 @@ import (
 	"github.com/charmbracelet/x/exp/teatest/v2"
 )
 
-// toProfiles opens Profiles from the menu.
+// toProfiles exercises the retained screen while its menu entry is hidden.
 func toProfiles(m *model) {
-	press(m, kDown, kDown, kDown, kDown, kDown, kDown, kEnter)
+	m.cur, m.onScreen = Profiles, true
 }
 
 // noneStored is the fake with no stored selection and no active profile.
@@ -166,9 +166,11 @@ func TestProfilesUnused(t *testing.T) {
 // In a running program: check a profile and save it.
 func TestProfilesRun(t *testing.T) {
 	f := noneStored()
-	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: time.Now}, true), teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) }, teatest.WithDuration(10*time.Second))
-	for _, k := range []tea.KeyPressMsg{kDown, kDown, kDown, kDown, kDown, kDown, kEnter, kDown, kSpace, kEnter} {
+	initial := testModel(f, 120, 34, true)
+	initial.cur, initial.onScreen = Profiles, true
+	tm := teatest.NewTestModel(t, initial, teatest.WithInitialTermSize(120, 34))
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Stored:")) }, teatest.WithDuration(10*time.Second))
+	for _, k := range []tea.KeyPressMsg{kDown, kSpace, kEnter} {
 		tm.Send(k)
 	}
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Saved: iam.")) }, teatest.WithDuration(10*time.Second))

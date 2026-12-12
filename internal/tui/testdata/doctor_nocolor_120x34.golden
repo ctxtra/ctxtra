@@ -8,11 +8,11 @@
    Context             [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-k… claude-code, cod… download      [m   
    Agents        [1m1 [m      [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.co…                   set up codex     
    MCP servers   [1m2 [m      [1m✕[m  ~/.config/ctxtra/config.yaml: binding x: MCP server obs… claude-code                        
-   Profiles              [1m![m  team-ctx has new commits on main                                           review           
-                                                                                                                        
-   Settings              [1mRECENT HOOK RUNS[m  ~/.local/state/ctxtra/log.jsonl                                              
-   About         [1m1 [m      [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
-   Get started         ──────────────────────────────────────────────────────────────────────────────────────────────   
+                         [1m![m  team-ctx has new commits on main                                           review           
+   Settings                                                                                                             
+   About         [1m1 [m      [1mRECENT HOOK RUNS[m  ~/.local/state/ctxtra/log.jsonl                                              
+   Get started           [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
+                       ──────────────────────────────────────────────────────────────────────────────────────────────   
                          4m     claude-code   SessionStart   ~/dev/acme/api         4 files, 3 skills                   
                          1h     codex         SessionStart   ~/dev/acme/api         2 errors: binding infra: securi…    
                          3h     pi            SessionStart   ~/dev/dotfiles         1 file                              

@@ -33,7 +33,10 @@
   writes waits for the write, at most 10 seconds.
 - The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
   limits leave out and the bindings that don't apply, as any agent and with any profiles, without storing them.
-  Its Profiles screen changes the stored selection of profiles: changes are saved on `enter` only.
+  `enter` previews an instruction file or a skill’s SKILL.md in a wide, scrollable dialog, up to 256 KiB.
+  The preview keeps spaces and shows the full file size in bytes.
+  Profiles is hidden from the app menu for now. About hides its star action after a recorded star and checks
+  for an existing star through signed-in `gh` once when opened.
 - The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or
   dismisses an update in a dialog with the diff and its warnings. It checks a source now, trusts a dir
   source again, and downloads an accepted commit. The review takes the whole terminal: `tab` moves between
