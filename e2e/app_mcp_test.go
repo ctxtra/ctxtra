@@ -94,12 +94,14 @@ func TestAppSignInInterrupted(t *testing.T) {
 }
 
 // mcpAppScript writes a script that runs bare ctxtra in home with env,
-// prints its exit code, and keeps the pane open.
+// prints its exit code, and keeps the pane open. Job control (set -m) gives
+// ctxtra a process group of its own, as an interactive shell does, so ctrl+c
+// reaches ctxtra and its children but not the script.
 func mcpAppScript(t *testing.T, home string, env []string) string {
 	t.Helper()
 	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	var b strings.Builder
-	b.WriteString("#!/bin/sh\ncd " + q(home) + " || exit 1\nenv -i")
+	b.WriteString("#!/bin/sh\nset -m\ncd " + q(home) + " || exit 1\nenv -i")
 	for _, e := range append(env, "TERM=xterm-256color") {
 		b.WriteString(" " + q(e))
 	}
