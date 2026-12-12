@@ -21,6 +21,7 @@ type fake struct {
 	snap  Snapshot
 	err   error
 	reads int
+	mcp   mcpFake
 	// fixes and setups are the fixes run and the agents set up, in order.
 	fixes  []Fix
 	setups []string
@@ -47,7 +48,7 @@ type fake struct {
 }
 
 func newFake() *fake {
-	return &fake{snap: Snapshot{
+	f := &fake{snap: Snapshot{
 		Header: Header{
 			Folder:   NewLine("~/dev/acme/api"),
 			Repo:     NewLine("github.com/acme/api"),
@@ -65,6 +66,7 @@ func newFake() *fake {
 		Settings: sampleSettings(),
 		About:    fakeAbout(),
 	}}
+	return f.withMCP()
 }
 
 // fakeDoctor is the previews' Doctor.

@@ -16,6 +16,10 @@
   open the app, and ctxtra's skill tells agents to run `ctxtra help`. Its Settings screen changes program
   settings as `ctxtra config set` and `ctxtra config unset` do, and enables or disables ctxtra's own skills.
   Disabling removes the skill's name from `system-skills`; its files stay.
+- The app's MCP servers screen shows each server's approval, sign-in and use in this folder, and the last
+  session here. It approves, revokes and signs out after a dialog, and signs in by running
+  `ctxtra mcp login` in the terminal. The approve dialog shows the change from the approved definition
+  when ctxtra still has the previously accepted commit, and warns about new hosts.
 - The app's About screen shows the version, how ctxtra was installed, and a newer release with its notes and the
   upgrade command, which `y` copies. It stars ctxtra on GitHub through `gh`, or opens the page in the browser,
   and opens a feedback issue with only the version and the OS. After a week of use and 20 hook runs, Home asks
