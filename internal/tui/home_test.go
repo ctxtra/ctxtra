@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"errors"
 	"os/exec"
 	"slices"
 	"strings"
@@ -71,8 +72,13 @@ func TestHomeItems(t *testing.T) {
 			t.Errorf("row %q, want icon %q, %q and age %q", r, tc.icon, tc.detail, tc.age)
 		}
 	}
-	if !strings.Contains(s, "✓ openspec and dotfiles fine · 4 of 5 agents set up · 4 instructions, 3 skills, 1 MCP") {
+	if !strings.Contains(s, "✓ openspec and dotfiles fine · 4 instructions, 3 skills, 1 MCP server here ") {
 		t.Errorf("no summary:\n%s", s)
+	}
+	// At 90 columns the summary keeps one line: what a session gets.
+	m = testModel(newFake(), 90, 26, false)
+	if s := plainFrame(m); !strings.Contains(s, "✓ 4 instructions, 3 skills, 1 MCP server here ") {
+		t.Errorf("no one-line summary at 90×26:\n%s", s)
 	}
 }
 
@@ -98,7 +104,7 @@ func TestHomeNothing(t *testing.T) {
 	}
 	m := testModel(f, 120, 34, false)
 	s := plainFrame(m)
-	for _, want := range []string{"✓ Nothing needs you.", "openspec and dotfiles fine · 3 of 3 agents set up · 4 instructions, 3 skills, 1 MCP", " server here"} {
+	for _, want := range []string{"✓ Nothing needs you.", "openspec and dotfiles fine · 4 instructions, 3 skills, 1 MCP server here "} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Home doesn't say %q:\n%s", want, s)
 		}
@@ -223,6 +229,33 @@ func TestHomeDismissNewer(t *testing.T) {
 	}
 	if got := f.snap.Sources.Sources[0].Dismissed; !got.Empty() {
 		t.Errorf("dismissed %s", got)
+	}
+}
+
+// A dismissal that fails says so, and the item stays.
+func TestHomeDismissError(t *testing.T) {
+	f := newFake()
+	f.src.dismissErr = errors.New("team-ctx changed since the update was found; nothing dismissed")
+	m := testModel(f, 120, 34, false)
+	onHomeItem(t, m, "Review update · team-ctx")
+	press(m, kD)
+	s := plainFrame(m)
+	if !strings.Contains(strings.Join(strings.Fields(s), " "), "Can't dismiss 8b01d77 of team-ctx: team-ctx changed since the update was found; nothing dismissed") ||
+		homeRow(m, "Review update · team-ctx") == "" {
+		t.Errorf("after a failed d:\n%s", s)
+	}
+}
+
+// The star request follows the summary when it fits.
+func TestHomeStarBelowSummary(t *testing.T) {
+	f := newFake()
+	f.snap.About.Star.Ask = true
+	m := testModel(f, 120, 34, false)
+	lines := strings.Split(plainFrame(m), "\n")
+	sum := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "✓ openspec") })
+	star := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "☆ Is ctxtra useful") })
+	if sum < 0 || star != sum+2 {
+		t.Errorf("the star request isn't right below the summary:\n%s", strings.Join(lines, "\n"))
 	}
 }
 

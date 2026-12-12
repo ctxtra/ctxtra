@@ -7,6 +7,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
@@ -29,7 +30,7 @@ type home struct {
 	items []Item
 	sel   int
 	// summary says what is fine.
-	summary string
+	summary homeSummary
 	// ask is set while Home asks for a GitHub star.
 	ask      bool
 	starring bool
@@ -204,21 +205,14 @@ func (s *home) View(p theme.Palette, w, h int) []string {
 	if len(s.items) == 0 {
 		out = append(out, theme.Space(w, bg),
 			theme.Row(w, bg, theme.Paint("  ✓ ", p.Ok, bg, true), theme.Paint("Nothing needs you.", p.Text, bg, true)))
-		for _, l := range theme.Wrap(s.summary, w-6) {
+		if l := s.summary.line(w - 6); l != "" {
 			out = append(out, theme.Row(w, bg, theme.Space(4, bg), theme.Paint(l, p.Dim, bg, false)))
 		}
 	} else {
 		out = append(out, theme.Space(w, bg))
 		out = append(out, s.list(p, w)...)
-		if s.summary != "" {
-			out = append(out, theme.Space(w, bg))
-			for i, l := range theme.Wrap(s.summary, w-6) {
-				lead := theme.Space(4, bg)
-				if i == 0 {
-					lead = theme.Paint("  ✓ ", p.Ok, bg, true)
-				}
-				out = append(out, theme.Row(w, bg, lead, theme.Paint(l, p.Dim, bg, false)))
-			}
+		if l := s.summary.line(w - 6); l != "" {
+			out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("  ✓ ", p.Ok, bg, true), theme.Paint(l, p.Dim, bg, false)))
 		}
 	}
 	var bottom []string
@@ -242,13 +236,23 @@ func (s *home) View(p theme.Palette, w, h int) []string {
 	if s.dismissing != "" {
 		bottom = append(bottom, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("dismissing…", p.Sub, bg, false)))
 	} else if s.note.text != "" {
-		bottom = append(bottom, s.note.view(p, w))
+		c := p.Ok
+		if s.note.err {
+			c = p.Err
+		}
+		for _, l := range theme.Wrap(s.note.text, w-4) {
+			bottom = append(bottom, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, c, bg, false)))
+		}
 	}
 	if len(bottom) > 0 {
 		bottom = append([]string{theme.Space(w, bg)}, bottom...)
 	}
-	// The list keeps its selected row in view above the star request and
-	// the note.
+	// The star request and the note follow the summary when they fit;
+	// otherwise they stay at the bottom, and the list keeps its selected
+	// row in view above them.
+	if len(out)+len(bottom) <= h {
+		return theme.Block(append(out, bottom...), w, h, bg)
+	}
 	room := max(h-len(bottom), 1)
 	if len(out) > room {
 		// The selected row is out[s.sel+1], below the blank line.
@@ -266,7 +270,8 @@ func (s *home) list(p theme.Palette, w int) []string {
 	for _, it := range s.items {
 		tw = max(tw, theme.Width(it.Title.String()))
 	}
-	tw = min(tw+2, max(w/2-4, 24))
+	// The title gets the width it needs, and the detail at least 18 cells.
+	tw = min(tw+2, max(w-2-3-5-18, 24))
 	var rows [][]theme.Cell
 	for _, it := range s.items {
 		c := p.Warn
@@ -290,33 +295,73 @@ func homeAge(d time.Duration) string {
 	return ago(d)
 }
 
-// summary says in one line what is fine: the sources without anything to
-// do, the agents set up, and what a session here gets.
-func summary(snap *Snapshot) string {
-	var parts []string
-	var fine []string
+// homeSummary is what is fine: the sources without anything to do, what a
+// session here gets, and the agents set up.
+type homeSummary struct {
+	// fine are the names of the sources without anything to do.
+	fine         []string
+	here, agents string
+}
+
+// line is the summary in one line of at most w cells, in the order
+// sources, here, agents. What a session here gets comes first, then the
+// sources, by name or else by count, then the agents, each when it fits.
+func (h homeSummary) line(w int) string {
+	var src, here, agents string
+	join := func() string {
+		var parts []string
+		for _, p := range []string{src, here, agents} {
+			if p != "" {
+				parts = append(parts, p)
+			}
+		}
+		return strings.Join(parts, " · ")
+	}
+	fits := func() bool { return theme.Width(join()) <= w }
+	if here = h.here; !fits() {
+		return ansi.Truncate(here, w, "…")
+	}
+	var forms []string
+	switch n := len(h.fine); {
+	case n == 1:
+		forms = []string{h.fine[0] + " fine"}
+	case n > 1 && n <= 3:
+		forms = []string{strings.Join(h.fine[:n-1], ", ") + " and " + h.fine[n-1] + " fine"}
+	}
+	if n := len(h.fine); n > 1 {
+		forms = append(forms, fmt.Sprintf("%d sources fine", n))
+	}
+	for _, f := range forms {
+		if src = f; fits() {
+			break
+		}
+		src = ""
+	}
+	if agents = h.agents; !fits() {
+		agents = ""
+	}
+	if src == "" && here == "" && agents == "" && len(forms) > 0 {
+		return ansi.Truncate(forms[len(forms)-1], w, "…")
+	}
+	return join()
+}
+
+// summary is what is fine in snap.
+func summary(snap *Snapshot) homeSummary {
+	var out homeSummary
 	for _, r := range snap.Sources.Sources {
 		if (r.State == SourceUpToDate || r.State == SourceLive) && r.Head.Empty() && r.CheckErr.Empty() && !r.Missing {
-			fine = append(fine, r.Name)
+			out.fine = append(out.fine, r.Name)
 		}
-	}
-	switch n := len(fine); {
-	case n == 0:
-	case n == 1:
-		parts = append(parts, fine[0]+" fine")
-	case n <= 3:
-		parts = append(parts, strings.Join(fine[:n-1], ", ")+" and "+fine[n-1]+" fine")
-	default:
-		parts = append(parts, fmt.Sprintf("%d sources fine", n))
 	}
 	if n := len(snap.Agents.Agents); n > 0 {
 		set := 0
 		for _, a := range snap.Agents.Agents {
-			if a.State == AgentSetUp || a.State == AgentBroken || a.State == AgentPluginOff {
+			if a.State == AgentSetUp {
 				set++
 			}
 		}
-		parts = append(parts, fmt.Sprintf("%d of %d agents set up", set, n))
+		out.agents = fmt.Sprintf("%d of %d agents set up", set, n)
 	}
 	var count [3]int
 	for _, e := range snap.Context.View.Entries {
@@ -335,7 +380,7 @@ func summary(snap *Snapshot) string {
 		}
 	}
 	if len(here) > 0 {
-		parts = append(parts, strings.Join(here, ", ")+" here")
+		out.here = strings.Join(here, ", ") + " here"
 	}
-	return strings.Join(parts, " · ")
+	return out
 }

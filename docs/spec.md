@@ -1863,8 +1863,9 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   approve or sign in to, and a newer release. An item that needs attention has an icon; a newer release has
   none. Each item has a short detail, and its age when a state time is known: the last check for an update,
   the failed check for a fetch, the state file's time for a sign-in, the last release check for a release. A
-  summary line names the sources with nothing to do, the agents set up of those found, and the instructions,
-  skills and MCP servers a session here gets. With no items, Home says that nothing needs the user and shows
+  summary of one line says what is fine, with the parts that fit, in this order of priority: the instructions,
+  skills and MCP servers a session here gets, the sources with nothing to do (by name, or by count), and the
+  agents set up of those found. With no items, Home says that nothing needs the user and shows
   the summary. Home's count in the menu is the number of items.
 - Home's keys: `enter` opens where an item is handled: the review of an update or of a source to review, the
   source's row for a failed check or a missing download, the trust dialog, the approve dialog, the server's
