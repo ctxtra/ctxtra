@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -127,13 +128,28 @@ func interruptForeground(t *testing.T, x *tui) {
 	if err != nil {
 		t.Fatalf("tmux: %v", err)
 	}
-	out, err = exec.Command("ps", "-o", "tpgid=", "-p", strings.TrimSpace(string(out))).Output()
-	if err != nil {
-		t.Fatalf("ps: %v", err)
+	pid := strings.TrimSpace(string(out))
+	var tpgid string
+	if runtime.GOOS == "linux" {
+		// The e2e image has no ps. tpgid is the fifth field after the
+		// command, which is in parentheses.
+		stat, err := os.ReadFile("/proc/" + pid + "/stat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:])); len(f) > 5 {
+			tpgid = f[5]
+		}
+	} else {
+		out, err := exec.Command("ps", "-o", "tpgid=", "-p", pid).Output()
+		if err != nil {
+			t.Fatalf("ps: %v", err)
+		}
+		tpgid = strings.TrimSpace(string(out))
 	}
-	pgid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	pgid, err := strconv.Atoi(tpgid)
 	if err != nil || pgid <= 1 {
-		t.Fatalf("no foreground process group: %q", out)
+		t.Fatalf("no foreground process group: %q", tpgid)
 	}
 	if err := syscall.Kill(-pgid, syscall.SIGINT); err != nil {
 		t.Fatal(err)
