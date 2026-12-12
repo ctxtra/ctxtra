@@ -367,3 +367,36 @@ func TestStarRequestFile(t *testing.T) {
 		t.Errorf("star-request.json %s", b)
 	}
 }
+
+func TestCheckStar(t *testing.T) {
+	for _, gh := range []string{"yes", "no", "out", "revoked", "fails"} {
+		t.Run(gh, func(t *testing.T) {
+			h := testenv.Home(t)
+			calls := fakeGH(t, h, gh)
+			b := tuiBackend{dir: h, star: &starRun{}}
+			starred, err := b.CheckStar(t.Context())
+			if starred != (gh == "yes") || (err != nil) != (gh == "fails") {
+				t.Fatalf("CheckStar: %v, %v", starred, err)
+			}
+			if strings.Contains(strings.Join(calls(), "|"), "PUT") {
+				t.Fatal("check added a star")
+			}
+			r, err := state.LoadStarRequest()
+			if err != nil || r.Starred != starred {
+				t.Fatalf("recorded %+v, %v", r, err)
+			}
+			if gh == "yes" {
+				before := strings.Join(calls(), "|")
+				if starred, err := b.CheckStar(t.Context()); !starred || err != nil {
+					t.Fatal(starred, err)
+				}
+				if strings.Join(calls(), "|") != before {
+					t.Fatal("checked a recorded star again")
+				}
+				if !(tuiBackend{}).starData(time.Now()).Starred {
+					t.Fatal("recorded star lost without run state")
+				}
+			}
+		})
+	}
+}

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -89,20 +90,28 @@ func def(id ScreenID) screenDef {
 // separator is a gap between groups of the menu.
 const separator ScreenID = -1
 
+// Profiles stays hidden until the app can create profiles.
+const showProfiles = false
+
+func screenVisible(id ScreenID) bool { return id != Profiles || showProfiles }
+
 // menuOrder is the menu: Home and Doctor, what sessions get, ctxtra
 // itself. While ctxtra isn't used yet, Get started is first.
 func menuOrder(notUsed bool) []ScreenID {
+	var order []ScreenID
 	if notUsed {
-		return []ScreenID{Start, separator, Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About}
+		order = []ScreenID{Start, separator, Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About}
+	} else {
+		order = []ScreenID{Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About, Start}
 	}
-	return []ScreenID{Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About, Start}
+	return slices.DeleteFunc(order, func(id ScreenID) bool { return !screenVisible(id) })
 }
 
 // attention is every item that needs the user, in menu order.
 func attention(s *Snapshot) []Item {
 	var out []Item
 	for _, d := range screens {
-		if s != nil {
+		if s != nil && screenVisible(d.id) {
 			out = append(out, d.attention(s)...)
 		}
 	}

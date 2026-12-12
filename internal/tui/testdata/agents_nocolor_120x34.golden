@@ -8,11 +8,11 @@
    Context             [7m▌ ▣  cursor          not set up   —     found since the last setup                            [m   
  > Agents        1       [1m✓[m  claude-code     set up       ✓                                                              
    MCP servers           [1m✓[m  codex           set up       ✓     Codex asks to trust the hooks once, in /hooks            
-   Profiles              [1m✓[m  opencode        set up       ✓                                                              
-                         [1m✓[m  pi              set up       ✓                                                              
-   Settings                                                                                                             
-   About         [1m1 [m      cursor: found since the last setup                                                             
-   Get started                                                                                                          
+                         [1m✓[m  opencode        set up       ✓                                                              
+   Settings              [1m✓[m  pi              set up       ✓                                                              
+   About         [1m1 [m                                                                                                     
+   Get started           cursor: found since the last setup                                                             
+                                                                                                                        
                                                                                                                         
                                                                                                                         
                                                                                                                         

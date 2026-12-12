@@ -1814,7 +1814,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   unreadable `setup.json` counts as none.
 - Shell: a header with the folder ctxtra started in, its repository (its main remote), the active profiles,
   the version and a newer release that the last check found. A menu in the order Home, Doctor · Sources,
-  Context, Agents, MCP servers, Profiles · Settings, About, Get started; while ctxtra isn't used yet, Get started
+  Context, Agents, MCP servers · Settings, About, Get started; while ctxtra isn't used yet, Get started
   is first instead of last. A key bar shows the keys of what has the keyboard.
 - Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
   back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read
@@ -1832,8 +1832,9 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Text from sources, agent files, the log, server definitions, releases and the folder's name and remotes
   is shown with control and format characters escaped, as the CLI shows it. In a single-line field, line
   breaks and tabs are escaped too.
-- Network: opening the app and moving between screens read only local files. The app starts no background
-  checks, and git and ssh never ask for input in its terminal. Reviewing, checking and downloading a source
+- Network: opening the app reads only local files. About checks for an existing GitHub star through signed-in
+  `gh` in the background, at most once per app run. Other screens start no background checks. Git and ssh
+  never ask for input in the app terminal. Reviewing, checking and downloading a source
   use the network, each when the user asks.
 - Sources: a table of the config's sources (name, type, follows, accepted commit, state, last check) and a
   card for the selected one: its commit, what its manifest gives, the bindings that use it and its update
@@ -1883,7 +1884,9 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   don't rewrite. A broken file never asks and stays as it is.
 - Star (`s` on the request or on About): when `gh` is on `PATH` and `gh auth token --hostname github.com`
   succeeds, with its output discarded, `gh api --hostname github.com user/starred/ctxtra/ctxtra` tells whether
-  ctxtra is starred, and the same address with `--method PUT` stars it. Both run only on the key. After a star
+  ctxtra is starred, and the same address with `--method PUT` stars it. Adding a star runs only on the key.
+  About also checks for an existing star when it opens, at most once per app run, and records one it finds.
+  A recorded star hides the star action and key. After a star
   through `gh`, or an existing one, the request doesn't show again. Otherwise the app opens
   `https://github.com/ctxtra/ctxtra` with `$BROWSER`, `open` or `xdg-open`.
 - Feedback (`f` on About) opens `https://github.com/ctxtra/ctxtra/issues/new` with a body of the version and
@@ -1921,8 +1924,11 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   with its entries as written and its conditions that fail; such bindings are never resolved. The agent is the
   agent of the latest hook run in the folder, else the first set-up agent, else none; the profiles are the active
   ones. `a` and `p` show the session as another agent or with other profiles, none included. They change only
-  this screen, and store nothing.
-- Profiles: the profiles that bindings name, then stored names that no binding uses, each with a checkbox for
+  this screen, and store nothing. `enter` on an instruction or skill opens its resolved file, SKILL.md for a
+  skill, through a background backend read capped at 256 KiB with “… cut” when cut. The wide dialog shows
+  its name, source, binding and size. Arrows and `j`/`k` scroll; `pgup`/`pgdn` page; `g`/`G` go to the start or end.
+- Profiles is hidden from the menu and screen links for this release. Its retained screen lists the profiles
+  that bindings name, then stored names that no binding uses, each with a checkbox for
   the selection in `profiles.json` (read from the file also while `CTXTRA_PROFILES` is set), the bindings that
   use it, and the entries of the bindings that need it. `space` toggles, `c` unchecks all, and `enter` saves as
   `profile set` does, or clears as `profile clear` does when nothing is checked. `esc` or `tab` leaves the screen

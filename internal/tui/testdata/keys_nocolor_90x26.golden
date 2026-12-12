@@ -8,11 +8,11 @@
    Context   │ [1mEverywhere[m                                                   │             
    Agents    [1m[m│ [1m↑/k[m       up                                                 │  [1m[m           
    MCP server│ [1m↓/j[m       down                                               │             
-   Profiles  │ [1menter/→/l[m open                                               │             
-             │ [1mtab/⇧tab[m  between the menu and the screen                    │             
-   Settings  │ [1mesc[m       back                                               │             
-   About     [1m[m│ [1mctrl+r[m    read ctxtra's state again                          │  [1m[m           
-   Get starte│ [1m?[m         keys                                               │             
+             │ [1menter/→/l[m open                                               │             
+   Settings  │ [1mtab/⇧tab[m  between the menu and the screen                    │             
+   About     [1m[m│ [1mesc[m       back                                               │  [1m[m           
+   Get starte│ [1mctrl+r[m    read ctxtra's state again                          │             
+             │ [1m?[m         keys                                               │             
              │ [1mq[m         quit                                               │             
              │ [1mctrl+c[m    quit, also while typing                            │             
              │                                                              │             

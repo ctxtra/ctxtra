@@ -30,6 +30,56 @@ func toAbout(m *model) {
 	press(m, kEnter)
 }
 
+func TestAboutExistingStar(t *testing.T) {
+	for _, recorded := range []bool{false, true} {
+		f := newFake()
+		f.snap.About.Star.Starred, f.checkedStar = recorded, true
+		m := testModel(f, 120, 34, true)
+		if f.starChecks != 0 {
+			t.Fatal("checked before About opened")
+		}
+		toAbout(m)
+		wantChecks := 1
+		if recorded {
+			wantChecks = 0
+		}
+		if f.starChecks != wantChecks {
+			t.Fatalf("checks %d, want %d", f.starChecks, wantChecks)
+		}
+		for _, size := range [][2]int{{120, 34}, {90, 26}} {
+			m.w, m.h = size[0], size[1]
+			text := screenText(t, m, m.w, m.h)
+			if strings.Contains(text, "s  Star on GitHub") || strings.Contains(text, "s star") {
+				t.Fatal(text)
+			}
+			for _, k := range m.screens[About].Keys() {
+				if slices.Contains(k.Keys(), "s") {
+					t.Fatal("star key still shown")
+				}
+			}
+		}
+		press(m, kS, kEsc, kUp, kDown, kEnter)
+		if f.starChecks != wantChecks || len(f.aboutCalls) != 0 {
+			t.Fatal("existing star checked or added again")
+		}
+	}
+}
+
+func TestAboutCheckRunsInCommand(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, true)
+	m.cur = Settings
+	_, cmd := m.Update(kDown)
+	if cmd == nil || f.starChecks != 0 {
+		t.Fatal("check did not stay in a command")
+	}
+	run(m, cmd)
+	press(m, kUp, kDown, kEnter)
+	if f.starChecks != 1 {
+		t.Fatal("unstarred check repeated")
+	}
+}
+
 func TestAboutGolden(t *testing.T) {
 	noRelease := func(f *fake) { f.snap.About.Release = nil }
 	noCommand := func(f *fake) {
@@ -132,7 +182,7 @@ func TestAboutCopy(t *testing.T) {
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) })
-	for range 8 {
+	for range 7 {
 		tm.Send(kDown)
 	}
 	tm.Send(kEnter)
@@ -226,6 +276,8 @@ func TestAboutStarAndFeedback(t *testing.T) {
 		t.Errorf("no result of the star through gh:\n%s", s)
 	}
 	f.starErr = errors.New("gh: HTTP 500\x1b[31m")
+	f.snap.About.Star = StarData{}
+	press(m, kCtrlR)
 	press(m, kS)
 	if s := m.render(); !strings.Contains(s, `Can't star ctxtra: gh: HTTP 500\u001b[31m`) {
 		t.Errorf("no error of the star:\n%s", ansi.Strip(s))

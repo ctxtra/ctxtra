@@ -8,11 +8,11 @@
    Context               check-releases                      [1mtrue[m          true                                         
    Agents        [1m1 [m      max-ctx-chars                       [1m40000[m         0                                            
    MCP servers           session-message.max-instructions    default       30                                           
-   Profiles            [7m▌ session-message.max-skills          default       30                                        [m   
-                                                                                                                        
- > Settings              [1mCTXTRA'S SKILLS[m   system-skills: enabled ones apply to every session                           
-   About         [1m1 [m      [1mSKILL[m             [1mENABLED[m   [1mFILES[m          [1mWHAT IT DOES[m                                        
-   Get started         ──────────────────────────────────────────────────────────────────────────────────────────────   
+                       [7m▌ session-message.max-skills          default       30                                        [m   
+ > Settings                                                                                                             
+   About         [1m1 [m      [1mCTXTRA'S SKILLS[m   system-skills: enabled ones apply to every session                           
+   Get started           [1mSKILL[m             [1mENABLED[m   [1mFILES[m          [1mWHAT IT DOES[m                                        
+                       ──────────────────────────────────────────────────────────────────────────────────────────────   
                          ctxtra            [1m✓ yes[m     installed      Teaches agents ctxtra's commands and safe confi…    
                          ctxtra-follow     [1m✓ yes[m     installed      Gets your context for another folder the agent …    
                                                                                                                         

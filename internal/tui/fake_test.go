@@ -42,8 +42,30 @@ type fake struct {
 	// feedback.
 	aboutCalls []string
 	// starRes and starErr are what Star returns.
-	starRes Starred
-	starErr error
+	starRes     Starred
+	starErr     error
+	starChecks  int
+	checkedStar bool
+	fileText    Text
+	fileErr     error
+	fileReads   []ContextEntry
+}
+
+func (f *fake) ContextFile(_ context.Context, e ContextEntry) (Text, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fileReads = append(f.fileReads, e)
+	return f.fileText, f.fileErr
+}
+
+func (f *fake) CheckStar(context.Context) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.starChecks++
+	if f.checkedStar {
+		f.snap.About.Star = StarData{Starred: true}
+	}
+	return f.checkedStar, nil
 }
 
 func newFake() *fake {

@@ -19,6 +19,8 @@ type ContextBackend interface {
 	// Context is what a session in the folder gets as agent, "" for none,
 	// with exactly profiles active, none included. It stores nothing.
 	Context(ctx context.Context, agent string, profiles []string) (*ContextView, error)
+	// ContextFile reads the file identified by the resolved entry.
+	ContextFile(ctx context.Context, entry ContextEntry) (Text, error)
 }
 
 // ContextData is Context's part of the snapshot.
@@ -73,6 +75,8 @@ type ContextView struct {
 // session.
 type ContextEntry struct {
 	Kind EntryKind
+	// File is the backend's resolved file path, used only for preview reads.
+	File string
 	// Name is the file, the skill's name or the server.
 	Name Line
 	// Source is the source it comes from, or where else: local, config,
@@ -131,8 +135,9 @@ var (
 // profiles, or as the agent and profiles the user picks. A pick changes
 // only this screen and stores nothing.
 type contextScreen struct {
-	app  *app
-	data ContextData
+	app    *app
+	data   ContextData
+	folder Line
 	// agent and profiles are what the screen shows; picked is set while
 	// they aren't the snapshot's.
 	agent    string
@@ -169,6 +174,7 @@ type contextViewMsg struct {
 
 func (s *contextScreen) Load(snap *Snapshot) {
 	s.data = snap.Context
+	s.folder = snap.Header.Folder
 	if !s.picked {
 		s.agent, s.profiles = s.data.View.Agent.String(), strs(s.data.View.Profiles)
 		s.view, s.err = s.data.View, nil
@@ -230,6 +236,16 @@ func (s *contextScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.top = max(s.top-max(s.h-1, 1), 0)
 		case key.Matches(msg, keyPageDown):
 			s.top = min(s.top+max(s.h-1, 1), s.bottom)
+		case key.Matches(msg, keyOpen) && !s.loading && s.sel < len(s.view.Entries):
+			e := s.view.Entries[s.sel]
+			if e.Kind == Server {
+				return nil, true
+			}
+			d := &contextFileDialog{entry: e, loading: true}
+			return openDialogThen(d, func() tea.Msg {
+				text, err := s.app.backend.ContextFile(s.app.ctx, e)
+				return contextFileMsg{d, text, err}
+			}), true
 		case key.Matches(msg, keyAgent):
 			names := append(strs(s.data.Agents), "")
 			return openDialog(&agentPicker{names: names, sel: max(slices.Index(names, s.agent), 0), profiles: s.profiles}), true
@@ -287,7 +303,9 @@ func chip(p theme.Palette, label, value string) string {
 	return theme.Paint(s, p.Sub, p.Chip, false)
 }
 
-func (s *contextScreen) Keys() []key.Binding { return []key.Binding{keyScroll, keyAgent, keyProfiles} }
+func (s *contextScreen) Keys() []key.Binding {
+	return []key.Binding{keyScroll, key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "preview")), keyAgent, keyProfiles}
+}
 
 func (s *contextScreen) View(p theme.Palette, w, h int) []string {
 	s.sel = min(s.sel, max(len(s.view.Entries)-1, 0))
@@ -317,6 +335,9 @@ func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, bold)))
 		}
 	}
+	folder := cutStart(s.folder.String(), max(w-4-theme.Width("What a session started in  gets"), 1))
+	para("What a session started in "+folder+" gets", p.Sub, false)
+	out = append(out, theme.Space(w, bg))
 	if s.err != nil {
 		para("✕ Can't read this session: "+NewLine(s.err.Error()).String(), p.Err, false)
 		out = append(out, theme.Space(w, bg))

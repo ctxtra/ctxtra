@@ -2,6 +2,8 @@ package tui
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/teatest/v2"
+	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
 // toContext opens Context from the menu.
@@ -295,5 +298,85 @@ func TestContextLeftOutSize(t *testing.T) {
 	toContext(m)
 	if s := screenText(t, m, 200, 34); !strings.Contains(s, "go/style.md · from team-ctx · binding go-repos · 2,100 chars, left out over max-ctx-chars") {
 		t.Errorf("the size of a left-out entry isn't shown:\n%s", s)
+	}
+}
+
+func TestContextFileDialog(t *testing.T) {
+	f := newFake()
+	f.fileText = NewText(strings.Repeat("Preview content\n", 150) + "LAST LINE")
+	m := testModel(f, 120, 34, true)
+	toContext(m)
+	_, cmd := m.Update(kEnter)
+	if len(f.fileReads) != 0 {
+		t.Fatal("file read on Update")
+	}
+	run(m, cmd)
+	if len(f.fileReads) != 1 || f.fileReads[0].Name != f.snap.Context.View.Entries[0].Name {
+		t.Fatal("wrong file read")
+	}
+	text := screenText(t, m, 120, 34)
+	for _, want := range []string{"Preview content", "from team-ctx", "binding go-repos", "2,100 chars", "pgup/pgdn"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q:\n%s", want, text)
+		}
+	}
+	d := m.dialogs[0].(*contextFileDialog)
+	press(m, typed("G")...)
+	if text := screenText(t, m, 120, 34); !strings.Contains(text, "LAST LINE") {
+		t.Fatal("G misses end")
+	}
+	press(m, typed("g")...)
+	if d.top != 0 {
+		t.Fatal("g misses start")
+	}
+	press(m, typed("j")...)
+	if d.top != 1 {
+		t.Fatal("j does not scroll")
+	}
+	press(m, typed("k")...)
+	if d.top != 0 {
+		t.Fatal("k does not scroll")
+	}
+	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if d.top != d.page {
+		t.Fatal("pgdn does not page")
+	}
+	press(m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	if d.top != 0 {
+		t.Fatal("pgup does not page")
+	}
+	press(m, kEsc)
+	if len(m.dialogs) != 0 || !m.onScreen {
+		t.Fatal("esc did not close preview")
+	}
+	for range 4 {
+		press(m, kDown)
+	}
+	press(m, kEnter)
+	if f.fileReads[1].Kind != Skill {
+		t.Fatal("skill not previewed")
+	}
+	press(m, kEsc, kDown, kDown, kDown, kEnter)
+	if len(f.fileReads) != 2 {
+		t.Fatal("server preview read a file")
+	}
+}
+
+func TestContextFileErrorAndFrames(t *testing.T) {
+	for _, size := range [][2]int{{120, 34}, {90, 26}} {
+		f := newFake()
+		f.fileText = NewText("---\ndescription: Example skill.\n---\n\nRead the instructions.\n\tIndented text.")
+		m := testModel(f, size[0], size[1], false)
+		toContext(m)
+		press(m, kEnter)
+		frame := m.render()
+		checkFrame(t, frame, size[0], size[1])
+		golden(t, fmt.Sprintf("context_preview_dark_%dx%d", size[0], size[1]), frame)
+	}
+	d := &contextFileDialog{entry: ContextEntry{Name: NewLine("missing.md")}, loading: true}
+	d.Update(contextFileMsg{d: d, err: errors.New("gone\x1b[31m")})
+	text := strings.Join(d.View(theme.Plain(), 80, 20), "\n")
+	if !strings.Contains(text, `Can't read this file: gone\u001b[31m`) {
+		t.Fatal(text)
 	}
 }

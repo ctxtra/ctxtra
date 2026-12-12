@@ -120,9 +120,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case quitDeadlineMsg:
 		return m, tea.Quit
 	case goToMsg:
+		if !screenVisible(msg.screen) {
+			return m, nil
+		}
 		m.cur, m.onScreen = msg.screen, true
 		cmd, _ := m.screens[msg.screen].Update(msg)
-		return m, cmd
+		return m, tea.Batch(cmd, m.opened())
 	case openDialogMsg:
 		m.dialogs = append(m.dialogs, msg.d)
 		return m, msg.then
@@ -237,10 +240,22 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 		m.onScreen = false
 	case !m.onScreen && key.Matches(k, keyUp):
 		m.move(-1)
+		return m.opened()
 	case !m.onScreen && key.Matches(k, keyDown):
 		m.move(1)
+		return m.opened()
 	case !m.onScreen && key.Matches(k, keyOpen, keySwitch):
 		m.onScreen = true
+	}
+	return nil
+}
+
+// opener is a screen with a background read when it becomes visible.
+type opener interface{ Open() tea.Cmd }
+
+func (m *model) opened() tea.Cmd {
+	if s, ok := m.screens[m.cur].(opener); ok {
+		return s.Open()
 	}
 	return nil
 }

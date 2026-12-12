@@ -220,8 +220,8 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// Opening the app and visiting every screen uses no network: git may only
-// read local repositories, gh and connections through the proxy are
+// Opening the app and visiting screens without signed-in gh uses no network:
+// git may only read local repositories, gh API calls and proxy connections are
 // recorded, and so are the process's own HTTP requests. A source has an
 // update check due, and a newer release was found earlier.
 func TestTUINoNetwork(t *testing.T) {
@@ -246,7 +246,7 @@ for a in "$@"; do
 done
 exec '`+git+`' "$@"
 `)
-	testenv.Write(t, filepath.Join(bin, "gh"), "#!/bin/sh\necho \"gh $*\" >> '"+log+"'\nexit 1\n")
+	testenv.Write(t, filepath.Join(bin, "gh"), "#!/bin/sh\n[ \"$*\" = \"auth token --hostname github.com\" ] && exit 1\necho \"gh $*\" >> '"+log+"'\nexit 1\n")
 	for _, f := range []string{"git", "gh"} {
 		if err := os.Chmod(filepath.Join(bin, f), 0o755); err != nil {
 			t.Fatal(err)

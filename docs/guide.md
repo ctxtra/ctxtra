@@ -689,7 +689,7 @@ error.
 
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
-The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
+The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
 
 **Settings** lists the program settings that `ctxtra config set` changes, with their values in the config and
@@ -711,11 +711,14 @@ stays on screen for terminals that don't support that. Press `n` to read all the
 the release and never runs the upgrade. When ctxtra can't tell how it was installed, upgrade it the way you
 installed it.
 
+About hides the star action when ctxtra has recorded your star. The first time you open About in each app run,
+it also checks for an existing star through signed-in `gh` in the background and records one it finds.
 Press `s` on About to star ctxtra on GitHub. When `gh` is installed and signed in to github.com, ctxtra asks
 GitHub through `gh` whether you starred ctxtra and stars it when you haven't. It never reads or shows your token.
 Otherwise it opens github.com/ctxtra/ctxtra in your browser, and sends nothing. Press `f` to send feedback: it
 opens a new GitHub issue in your browser with only the ctxtra version and the OS filled in, such as
-"ctxtra v0.7.1, darwin". No paths, config or names. Nothing goes to GitHub before you press a key.
+"ctxtra v0.7.1, darwin". No paths, config or names. Starring and opening feedback need your key; the existing-star
+check runs when About opens.
 
 After a week of use and 20 hook runs, Home asks whether ctxtra is useful to you: `s` stars it, `n` asks
 again in 30 days, and `x` never asks again. It doesn't ask on the app's first run, or after you starred ctxtra
@@ -745,14 +748,9 @@ shows the session's errors, and sources a binding names that can't be used yet. 
 here" lists the bindings that don't apply in the folder, with their entries and the condition that fails.
 Context opens as the agent of the latest session in the folder (else the first agent set up) with the active
 profiles. Press `a` to see it as another agent and `p` to pick other profiles, or none. This is a preview:
-it stores nothing.
-
-**Profiles** lists the profiles your bindings name, with a checkbox for the selection stored on this machine,
-the bindings that use each, and what they add. `space` checks or unchecks a profile, `c` unchecks all, and
-`enter` saves, as `ctxtra profile set` and `ctxtra profile clear` do. Leaving the screen with `esc` or `tab`
-drops a change that isn't saved, and the screen says so. A selection file that can't be read is shown and never
-overwritten. The screen says where the active profiles come from. `CTXTRA_PROFILES` overrides the stored
-selection for one launch, and running sessions keep their profiles until they end or you run `/clear`.
+it stores nothing. Press `enter` on an instruction or skill to read its file (a skill opens SKILL.md).
+The dialog shows the name, source, binding and size. Use arrows or `j`/`k` to scroll, `pgup`/`pgdn` to page,
+and `g`/`G` for the start or end. `esc` closes it. Previews stop at 256 KiB and show “… cut” when cut.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.

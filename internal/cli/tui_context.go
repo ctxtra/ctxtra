@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 
@@ -100,10 +102,10 @@ func contextView(env *resolve.Env, dir, agentName string, active profile.Active)
 			name = h.SourcePath
 		}
 		v.Entries = append(v.Entries, tui.ContextEntry{Kind: tui.Instruction, Name: tui.NewLine(name), Source: hitSource(h),
-			Binding: tui.NewLine(h.Origin), Chars: resolve.Chars(h.Content), Left: tui.NewLine(left[h.Path])})
+			File: h.Path, Binding: tui.NewLine(h.Origin), Chars: resolve.Chars(h.Content), Left: tui.NewLine(left[h.Path])})
 	}
 	for _, h := range all.Skills {
-		e := tui.ContextEntry{Kind: tui.Skill, Name: tui.NewLine(h.Name), Source: hitSource(h), Binding: tui.NewLine(h.Origin), Chars: resolve.SkillChars(h)}
+		e := tui.ContextEntry{Kind: tui.Skill, File: h.Path, Name: tui.NewLine(h.Name), Source: hitSource(h), Binding: tui.NewLine(h.Origin), Chars: resolve.SkillChars(h)}
 		if h.Origin == "" {
 			e.Source, e.Binding = tui.NewLine("ctxtra"), tui.NewLine("system-skills")
 		}
@@ -160,6 +162,31 @@ func contextView(env *resolve.Env, dir, agentName string, active profile.Active)
 		v.NotHere = append(v.NotHere, nh)
 	}
 	return v
+}
+
+const contextPreviewLimit = 256 << 10
+
+func (b tuiBackend) ContextFile(ctx context.Context, entry tui.ContextEntry) (tui.Text, error) {
+	if err := ctx.Err(); err != nil {
+		return tui.Text{}, err
+	}
+	if entry.Kind == tui.Server || entry.File == "" {
+		return tui.Text{}, fmt.Errorf("this entry has no file")
+	}
+	f, err := os.Open(entry.File)
+	if err != nil {
+		return tui.Text{}, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, contextPreviewLimit+1))
+	if err != nil {
+		return tui.Text{}, err
+	}
+	text := string(data)
+	if len(data) > contextPreviewLimit {
+		text = strings.ToValidUTF8(string(data[:contextPreviewLimit]), "") + "\n… cut"
+	}
+	return tui.NewText(text), nil
 }
 
 // hitSource is where h comes from: its source, or local for a file on
