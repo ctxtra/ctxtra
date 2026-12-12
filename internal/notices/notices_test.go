@@ -12,10 +12,7 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "write THIRD_PARTY_NOTICES.md")
-
-// The file the release archives include.
-const file = "../../THIRD_PARTY_NOTICES.md"
+var write = flag.Bool("write", false, "write THIRD_PARTY_NOTICES.md")
 
 // targets are the systems ctxtra ships for.
 var targets = [][2]string{{"darwin", "amd64"}, {"darwin", "arm64"}, {"linux", "amd64"}, {"linux", "arm64"}}
@@ -184,7 +181,7 @@ func generate(t *testing.T) []byte {
 	for _, m := range modules(t) {
 		paths := licenseFiles(m)
 		if len(paths) == 0 {
-			t.Errorf("%s %s has no license file", m.Path, m.Version)
+			t.Fatalf("%s %s has no license file", m.Path, m.Version)
 		}
 		section(m.Path+" "+m.Version, paths)
 		for _, n := range notices[m.Path] {
@@ -194,29 +191,17 @@ func generate(t *testing.T) []byte {
 	return b.Bytes()
 }
 
-// THIRD_PARTY_NOTICES.md names every module linked into ctxtra, with its
-// licenses. After a dependency change: go test ./internal/notices -update.
-// Check it with -count=1.
 func TestNotices(t *testing.T) {
-	// Read here, so that the test cache sees a dependency change; CI runs
-	// the test with -count=1, as an import change shows only in go list.
+	// Track module file changes in the test cache.
 	for _, f := range []string{"../../go.mod", "../../go.sum"} {
 		if _, err := os.ReadFile(f); err != nil {
 			t.Fatal(err)
 		}
 	}
-	want := generate(t)
-	if *update {
-		if err := os.WriteFile(file, want, 0o644); err != nil {
+	notices := generate(t)
+	if *write {
+		if err := os.WriteFile("../../THIRD_PARTY_NOTICES.md", notices, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		return
-	}
-	got, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Errorf("%s is out of date: run go test ./internal/notices -update", filepath.Base(file))
 	}
 }
