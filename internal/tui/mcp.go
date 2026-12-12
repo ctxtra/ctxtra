@@ -333,7 +333,7 @@ func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	case key.Matches(k, keyRevoke) && canRevoke(r):
 		s.note = ""
 		return openDialog(&confirmDialog{
-			title: "Revoke " + short(id),
+			a: s.a, title: "Revoke " + short(id), what: "revoking " + id,
 			text: []string{
 				"Revoking withdraws the approval of " + id + " on this machine: new sessions don't start it until you approve it again.",
 				"Its credentials and the provider's grants stay. Sessions that run now keep their connections; close them to stop those.",
@@ -352,7 +352,8 @@ func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 				"The provider isn't told: the sign-in stays valid there until it expires or you remove it in the provider's settings.")
 		}
 		return openDialog(&confirmDialog{
-			title: "Sign out of " + short(id), text: text, key: keySignOut, label: "Sign out",
+			a: s.a, title: "Sign out of " + short(id), what: "signing out of " + id,
+			text: text, key: keySignOut, label: "Sign out",
 			run: func() (string, error) {
 				return "deleted the sign-in and secret values of " + id + " on this machine", b.Logout(ctx, ref)
 			},
@@ -696,9 +697,9 @@ func (d *approveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			d.busy = true
 			b, ctx, ref, fp, id := d.a.backend, d.a.ctx, d.ref, d.view.Fingerprint, d.view.ID.String()
-			return func() tea.Msg {
+			return d.a.write("approving "+id, func() tea.Msg {
 				return mcpDoneMsg{d, "approved " + id + " on this machine; no connection or command started", b.Approve(ctx, ref, fp)}
-			}, true
+			}), true
 		default:
 			return nil, false
 		}
@@ -822,7 +823,10 @@ func short(id string) string {
 
 // confirmDialog asks before an action that changes what sessions get.
 type confirmDialog struct {
+	a     *app
 	title string
+	// what says what run does, while quitting waits for it.
+	what  string
 	text  []string
 	key   key.Binding
 	label string
@@ -846,10 +850,10 @@ func (d *confirmDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if !d.busy {
 			d.busy = true
-			return func() tea.Msg {
+			return d.a.write(d.what, func() tea.Msg {
 				note, err := d.run()
 				return mcpDoneMsg{d, note, err}
-			}, true
+			}), true
 		}
 		return nil, true
 	}

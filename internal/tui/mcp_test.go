@@ -354,6 +354,23 @@ func TestMCPRevoke(t *testing.T) {
 	}
 }
 
+// Quitting waits for a revoke, a sign-out or an approval that runs.
+func TestMCPQuitWaits(t *testing.T) {
+	for _, keys := range [][]tea.KeyPressMsg{{kDown, kDown, kDown, kV, kV}, {kDown, kDown, kDown, kO, kO}, {kA, kA}} {
+		m := testModel(newFake().withMCP(), 120, 34, false)
+		m.quitWait = 0
+		press(m, toMCP...)
+		press(m, keys[:len(keys)-1]...)
+		_, write := m.Update(keys[len(keys)-1])
+		if _, cmd := m.Update(kCtrlC); quits(cmd) || !m.quitting {
+			t.Fatalf("%v: the app quits while the write runs", keys)
+		}
+		if _, cmd := m.Update(write()); !quits(cmd) {
+			t.Errorf("%v: the app doesn't quit when the write ends", keys)
+		}
+	}
+}
+
 // o asks first, saying what signing out deletes and keeps.
 func TestMCPSignOut(t *testing.T) {
 	f := newFake().withMCP()
