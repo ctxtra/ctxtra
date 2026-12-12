@@ -100,7 +100,7 @@ func (f *fake) withMCP() *fake {
 		},
 		Session: &MCPSession{Agent: NewLine("claude-code"), Started: now.Add(-4 * time.Minute), DeadlineMs: 1500, ListMs: 500, ResolveMs: 40,
 			Servers: []MCPSessionServer{
-				{Name: NewLine("linear"), State: Missing, Reason: NewLine("needs sign-in: run ctxtra mcp login linear")},
+				{Name: NewLine("linear"), State: Missing, Reason: NewLine("needs sign-in: the server rejected the sign-in")},
 				{Name: NewLine("pg"), State: Ready, Ms: 300},
 			}},
 	}
@@ -167,7 +167,7 @@ func TestMCPScreen(t *testing.T) {
 		"needs sign-in · 2d", "not known yet", "none needed",
 		"LAST SESSION HERE  claude-code, 4m ago",
 		"first tool list after 0.5 s (waits up to 1.5 s) · ctxtra's own start 0.04 s",
-		"missing: needs sign-in: run ctxtra mcp login linear",
+		"missing: needs sign-in: the server rejected the sign-in",
 	} {
 		if !strings.Contains(sc, want) {
 			t.Errorf("the screen has no %q:\n%s", want, sc)
@@ -177,6 +177,18 @@ func TestMCPScreen(t *testing.T) {
 	press(m, kDown, kDown, kDown, kDown, kDown)
 	if sc := mcpScreenText(m); !strings.Contains(sc, `the dev database\u000anot prod`) {
 		t.Errorf("pg's notes aren't one escaped line:\n%s", sc)
+	}
+}
+
+// Without servers the screen says so, and names no command to run.
+func TestMCPEmpty(t *testing.T) {
+	f := newFake().withMCP()
+	f.snap.MCP.Servers = nil
+	m := testModel(f, 120, 34, false)
+	press(m, toMCP...)
+	sc := mcpScreenText(m)
+	if !strings.Contains(sc, "No MCP servers in the config or the manifests of its sources.") || strings.Contains(sc, "ctxtra mcp") {
+		t.Errorf("empty screen:\n%s", sc)
 	}
 }
 

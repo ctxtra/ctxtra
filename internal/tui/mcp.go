@@ -396,7 +396,7 @@ func (s *mcpScreen) View(p theme.Palette, w, h int) []string {
 	if len(s.data.Servers) == 0 {
 		below := s.below(p, w)
 		s.more = max(min(s.more, len(below)-(h-2)), 0)
-		out := []string{text("No MCP servers in the config or the manifests of its sources.", p.Sub), text("Add one with ctxtra mcp add.", p.Dim)}
+		out := []string{text("No MCP servers in the config or the manifests of its sources.", p.Sub)}
 		return theme.Block(append(out, below[s.more:]...), w, h, bg)
 	}
 	below := append([]string{theme.Space(w, bg)}, s.details(p, w)...)
