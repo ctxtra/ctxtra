@@ -2,6 +2,10 @@ version: 2
 
 project_name: ctxtra
 
+before:
+  hooks:
+    - go test -count=1 ./internal/notices -write
+
 builds:
   - main: ./cmd/ctxtra
     binary: ctxtra

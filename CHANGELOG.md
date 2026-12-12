@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update Go and `golang.org/x/net` to pick up security fixes.
+
 ## v0.7.2
 
 - Bundled skills are enabled by name in `system-skills` and apply to every session.
