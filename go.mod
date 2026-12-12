@@ -3,7 +3,7 @@ module github.com/ctxtra/ctxtra
 go 1.27.5
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/godbus/dbus/v5 v5.2.4
