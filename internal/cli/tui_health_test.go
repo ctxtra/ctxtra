@@ -17,31 +17,32 @@ import (
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
 
-// The app runs only setup, download, enabling a skill and profile clear;
-// decisions open their dialog or flow; the rest are commands to run.
+// The app runs setup, download, enabling a skill and profile clear;
+// decisions open their dialog or the sign-in; each says what enter does.
 func TestTUIFixKinds(t *testing.T) {
 	for _, tc := range []struct {
-		fix  fix.Fix
-		want tui.FixAction
+		fix   fix.Fix
+		want  tui.FixAction
+		label string
 	}{
-		{fix.Fix{Kind: fix.Setup, Arg: "codex"}, tui.FixRun},
-		{fix.Fix{Kind: fix.Download}, tui.FixRun},
-		{fix.Fix{Kind: fix.SkillInstall, Arg: "ctxtra"}, tui.FixRun},
-		{fix.Fix{Kind: fix.ProfileClear}, tui.FixRun},
-		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixReview},
-		{fix.Fix{Kind: fix.Trust, Arg: "notes"}, tui.FixTrust},
-		{fix.Fix{Kind: fix.Approve, Arg: "obs:grafana"}, tui.FixApprove},
-		{fix.Fix{Kind: fix.SignIn, Arg: "obs:grafana"}, tui.FixSignIn},
-		{fix.Fix{Kind: fix.SetupAll}, tui.FixCommand},
-		{fix.Fix{Kind: "something-new"}, tui.FixCommand},
-		{fix.Fix{}, tui.FixNone},
+		{fix.Fix{Kind: fix.Setup, Arg: "codex"}, tui.FixRun, "set up codex"},
+		{fix.Fix{Kind: fix.SetupAll}, tui.FixRun, "set up agents"},
+		{fix.Fix{Kind: fix.Download}, tui.FixRun, "download"},
+		{fix.Fix{Kind: fix.SkillInstall, Arg: "ctxtra"}, tui.FixRun, "enable skill"},
+		{fix.Fix{Kind: fix.ProfileClear}, tui.FixRun, "clear profiles"},
+		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixReview, "review"},
+		{fix.Fix{Kind: fix.Trust, Arg: "notes"}, tui.FixTrust, "trust"},
+		{fix.Fix{Kind: fix.Approve, Arg: "obs:grafana"}, tui.FixApprove, "approve"},
+		{fix.Fix{Kind: fix.SignIn, Arg: "obs:grafana"}, tui.FixSignIn, "sign in"},
+		{fix.Fix{Kind: "something-new"}, tui.FixNone, ""},
+		{fix.Fix{}, tui.FixNone, ""},
 	} {
 		got := tuiFix(tc.fix)
-		if got.Action != tc.want || got.Kind != string(tc.fix.Kind) || got.Name != tc.fix.Arg || got.Command.String() != tc.fix.Command() {
-			t.Errorf("tuiFix(%+v) = %+v, want action %v", tc.fix, got, tc.want)
+		if got.Action != tc.want || got.Label.String() != tc.label {
+			t.Errorf("tuiFix(%+v) = %+v, want action %v, label %q", tc.fix, got, tc.want, tc.label)
 		}
-		if tc.fix.Kind != "" && tc.fix.Kind != "something-new" && tc.fix.Command() == "" {
-			t.Errorf("%s has no command", tc.fix.Kind)
+		if got.Action != tui.FixNone && (got.Kind != string(tc.fix.Kind) || got.Name != tc.fix.Arg) {
+			t.Errorf("tuiFix(%+v) = %+v", tc.fix, got)
 		}
 	}
 
@@ -49,11 +50,47 @@ func TestTUIFixKinds(t *testing.T) {
 	// action says.
 	testenv.Home(t)
 	b := tuiBackend{version: "test", dir: t.TempDir()}
-	for _, k := range []fix.Kind{fix.Review, fix.Trust, fix.Approve, fix.SignIn, fix.SetupAll, "something-new"} {
-		f := tuiFix(fix.Fix{Kind: k, Arg: "x"})
-		f.Action = tui.FixRun
-		if _, err := b.RunFix(t.Context(), f); err == nil || !strings.Contains(err.Error(), "run it in a terminal") {
+	for _, k := range []fix.Kind{fix.Review, fix.Trust, fix.Approve, fix.SignIn, "something-new"} {
+		f := tui.Fix{Action: tui.FixRun, Kind: string(k), Name: "x"}
+		if _, err := b.RunFix(t.Context(), f); err == nil || !strings.Contains(err.Error(), "can't run this fix") {
 			t.Errorf("RunFix ran %s: %v", k, err)
+		}
+	}
+}
+
+// The app shows doctor's messages without their advice to run a ctxtra
+// command: a key fixes the problem there, or nothing does.
+func TestWithoutCommand(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"team-ctx has new commits on main; run `ctxtra source update team-ctx` to review them.", "team-ctx has new commits on main"},
+		{"MCP server obs:grafana: it isn't approved on this machine; run `ctxtra mcp approve obs:grafana`; it is left out",
+			"MCP server obs:grafana: it isn't approved on this machine; it is left out"},
+		{"source kit: the accepted commit 9f8e7d6 is not downloaded on this machine; run `ctxtra source download`",
+			"source kit: the accepted commit 9f8e7d6 is not downloaded on this machine"},
+		{"SessionStart has no ctxtra hook; run ctxtra setup --agent codex (Codex will then ask you to trust the hooks again)", "SessionStart has no ctxtra hook"},
+		{"the hooks run ~/bin/ctxtra, not this ctxtra (~/go/bin/ctxtra); to switch, run ctxtra setup --agent pi", "the hooks run ~/bin/ctxtra, not this ctxtra (~/go/bin/ctxtra)"},
+		{"hooks gone from ~/.pi/settings.json; if that wasn't on purpose, run ctxtra setup --agent pi; if it was, ctxtra setup --remove --agent pi stops this notice",
+			"hooks gone from ~/.pi/settings.json"},
+		{"~/.hermes/plugins/ctxtra/plugin.yaml isn't ctxtra's: delete it, then run ctxtra setup --agent hermes-agent", "~/.hermes/plugins/ctxtra/plugin.yaml isn't ctxtra's: delete it"},
+		{"~/.codex/config.toml: changed by hand; left alone. Restore or delete it, then run ctxtra setup --agent codex", "~/.codex/config.toml: changed by hand; left alone. Restore or delete it"},
+		{"setup.json: bad JSON: which agents ctxtra set up isn't known; ctxtra setup writes it again", "setup.json: bad JSON: which agents ctxtra set up isn't known"},
+		{"skill foo is not enabled; run ctxtra skill install foo", "skill foo is not enabled"},
+		{"kit/.git is not a folder; delete the commit's folder and run ctxtra source download", "kit/.git is not a folder; delete the commit's folder"},
+		{"cursor: found since the last ctxtra setup", "cursor: found since the last ctxtra setup"},
+		{"ctxtra setup: can't write ~/x: permission denied", "ctxtra setup: can't write ~/x: permission denied"},
+		{"enable ctxtra's plugin: run hermes plugins enable ctxtra", "enable ctxtra's plugin: run hermes plugins enable ctxtra"},
+		{"~/.cursor/mcp.json: the MCP server ctxtra-proxy doesn't run ctxtra mcp proxy; rename or delete it, then run ctxtra setup --agent cursor",
+			"~/.cursor/mcp.json: the MCP server ctxtra-proxy doesn't run ctxtra mcp proxy; rename or delete it"},
+		{"~/dev/dotfiles is in a repository with the remotes github.com/me/dotfiles, which others can push to; to read it live, run `ctxtra source trust dotfiles`; to read reviewed commits, use a repo source: `ctxtra source add --repo ~/dev/dotfiles`",
+			"~/dev/dotfiles is in a repository with the remotes github.com/me/dotfiles, which others can push to"},
+		{"the ctxtra MCP proxy is gone from ~/.cursor/mcp.json; if that wasn't on purpose, run ctxtra setup --agent cursor; if it was, ctxtra setup --remove --agent cursor stops this notice",
+			"the ctxtra MCP proxy is gone from ~/.cursor/mcp.json"},
+		{"the ctxtra MCP proxy is missing; run ctxtra setup --agent cursor", "the ctxtra MCP proxy is missing"},
+		{"team: the source has errors; see ctxtra doctor", "team: the source has errors"},
+		{"~/.ctxtra can be deleted once every agent is set up again with ctxtra setup", "~/.ctxtra can be deleted once every agent is set up again"},
+	} {
+		if got := withoutCommand(tc.in); got != tc.want {
+			t.Errorf("withoutCommand(%q)\n= %q\nwant %q", tc.in, got, tc.want)
 		}
 	}
 }
@@ -219,6 +256,37 @@ func TestTUIAgents(t *testing.T) {
 	}
 }
 
+// Set up agents, the fix of an unreadable setup.json, sets up every agent
+// found here, as ctxtra setup does.
+func TestTUIRunFixSetupAll(t *testing.T) {
+	h := testenv.Home(t)
+	t.Setenv("PATH", t.TempDir())
+	bin := fakeBin(t, filepath.Join(h, "bin", "ctxtra"))
+	binary = func() (string, []string, error) { return bin, nil, nil }
+	running = func() string { return bin }
+	t.Cleanup(func() { running, binary = setup.Running, setup.Binary })
+	if err := os.MkdirAll(filepath.Join(h, ".cursor"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Write(t, state.SetupsPath(), "{not json")
+	b := tuiBackend{version: "test", dir: h}
+	var f tui.Fix
+	for _, it := range doctor(b).Issues {
+		if it.Fix.Kind == string(fix.SetupAll) {
+			f = it.Fix
+		}
+	}
+	if f.Action != tui.FixRun || f.Label.String() != "set up agents" {
+		t.Fatalf("the fix of an unreadable setup.json: %+v", f)
+	}
+	if _, err := b.RunFix(t.Context(), f); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, err := state.LoadSetups(); err != nil || !s.Known("cursor", filepath.Join(h, ".cursor", "hooks.json")) {
+		t.Errorf("setup.json %+v, %v", s, err)
+	}
+}
+
 // A snapshot checks each agent's setup once: Codex's check runs codex
 // --version.
 func TestTUIChecksAgentsOnce(t *testing.T) {
@@ -288,13 +356,13 @@ func TestTUIAgentsPluginOff(t *testing.T) {
 	if err := os.Remove(manifest); err != nil {
 		t.Fatal(err)
 	}
-	if a := hermes(); a.State != tui.AgentBroken || !strings.Contains(a.Note.String(), "run ctxtra setup --agent hermes-agent") {
+	if a := hermes(); a.State != tui.AgentBroken || !a.Repair || !strings.Contains(a.Note.String(), "plugin.yaml is missing") || strings.Contains(a.Note.String(), "ctxtra setup") {
 		t.Errorf("hermes-agent without plugin.yaml: %+v", a)
 	}
 	if err := os.Mkdir(manifest, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if a := hermes(); a.State != tui.AgentBroken || strings.Contains(a.Note.String(), "hermes plugins enable") {
+	if a := hermes(); a.State != tui.AgentBroken || a.Repair || strings.Contains(a.Note.String(), "hermes plugins enable") {
 		t.Errorf("hermes-agent with an unreadable plugin.yaml: %+v", a)
 	}
 	if err := os.Remove(manifest); err != nil {

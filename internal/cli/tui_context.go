@@ -123,14 +123,14 @@ func contextView(env *resolve.Env, dir, agentName string, active profile.Active)
 	}
 
 	for _, e := range errorTexts(all.Errors) {
-		v.Problems = append(v.Problems, tui.NewLine(contextProblem(e)))
+		v.Problems = append(v.Problems, tui.NewLine(withoutCommand(e)))
 	}
 	for _, c := range all.MCPConflicts {
 		v.Problems = append(v.Problems, tui.NewLine(c.Notice()))
 	}
 	for _, t := range all.Trace {
 		for _, u := range t.Unavailable {
-			v.Problems = append(v.Problems, tui.NewLine(contextProblem(fmt.Sprintf("binding %s: source %s can't be used here: %s", t.Origin, u, env.Catalog.Source(u).Why))))
+			v.Problems = append(v.Problems, tui.NewLine(fmt.Sprintf("binding %s: source %s can't be used here: %s", t.Origin, u, withoutCommand(env.Catalog.Source(u).Why))))
 		}
 	}
 
@@ -191,16 +191,6 @@ func (b tuiBackend) ContextFile(ctx context.Context, entry tui.ContextEntry) (tu
 		text = strings.ToValidUTF8(string(data[:contextPreviewLimit]), "") + "\n… cut"
 	}
 	return tui.FilePreview{Text: tui.NewText(text), Bytes: info.Size()}, nil
-}
-
-// contextProblem leaves out CLI advice from diagnostics shown in the app.
-func contextProblem(s string) string {
-	for _, marker := range []string{"; run `ctxtra ", "; run ctxtra ", " and run ctxtra ", "; to read it live, run `ctxtra ", "; it is not read until you run `ctxtra ", ". To read it live,"} {
-		if before, _, ok := strings.Cut(s, marker); ok {
-			s = before
-		}
-	}
-	return s
 }
 
 // hitSource is where h comes from: its source, or local for a file on

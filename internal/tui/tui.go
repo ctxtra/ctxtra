@@ -27,13 +27,27 @@ type Options struct {
 // Run runs the TUI until the user quits or ctx ends.
 func Run(ctx context.Context, b Backend, o Options) error {
 	m := newModel(&app{backend: b, ctx: ctx, now: time.Now}, o.NoColor)
-	opts := []tea.ProgramOption{tea.WithContext(ctx), tea.WithInput(o.In), tea.WithOutput(o.Out)}
+	opts := []tea.ProgramOption{
+		tea.WithContext(ctx), tea.WithInput(o.In), tea.WithOutput(o.Out), tea.WithFilter(ignoreInterrupt),
+	}
 	if o.Width > 0 && o.Height > 0 {
 		opts = append(opts, tea.WithWindowSize(o.Width, o.Height))
 	}
 	p := tea.NewProgram(m, opts...)
 	_, err := p.Run()
 	return err
+}
+
+// ignoreInterrupt drops the interrupt that Bubble Tea makes of SIGINT. In
+// the app ctrl+c is a key; SIGINT comes from ctrl+c in a program that runs
+// in the terminal, such as a sign-in, which shares the app's process group.
+// Bubble Tea ignores SIGINT only while that program runs, and its handler
+// can see the signal after the program ended, which would end the app.
+func ignoreInterrupt(_ tea.Model, msg tea.Msg) tea.Msg {
+	if _, ok := msg.(tea.InterruptMsg); ok {
+		return nil
+	}
+	return msg
 }
 
 // app is what screens share: the backend, the clock and the writes in

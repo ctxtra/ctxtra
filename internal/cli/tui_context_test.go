@@ -430,13 +430,13 @@ func TestContextFileAcceptedSource(t *testing.T) {
 }
 
 func TestContextProblemsWithoutCommands(t *testing.T) {
-	h, _ := reviewSetup(t, map[string]string{"ctxtra-source.yaml": "schema: ctxtra/source/v1\nmcp-servers:\n  jira: {command: [jira-mcp]}\n"})
-	if code, out, errOut := run("binding", "add", "servers", "--mcp-server", "team:jira"); code != 0 {
-		t.Fatalf("binding: %s%s", out, errOut)
-	}
+	h := testenv.Home(t)
+	testenv.Repo(t, filepath.Join(h, "team"), "https://example.com/team")
+	testenv.Write(t, filepath.Join(h, "team/a.md"), "instructions")
+	testenv.Config(t, h, "schema: ctxtra/config/v1\nsources: {team: {dir: ~/team}}\nbindings:\n  - {name: files, instructions: ['team:a.md']}\n")
 	v := contextOf(t, h, "")
 	problems := joined(v.Problems)
-	if !strings.Contains(problems, "isn't approved on this machine") || strings.Contains(problems, "ctxtra mcp approve") {
+	if !strings.Contains(problems, "trusted") || strings.Contains(problems, "ctxtra source trust") {
 		t.Fatal(problems)
 	}
 	for _, text := range []string{
@@ -445,7 +445,7 @@ func TestContextProblemsWithoutCommands(t *testing.T) {
 		"remotes changed; it is not read until you run `ctxtra source trust team` again",
 		"repository is untrusted; to read it live, run `ctxtra source trust team`; to read reviewed commits, use a repo source: `ctxtra source add --repo URL`",
 	} {
-		if got := contextProblem(text); strings.Contains(got, "ctxtra ") {
+		if got := withoutCommand(text); strings.Contains(got, "ctxtra ") {
 			t.Fatal(got)
 		}
 	}

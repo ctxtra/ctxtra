@@ -1,14 +1,14 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m6 [m    [1mDoctor[m   3 errors · 1 notice                   checks every binding, for each agent you set up   
+   Home          [1m8 [m    [1mDoctor[m   3 errors · 1 notice                   checks every binding, for each agent you set up   
  > Doctor        1                                                                                                      
-                            [1mISSUE[m                                      [1mAGENTS[m            [1mFIX[m                            
+                            [1mISSUE[m                                                    [1mAGENTS[m            [1mFIX[m              
    Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
-   Context             [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: sou… claude-code, cod… ctxtra source download      [m   
-   Agents        [1m1 [m      [1m✕[m  codex: SessionStart has 3 of the 40 ctxtr…                   ctxtra setup --agent codex     
-   MCP servers           [1m✕[m  ~/.config/ctxtra/config.yaml: binding x: … claude-code       ctxtra mcp approve obs:gra…    
-                         [1m![m  team-ctx has new commits on main; run `ct…                   ctxtra source update team-…    
+   Context             [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-k… claude-code, cod… download      [m   
+   Agents        [1m1 [m      [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.co…                   set up codex     
+   MCP servers   [1m2 [m      [1m✕[m  ~/.config/ctxtra/config.yaml: binding x: MCP server obs… claude-code                        
+                         [1m![m  team-ctx has new commits on main                                           review           
    Settings                                                                                                             
    About         [1m1 [m      [1mRECENT HOOK RUNS[m  ~/.local/state/ctxtra/log.jsonl                                              
    Get started           [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              

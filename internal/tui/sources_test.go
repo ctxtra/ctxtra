@@ -107,8 +107,8 @@ func TestSourcesTable(t *testing.T) {
 	}
 	press(m, kDown, kDown, kDown, kDown)
 	s = plainFrame(m)
-	if !strings.Contains(s, "ctxtra source trust notes") {
-		t.Errorf("the card of notes doesn't name the command:\n%s", s)
+	if !strings.Contains(s, "notes.git). Press t to trust it.") || strings.Contains(s, "ctxtra source trust") {
+		t.Errorf("the card of notes doesn't name the key:\n%s", s)
 	}
 }
 
@@ -199,7 +199,7 @@ func TestReviewDialog(t *testing.T) {
 	s := plainFrame(m)
 	for _, want := range []string{"team-ctx  3f2a91c → 8b01d77", "What it changes", "collection essentials newly adds skill", "new MCP server jira",
 		"M go/style.md", "⚠ +12 −3", "+ 5 files you don't use", "a  Accept commit · 8 files", "d  Dismiss", "f  Other files",
-		"ctxtra source update --full team-ctx", "a accept    esc close"} {
+		"f lists them.", "a accept    esc close"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the review doesn't show %q:\n%s", want, s)
 		}
@@ -219,7 +219,7 @@ func TestReviewDialog(t *testing.T) {
 	}
 	press(m, srcKey("f"))
 	s = plainFrame(m)
-	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "ctxtra source update --full team-ctx shows them"} {
+	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "a file you reference later is used without review."} {
 		if !strings.Contains(s, want) {
 			t.Errorf("f doesn't list %q:\n%s", want, s)
 		}
@@ -407,14 +407,14 @@ func runQuick(m *model, cmd tea.Cmd) {
 }
 
 // A fetch that fails, for example on a passphrase git can't ask for,
-// says so with the command to run in a terminal; the app keeps working.
+// says so; the app keeps working.
 func TestReviewFetchFails(t *testing.T) {
 	f := newFake()
 	f.src.reviewErr = errors.New("git fetch: Permission denied (publickey)")
 	m := onSources(f, 120, 34, false)
 	press(m, kEnter)
 	s := dialogText(m)
-	for _, want := range []string{"Permission denied (publickey)", "run ctxtra source update --dry-run team-ctx in a terminal", "r Review again"} {
+	for _, want := range []string{"Permission denied (publickey)", "Git doesn't ask for passwords or passphrases here.", "r Review again"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the failed review doesn't show %q:\n%s", want, s)
 		}
@@ -799,14 +799,14 @@ func TestWrapLongLine(t *testing.T) {
 	}
 }
 
-// A long fetch error is cut before the command to run in a terminal.
+// A long fetch error is cut before the hint.
 func TestReviewLongFetchError(t *testing.T) {
 	f := newFake()
 	f.src.reviewErr = errors.New("git fetch: " + strings.Repeat("remote: something went wrong ", 60))
 	m := onSources(f, 90, 26, false)
 	press(m, kEnter)
-	if s := dialogText(m); !strings.Contains(s, "run ctxtra source update --dry-run team-ctx in a terminal") {
-		t.Errorf("no command after a long error:\n%s", plainFrame(m))
+	if s := dialogText(m); !strings.Contains(s, "Git doesn't ask for passwords or passphrases here.") {
+		t.Errorf("no hint after a long error:\n%s", plainFrame(m))
 	}
 }
 

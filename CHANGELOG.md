@@ -16,14 +16,19 @@
   open the app, and ctxtra's skill tells agents to run `ctxtra help`. Its Settings screen changes program
   settings as `ctxtra config set` and `ctxtra config unset` do, and enables or disables ctxtra's own skills.
   Disabling removes the skill's name from `system-skills`; its files stay.
+- The app's MCP servers screen shows each server's approval, sign-in and use in this folder, and the last
+  session here. It approves, revokes and signs out after a dialog, and signs in by running
+  `ctxtra mcp login` in the terminal. The approve dialog shows the change from the approved definition
+  when ctxtra still has the previously accepted commit, and warns about new hosts.
 - The app's About screen shows the version, how ctxtra was installed, and a newer release with its notes and the
   upgrade command, which `y` copies. It stars ctxtra on GitHub through `gh`, or opens the page in the browser,
   and opens a feedback issue with only the version and the OS. After a week of use and 20 hook runs, Home asks
   for a star, until you star ctxtra through `gh` or answer `x`. The release check now also stores the release's notes and page in `release-notes.json`;
   setup records the time of the first setup in `setup.json`.
 - The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
-  issue and runs its fix when it needs no decision: setting up an agent, downloading sources, enabling a skill or
-  clearing the stored profiles. Agents lists the agents on this machine with their setup; `enter` sets up the
+  issue and runs its fix when it needs no decision: setting up an agent or every agent, downloading sources,
+  enabling a skill or clearing the stored profiles. A review or trust opens its dialog on Sources. The app
+  names each fix by what `enter` does, and shows no CLI commands to run. Agents lists the agents on this machine with their setup; `enter` sets up the
   selected one or repairs its setup, except a Hermes plugin that only you can enable. Quitting while the app
   writes waits for the write, at most 10 seconds.
 - The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the

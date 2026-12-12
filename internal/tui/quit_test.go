@@ -121,7 +121,7 @@ func TestQuitWaitsForEveryWrite(t *testing.T) {
 	if _, cmd := m.Update(kQ); quits(cmd) {
 		t.Fatal("the app quits while writes run")
 	}
-	if s := ansi.Strip(m.render()); !strings.Contains(s, "running ctxtra source download…") || !strings.Contains(s, "setting up cursor…") {
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "doctor: download…") || !strings.Contains(s, "setting up cursor…") {
 		t.Errorf("the writes aren't shown:\n%s", s)
 	}
 	if _, cmd := m.Update(setup()); quits(cmd) {
@@ -142,5 +142,16 @@ func TestQuitTooSmall(t *testing.T) {
 	m.Update(kCtrlC)
 	if s := m.render(); !strings.Contains(s, "quitting when the writes end") {
 		t.Errorf("a small terminal shows %q while quitting", s)
+	}
+}
+
+// SIGINT doesn't end the app: it comes from ctrl+c in a sign-in that runs
+// in the terminal, after which the app goes on.
+func TestInterruptIgnored(t *testing.T) {
+	if msg := ignoreInterrupt(nil, tea.InterruptMsg{}); msg != nil {
+		t.Errorf("the interrupt passes: %#v", msg)
+	}
+	if msg := ignoreInterrupt(nil, tea.QuitMsg{}); msg != (tea.QuitMsg{}) {
+		t.Errorf("a quit is dropped: %#v", msg)
 	}
 }

@@ -236,7 +236,7 @@ func compareSource(r tui.Source, i sourceInfo) []string {
 	differ("name", r.Name, i.Name)
 	differ("dir", r.Dir, i.Kind == "dir")
 	differ("location", r.Location.String(), tui.NewLine(i.Location).String())
-	differ("why", r.Why.String(), tui.NewLine(i.Why).String())
+	differ("why", r.Why.String(), tui.NewLine(withoutCommand(i.Why)).String())
 	follows := "live"
 	switch {
 	case i.Branch != "":
