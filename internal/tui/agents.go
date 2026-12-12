@@ -57,6 +57,15 @@ type Agent struct {
 	New bool
 }
 
+// note is a's note, with the key that repairs a broken setup.
+func (a Agent) note() string {
+	n := a.Note.String()
+	if a.State == AgentBroken && n != "" {
+		n += "; press enter to set it up again"
+	}
+	return n
+}
+
 // newAgents is Agents: the agents on this machine and their setup.
 func newAgents(a *app) Screen {
 	return &agents{app: a, errs: map[string]error{}, outs: map[string]Text{}}
@@ -191,7 +200,7 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 		if !a.MCPOK {
 			mc = p.Dim
 		}
-		note, nc := a.Note.String(), p.Dim
+		note, nc := a.note(), p.Dim
 		if a.New && a.State == AgentNotSetUp {
 			nc = p.Warn
 		}
@@ -206,7 +215,7 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 	out := p.Table(w, []string{"", "AGENT", "SETUP", "MCP", "NOTE"}, []int{3, 16, 13, 6, 0}, cells, s.sel)
 	// The selected agent's note or error in full: a row cuts it.
 	a := s.data.Agents[s.sel]
-	text, c := a.Note.String(), p.Sub
+	text, c := a.note(), p.Sub
 	if err := s.errs[a.ID]; err != nil {
 		text, c = NewLine(err.Error()).String(), p.Err
 	}

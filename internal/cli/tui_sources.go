@@ -33,7 +33,7 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 	for _, cs := range env.Catalog.Sources() {
 		src := cs.Source
 		// A name the config can't use is kept as written: escaped.
-		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(cs.Why), UsedBy: usedBy(env, src.Name)}
+		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(withoutCommand(cs.Why)), UsedBy: usedBy(env, src.Name)}
 		if cs.State == catalog.Active {
 			r.Manifest, r.Gives = gives(env, cs)
 		}

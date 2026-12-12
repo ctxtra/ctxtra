@@ -532,7 +532,6 @@ func (s *sourcesScreen) card(p theme.Palette, w int) []string {
 // stateField is the card's line about the source's state: its label, its
 // text, and whether it needs the user.
 func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
-	cmd := func(c string) string { return c + " " + r.Name }
 	switch r.State {
 	case SourceUpdate:
 		v := r.Accepted.String() + " → " + r.Head.String()
@@ -552,7 +551,7 @@ func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
 		}
 		return "update", v, true
 	case SourceToTrust, SourceTrustAgain:
-		return "trust", r.Why.String() + " Press t, or run " + cmd("ctxtra source trust") + ".", true
+		return "trust", strings.TrimSuffix(r.Why.String(), ".") + ". Press t to trust it.", true
 	case SourceLive:
 		return "state", "read live: its changes apply without review", false
 	}

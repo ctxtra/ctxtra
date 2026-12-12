@@ -48,7 +48,7 @@ func fakeSources() SourcesData {
 		{Name: "dotfiles", Dir: true, Location: NewLine("~/dev/dotfiles"), Follows: NewLine("live"), State: SourceLive,
 			UsedBy: []Line{NewLine("everywhere")}},
 		{Name: "notes", Dir: true, Location: NewLine("~/notes"), Follows: NewLine("live"), State: SourceTrustAgain,
-			Why: NewLine("the remotes of ~/notes changed since you trusted it (now git@github.com:me/notes.git); it is not read until you run `ctxtra source trust notes` again.")},
+			Why: NewLine("the remotes of ~/notes changed since you trusted it (now git@github.com:me/notes.git)")},
 	}}
 }
 

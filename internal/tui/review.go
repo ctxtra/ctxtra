@@ -601,9 +601,8 @@ func (d *reviewDialog) fetchView(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, c))
 		para("esc stops the fetch. What was fetched stays in ctxtra's cache; nothing else changes.", p.Dim, false)
 	} else {
-		// The command to run has its room first: a long error is cut, not
-		// the command.
-		para("Git doesn't ask for passwords or passphrases here. To see the fetch with its prompts, run ctxtra source update --dry-run "+d.name+" in a terminal.", p.Sub, false)
+		// The hint has its room first: a long error is cut, not the hint.
+		para("Git doesn't ask for passwords or passphrases here.", p.Sub, false)
 		hint := out
 		out = nil
 		para("✕ "+NewLine(d.err.Error()).String(), p.Err, false)
@@ -745,7 +744,7 @@ func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
 	}
 	if n := len(rev.Other); n > 0 {
 		out = append(out, theme.Space(w, c))
-		para(amount(n, "changed file")+" that no binding uses: accepting accepts them too, and a file you reference later is used without review. f lists them; ctxtra source update --full "+rev.Name+" shows them with content warnings.", p.Sub, false, 0)
+		para(amount(n, "changed file")+" that no binding uses: accepting accepts them too, and a file you reference later is used without review. f lists them.", p.Sub, false, 0)
 	}
 	out = append(out, theme.Space(w, c))
 	if !rev.Summary.Empty() {
@@ -1131,7 +1130,7 @@ func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
 		bold bool
 	}
 	var lines []row
-	for _, l := range wrapCells("Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full "+d.rev.Name+" shows them, with content warnings.", w) {
+	for _, l := range wrapCells("Accepting accepts these files too: a file you reference later is used without review.", w) {
 		lines = append(lines, row{l, p.Sub, false})
 	}
 	lines = append(lines, row{})
