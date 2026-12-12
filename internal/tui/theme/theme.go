@@ -102,10 +102,12 @@ func (p Palette) Shadow() color.Color {
 	return mix(p.Under().Bg, p.Scrim, p.scrim)
 }
 
-// mix is a with t of b mixed in.
+// mix is a with t of b mixed in. It counts in integers, so that every
+// platform gets the same colors.
 func mix(a, b color.Color, t float64) color.Color {
 	ar, ag, ab, _ := a.RGBA()
 	br, bg, bb, _ := b.RGBA()
-	c := func(x, y uint32) uint8 { return uint8((float64(x)*(1-t) + float64(y)*t) / 257) }
+	k := uint32(t * 1000)
+	c := func(x, y uint32) uint8 { return uint8((x>>8*(1000-k) + y>>8*k) / 1000) }
 	return color.RGBA{c(ar, br), c(ag, bg), c(ab, bb), 255}
 }
