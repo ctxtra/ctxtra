@@ -81,6 +81,8 @@ func TestSourcesGoldenFrames(t *testing.T) {
 		{name: "review_light_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kEnter}},
 		{name: "review_nocolor_120x34", w: 120, h: 34, plain: true, keys: []tea.KeyPressMsg{kEnter}},
 		{name: "review_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kEnter}},
+		{name: "review_diff_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kEnter, kDown, kTab}},
+		{name: "review_diff_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kEnter, kDown, kTab}},
 		{name: "review_other_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kEnter, srcKey("f")}},
 		{name: "trust_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, kDown, kDown, kDown, srcKey("t")}},
 	} {

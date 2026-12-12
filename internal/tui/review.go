@@ -543,10 +543,10 @@ func (d *reviewDialog) choose(i int) tea.Cmd {
 	return d.loadDiff()
 }
 
-// paneName is the name of what the pane shows.
 // Busy is set while an accept or a dismiss is written.
 func (d *reviewDialog) Busy() bool { return d.state == reviewAccepting || d.state == reviewDismissing }
 
+// paneName is the name of what the pane shows.
 func (d *reviewDialog) paneName() string {
 	if d.sel < 0 {
 		return "Overview"
@@ -568,7 +568,7 @@ func (d *reviewDialog) View(p theme.Palette, w, h int) []string {
 		page := rows - 1
 		list := d.listRows(p, lw, page)
 		pane, where := d.paneRows(p, pw, page)
-		out = append(out, d.title(p, lw, "Files", focusFiles, "")+theme.Space(2, c)+d.title(p, pw, d.paneName(), focusPane, where))
+		out = append(out, d.title(p, lw, "Files", focusFiles, d.fileCount(p))+theme.Space(2, c)+d.title(p, pw, d.paneName(), focusPane, where))
 		for i := range page {
 			out = append(out, list[i]+theme.Space(2, c)+pane[i])
 		}
@@ -576,7 +576,7 @@ func (d *reviewDialog) View(p theme.Palette, w, h int) []string {
 		lh := min(d.listLen(), max((rows-3)/3, 3))
 		page := max(rows-lh-3, 1)
 		pane, where := d.paneRows(p, w, page)
-		out = append(out, d.title(p, w, "Files", focusFiles, ""))
+		out = append(out, d.title(p, w, "Files", focusFiles, d.fileCount(p)))
 		out = append(out, d.listRows(p, w, lh)...)
 		out = append(out, theme.Space(w, c), d.title(p, w, d.paneName(), focusPane, where))
 		out = append(out, pane...)
@@ -598,6 +598,12 @@ func (d *reviewDialog) title(p theme.Palette, w int, name string, f reviewFocus,
 		return theme.Split(theme.Paint("▸ "+name, p.Accent, c, true), right, w, c)
 	}
 	return theme.Split(theme.Paint("  "+name, p.Dim, c, true), right, w, c)
+}
+
+// fileCount is the number of files, at the right of the list's title: the
+// list may show only some.
+func (d *reviewDialog) fileCount(p theme.Palette) string {
+	return theme.Paint(amount(len(d.rev.Files), "file"), p.Dim, p.Panel, false)
 }
 
 // listLen is the number of rows of the list: the overview, the files and
@@ -677,7 +683,10 @@ func (d *reviewDialog) buttons(p theme.Palette, c color.Color, w int) string {
 }
 
 func (d *reviewDialog) buttonList(p theme.Palette, c color.Color) []string {
-	bs := []string{p.Button("esc", "Cancel", false, c)}
+	var bs []string
+	if !d.Busy() {
+		bs = append(bs, p.Button("esc", "Cancel", false, c))
+	}
 	if len(d.rev.Other) > 0 {
 		bs = append(bs, p.Button("f", "Other files", false, c))
 	}
@@ -717,8 +726,7 @@ func (d *reviewDialog) fetchView(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, c))
 		para("esc stops the fetch. What was fetched stays in ctxtra's cache; nothing else changes.", p.Dim, false)
 	} else {
-		// The command to run has its room first: a long error is cut, not
-		// the command.
+		// The note has its room first: a long error is cut, not the note.
 		para("Git doesn't ask for passwords or passphrases here: a fetch that needs one fails.", p.Sub, false)
 		hint := out
 		out = nil

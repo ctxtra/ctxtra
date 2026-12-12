@@ -806,6 +806,9 @@ func (d *trustDialog) View(p theme.Palette, w, h int) []string {
 	case !d.seen:
 		label = "Show the rest"
 	}
-	bs := p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + p.Button("t", label, true, c)
+	bs := p.Button("t", label, true, c)
+	if !d.busy {
+		bs = p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + bs
+	}
 	return append(out, theme.Split(where, bs, w, c))
 }
