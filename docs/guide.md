@@ -779,7 +779,7 @@ again.
 | Key | Does |
 |---|---|
 | `a` | Approve a source's server: the dialog shows its definition and the hosts it adds |
-| `l` | Sign in: runs `ctxtra mcp login` in the terminal, then comes back |
+| `l` | Sign in: runs `ctxtra mcp login` in the terminal, then comes back; `ctrl+c` there ends only the sign-in |
 | `o` | Sign out, after a dialog that says what it deletes and keeps |
 | `v` | Revoke an approval, after a dialog that says what it keeps |
 

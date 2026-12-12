@@ -1877,8 +1877,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   is still the one shown, else it says the definition changed and saves nothing.
 - Revoke (`v`) and sign out (`o`) ask in a dialog first, then do what `ctxtra mcp revoke` and
   `ctxtra mcp logout` do. Sign in (`l`) hands the terminal to `ctxtra mcp login REF` and reads the state
-  again when it ends, whatever its exit code. `ctrl+c` there ends the sign-in, and an approval it saved
-  before stays.
+  again when it ends, whatever its exit code. `ctrl+c` there ends the sign-in, not the app, and an
+  approval it saved before stays. The app ignores SIGINT: in the app `ctrl+c` is a key.
 - Settings: `check-releases`, `max-ctx-chars`, `session-message.max-instructions` and
   `session-message.max-skills`, each with its value in the config and its default. `enter` turns
   `check-releases` on or off, or opens a field for a count, and writes the value as `config set` does; `u`
