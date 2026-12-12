@@ -37,10 +37,10 @@ func TestApp(t *testing.T) {
 		}
 	})
 	// A config that can't be used doesn't stop the app; with a config,
-	// it opens Home.
+	// it opens Home, which lists the doctor error.
 	t.Run("broken config", func(t *testing.T) {
 		x := startTUI(t, tmux, appScript(t, "xterm-256color", "bindings: [\n"))
-		until(t, x, func(sc string) bool { return strings.Contains(sc, "Home isn't built yet") })
+		until(t, x, func(sc string) bool { return strings.Contains(sc, "Doctor finds 1 error") })
 		x.keys("q")
 		if sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") }); !strings.Contains(sc, "exit=0") {
 			t.Errorf("q doesn't quit with exit code 0:\n%s", sc)
