@@ -36,7 +36,10 @@
   Its Profiles screen changes the stored selection of profiles: changes are saved on `enter` only.
 - The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or
   dismisses an update in a dialog with the diff and its warnings. It checks a source now, trusts a dir
-  source again, and downloads an accepted commit.
+  source again, and downloads an accepted commit. The review takes the whole terminal: `tab` moves between
+  the list of files and the diff, which each scroll on their own.
+- Each dialog of the app shows its own keys at its bottom. The app's colors are calmer, as on ctxtra.dev:
+  dark teal for borders and keys, violet only for the selection and the main button, amber only for warnings.
 
 ## v0.7.2
 

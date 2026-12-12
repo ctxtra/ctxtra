@@ -283,25 +283,23 @@ func (m *model) render() string {
 	}
 	p := m.palette()
 	if m.quitting {
-		return strings.Join(drawDialog(p, m.frame(p.Under(), p.Under()), &finishing{m.app}, m.w, m.h), "\n")
+		return strings.Join(drawDialog(p, m.frame(p.Under(), true), &finishing{m.app}, m.w, m.h, true), "\n")
 	}
 	if len(m.dialogs) == 0 {
-		return strings.Join(m.frame(p, p), "\n")
+		return strings.Join(m.frame(p, false), "\n")
 	}
-	under := p.Under()
-	bar := p
-	bar.Bg = under.Bg
-	lines := m.frame(under, bar)
-	for _, d := range m.dialogs {
-		lines = drawDialog(p, lines, d, m.w, m.h)
+	lines := m.frame(p.Under(), true)
+	for i, d := range m.dialogs {
+		lines = drawDialog(p, lines, d, m.w, m.h, i == len(m.dialogs)-1)
 	}
 	return strings.Join(lines, "\n")
 }
 
 // frame draws the shell and the screen: the menu at the left, and the
-// header, the title row, the screen and the key bar at the right. The key
-// bar is drawn with bar; under a dialog it has the dialog's keys.
-func (m *model) frame(p, bar theme.Palette) []string {
+// header, the title row, the screen and the key bar at the right. Under a
+// dialog it is drawn dimmed, and the dialog has its own key bar: without
+// colors, the screen's key bar is left out.
+func (m *model) frame(p theme.Palette, under bool) []string {
 	bg := p.Bg
 	cw := m.w - menuWidth - 6
 	ch := m.h - 7
@@ -324,9 +322,9 @@ func (m *model) frame(p, bar theme.Palette) []string {
 	tl := theme.Split(theme.Paint(title, p.Text, bg, true)+theme.Space(3, bg)+sub, right, cw, bg)
 	main := []string{theme.Space(cw, bg), m.header(p, cw), theme.Space(cw, bg), tl, theme.Space(cw, bg)}
 	main = append(main, theme.Block(body, cw, ch, bg)...)
-	kb := m.keyBar(bar, cw)
-	if n := len(m.dialogs); n > 0 {
-		kb = keyBar(bar, cw, append(m.dialogs[n-1].Keys(), keyClose))
+	kb := m.keyBar(p, cw)
+	if under && p.Plain {
+		kb = theme.Space(cw, bg)
 	}
 	main = append(main, kb, theme.Space(cw, bg))
 	return theme.HJoin(m.menu(p), theme.Block(theme.Indent(main, 3, 3, bg), m.w-menuWidth, m.h, bg))
@@ -337,7 +335,7 @@ func (m *model) failed(p theme.Palette, w int) []string {
 	msg := NewLine(m.loadErr.Error()).String()
 	return []string{
 		theme.Row(w, p.Bg, theme.Paint("  ✕ ", p.Err, p.Bg, true), theme.Paint("Can't read ctxtra's state: "+msg, p.Err, p.Bg, false)),
-		theme.Row(w, p.Bg, theme.Paint("    ctrl+r", p.Accent, p.Bg, true), theme.Paint(" tries again", p.Sub, p.Bg, false)),
+		theme.Row(w, p.Bg, theme.Paint("    ctrl+r", p.Detail, p.Bg, true), theme.Paint(" tries again", p.Sub, p.Bg, false)),
 		theme.Space(w, p.Bg),
 	}
 }
@@ -356,7 +354,7 @@ func (m *model) header(p theme.Palette, w int) string {
 	}
 	right += theme.Paint(h.Version.String(), p.Dim, bg, false)
 	if !h.Release.Empty() {
-		right += theme.Space(2, bg) + theme.Paint("↑ "+h.Release.String(), p.Warn, bg, true)
+		right += theme.Space(2, bg) + theme.Paint("↑ "+h.Release.String(), p.Detail, bg, true)
 	}
 	names := make([]string, len(h.Profiles))
 	for i, n := range h.Profiles {
@@ -391,7 +389,7 @@ func (m *model) header(p theme.Palette, w int) string {
 		left += theme.Paint("  "+cutStart(repo, ws[1]), p.Dim, bg, false)
 	}
 	if profiles != "" {
-		left += theme.Paint("   ◆ ", p.Accent, bg, true) + theme.Paint(ansi.Truncate(profiles, ws[2], "…"), p.Text, bg, false)
+		left += theme.Paint("   ◆ ", p.Detail, bg, true) + theme.Paint(ansi.Truncate(profiles, ws[2], "…"), p.Text, bg, false)
 	}
 	return theme.Split(left, right, w, bg)
 }
@@ -432,14 +430,14 @@ func (m *model) menu(p theme.Palette) []string {
 				badge = fmt.Sprint(n) + " "
 			}
 			if id != m.cur {
-				out = append(out, theme.Space(1, bg)+theme.Split(theme.Paint("  "+name, p.Sub, bg, false), theme.Paint(badge, p.Warn, bg, true), w-2, bg)+theme.Space(1, bg))
+				out = append(out, theme.Space(1, bg)+theme.Split(theme.Paint("  "+name, p.Sub, bg, false), theme.Paint(badge, p.Detail, bg, true), w-2, bg)+theme.Space(1, bg))
 				continue
 			}
 			bar := p.Accent
 			if m.onScreen || len(m.dialogs) > 0 {
 				bar = p.Dim
 			}
-			item := theme.Split(theme.Paint("▎", bar, sb, true)+theme.Paint(" "+name, p.Text, sb, true), theme.Paint(badge, p.Accent, sb, true), w-2, sb)
+			item := theme.Split(theme.Paint("▎", bar, sb, true)+theme.Paint(" "+name, p.Text, sb, true), theme.Paint(badge, p.Detail, sb, true), w-2, sb)
 			if p.Plain {
 				item = theme.Reverse(item)
 				if m.onScreen {
@@ -466,7 +464,7 @@ func keyBar(p theme.Palette, w int, ks []key.Binding) string {
 	var parts []string
 	for _, k := range ks {
 		h := k.Help()
-		parts = append(parts, theme.Paint(h.Key, p.Accent, bg, true)+theme.Paint(" "+h.Desc+"    ", p.Sub, bg, false))
+		parts = append(parts, theme.Paint(h.Key, p.Detail, bg, true)+theme.Paint(" "+h.Desc+"    ", p.Sub, bg, false))
 	}
 	return theme.Row(w, bg, parts...)
 }

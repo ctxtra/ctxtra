@@ -270,7 +270,7 @@ func (s *profilesScreen) View(p theme.Palette, w, h int) []string {
 			n := pr.Name.String()
 			box := theme.Cell{S: "[ ]", C: p.Dim}
 			if s.on[n] {
-				box = theme.Cell{S: "[x]", C: p.Accent, Bold: true}
+				box = theme.Cell{S: "[x]", C: p.Detail, Bold: true}
 			}
 			if s.on[n] != slices.Contains(stored, n) {
 				box.C = p.Warn
