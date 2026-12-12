@@ -178,7 +178,7 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 		case AgentNotSetUp:
 			icon, ic, state, sc = "○", p.Dim, "not set up", p.Sub
 			if a.New {
-				icon, ic, sc = "▣", p.Warn, p.Warn
+				icon, ic, sc = "▣", p.Detail, p.Detail
 			}
 		case AgentBroken:
 			icon, ic, state, sc = "✕", p.Err, "needs setup", p.Err
@@ -193,7 +193,7 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 		}
 		note, nc := a.Note.String(), p.Dim
 		if a.New && a.State == AgentNotSetUp {
-			nc = p.Warn
+			nc = p.Detail
 		}
 		switch err := s.errs[a.ID]; {
 		case s.busy == a.ID:

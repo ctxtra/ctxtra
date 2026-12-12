@@ -39,7 +39,7 @@ func plainFrame(m *model) string { return ansi.Strip(m.render()) }
 func dialogText(m *model) string { return dialogFrom(m, 0) }
 
 // dialogFrom is dialogText from cell x of each row of the dialog: the
-// diff beside the file list starts at 39.
+// review's pane beside the list starts at paneX.
 func dialogFrom(m *model, x int) string {
 	var rows []string
 	for _, l := range strings.Split(plainFrame(m), "\n") {
@@ -51,6 +51,11 @@ func dialogFrom(m *model, x int) string {
 	}
 	return strings.Join(strings.Fields(strings.Join(rows, " ")), " ")
 }
+
+// paneX is the cell of the review's rows where the pane beside the list
+// starts, in a terminal w cells wide: after the padding, the list and the
+// gap.
+func paneX(w int) int { return 1 + listWidth(w-10) + 2 }
 
 // review is the review dialog on top, nil for none.
 func review(m *model) *reviewDialog {
@@ -94,21 +99,21 @@ func TestSourcesGoldenFrames(t *testing.T) {
 
 // The table and the card: a repo source with an update says so, and its
 // card names the new commit and when it was found; a dir source whose
-// remotes changed says to trust it again and names the command.
+// remotes changed says to trust it again with t, and no command.
 func TestSourcesTable(t *testing.T) {
 	m := onSources(newFake(), 120, 34, false)
 	s := plainFrame(m)
 	for _, want := range []string{"team-ctx", "new commit 8b01d77", "3f2a91c → 8b01d77 · found 4m ago", "fetch failed", "read live, no review",
 		"remotes changed: trust it again", "update checks off", "bindings go-repos, review", "collection essentials · repo set services · server jira",
-		"ctxtra source add and ctxtra source remove", "5 sources · checked 4m ago"} {
+		"5 sources · checked 4m ago"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Sources doesn't show %q:\n%s", want, s)
 		}
 	}
 	press(m, kDown, kDown, kDown, kDown)
 	s = plainFrame(m)
-	if !strings.Contains(s, "ctxtra source trust notes") {
-		t.Errorf("the card of notes doesn't name the command:\n%s", s)
+	if !strings.Contains(s, "Press t to trust it.") {
+		t.Errorf("the card of notes doesn't say to press t:\n%s", s)
 	}
 }
 
@@ -190,27 +195,30 @@ func TestSourcesItemTargets(t *testing.T) {
 	}
 }
 
-// The review: what it changes, the files with their warning marks, the
-// diff with its warning right below line 17, the files nobody uses, and
-// the accept button with the number of changed files.
+// The review: the overview with what it changes, the files with their
+// warning marks, the diff with its warning right below line 17, the files
+// nobody uses, the accept button with the number of changed files, and the
+// dialog's own key bar.
 func TestReviewDialog(t *testing.T) {
 	m := onSources(newFake(), 120, 34, false)
 	press(m, kEnter)
 	s := plainFrame(m)
 	for _, want := range []string{"team-ctx  3f2a91c → 8b01d77", "What it changes", "collection essentials newly adds skill", "new MCP server jira",
-		"M go/style.md", "⚠ +12 −3", "+ 5 files you don't use", "a  Accept commit · 8 files", "d  Dismiss", "f  Other files",
-		"ctxtra source update --full team-ctx", "a accept    esc close"} {
+		"▸ Files", "Overview", "M go/style.md", "⚠ +12 −3", "+ 5 files you don't use", "a  Accept commit · 8 files", "d  Dismiss", "f  Other files",
+		"f lists them.", "↑↓ select   tab overview", "a accept   esc close"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the review doesn't show %q:\n%s", want, s)
 		}
 	}
-	press(m, tea.KeyPressMsg{Code: tea.KeyEnd})
+	if strings.Contains(s, "ctxtra source") {
+		t.Errorf("the review names a command:\n%s", s)
+	}
+	press(m, kDown, kTab, tea.KeyPressMsg{Code: tea.KeyEnd})
 	s = plainFrame(m)
 	lines := strings.Split(s, "\n")
 	i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "17  + See https://go.dev/blog/slog") })
-	// Line 17 wraps onto a second row; the warning is the row after it.
 	j := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "⚠ new URL: https://go.dev/blog/slog") })
-	if i < 0 || j != i+2 || !strings.Contains(lines[i+1], "conventions.") {
+	if i < 0 || j != i+1 || !strings.Contains(lines[i], "conventions.") {
 		t.Errorf("the warning isn't right below line 17:\n%s", s)
 	}
 	press(m, srcKey("n"))
@@ -219,7 +227,7 @@ func TestReviewDialog(t *testing.T) {
 	}
 	press(m, srcKey("f"))
 	s = plainFrame(m)
-	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "ctxtra source update --full team-ctx shows them"} {
+	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "↑↓ scroll   esc close"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("f doesn't list %q:\n%s", want, s)
 		}
@@ -233,21 +241,47 @@ func TestReviewDialog(t *testing.T) {
 // Below 110 columns, the diff is below the file list.
 func TestReviewNarrow(t *testing.T) {
 	m := onSources(newFake(), 100, 30, false)
-	press(m, kEnter)
+	press(m, kEnter, kDown)
 	lines := strings.Split(plainFrame(m), "\n")
 	file := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "M go/style.md") })
 	diff := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "@@ -10,6 +10,11 @@") })
-	if file < 0 {
-		// The diff may need scrolling to.
-		press(m, srcKey("n"), srcKey("p"))
-		lines = strings.Split(plainFrame(m), "\n")
-		diff = slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "@@ -10,6 +10,11 @@") })
+	if file < 0 || diff < 0 {
+		t.Fatalf("no file or no diff shown:\n%s", strings.Join(lines, "\n"))
 	}
-	if diff < 0 {
-		t.Fatalf("no diff shown:\n%s", strings.Join(lines, "\n"))
-	}
-	if strings.Contains(lines[diff], "go/style.md") || file >= 0 && file > diff {
+	if strings.Contains(lines[diff], "go/style.md") || file > diff {
 		t.Errorf("the diff isn't below the file list:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// The list and the pane each have the arrow keys when they have the
+// focus: in the list they select, in the pane they scroll it; tab moves
+// the focus, which the titles and the key bar show.
+func TestReviewFocus(t *testing.T) {
+	f := newFake()
+	var lines []DiffLine
+	for i := range 80 {
+		lines = append(lines, DiffLine{Kind: DiffAdded, New: i + 1, Text: NewLine(fmt.Sprintf("line %d", i+1))})
+	}
+	f.src.diffs = fakeDiffs()
+	f.src.diffs["go/style.md"] = lines
+	m := onSources(f, 120, 34, false)
+	press(m, kEnter)
+	d := review(m)
+	press(m, kDown)
+	if d.sel != 0 || d.off != 0 || !strings.Contains(plainFrame(m), "▸ Files") {
+		t.Fatalf("↓ in the list selects file %d, row %d:\n%s", d.sel, d.off, plainFrame(m))
+	}
+	press(m, kTab, kDown, kDown)
+	if s := plainFrame(m); d.sel != 0 || d.off != 2 || !strings.Contains(s, "▸ Diff") || !strings.Contains(s, "↑↓ scroll   pgup/pgdn page   g/G top/end   tab files") {
+		t.Errorf("↓ in the pane: file %d, row %d:\n%s", d.sel, d.off, s)
+	}
+	press(m, srcKey("G"))
+	if s := dialogFrom(m, paneX(120)); !strings.Contains(s, "+ line 80") {
+		t.Errorf("G doesn't show the end:\n%s", plainFrame(m))
+	}
+	press(m, srcKey("g"), kTab, kDown)
+	if d.sel != 1 || d.off != 0 || d.focus != focusFiles {
+		t.Errorf("tab back and ↓: file %d, row %d, focus %d", d.sel, d.off, d.focus)
 	}
 }
 
@@ -255,20 +289,33 @@ func TestReviewNarrow(t *testing.T) {
 // each frame, as dialogText has it.
 func reachable(m *model) string { return reachableFrom(m, 0) }
 
-// reachableFrom is reachable from cell x of each row; see dialogFrom.
+// reachableFrom is reachable from cell x of each row, for the overview
+// and each file; see dialogFrom.
 func reachableFrom(m *model, x int) string {
-	press(m, tea.KeyPressMsg{Code: tea.KeyHome})
+	d := review(m)
+	if d.focus == focusFiles {
+		press(m, kTab)
+	}
+	for d.sel > -1 {
+		press(m, srcKey("p"))
+	}
 	var b strings.Builder
-	for range 400 {
-		b.WriteString(dialogFrom(m, x) + "\n")
-		d := review(m)
-		before := d.off
-		press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
-		if d.off == before {
-			break
+	for {
+		press(m, tea.KeyPressMsg{Code: tea.KeyHome})
+		for range 400 {
+			b.WriteString(dialogFrom(m, x) + "\n")
+			before := d.off
+			press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+			if d.off == before {
+				break
+			}
+		}
+		sel := d.sel
+		press(m, srcKey("n"))
+		if d.sel == sel {
+			return b.String()
 		}
 	}
-	return b.String()
 }
 
 // A warning wider than the diff pane wraps, and nothing of it is cut.
@@ -276,7 +323,7 @@ func TestReviewLongWarning(t *testing.T) {
 	f := newFake()
 	long := "new URL: https://example.com/" + strings.Repeat("very-long-path-segment/", 12) + "END"
 	f.src.diffs = map[string][]DiffLine{"go/style.md": {{Kind: DiffAdded, New: 1, Text: NewLine("see the link"), Warnings: []Line{NewLine(long)}}}}
-	for _, size := range [][3]int{{120, 34, 39}, {90, 26, 0}} {
+	for _, size := range [][3]int{{120, 34, paneX(120)}, {90, 26, 0}} {
 		m := onSources(f, size[0], size[1], false)
 		press(m, kEnter)
 		all := strings.ReplaceAll(reachableFrom(m, size[2]), " ", "")
@@ -407,14 +454,14 @@ func runQuick(m *model, cmd tea.Cmd) {
 }
 
 // A fetch that fails, for example on a passphrase git can't ask for,
-// says so with the command to run in a terminal; the app keeps working.
+// says so, without a command to run; the app keeps working.
 func TestReviewFetchFails(t *testing.T) {
 	f := newFake()
 	f.src.reviewErr = errors.New("git fetch: Permission denied (publickey)")
 	m := onSources(f, 120, 34, false)
 	press(m, kEnter)
 	s := dialogText(m)
-	for _, want := range []string{"Permission denied (publickey)", "run ctxtra source update --dry-run team-ctx in a terminal", "r Review again"} {
+	for _, want := range []string{"Permission denied (publickey)", "Git doesn't ask for passwords or passphrases here", "r Review again"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the failed review doesn't show %q:\n%s", want, s)
 		}
@@ -565,7 +612,7 @@ func TestReviewHeaderNotes(t *testing.T) {
 		f.src.reviews = map[string]*Review{"team-ctx": rev}
 		m := onSources(f, 120, 34, false)
 		press(m, kEnter)
-		if s := strings.Join(strings.Fields(plainFrame(m)), " "); !strings.Contains(s, tc.want) {
+		if s := dialogFrom(m, paneX(120)); !strings.Contains(s, tc.want) {
 			t.Errorf("no %q:\n%s", tc.want, plainFrame(m))
 		}
 	}
@@ -705,15 +752,15 @@ func TestReviewRun(t *testing.T) {
 // A diff read after the dialog was drawn shows when it arrives.
 func TestReviewDiffAfterDraw(t *testing.T) {
 	m := onSources(newFake(), 120, 34, false)
-	press(m, kEnter)
+	press(m, kEnter, kDown)
 	d := review(m)
 	cmd, _ := d.Update(srcKey("n"))
-	if s := dialogFrom(m, 39); !strings.Contains(s, "reading the diff…") {
+	if s := dialogFrom(m, paneX(120)); !strings.Contains(s, "reading the diff…") {
 		t.Fatalf("the next file's diff is shown before it is read:\n%s", s)
 	}
 	_, next := m.Update(cmd())
 	run(m, next)
-	if s := dialogFrom(m, 39); strings.Contains(s, "reading the diff…") || !strings.Contains(s, "name: deploy") {
+	if s := dialogFrom(m, paneX(120)); strings.Contains(s, "reading the diff…") || !strings.Contains(s, "name: deploy") {
 		t.Errorf("the diff isn't shown once read:\n%s", plainFrame(m))
 	}
 }
@@ -799,14 +846,14 @@ func TestWrapLongLine(t *testing.T) {
 	}
 }
 
-// A long fetch error is cut before the command to run in a terminal.
+// A long fetch error is cut before the note about passwords.
 func TestReviewLongFetchError(t *testing.T) {
 	f := newFake()
 	f.src.reviewErr = errors.New("git fetch: " + strings.Repeat("remote: something went wrong ", 60))
 	m := onSources(f, 90, 26, false)
 	press(m, kEnter)
-	if s := dialogText(m); !strings.Contains(s, "run ctxtra source update --dry-run team-ctx in a terminal") {
-		t.Errorf("no command after a long error:\n%s", plainFrame(m))
+	if s := dialogText(m); !strings.Contains(s, "Git doesn't ask for passwords or passphrases here") {
+		t.Errorf("no note after a long error:\n%s", plainFrame(m))
 	}
 }
 
@@ -872,7 +919,7 @@ func TestReviewEdges(t *testing.T) {
 		f := newFake()
 		f.src.diffs = map[string][]DiffLine{"go/style.md": {{Kind: DiffAdded, New: 123456, Text: NewLine("the end of the line")}}}
 		m := onSources(f, 120, 34, false)
-		press(m, kEnter)
+		press(m, kEnter, kDown)
 		if s := plainFrame(m); !strings.Contains(s, "123456  + the end of the line") {
 			t.Errorf("wide line numbers:\n%s", s)
 		}
@@ -889,14 +936,14 @@ func TestReviewEdges(t *testing.T) {
 		}
 		f.src.diffs = map[string][]DiffLine{rev.Files[0].Path.String(): lines}
 		m := onSources(f, 120, 34, false)
-		press(m, kEnter, tea.KeyPressMsg{Code: tea.KeyEnd})
+		press(m, kEnter, kDown, kTab, tea.KeyPressMsg{Code: tea.KeyEnd})
 		if s := dialogText(m); !strings.Contains(s, "+ line 30") {
 			t.Errorf("the last line can't be reached:\n%s", plainFrame(m))
 		}
 	})
 	t.Run("long diff error", func(t *testing.T) {
 		m := onSources(newFake(), 90, 26, false)
-		press(m, kEnter)
+		press(m, kEnter, kDown)
 		d := review(m)
 		d.Update(reviewDiffMsg{d: d, gen: d.diffGen, err: errors.New(strings.Repeat("git diff failed badly ", 80))})
 		if s := plainFrame(m); !strings.Contains(s, "r  Review again") {

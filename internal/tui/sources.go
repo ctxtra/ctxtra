@@ -374,15 +374,12 @@ func (s *sourcesScreen) View(p theme.Palette, w, h int) []string {
 		}
 		return out
 	}
-	foot := text("Add or remove sources with ctxtra source add and ctxtra source remove.", p.Dim)
 	if len(s.data.Sources) == 0 {
 		out := text("No sources in the config.", p.Sub)
-		return theme.Block(append(append(out, s.noteLines(p, w)...), foot...), w, h, bg)
+		return theme.Block(append(out, s.noteLines(p, w)...), w, h, bg)
 	}
 	below := append([]string{theme.Space(w, bg)}, s.card(p, w)...)
 	below = append(below, s.noteLines(p, w)...)
-	below = append(below, theme.Space(w, bg))
-	below = append(below, foot...)
 	// The table keeps at least three rows; what is below it gives way.
 	below = below[:min(len(below), max(h-2-min(len(s.data.Sources), 3), 0))]
 	n := max(h-2-len(below), 1)
@@ -416,7 +413,7 @@ func (s *sourcesScreen) table(p theme.Palette, w, top, n int) []string {
 		}
 		row = append(row, theme.Cell{S: r.Follows.String(), C: p.Sub})
 		if wide {
-			row = append(row, theme.Cell{S: r.Accepted.String(), C: p.Accent})
+			row = append(row, theme.Cell{S: r.Accepted.String(), C: p.Detail})
 		}
 		rows = append(rows, append(row, state, checked))
 	}
@@ -437,7 +434,7 @@ func (s *sourcesScreen) stateCells(p theme.Palette, r *Source) (icon, state them
 		if strings.HasPrefix(r.Follows.String(), "tag ") {
 			t = "the tag moved to " + r.Head.String()
 		}
-		return theme.Cell{S: "●", C: p.Warn, Bold: true}, theme.Cell{S: t, C: p.Warn}
+		return theme.Cell{S: "●", C: p.Detail, Bold: true}, theme.Cell{S: t, C: p.Detail}
 	case SourceToReview:
 		return warn("review it to use it")
 	case SourceCheckFailed:
@@ -509,8 +506,15 @@ func (s *sourcesScreen) card(p theme.Palette, w int) []string {
 		usedBy = "bindings " + joinSep(r.UsedBy, ", ")
 	}
 	field("used by", usedBy, p.Sub)
-	label, value, fg := s.stateField(r)
-	field(label, value, map[bool]color.Color{true: p.Warn, false: p.Sub}[fg])
+	label, value, warn := s.stateField(r)
+	fg := p.Sub
+	switch {
+	case r.State == SourceUpdate:
+		fg = p.Detail
+	case warn:
+		fg = p.Warn
+	}
+	field(label, value, fg)
 	if !r.CheckErr.Empty() {
 		field("check", "the last check failed: "+r.CheckErr.String(), p.Err)
 	}
@@ -532,7 +536,6 @@ func (s *sourcesScreen) card(p theme.Palette, w int) []string {
 // stateField is the card's line about the source's state: its label, its
 // text, and whether it needs the user.
 func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
-	cmd := func(c string) string { return c + " " + r.Name }
 	switch r.State {
 	case SourceUpdate:
 		v := r.Accepted.String() + " → " + r.Head.String()
@@ -552,7 +555,7 @@ func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
 		}
 		return "update", v, true
 	case SourceToTrust, SourceTrustAgain:
-		return "trust", r.Why.String() + " Press t, or run " + cmd("ctxtra source trust") + ".", true
+		return "trust", r.Why.String() + " Press t to trust it.", true
 	case SourceLive:
 		return "state", "read live: its changes apply without review", false
 	}

@@ -145,7 +145,11 @@ const (
 // The keys of the review dialog.
 var (
 	keyReviewScroll = key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑↓", "scroll"))
-	keyNextFile     = key.NewBinding(key.WithKeys("n"), key.WithHelp("n/p", "files"))
+	keyReviewSelect = key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑↓", "select"))
+	keyReviewPage   = key.NewBinding(key.WithKeys("pgup", "pgdown", "space"), key.WithHelp("pgup/pgdn", "page"))
+	keyReviewTop    = key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/G", "top/end"))
+	keyReviewEnd    = key.NewBinding(key.WithKeys("G", "end"))
+	keyNextFile     = key.NewBinding(key.WithKeys("n"), key.WithHelp("n/p", "next file"))
 	keyPrevFile     = key.NewBinding(key.WithKeys("p"))
 	keyOtherFiles   = key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "unused files"))
 	keyAccept       = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "accept"))
@@ -164,10 +168,19 @@ const (
 	reviewDismissing
 )
 
+// reviewFocus is the part of the review dialog that has the arrow keys.
+type reviewFocus int
+
+const (
+	focusFiles reviewFocus = iota
+	focusPane
+)
+
 // reviewDialog fetches a source, shows its review and accepts or dismisses
-// the commit it reviewed. The whole review is one viewport: the header,
-// what it changes, the files and the diff of the selected file, which is
-// read when it is shown. Only the visible rows are drawn.
+// the commit it reviewed. It has two parts: the list of the overview and
+// the files, and the pane that shows the selected one: the header and what
+// the commit changes, or the file's diff, which is read when it is shown.
+// tab moves the focus between them. Only the visible rows are drawn.
 type reviewDialog struct {
 	a     *app
 	name  string
@@ -186,8 +199,10 @@ type reviewDialog struct {
 	// dismissed nothing.
 	newer Line
 
-	// sel is the selected file; diff its lines once read, diffErr why
-	// they couldn't be.
+	// focus is the part with the arrow keys. sel is the selected file, -1
+	// for the overview; diff its lines once read, diffErr why they
+	// couldn't be.
+	focus   reviewFocus
 	sel     int
 	diffGen int
 	// diffCancel stops the read of the diff shown before; diffW is the
@@ -203,11 +218,11 @@ type reviewDialog struct {
 	// accepted or dismissed until it is fetched again.
 	unread string
 
-	// off is the first row shown; page the number of rows at the last
-	// draw, diffTop the row where the selected file's diff starts.
-	off, page, diffTop int
-	// wide is set when the terminal has room for the diff beside the
-	// file list.
+	// off is the first row of the pane shown, listOff of the list; page
+	// is the number of rows of the pane at the last draw.
+	off, listOff, page int
+	// wide is set when the terminal has room for the pane beside the
+	// list.
 	wide bool
 	// preRows are the rows of preLines for preKey.
 	preKey  preKey
@@ -220,10 +235,11 @@ func newReviewDialog(a *app, name string) *reviewDialog {
 
 func (d *reviewDialog) Title() string { return "Review " + d.name }
 
-// Width is wide enough for the files beside the diff from 110 columns.
+// Width is the whole terminal but a margin; from 110 columns the pane
+// is beside the list.
 func (d *reviewDialog) Width(w int) int {
 	d.wide = w >= 110
-	return min(w-12, 100)
+	return w - 6
 }
 
 func (d *reviewDialog) Keys() []key.Binding {
@@ -233,9 +249,14 @@ func (d *reviewDialog) Keys() []key.Binding {
 	case reviewFailed:
 		return []key.Binding{keyReviewAgain}
 	}
-	ks := []key.Binding{keyReviewScroll}
-	if len(d.rev.Files) > 1 {
-		ks = append(ks, keyNextFile)
+	var ks []key.Binding
+	if d.focus == focusFiles {
+		ks = append(ks, keyReviewSelect, key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", strings.ToLower(d.paneName()))))
+	} else {
+		ks = append(ks, keyReviewScroll, keyReviewPage, keyReviewTop, key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "files")))
+		if len(d.rev.Files) > 0 {
+			ks = append(ks, keyNextFile)
+		}
 	}
 	if len(d.rev.Other) > 0 {
 		ks = append(ks, keyOtherFiles)
@@ -255,7 +276,7 @@ func (d *reviewDialog) Keys() []key.Binding {
 // decidable reports whether the review can be accepted or dismissed: it
 // is complete and current, and the diff it shows was read.
 func (d *reviewDialog) decidable() bool {
-	return d.state == reviewShown && d.rev.Complete() && !d.stale && d.unread == "" && (d.sel >= len(d.rev.Files) || d.diffOK)
+	return d.state == reviewShown && d.rev.Complete() && !d.stale && d.unread == "" && (d.sel < 0 || d.diffOK)
 }
 
 func (d *reviewDialog) canAccept() bool { return d.decidable() }
@@ -310,7 +331,7 @@ func (d *reviewDialog) fetch() tea.Cmd {
 	d.diffGen++
 	d.state, d.cancel, d.spin = reviewFetching, cancel, 0
 	d.rev, d.err, d.stale, d.newer, d.unread = nil, nil, false, Line{}, ""
-	d.sel, d.diff, d.diffOK, d.diffErr, d.off = 0, nil, false, nil, 0
+	d.focus, d.sel, d.diff, d.diffOK, d.diffErr, d.off, d.listOff = focusFiles, -1, nil, false, nil, 0, 0
 	b, name, gen := d.a.backend, d.name, d.gen
 	return tea.Batch(func() tea.Msg {
 		rev, err := b.Review(ctx, name)
@@ -344,7 +365,7 @@ func (d *reviewDialog) loadDiff() tea.Cmd {
 		d.diffCancel()
 	}
 	d.diff, d.diffOK, d.diffErr, d.layout = nil, false, nil, diffLayout{}
-	if d.sel >= len(d.rev.Files) {
+	if d.sel < 0 {
 		return nil
 	}
 	ctx, cancel := context.WithCancel(d.a.ctx)
@@ -466,7 +487,16 @@ func (d *reviewDialog) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 		return nil, !key.Matches(k, keyClose)
 	}
+	files := d.focus == focusFiles
 	switch {
+	case key.Matches(k, keySwitch):
+		d.focus = 1 - d.focus
+	case files && key.Matches(k, keyOpen):
+		d.focus = focusPane
+	case files && key.Matches(k, keyUp), key.Matches(k, keyPrevFile):
+		return d.choose(d.sel - 1), true
+	case files && key.Matches(k, keyDown), key.Matches(k, keyNextFile):
+		return d.choose(d.sel + 1), true
 	case key.Matches(k, keyUp):
 		d.off--
 	case key.Matches(k, keyDown):
@@ -475,16 +505,10 @@ func (d *reviewDialog) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		d.off -= max(d.page-1, 1)
 	case k.String() == "pgdown" || k.String() == "space":
 		d.off += max(d.page-1, 1)
-	case k.String() == "home":
+	case !files && key.Matches(k, keyReviewTop):
 		d.off = 0
-	case k.String() == "end":
+	case !files && key.Matches(k, keyReviewEnd):
 		d.off = 1 << 30
-	case key.Matches(k, keyNextFile) && d.sel+1 < len(d.rev.Files):
-		d.sel++
-		return d.showFile(), true
-	case key.Matches(k, keyPrevFile) && d.sel > 0:
-		d.sel--
-		return d.showFile(), true
 	case key.Matches(k, keyOtherFiles) && len(d.rev.Other) > 0:
 		return openDialog(&otherFilesDialog{rev: d.rev}), true
 	case key.Matches(k, keyAccept) && d.canAccept():
@@ -510,10 +534,21 @@ func (d *reviewDialog) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	return nil, true
 }
 
-// showFile reads the selected file's diff and scrolls to it.
-func (d *reviewDialog) showFile() tea.Cmd {
-	d.off = d.diffTop
+// choose selects item i of the list, -1 the overview, and reads its diff.
+func (d *reviewDialog) choose(i int) tea.Cmd {
+	if i < -1 || i >= len(d.rev.Files) || i == d.sel {
+		return nil
+	}
+	d.sel, d.off = i, 0
 	return d.loadDiff()
+}
+
+// paneName is the name of what the pane shows.
+func (d *reviewDialog) paneName() string {
+	if d.sel < 0 {
+		return "Overview"
+	}
+	return "Diff"
 }
 
 func (d *reviewDialog) View(p theme.Palette, w, h int) []string {
@@ -522,32 +557,104 @@ func (d *reviewDialog) View(p theme.Palette, w, h int) []string {
 		return d.fetchView(p, w, h)
 	}
 	status := d.statusLines(p, w)
-	page := max(h-2-len(status), 1)
-	pre := d.pre(p, w)
-	v := d.files(p, w, len(pre))
-	total := len(pre) + v.rows()
-	d.page = page
-	d.off = max(min(d.off, total-page), 0)
-	end := min(d.off+page, total)
-	out := make([]string, 0, h)
-	for r := d.off; r < end; r++ {
-		if r < len(pre) {
-			out = append(out, pre[r])
-		} else {
-			out = append(out, v.row(r-len(pre)))
+	rows := max(h-2-len(status), 5)
+	var out []string
+	if d.wide {
+		lw := listWidth(w)
+		pw := w - lw - 2
+		page := rows - 1
+		list := d.listRows(p, lw, page)
+		pane, where := d.paneRows(p, pw, page)
+		out = append(out, d.title(p, lw, "Files", focusFiles, "")+theme.Space(2, c)+d.title(p, pw, d.paneName(), focusPane, where))
+		for i := range page {
+			out = append(out, list[i]+theme.Space(2, c)+pane[i])
 		}
+	} else {
+		lh := min(d.listLen(), max((rows-3)/3, 3))
+		page := max(rows-lh-3, 1)
+		pane, where := d.paneRows(p, w, page)
+		out = append(out, d.title(p, w, "Files", focusFiles, ""))
+		out = append(out, d.listRows(p, w, lh)...)
+		out = append(out, theme.Space(w, c), d.title(p, w, d.paneName(), focusPane, where))
+		out = append(out, pane...)
 	}
 	out = append(out, status...)
 	out = append(out, theme.Space(w, c))
-	bs := d.buttons(p, c, w)
+	return append(out, theme.Split("", d.buttons(p, c, w), w, c))
+}
+
+// listWidth is the width of the list beside the pane, in a dialog w
+// cells wide.
+func listWidth(w int) int { return min(max(w*3/10, 32), 48) }
+
+// title is the title of a part of the dialog, marked when it has the
+// focus, with right at its end.
+func (d *reviewDialog) title(p theme.Palette, w int, name string, f reviewFocus, right string) string {
+	c := p.Panel
+	if d.focus == f {
+		return theme.Split(theme.Paint("▸ "+name, p.Accent, c, true), right, w, c)
+	}
+	return theme.Split(theme.Paint("  "+name, p.Dim, c, true), right, w, c)
+}
+
+// listLen is the number of rows of the list: the overview, the files and
+// the line about the files nobody uses.
+func (d *reviewDialog) listLen() int {
+	n := 1 + len(d.rev.Files)
+	if len(d.rev.Other) > 0 {
+		n++
+	}
+	return n
+}
+
+// listRows are h rows of the list, w cells wide, scrolled to show the
+// selected item.
+func (d *reviewDialog) listRows(p theme.Palette, w, h int) []string {
+	r := d.sel + 1
+	if r < d.listOff {
+		d.listOff = r
+	}
+	if r >= d.listOff+h {
+		d.listOff = r - h + 1
+	}
+	d.listOff = max(min(d.listOff, d.listLen()-h), 0)
+	out := make([]string, h)
+	for i := range out {
+		out[i] = d.listRow(p, w, d.listOff+i)
+	}
+	return out
+}
+
+// paneRows are h rows of the pane, w cells wide, from off, and where they
+// are in it when it has more.
+func (d *reviewDialog) paneRows(p theme.Palette, w, h int) ([]string, string) {
+	c := p.Panel
+	var total int
+	var row func(int) string
+	if d.sel < 0 {
+		pre := d.pre(p, w)
+		total = len(pre)
+		row = func(i int) string {
+			if i < len(pre) {
+				return pre[i]
+			}
+			return theme.Space(w, c)
+		}
+	} else {
+		total = d.diffRows(w)
+		row = func(i int) string { return d.diffRow(p, w, i) }
+	}
+	d.page = h
+	d.off = max(min(d.off, total-h), 0)
+	out := make([]string, h)
+	for i := range out {
+		out[i] = row(d.off + i)
+	}
 	where := ""
-	if total > page {
-		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, total), p.Dim, c, false)
+	if total > h {
+		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, min(d.off+h, total), total), p.Dim, c, false)
 	}
-	if theme.Width(where)+2+theme.Width(bs) > w {
-		where = ""
-	}
-	return append(out, theme.Split(where, bs, w, c))
+	return out, where
 }
 
 // buttons are the dialog's buttons, the accept last, in w cells: Cancel
@@ -597,13 +704,13 @@ func (d *reviewDialog) fetchView(p theme.Palette, w, h int) []string {
 	bs := []string{p.Button("esc", "Cancel", false, c)}
 	if d.state == reviewFetching {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		out = append(out, theme.Row(w, c, theme.Paint(frames[d.spin%len(frames)]+" ", p.Accent, c, true), theme.Paint("Fetching "+d.name+" and building its review…", p.Text, c, false)))
+		out = append(out, theme.Row(w, c, theme.Paint(frames[d.spin%len(frames)]+" ", p.Detail, c, true), theme.Paint("Fetching "+d.name+" and building its review…", p.Text, c, false)))
 		out = append(out, theme.Space(w, c))
 		para("esc stops the fetch. What was fetched stays in ctxtra's cache; nothing else changes.", p.Dim, false)
 	} else {
 		// The command to run has its room first: a long error is cut, not
 		// the command.
-		para("Git doesn't ask for passwords or passphrases here. To see the fetch with its prompts, run ctxtra source update --dry-run "+d.name+" in a terminal.", p.Sub, false)
+		para("Git doesn't ask for passwords or passphrases here: a fetch that needs one fails.", p.Sub, false)
 		hint := out
 		out = nil
 		para("✕ "+NewLine(d.err.Error()).String(), p.Err, false)
@@ -684,10 +791,10 @@ func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
 		commits = rev.Old.String() + " → " + commits
 	}
 	if theme.Width(rev.Name)+2+theme.Width(commits) <= w {
-		out = append(out, theme.Row(w, c, theme.Paint(rev.Name, p.Text, c, true), theme.Paint("  "+commits, p.Accent, c, false)))
+		out = append(out, theme.Row(w, c, theme.Paint(rev.Name, p.Text, c, true), theme.Paint("  "+commits, p.Detail, c, false)))
 	} else {
 		para(rev.Name, p.Text, true, 0)
-		para(commits, p.Accent, false, 0)
+		para(commits, p.Detail, false, 0)
 	}
 	where := rev.Follows.String() + " · " + rev.Repo.String()
 	if !rev.Subdir.Empty() {
@@ -745,7 +852,7 @@ func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
 	}
 	if n := len(rev.Other); n > 0 {
 		out = append(out, theme.Space(w, c))
-		para(amount(n, "changed file")+" that no binding uses: accepting accepts them too, and a file you reference later is used without review. f lists them; ctxtra source update --full "+rev.Name+" shows them with content warnings.", p.Sub, false, 0)
+		para(amount(n, "changed file")+" that no binding uses: accepting accepts them too, and a file you reference later is used without review. f lists them.", p.Sub, false, 0)
 	}
 	out = append(out, theme.Space(w, c))
 	if !rev.Summary.Empty() {
@@ -763,80 +870,35 @@ func amount(n int, what string) string {
 	return fmt.Sprintf("%d %ss", n, what)
 }
 
-// filesView is the file list and the diff of the selected file, beside
-// each other or the diff below the list.
-type filesView struct {
-	d    *reviewDialog
-	p    theme.Palette
-	w    int
-	side bool
-	// fw is the width of the file list, dw of the diff, at their place.
-	fw, dw    int
-	fileRows  int
-	diffRows  int
-	diffStart int
-}
-
-// files lays out the file list and the diff at width w, below top rows.
-func (d *reviewDialog) files(p theme.Palette, w, top int) filesView {
-	v := filesView{d: d, p: p, w: w, side: d.wide}
-	if len(d.rev.Files) == 0 {
-		return v
+// listRow is row i of the list: the overview, a file, or the files
+// nobody uses.
+func (d *reviewDialog) listRow(p theme.Palette, w, i int) string {
+	c, rev := p.Panel, d.rev
+	i--
+	sel := i == d.sel
+	bg, bar := c, theme.Space(2, c)
+	if sel {
+		edge := p.Accent
+		if d.focus != focusFiles {
+			edge = p.Dim
+		}
+		bg = p.Sel
+		bar = theme.Paint("▌ ", edge, bg, true)
 	}
-	v.fileRows = len(d.rev.Files) + 1
-	if v.side {
-		v.fw = 36
-		v.dw = w - v.fw - 2
-	} else {
-		v.fw, v.dw = w, w
-		v.diffStart = v.fileRows + 1
+	if i < 0 {
+		row := theme.Row(w, bg, bar, theme.Paint("Overview", p.Text, bg, sel))
+		if p.Plain && sel {
+			row = theme.Reverse(row)
+		}
+		return row
 	}
-	v.diffRows = d.diffRows(v.dw)
-	d.diffTop = top + v.diffStart
-	return v
-}
-
-func (v filesView) rows() int {
-	if v.fileRows == 0 {
-		return 0
-	}
-	if v.side {
-		return max(v.fileRows, v.diffRows)
-	}
-	return v.diffStart + v.diffRows
-}
-
-// row draws row i of the files and the diff.
-func (v filesView) row(i int) string {
-	c := v.p.Panel
-	if v.side {
-		return v.fileRow(i) + theme.Space(2, c) + v.diffRow(i)
-	}
-	switch {
-	case i < v.fileRows:
-		return v.fileRow(i)
-	case i < v.diffStart:
-		return theme.Space(v.w, c)
-	}
-	return v.diffRow(i - v.diffStart)
-}
-
-// fileRow is row i of the file list: a file, or the files nobody uses.
-func (v filesView) fileRow(i int) string {
-	p, c, w, rev := v.p, v.p.Panel, v.fw, v.d.rev
 	if i >= len(rev.Files) {
 		if i == len(rev.Files) && len(rev.Other) > 0 {
-			return theme.Row(w, c, theme.Paint(fmt.Sprintf("+ %d files you don't use", len(rev.Other)), p.Dim, c, false))
+			return theme.Row(w, c, theme.Space(2, c), theme.Paint(fmt.Sprintf("+ %d files you don't use", len(rev.Other)), p.Dim, c, false))
 		}
 		return theme.Space(w, c)
 	}
-	f, bg := rev.Files[i], c
-	sel := i == v.d.sel
-	bar := theme.Space(2, bg)
-	if sel {
-		bg = p.Sel
-		bar = theme.Paint("▌ ", p.Accent, bg, true)
-	}
+	f := rev.Files[i]
 	status, sc := string(f.Status), p.Sub
 	switch f.Status {
 	case 'A':
@@ -844,10 +906,10 @@ func (v filesView) fileRow(i int) string {
 	case 'D':
 		sc = p.Err
 	case 'M', 'T':
-		sc = p.Warn
+		sc = p.Sub
 	}
 	if f.Linked {
-		status, sc = "→", p.Accent
+		status, sc = "→", p.Detail
 	}
 	mark := theme.Space(2, bg)
 	if f.Warnings > 0 || f.NewExec || !f.Note.Empty() {
@@ -909,9 +971,9 @@ type headerRow struct {
 	kind byte // 'p' path, 'w' warning, 'n' note
 }
 
-// diffRow draws row i of the selected file's diff, its header first.
-func (v filesView) diffRow(i int) string {
-	d, p, w := v.d, v.p, v.dw
+// diffRow draws row i of the selected file's diff, w cells wide, its
+// header first.
+func (d *reviewDialog) diffRow(p theme.Palette, w, i int) string {
 	bg := p.Sunken
 	hs := d.header(w - 2)
 	if i < len(hs) {
@@ -1033,7 +1095,7 @@ func (l diffLayout) draw(p theme.Palette, r int) string {
 	case DiffRemoved:
 		bg, fg, mark = p.DelBg, p.Err, "- "
 	case DiffHunk:
-		fg = p.Accent
+		fg = p.Detail
 	case DiffMeta:
 		fg = p.Dim
 	}
@@ -1131,7 +1193,7 @@ func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
 		bold bool
 	}
 	var lines []row
-	for _, l := range wrapCells("Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full "+d.rev.Name+" shows them, with content warnings.", w) {
+	for _, l := range wrapCells("Accepting accepts these files too: a file you reference later is used without review.", w) {
 		lines = append(lines, row{l, p.Sub, false})
 	}
 	lines = append(lines, row{})
@@ -1169,7 +1231,7 @@ func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
 // The CLI's tests check it against the review the CLI builds.
 func ReviewText(ctx context.Context, b SourcesBackend, r *Review, w int) (string, error) {
 	p := theme.Plain()
-	d := &reviewDialog{name: r.Name, state: reviewShown, rev: r, wide: true}
+	d := &reviewDialog{name: r.Name, state: reviewShown, rev: r, sel: -1}
 	var out []string
 	rows := func(lines []string) {
 		for _, l := range lines {
@@ -1177,16 +1239,18 @@ func ReviewText(ctx context.Context, b SourcesBackend, r *Review, w int) (string
 		}
 	}
 	all := func(view func(h int) []string) { rows(view(1 << 20)) }
-	all(func(h int) []string { return d.View(p, w, h) })
+	rows(d.preLines(p, w))
+	for i := range d.listLen() {
+		rows([]string{d.listRow(p, w, i)})
+	}
 	for i := range r.Files {
 		lines, err := b.FileDiff(ctx, r, i)
 		if err != nil {
 			return "", err
 		}
 		d.sel, d.diff, d.diffOK, d.layout = i, lines, true, diffLayout{}
-		v := d.files(p, w, 0)
-		for j := range v.diffRows {
-			rows([]string{v.diffRow(j)})
+		for j := range d.diffRows(w) {
+			rows([]string{d.diffRow(p, w, j)})
 		}
 	}
 	if len(r.Other) > 0 {

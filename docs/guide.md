@@ -794,13 +794,17 @@ and `ctxtra source remove`.
 
 The review shows what `ctxtra source update` shows: the commits, what the commit changes besides files,
 the changed files you use with their warnings, and each file's diff with warnings under their lines. Tabs
-in a diff are shown as spaces. The diff is beside the file list from 110 columns, below it in a narrower
-terminal. `f` lists the changed files that no binding uses; `ctxtra source update --full NAME` shows them
-with content warnings.
+in a diff are shown as spaces. It takes the whole terminal. On the left is a list: Overview, then the
+files. The pane on the right shows the selected item: the commits and what the commit changes for
+Overview, or the file's diff. Below 110 columns the pane is under the list. `tab` moves the focus between
+the list and the pane; the focused one has a `▸` before its title. `f` lists the changed files that no
+binding uses; `ctxtra source update --full NAME` shows them with content warnings.
 
 | Key | Does |
 |---|---|
-| `↑` `↓`, `pgup` `pgdn`, `home` `end` | Scroll the review |
+| `tab` | Move the focus between the list and the pane |
+| `↑` `↓` or `k` `j` | In the list, select an item; in the pane, scroll it |
+| `pgup` `pgdn`, `g` `G` | Scroll the pane by a page; go to its top or end |
 | `n` `p` | Show the next or previous file |
 | `f` | List the changed files you don't use |
 | `a` | Accept the commit |
@@ -823,7 +827,8 @@ trusted and the dialog shows the new ones.
 The app reads only local files when it opens and when you move between screens. It uses the network
 only when you review, check or download a source. It doesn't save its own state: it always opens on the
 first screen. It needs a terminal of at least 90×26. It follows the terminal's
-light or dark background, and uses no colors when `NO_COLOR` is set.
+light or dark background, and uses no colors when `NO_COLOR` is set. Each dialog shows its own keys at
+its bottom.
 
 ## Follow the agent to another folder
 

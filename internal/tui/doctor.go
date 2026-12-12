@@ -215,7 +215,7 @@ func (d *doctor) View(p theme.Palette, w, h int) []string {
 			if it.Error {
 				icon, c = "✕", p.Err
 			}
-			fc := p.Accent
+			fc := p.Detail
 			if it.Fix.Action == FixCommand {
 				fc = p.Dim
 			}
@@ -413,7 +413,7 @@ func (d *issueDialog) View(p theme.Palette, w, h int) []string {
 		if f.Action == FixCommand {
 			label = "Run in a terminal: "
 		}
-		body = append(body, theme.Row(w, bg, theme.Paint(label, p.Dim, bg, true), theme.Paint(f.Command.String(), p.Accent, bg, false)))
+		body = append(body, theme.Row(w, bg, theme.Paint(label, p.Dim, bg, true), theme.Paint(f.Command.String(), p.Detail, bg, false)))
 	}
 	switch {
 	case d.running:
