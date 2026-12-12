@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -281,6 +282,8 @@ func (s *mcpScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.note, s.failed = msg.err.Error(), true
 		}
 		return reload, true
+	case goToMsg:
+		return s.goTo(msg), true
 	case mcpLoginMsg:
 		// The sign-in said what happened in the terminal; its state comes
 		// with the new snapshot.
@@ -296,6 +299,22 @@ func (s *mcpScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		return s.key(msg)
 	}
 	return nil, false
+}
+
+// goTo selects the server that Doctor's fix names and starts the fix as
+// its key does: the approve dialog or the sign-in.
+func (s *mcpScreen) goTo(msg goToMsg) tea.Cmd {
+	i := slices.IndexFunc(s.data.Servers, func(r MCPServer) bool { return r.Ref == msg.name })
+	if i < 0 {
+		return nil
+	}
+	s.sel, s.more = i, 0
+	k := keyApprove
+	if msg.action == FixSignIn {
+		k = keySignIn
+	}
+	cmd, _ := s.key(tea.KeyPressMsg{Code: rune(k.Keys()[0][0]), Text: k.Keys()[0]})
+	return cmd
 }
 
 func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {

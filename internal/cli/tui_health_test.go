@@ -18,8 +18,7 @@ import (
 )
 
 // The app runs setup, download, enabling a skill and profile clear;
-// decisions open their dialog; each says what enter does. Approve and
-// sign-in have none yet.
+// decisions open their dialog or the sign-in; each says what enter does.
 func TestTUIFixKinds(t *testing.T) {
 	for _, tc := range []struct {
 		fix   fix.Fix
@@ -33,8 +32,8 @@ func TestTUIFixKinds(t *testing.T) {
 		{fix.Fix{Kind: fix.ProfileClear}, tui.FixRun, "clear profiles"},
 		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixReview, "review"},
 		{fix.Fix{Kind: fix.Trust, Arg: "notes"}, tui.FixTrust, "trust"},
-		{fix.Fix{Kind: fix.Approve, Arg: "obs:grafana"}, tui.FixNone, ""},
-		{fix.Fix{Kind: fix.SignIn, Arg: "obs:grafana"}, tui.FixNone, ""},
+		{fix.Fix{Kind: fix.Approve, Arg: "obs:grafana"}, tui.FixApprove, "approve"},
+		{fix.Fix{Kind: fix.SignIn, Arg: "obs:grafana"}, tui.FixSignIn, "sign in"},
 		{fix.Fix{Kind: "something-new"}, tui.FixNone, ""},
 		{fix.Fix{}, tui.FixNone, ""},
 	} {

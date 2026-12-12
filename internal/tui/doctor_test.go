@@ -3,6 +3,8 @@ package tui
 import (
 	"bytes"
 	"errors"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -119,6 +121,44 @@ func TestDoctorRoutesFix(t *testing.T) {
 			}
 			if m.cur != Sources || !m.onScreen || len(m.dialogs) != 1 || !tc.open(m.dialogs[0]) {
 				t.Errorf("screen %s, on screen %v, dialogs %T", def(m.cur).title, m.onScreen, m.dialogs)
+			}
+		})
+	}
+	// Approve and sign-in open on MCP servers, for the server they name.
+	for _, tc := range []struct {
+		action FixAction
+		ref    string
+	}{{FixApprove, "obs:grafana"}, {FixSignIn, "linear"}} {
+		t.Run(tc.ref, func(t *testing.T) {
+			f := newFake().withMCP()
+			f.snap.Doctor.Issues = []Issue{{Message: NewLine(tc.ref + " needs you"), Fix: Fix{Action: tc.action, Name: tc.ref, Label: NewLine("decide")}}}
+			var ran []string
+			execProcess = func(c *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+				ran = append(ran, strings.Join(c.Args, " "))
+				return nil
+			}
+			t.Cleanup(func() { execProcess = tea.ExecProcess })
+			m := testModel(f, 120, 34, false)
+			open(m, Doctor)
+			press(m, kEnter, kEnter)
+			if m.cur != MCP || !m.onScreen {
+				t.Fatalf("screen %s, on screen %v", def(m.cur).title, m.onScreen)
+			}
+			if r := m.screens[MCP].(*mcpScreen).row(); r == nil || r.Ref != tc.ref {
+				t.Errorf("selected %+v", r)
+			}
+			switch tc.action {
+			case FixApprove:
+				if len(m.dialogs) != 1 {
+					t.Fatalf("dialogs %T", m.dialogs)
+				}
+				if _, ok := m.dialogs[0].(*approveDialog); !ok {
+					t.Errorf("dialog %T", m.dialogs[0])
+				}
+			case FixSignIn:
+				if !slices.Equal(ran, []string{"ctxtra mcp login linear"}) {
+					t.Errorf("ran %q", ran)
+				}
 			}
 		})
 	}
