@@ -436,7 +436,7 @@ func TestContextProblemsWithoutCommands(t *testing.T) {
 	testenv.Config(t, h, "schema: ctxtra/config/v1\nsources: {team: {dir: ~/team}}\nbindings:\n  - {name: files, instructions: ['team:a.md']}\n")
 	v := contextOf(t, h, "")
 	problems := joined(v.Problems)
-	if !strings.Contains(problems, "trusted") || strings.Contains(problems, "ctxtra source trust") {
+	if !strings.Contains(problems, "which others can push to") || strings.Contains(problems, "ctxtra source trust") {
 		t.Fatal(problems)
 	}
 	for _, text := range []string{
