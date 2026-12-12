@@ -389,14 +389,24 @@ func TestContextFilePreview(t *testing.T) {
 	v := contextOf(t, h, "")
 	for i, want := range []string{`hello\u001b[31m` + "\nworld", strings.TrimSuffix(skill, "\n")} {
 		got, err := b.ContextFile(t.Context(), v.Entries[i])
-		if err != nil || strings.Join(got.Lines(), "\n") != want {
-			t.Fatalf("entry %d: %q, %v; want %q", i, got.Lines(), err, want)
+		if err != nil || strings.Join(got.Text.Lines(), "\n") != want {
+			t.Fatalf("entry %d: %q, %v; want %q", i, got.Text.Lines(), err, want)
+		}
+		wantBytes := int64(len("hello\x1b[31m\nworld\n"))
+		if i == 1 {
+			wantBytes = int64(len(skill))
+		}
+		if got.Bytes != wantBytes {
+			t.Fatalf("entry %d: size %d, want %d", i, got.Bytes, wantBytes)
 		}
 	}
 	testenv.Write(t, file, strings.Repeat("a", contextPreviewLimit-1)+"éTAIL")
 	got, err := b.ContextFile(t.Context(), v.Entries[0])
-	if want := strings.Repeat("a", contextPreviewLimit-1) + "\n… cut"; err != nil || strings.Join(got.Lines(), "\n") != want {
-		t.Fatalf("capped preview length %d, error %v", len(strings.Join(got.Lines(), "\n")), err)
+	if got.Bytes != contextPreviewLimit+5 {
+		t.Fatalf("full size %d", got.Bytes)
+	}
+	if want := strings.Repeat("a", contextPreviewLimit-1) + "\n… cut"; err != nil || strings.Join(got.Text.Lines(), "\n") != want {
+		t.Fatalf("capped preview length %d, error %v", len(strings.Join(got.Text.Lines(), "\n")), err)
 	}
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
@@ -413,8 +423,30 @@ func TestContextFileAcceptedSource(t *testing.T) {
 	v := contextOf(t, h, "")
 	for i, want := range []string{"ACCEPTED", "---\ndescription: X.\n---\nACCEPTED SKILL"} {
 		got, err := (tuiBackend{}).ContextFile(t.Context(), v.Entries[i])
-		if err != nil || strings.Join(got.Lines(), "\n") != want {
-			t.Fatalf("preview %q, %v; want %q", got.Lines(), err, want)
+		if err != nil || strings.Join(got.Text.Lines(), "\n") != want {
+			t.Fatalf("preview %q, %v; want %q", got.Text.Lines(), err, want)
+		}
+	}
+}
+
+func TestContextProblemsWithoutCommands(t *testing.T) {
+	h, _ := reviewSetup(t, map[string]string{"ctxtra-source.yaml": "schema: ctxtra/source/v1\nmcp-servers:\n  jira: {command: [jira-mcp]}\n"})
+	if code, out, errOut := run("binding", "add", "servers", "--mcp-server", "team:jira"); code != 0 {
+		t.Fatalf("binding: %s%s", out, errOut)
+	}
+	v := contextOf(t, h, "")
+	problems := joined(v.Problems)
+	if !strings.Contains(problems, "isn't approved on this machine") || strings.Contains(problems, "ctxtra mcp approve") {
+		t.Fatal(problems)
+	}
+	for _, text := range []string{
+		"accepted commit not downloaded; run `ctxtra source download`",
+		"skill missing; run ctxtra skill install ctxtra",
+		"remotes changed; it is not read until you run `ctxtra source trust team` again",
+		"repository is untrusted; to read it live, run `ctxtra source trust team`; to read reviewed commits, use a repo source: `ctxtra source add --repo URL`",
+	} {
+		if got := contextProblem(text); strings.Contains(got, "ctxtra ") {
+			t.Fatal(got)
 		}
 	}
 }

@@ -73,10 +73,23 @@ func TestAboutCheckRunsInCommand(t *testing.T) {
 	if cmd == nil || f.starChecks != 0 {
 		t.Fatal("check did not stay in a command")
 	}
+	if len(m.app.writes) != 0 {
+		t.Fatal("background lookup delays quitting")
+	}
 	run(m, cmd)
 	press(m, kUp, kDown, kEnter)
 	if f.starChecks != 1 {
 		t.Fatal("unstarred check repeated")
+	}
+}
+
+func TestAboutLookupDoesNotDelayQuit(t *testing.T) {
+	m := testModel(newFake(), 120, 34, true)
+	m.cur = Settings
+	m.Update(kDown)
+	cmd := m.quit()
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("quit waited for the background star lookup")
 	}
 }
 

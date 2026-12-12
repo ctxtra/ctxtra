@@ -749,7 +749,8 @@ here" lists the bindings that don't apply in the folder, with their entries and 
 Context opens as the agent of the latest session in the folder (else the first agent set up) with the active
 profiles. Press `a` to see it as another agent and `p` to pick other profiles, or none. This is a preview:
 it stores nothing. Press `enter` on an instruction or skill to read its file (a skill opens SKILL.md).
-The dialog shows the name, source, binding and size. Use arrows or `j`/`k` to scroll, `pgup`/`pgdn` to page,
+The dialog keeps spaces and shows the name, source, binding and full file size in bytes.
+Use arrows or `j`/`k` to scroll, `pgup`/`pgdn` to page,
 and `g`/`G` for the start or end. `esc` closes it. Previews stop at 256 KiB and show “… cut” when cut.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's

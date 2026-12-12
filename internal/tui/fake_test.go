@@ -51,11 +51,11 @@ type fake struct {
 	fileReads   []ContextEntry
 }
 
-func (f *fake) ContextFile(_ context.Context, e ContextEntry) (Text, error) {
+func (f *fake) ContextFile(_ context.Context, e ContextEntry) (FilePreview, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fileReads = append(f.fileReads, e)
-	return f.fileText, f.fileErr
+	return FilePreview{Text: f.fileText, Bytes: int64(len(strings.Join(f.fileText.Lines(), "\n")))}, f.fileErr
 }
 
 func (f *fake) CheckStar(context.Context) (bool, error) {

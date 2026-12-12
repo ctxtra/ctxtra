@@ -186,10 +186,10 @@ func (s *about) Open() tea.Cmd {
 		return nil
 	}
 	s.checked = true
-	return s.app.write("checking GitHub star", func() tea.Msg {
+	return func() tea.Msg {
 		starred, _ := s.app.backend.CheckStar(s.app.ctx)
 		return starCheckedMsg{starred}
-	})
+	}
 }
 
 func (s *about) Keys() []key.Binding {

@@ -315,7 +315,7 @@ func TestContextFileDialog(t *testing.T) {
 		t.Fatal("wrong file read")
 	}
 	text := screenText(t, m, 120, 34)
-	for _, want := range []string{"Preview content", "from team-ctx", "binding go-repos", "2,100 chars", "pgup/pgdn"} {
+	for _, want := range []string{"Preview content", "from team-ctx", "binding go-repos", fmt.Sprintf("%d bytes", len(strings.Join(f.fileText.Lines(), "\n"))), "pgup/pgdn"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q:\n%s", want, text)
 		}
@@ -378,5 +378,38 @@ func TestContextFileErrorAndFrames(t *testing.T) {
 	text := strings.Join(d.View(theme.Plain(), 80, 20), "\n")
 	if !strings.Contains(text, `Can't read this file: gone\u001b[31m`) {
 		t.Fatal(text)
+	}
+}
+
+func TestContextFileWhitespace(t *testing.T) {
+	for _, line := range []string{"left  middle   right  ", strings.Repeat(" ", 60) + "indented", "  wide 界  words " + strings.Repeat("end ", 50)} {
+		d := &contextFileDialog{file: FilePreview{Text: NewText(line)}}
+		d.View(theme.Plain(), 82, 19)
+		if got := strings.Join(d.wrapped.out, ""); got != line {
+			t.Fatalf("preview changed whitespace: %q, want %q", got, line)
+		}
+	}
+}
+
+func TestContextFileAtCap(t *testing.T) {
+	const capBytes = 256 << 10
+	content := strings.Repeat("a", capBytes-3) + "END"
+	d := &contextFileDialog{file: FilePreview{Text: NewText(content), Bytes: capBytes}}
+	d.View(theme.Plain(), 82, 19)
+	if got := strings.Join(d.wrapped.out, ""); got != content {
+		t.Fatal("long line lost text")
+	}
+	d.Update(typed("G")[0])
+	if got := strings.Join(d.View(theme.Plain(), 82, 19), "\n"); !strings.Contains(got, "END") {
+		t.Fatal("end of capped preview is unreachable")
+	}
+	result := testing.Benchmark(func(b *testing.B) {
+		for b.Loop() {
+			d.wrapped = wrapped{}
+			d.View(theme.Plain(), 82, 19)
+		}
+	})
+	if allocated := result.AllocedBytesPerOp(); allocated > 8<<20 {
+		t.Fatalf("render allocated %d bytes for a %d-byte file", allocated, capBytes)
 	}
 }

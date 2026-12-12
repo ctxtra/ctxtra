@@ -20,7 +20,13 @@ type ContextBackend interface {
 	// with exactly profiles active, none included. It stores nothing.
 	Context(ctx context.Context, agent string, profiles []string) (*ContextView, error)
 	// ContextFile reads the file identified by the resolved entry.
-	ContextFile(ctx context.Context, entry ContextEntry) (Text, error)
+	ContextFile(ctx context.Context, entry ContextEntry) (FilePreview, error)
+}
+
+// FilePreview is a resolved file's text and its full size before the preview cap.
+type FilePreview struct {
+	Text  Text
+	Bytes int64
 }
 
 // ContextData is Context's part of the snapshot.
@@ -243,8 +249,8 @@ func (s *contextScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			d := &contextFileDialog{entry: e, loading: true}
 			return openDialogThen(d, func() tea.Msg {
-				text, err := s.app.backend.ContextFile(s.app.ctx, e)
-				return contextFileMsg{d, text, err}
+				file, err := s.app.backend.ContextFile(s.app.ctx, e)
+				return contextFileMsg{d, file, err}
 			}), true
 		case key.Matches(msg, keyAgent):
 			names := append(strs(s.data.Agents), "")

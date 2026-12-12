@@ -29,6 +29,7 @@
 - The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
   limits leave out and the bindings that don't apply, as any agent and with any profiles, without storing them.
   `enter` previews an instruction file or a skill’s SKILL.md in a wide, scrollable dialog, up to 256 KiB.
+  The preview keeps spaces and shows the full file size in bytes.
   Profiles is hidden from the app menu for now. About hides its star action after a recorded star and checks
   for an existing star through signed-in `gh` once when opened.
 - The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or

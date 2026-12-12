@@ -11,7 +11,7 @@ import (
 
 type contextFileMsg struct {
 	d    *contextFileDialog
-	text Text
+	file FilePreview
 	err  error
 }
 
@@ -19,7 +19,7 @@ type contextFileDialog struct {
 	entry             ContextEntry
 	loading           bool
 	err               error
-	text              Text
+	file              FilePreview
 	wrapped           wrapped
 	top, page, bottom int
 }
@@ -40,7 +40,8 @@ func (d *contextFileDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		if msg.d != d {
 			return nil, false
 		}
-		d.loading, d.text, d.err = false, msg.text, msg.err
+		d.loading, d.file, d.err = false, msg.file, msg.err
+		d.wrapped = wrapped{}
 		return nil, true
 	case tea.KeyPressMsg:
 		switch {
@@ -67,13 +68,25 @@ func (d *contextFileDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 
 func (d *contextFileDialog) View(p theme.Palette, w, h int) []string {
 	bg := p.Panel
-	metadata := fmt.Sprintf("from %s · binding %s · %s chars", d.entry.Source, d.entry.Binding, commas(d.entry.Chars))
+	size := "size unavailable"
+	if d.loading {
+		size = "reading size…"
+	} else if d.err == nil {
+		size = fmt.Sprintf("%d bytes", d.file.Bytes)
+	}
+	metadata := fmt.Sprintf("from %s · binding %s · %s", d.entry.Source, d.entry.Binding, size)
 	var out []string
 	for _, l := range theme.Wrap(metadata, w) {
 		out = append(out, theme.Row(w, bg, theme.Paint(l, p.Sub, bg, false)))
 	}
 	out = append(out, theme.Space(w, bg))
-	lines := d.wrapped.lines(d.text, w)
+	if d.wrapped.out == nil || d.wrapped.w != w {
+		d.wrapped = wrapped{w: w}
+		for _, l := range d.file.Text.Lines() {
+			d.wrapped.out = append(d.wrapped.out, wrapCells(l, w)...)
+		}
+	}
+	lines := d.wrapped.out
 	if d.loading {
 		lines = []string{"Reading file…"}
 	}

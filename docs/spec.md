@@ -1926,7 +1926,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   ones. `a` and `p` show the session as another agent or with other profiles, none included. They change only
   this screen, and store nothing. `enter` on an instruction or skill opens its resolved file, SKILL.md for a
   skill, through a background backend read capped at 256 KiB with “… cut” when cut. The wide dialog shows
-  its name, source, binding and size. Arrows and `j`/`k` scroll; `pgup`/`pgdn` page; `g`/`G` go to the start or end.
+  its name, source, binding and full file size in bytes, and keeps every space. Arrows and `j`/`k` scroll;
+  `pgup`/`pgdn` page; `g`/`G` go to the start or end.
 - Profiles is hidden from the menu and screen links for this release. Its retained screen lists the profiles
   that bindings name, then stored names that no binding uses, each with a checkbox for
   the selection in `profiles.json` (read from the file also while `CTXTRA_PROFILES` is set), the bindings that
