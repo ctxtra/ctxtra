@@ -554,11 +554,8 @@ func (s *sourcesScreen) stateField(r *Source) (label, value string, warn bool) {
 			v += "; the last one that worked was " + s.age(r.Checked) + " ago"
 		}
 		return "update", v, true
-	case SourceToTrust:
-		// Why names the CLI's command; the app has t.
-		return "trust", "it is in a repository that others can push to, so it is not read until you trust it. Press t to see its remotes and trust it.", true
-	case SourceTrustAgain:
-		return "trust", "its remotes changed since you trusted it, so it is not read until you trust it again. Press t to see them and trust it.", true
+	case SourceToTrust, SourceTrustAgain:
+		return "trust", strings.TrimSuffix(r.Why.String(), ".") + ". Press t to trust it.", true
 	case SourceLive:
 		return "state", "read live: its changes apply without review", false
 	}

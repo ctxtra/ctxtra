@@ -61,8 +61,6 @@ const (
 	FixTrust
 	FixApprove
 	FixSignIn
-	// FixCommand: the user runs Command in a terminal.
-	FixCommand
 )
 
 // Fix is how to fix an issue.
@@ -73,8 +71,8 @@ type Fix struct {
 	// Name is the agent, skill, source or server the fix is for, as the
 	// backend takes it; not for display.
 	Name string
-	// Command is the command line, for display.
-	Command Line
+	// Label is what enter does, in a few words: "download", "trust".
+	Label Line
 }
 
 // HookRun is a hook run of the log.
@@ -210,22 +208,22 @@ func (d *doctor) View(p theme.Palette, w, h int) []string {
 		runs = max(min(runs, h-2-rows-4-foldersPart), 1)
 		first := max(min(d.sel-rows/2, len(d.data.Issues)-rows), 0)
 		var cells [][]theme.Cell
+		fixes := len("FIX") + 2
+		for _, it := range d.data.Issues {
+			fixes = max(fixes, theme.Width(it.Fix.Label.String())+2)
+		}
 		for _, it := range d.data.Issues[first : first+rows] {
 			icon, c := "!", p.Warn
 			if it.Error {
 				icon, c = "✕", p.Err
 			}
-			fc := p.Detail
-			if it.Fix.Action == FixCommand {
-				fc = p.Dim
-			}
-			cells = append(cells, []theme.Cell{{S: icon, C: c, Bold: true}, {S: it.Message.String()}, {S: joinLines(it.Agents), C: p.Sub}, {S: it.Fix.Command.String(), C: fc}})
+			cells = append(cells, []theme.Cell{{S: icon, C: c, Bold: true}, {S: it.Message.String()}, {S: joinLines(it.Agents), C: p.Sub}, {S: it.Fix.Label.String(), C: p.Detail}})
 		}
 		agents := 18
 		if w < 80 {
 			agents = 14
 		}
-		out = p.Table(w, []string{"", "ISSUE", "AGENTS", "FIX"}, []int{3, 0, agents, w * 3 / 10}, cells, d.sel-first)
+		out = p.Table(w, []string{"", "ISSUE", "AGENTS", "FIX"}, []int{3, 0, agents, min(fixes, w/4)}, cells, d.sel-first)
 	}
 
 	out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(2, bg), theme.Paint("RECENT HOOK RUNS", p.Dim, bg, true), theme.Paint("  "+d.data.Log.String(), p.Dim, bg, false)))
@@ -278,7 +276,7 @@ type goToMsg struct {
 	name   string
 }
 
-// issueDialog is an issue's full text and its fix, which enter runs or
+// issueDialog is an issue's full text, and its fix that enter runs or
 // opens.
 type issueDialog struct {
 	app    *app
@@ -312,22 +310,15 @@ func (d *issueDialog) enter() string {
 	case d.done:
 		return "Close"
 	}
-	switch d.it.Fix.Action {
-	case FixRun:
-		if d.screen.running || d.stale() {
-			return ""
-		}
-		return "Run the fix"
-	case FixReview:
-		return "Review it"
-	case FixTrust:
-		return "Trust it"
-	case FixApprove:
-		return "Approve it"
-	case FixSignIn:
-		return "Sign in"
+	f := d.it.Fix
+	if f.Action == FixNone || f.Action == FixRun && (d.screen.running || d.stale()) {
+		return ""
 	}
-	return ""
+	l := f.Label.String()
+	if l == "" {
+		return "Fix"
+	}
+	return strings.ToUpper(l[:1]) + l[1:]
 }
 
 func (d *issueDialog) Keys() []key.Binding {
@@ -375,16 +366,21 @@ func (d *issueDialog) open() tea.Cmd {
 	case f.Action == FixRun:
 		d.running, d.screen.running = true, true
 		b, ctx := d.app.backend, d.app.ctx
-		return d.app.write("running "+f.Command.String(), func() tea.Msg {
+		return d.app.write("doctor: "+f.Label.String(), func() tea.Msg {
 			out, err := b.RunFix(ctx, f)
 			return fixDoneMsg{d, out, err}
 		})
+	case f.Action == FixApprove || f.Action == FixSignIn:
+		return tea.Batch(closeDialog(d), func() tea.Msg { return goToMsg{MCP, f.Action, f.Name} })
 	}
-	screen := Sources
-	if f.Action == FixApprove || f.Action == FixSignIn {
-		screen = MCP
+	target := targetReview
+	if f.Action == FixTrust {
+		target = targetTrust
 	}
-	return tea.Batch(closeDialog(d), func() tea.Msg { return goToMsg{screen, f.Action, f.Name} })
+	// Sources opens the dialog, whichever screen is current.
+	return tea.Batch(closeDialog(d),
+		func() tea.Msg { return goToMsg{Sources, f.Action, f.Name} },
+		func() tea.Msg { return openSourceMsg{f.Name, target} })
 }
 
 func (d *issueDialog) View(p theme.Palette, w, h int) []string {
@@ -409,15 +405,11 @@ func (d *issueDialog) View(p theme.Palette, w, h int) []string {
 	f := d.it.Fix
 	if f.Action != FixNone {
 		body = append(body, theme.Space(w, bg))
-		label := "Fix: "
-		if f.Action == FixCommand {
-			label = "Run in a terminal: "
-		}
-		body = append(body, theme.Row(w, bg, theme.Paint(label, p.Dim, bg, true), theme.Paint(f.Command.String(), p.Detail, bg, false)))
+		body = append(body, theme.Row(w, bg, theme.Paint("Fix: ", p.Dim, bg, true), theme.Paint(f.Label.String(), p.Detail, bg, false)))
 	}
 	switch {
 	case d.running:
-		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Running "+f.Command.String()+"…", p.Sub, bg, false)))
+		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Running: "+f.Label.String()+"…", p.Sub, bg, false)))
 	case f.Action == FixRun && d.stale():
 		body = append(body, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("Doctor read ctxtra's state again: open the issue again to run its fix.", p.Sub, bg, false)))
 	case f.Action == FixRun && d.screen.running:

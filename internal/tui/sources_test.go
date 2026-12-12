@@ -114,8 +114,8 @@ func TestSourcesTable(t *testing.T) {
 	}
 	press(m, kDown, kDown, kDown, kDown)
 	s = plainFrame(m)
-	if !strings.Contains(s, "Press t to see them and trust it.") || strings.Contains(s, "ctxtra source") {
-		t.Errorf("the card of notes doesn't say to press t:\n%s", s)
+	if !strings.Contains(s, "notes.git). Press t to trust it.") || strings.Contains(s, "ctxtra source trust") {
+		t.Errorf("the card of notes doesn't name the key:\n%s", s)
 	}
 }
 

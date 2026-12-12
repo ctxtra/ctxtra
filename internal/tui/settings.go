@@ -532,5 +532,5 @@ func (d *skillDialog) View(p theme.Palette, w, h int) []string {
 	if len(wrapped) > d.page {
 		where = "lines " + strconv.Itoa(d.top+1) + "–" + strconv.Itoa(end) + " of " + strconv.Itoa(len(wrapped))
 	}
-	return append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Paint("ctxtra skill show "+d.name+" prints the same · "+where, p.Dim, bg, false)))
+	return append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Paint(where, p.Dim, bg, false)))
 }

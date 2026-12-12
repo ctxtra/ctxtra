@@ -22,8 +22,9 @@
   for a star, until you star ctxtra through `gh` or answer `x`. The release check now also stores the release's notes and page in `release-notes.json`;
   setup records the time of the first setup in `setup.json`.
 - The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
-  issue and runs its fix when it needs no decision: setting up an agent, downloading sources, enabling a skill or
-  clearing the stored profiles. Agents lists the agents on this machine with their setup; `enter` sets up the
+  issue and runs its fix when it needs no decision: setting up an agent or every agent, downloading sources,
+  enabling a skill or clearing the stored profiles. A review or trust opens its dialog on Sources. The app
+  names each fix by what `enter` does, and shows no CLI commands to run. Agents lists the agents on this machine with their setup; `enter` sets up the
   selected one or repairs its setup, except a Hermes plugin that only you can enable. Quitting while the app
   writes waits for the write, at most 10 seconds.
 - The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
