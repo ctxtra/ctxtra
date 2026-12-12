@@ -8,11 +8,11 @@
    Context             ██     ██    ▄██▄   ██   ██     ▄█▀▀██             /opt/homebrew/bin/ctxtra                      
    Agents        [1m1 [m     ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄       github.com/ctxtra/ctxtra                      
    MCP servers   [1m2 [m                                                                                                     
-   Profiles                                                                                                             
-                         [1m↑ ctxtra v0.7.1 is available[m                    [1m☆ Star ctxtra on GitHub[m                        
-   Settings              https://github.com/ctxtra/ctxtra/releases…      It helps other people find it.                 
- > About         1                                                                                                      
-   Get started           ## What's changed                               [s  Star on GitHub]                            
+                                                                                                                        
+   Settings              [1m↑ ctxtra v0.7.1 is available[m                    [1m☆ Star ctxtra on GitHub[m                        
+ > About         1       https://github.com/ctxtra/ctxtra/releases…      It helps other people find it.                 
+   Get started                                                                                                          
+                         ## What's changed                               [s  Star on GitHub]                            
                          - source update lists renamed files once                                                       
                          - doctor names each dropped file's binding      [1mFeedback and bugs[m                              
                          - fixes for Windows paths in import             Opens a GitHub issue with your version         

@@ -61,6 +61,19 @@ func checkFrame(t *testing.T, frame string, w, h int) {
 	}
 }
 
+func TestProfilesHidden(t *testing.T) {
+	for _, unused := range []bool{false, true} {
+		if slices.Contains(menuOrder(unused), Profiles) {
+			t.Fatal("Profiles is in the menu")
+		}
+	}
+	m := testModel(newFake(), 120, 34, true)
+	m.Update(goToMsg{screen: Profiles})
+	if m.cur == Profiles {
+		t.Fatal("a link opened Profiles")
+	}
+}
+
 func TestGoldenFrames(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -138,7 +151,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Home {
 			t.Errorf("opened %s, want Home", def(m.cur).title)
 		}
-		want := []string{"Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Profiles", "Settings", "About", "Get started"}
+		want := []string{"Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About", "Get started"}
 		if got := menu(m); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("menu %q, want %q", got, want)
 		}
