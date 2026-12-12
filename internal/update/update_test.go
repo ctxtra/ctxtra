@@ -100,8 +100,8 @@ func TestLatestRelease(t *testing.T) {
 		{404, `{}`, "", "GitHub answered 404"},
 	} {
 		release(t, c.status, c.answer)
-		got, err := latestRelease(context.Background(), "v0.2.3")
-		if got != c.want || (c.wantErrSubstr == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), c.wantErrSubstr) {
+		rel, err := latestRelease(context.Background(), "v0.2.3")
+		if got := rel.Tag; got != c.want || (c.wantErrSubstr == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), c.wantErrSubstr) {
 			t.Errorf("%d %s: %q, %v", c.status, c.answer, got, err)
 		}
 	}
@@ -130,7 +130,7 @@ func TestLatestReleaseCandidates(t *testing.T) {
 	t.Cleanup(func() { executable = old })
 	release(t, 200, `{"tag_name": "v0.2.3"}`)
 	answer = `[{"tag_name": "v0.3.0-rc.1"}]`
-	if got, err := latestRelease(context.Background(), "v0.2.3"); got != "v0.2.3" || err != nil || lists != 0 {
+	if got, err := latestRelease(context.Background(), "v0.2.3"); got.Tag != "v0.2.3" || err != nil || lists != 0 {
 		t.Errorf("ctxtra formula: %q, %v, %d lists", got, err, lists)
 	}
 
@@ -158,8 +158,8 @@ func TestLatestReleaseCandidates(t *testing.T) {
 	} {
 		release(t, c.status, `{"tag_name": "`+c.latest+`"}`)
 		answer = c.list
-		got, err := latestRelease(context.Background(), "v0.3.0-rc.1")
-		if got != c.want || (c.wantErr == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), c.wantErr) {
+		rel, err := latestRelease(context.Background(), "v0.3.0-rc.1")
+		if got := rel.Tag; got != c.want || (c.wantErr == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), c.wantErr) {
 			t.Errorf("%s, %.60s: %q, %v", c.latest, c.list, got, err)
 		}
 	}
@@ -202,16 +202,16 @@ func TestNewestCandidatePages(t *testing.T) {
 	t.Cleanup(func() { releasesURL = old })
 
 	releasesURL = srv.URL + "/releases"
-	if got, err := newestCandidate(context.Background(), "v0.2.4", "v0.2.4"); got != "v0.3.0-rc.2" || err != nil || strings.Join(pages, ",") != "1,2" {
+	if got, err := newestCandidate(context.Background(), "v0.2.4", "v0.2.4"); got.Tag != "v0.3.0-rc.2" || err != nil || strings.Join(pages, ",") != "1,2" {
 		t.Errorf("until the latest release: %q, %v, pages %v", got, err, pages)
 	}
 	pages = nil
-	if got, err := newestCandidate(context.Background(), "v0.2.4", "v0.1.0"); got != "" || err == nil || !strings.Contains(err.Error(), "more than 5 pages") || len(pages) != maxReleasePages {
+	if got, err := newestCandidate(context.Background(), "v0.2.4", "v0.1.0"); got.Tag != "" || err == nil || !strings.Contains(err.Error(), "more than 5 pages") || len(pages) != maxReleasePages {
 		t.Errorf("no latest release: %q, %v, pages %v", got, err, pages)
 	}
 	pages = nil
 	releasesURL = srv.URL + "/releases?other=1"
-	if got, err := newestCandidate(context.Background(), "v0.2.4", "v0.2.4"); got != "" || err != nil || len(pages) != 1 {
+	if got, err := newestCandidate(context.Background(), "v0.2.4", "v0.2.4"); got.Tag != "" || err != nil || len(pages) != 1 {
 		t.Errorf("next page on another server: %q, %v, pages %v", got, err, pages)
 	}
 }

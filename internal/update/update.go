@@ -4,8 +4,8 @@
 // Sessions never wait on the network: the hook shows the results that
 // state.json has from earlier checks, and starts a check in a detached
 // process when one is due (StartDue). The check writes its results for the
-// next session. A check reads only a version number or a commit ID, and
-// accepts nothing; for a source with subdir it fetches the branch into
+// next session. A check reads only a release's version, notes and page, or
+// a commit ID, and accepts nothing; for a source with subdir it fetches the branch into
 // ctxtra's cache, to tell whether anything changed under subdir.
 package update
 
@@ -328,6 +328,30 @@ func ReleaseNotice(cfg Config, st state.State, version string) string {
 	return n
 }
 
+// Method is how a ctxtra was installed, as far as its path tells.
+type Method int
+
+const (
+	// Other is an install that ctxtra has no upgrade command for, such as a
+	// downloaded binary.
+	Other Method = iota
+	Homebrew
+	// HomebrewRC is the ctxtra-rc formula, which follows release candidates.
+	HomebrewRC
+	GoInstall
+)
+
+// Installed is how the running ctxtra was installed, and its path with
+// symlinks resolved.
+func Installed() (Method, string) {
+	exe := executable()
+	real, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		return Other, exe
+	}
+	return method(real), real
+}
+
 // upgradeCommand is the command that upgrades the ctxtra at exe, when its
 // install method is known: Homebrew or go install.
 func upgradeCommand(exe string) string {
@@ -335,11 +359,24 @@ func upgradeCommand(exe string) string {
 	if err != nil {
 		return ""
 	}
+	switch method(real) {
+	case Homebrew:
+		return brewUpgrade
+	case HomebrewRC:
+		return brewUpgradeRC
+	case GoInstall:
+		return goInstall
+	}
+	return ""
+}
+
+// method is how the ctxtra at real, a path without symlinks, was installed.
+func method(real string) Method {
 	switch {
 	case inCellar(real, "ctxtra"):
-		return brewUpgrade
+		return Homebrew
 	case inCellar(real, "ctxtra-rc"):
-		return brewUpgradeRC
+		return HomebrewRC
 	}
 	gobin := os.Getenv("GOBIN")
 	if gobin == "" {
@@ -352,10 +389,10 @@ func upgradeCommand(exe string) string {
 	}
 	if gobin != "" {
 		if dir, err := filepath.EvalSymlinks(gobin); err == nil && dir == filepath.Dir(real) {
-			return goInstall
+			return GoInstall
 		}
 	}
-	return ""
+	return Other
 }
 
 // candidates reports whether the ctxtra at exe follows release candidates:
@@ -415,11 +452,13 @@ func Run(ctx context.Context, cfg Config, version string, sel *Selection) ([]Res
 	if cfg.Releases && (sel == nil || sel.Release) {
 		wg.Go(func() {
 			at := now()
-			latest, err := latestRelease(ctx, version)
-			add(Result{Release: true, Latest: latest, At: at, Err: err, order: -1}, state.UpdateReleaseWithin(resultWait, func(r *state.Release) {
+			rel, err := latestRelease(ctx, version)
+			add(Result{Release: true, Latest: rel.Tag, At: at, Err: err, order: -1}, state.RecordReleaseWithin(resultWait, func(r *state.Release) *state.ReleaseNotes {
 				if Record(&r.Check, at, err) && err == nil {
-					r.Latest = latest
+					r.Latest = rel.Tag
+					return &state.ReleaseNotes{Version: rel.Tag, Notes: rel.Body, URL: rel.URL}
 				}
+				return nil
 			}))
 		})
 	}
@@ -504,52 +543,52 @@ const maxReleasesBytes = 16 << 20
 // maxReleasePages limits how many pages of the release list a check reads.
 const maxReleasePages = 5
 
-// latestRelease asks GitHub for the latest ctxtra release and returns its
-// version: GitHub's latest release, which leaves prereleases out. A ctxtra
-// installed with the ctxtra-rc formula takes the newer of that and the
-// newest release candidate. Drafts are never listed. Only the versions are
-// read from the answers.
-func latestRelease(ctx context.Context, version string) (string, error) {
+// latestRelease asks GitHub for the latest ctxtra release: GitHub's latest
+// release, which leaves prereleases out. A ctxtra installed with the
+// ctxtra-rc formula takes the newer of that and the newest release
+// candidate. Drafts are never listed. The version, the notes and the page
+// are read from the answers.
+func latestRelease(ctx context.Context, version string) (ghRelease, error) {
 	var rel ghRelease
 	if _, err := getJSON(ctx, releaseURL, version, maxReleaseBytes, &rel); err != nil {
-		return "", err
+		return ghRelease{}, err
 	}
 	if !IsRelease(rel.Tag) || isCandidate(rel.Tag) {
-		return "", errors.New("GitHub's latest release has no version ctxtra can read")
+		return ghRelease{}, errors.New("GitHub's latest release has no version ctxtra can read")
 	}
 	if !candidates(executable()) {
-		return rel.Tag, nil
+		return rel, nil
 	}
 	rc, err := newestCandidate(ctx, version, rel.Tag)
 	if err != nil {
-		return "", err
+		return ghRelease{}, err
 	}
-	if newer(rc, rel.Tag) {
+	if newer(rc.Tag, rel.Tag) {
 		return rc, nil
 	}
-	return rel.Tag, nil
+	return rel, nil
 }
 
 // newestCandidate returns the newest release candidate in GitHub's list of
-// releases, or "" when it lists none. Other prereleases, which the
+// releases, or none when it lists none. Other prereleases, which the
 // ctxtra-rc formula doesn't follow, are skipped. The list is newest first,
 // and tags are made in version order, so it ends with the page of the
 // latest release, stable: what comes after it is older. A list that is
 // longer than maxReleasePages before that page is an error, not a result.
-func newestCandidate(ctx context.Context, version, stable string) (string, error) {
-	newest := ""
+func newestCandidate(ctx context.Context, version, stable string) (ghRelease, error) {
+	var newest ghRelease
 	url := releasesURL
 	for range maxReleasePages {
 		var rels []ghRelease
 		next, err := getJSON(ctx, url, version, maxReleasesBytes, &rels)
 		if err != nil {
-			return "", err
+			return ghRelease{}, err
 		}
 		end := next == ""
 		for _, r := range rels {
 			end = end || r.Tag == stable
-			if isCandidate(r.Tag) && (newest == "" || newer(r.Tag, newest)) {
-				newest = r.Tag
+			if isCandidate(r.Tag) && (newest.Tag == "" || newer(r.Tag, newest.Tag)) {
+				newest = r
 			}
 		}
 		if end {
@@ -557,7 +596,7 @@ func newestCandidate(ctx context.Context, version, stable string) (string, error
 		}
 		url = next
 	}
-	return "", fmt.Errorf("GitHub lists more than %d pages of releases after the latest release", maxReleasePages)
+	return ghRelease{}, fmt.Errorf("GitHub lists more than %d pages of releases after the latest release", maxReleasePages)
 }
 
 // reNext is the next page in a Link header.
@@ -565,7 +604,9 @@ var reNext = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 
 // ghRelease is the part of GitHub's answer about a release that is read.
 type ghRelease struct {
-	Tag string `json:"tag_name"`
+	Tag  string `json:"tag_name"`
+	Body string `json:"body"`
+	URL  string `json:"html_url"`
 }
 
 // errTestAsksGitHub fails a release check in a test binary, the CLI's

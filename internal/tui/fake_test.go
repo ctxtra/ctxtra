@@ -2,7 +2,10 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,6 +34,17 @@ type fake struct {
 	saved   [][]string
 	saveErr error
 	src     sourcesFake
+
+	// changes are the Settings changes made, as the CLI would run them;
+	// changeErr fails the next one.
+	changes   []string
+	changeErr error
+	// aboutCalls are the About actions run, in order: star, later, never,
+	// feedback.
+	aboutCalls []string
+	// starRes and starErr are what Star returns.
+	starRes Starred
+	starErr error
 }
 
 func newFake() *fake {
@@ -49,6 +63,8 @@ func newFake() *fake {
 		Context:  sampleContext(),
 		Profiles: sampleProfiles(),
 		Sources:  fakeSources(),
+		Settings: sampleSettings(),
+		About:    fakeAbout(),
 	}}
 	return f.withMCP()
 }
@@ -199,6 +215,146 @@ func (f *fake) SetProfiles(_ context.Context, names []string) error {
 	}
 	f.saved = append(f.saved, names)
 	f.snap.Profiles.Stored = lines(names...)
+	return nil
+}
+
+// sampleSettings is the previews' Settings: two settings set, two at their
+// default, and both skills enabled.
+func sampleSettings() SettingsData {
+	return SettingsData{
+		File: NewLine("~/.config/ctxtra/config.yaml"),
+		Settings: []Setting{
+			{Key: "check-releases", Kind: SettingBool, Value: NewLine("true"), Default: NewLine("true")},
+			{Key: "max-ctx-chars", Value: NewLine("40000"), Default: NewLine("0")},
+			{Key: "session-message.max-instructions", Default: NewLine("30")},
+			{Key: "session-message.max-skills", Default: NewLine("30")},
+		},
+		Skills: []OwnSkill{{Name: "ctxtra", Enabled: true, Installed: true}, {Name: "ctxtra-follow", Enabled: true, Installed: true}},
+	}
+}
+
+// change records a Settings change and makes it in the snapshot.
+func (f *fake) change(what string, apply func(d *SettingsData)) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.changeErr; err != nil {
+		f.changeErr = nil
+		return err
+	}
+	f.changes = append(f.changes, what)
+	// Snapshots handed out share the slices: change copies.
+	d := &f.snap.Settings
+	d.Settings, d.Skills = slices.Clone(d.Settings), slices.Clone(d.Skills)
+	apply(d)
+	return nil
+}
+
+func (f *fake) setting(key string, set func(s *Setting)) func(d *SettingsData) {
+	return func(d *SettingsData) {
+		for i := range d.Settings {
+			if d.Settings[i].Key == key {
+				set(&d.Settings[i])
+			}
+		}
+	}
+}
+
+func (f *fake) skill(name string, set func(s *OwnSkill)) func(d *SettingsData) {
+	return func(d *SettingsData) {
+		for i := range d.Skills {
+			if d.Skills[i].Name == name {
+				set(&d.Skills[i])
+			}
+		}
+	}
+}
+
+// SetSetting refuses a count that isn't a whole number of 0 or more, as
+// config set does.
+func (f *fake) SetSetting(_ context.Context, key, value string) error {
+	if n, err := strconv.Atoi(value); key != "check-releases" && (err != nil || n < 0) {
+		return fmt.Errorf("line 1: key %s: %s must be a whole number of 0 or more; key %s is left out", key, key, key)
+	}
+	return f.change("set "+key+" "+value, f.setting(key, func(s *Setting) { s.Value = NewLine(value) }))
+}
+
+func (f *fake) ResetSetting(_ context.Context, key string) error {
+	return f.change("unset "+key, f.setting(key, func(s *Setting) { s.Value = Line{} }))
+}
+
+func (f *fake) InstallSkill(_ context.Context, name string) error {
+	return f.change("install "+name, f.skill(name, func(s *OwnSkill) { s.Enabled, s.Installed = true, true }))
+}
+
+func (f *fake) RemoveSkill(_ context.Context, name string) error {
+	return f.change("remove "+name, f.skill(name, func(s *OwnSkill) { s.Enabled = false }))
+}
+
+func (f *fake) ShowSkill(_ context.Context, name string) (Text, error) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "---\nname: %s\ndescription: A sample skill.\n---\n\n# %s\n", name, name)
+	for i := 1; i <= 60; i++ {
+		fmt.Fprintf(&b, "Line %d of the sample skill, long enough to wrap in a narrow dialog: \x1b[31mred\x1b[0m stays text.\n", i)
+	}
+	return NewText(b.String()), nil
+}
+
+// fakeAbout is the previews' About.
+func fakeAbout() AboutData {
+	return AboutData{
+		Version: NewLine("v0.7.0"),
+		Install: NewLine("Homebrew"),
+		Path:    NewLine("/opt/homebrew/bin/ctxtra"),
+		Release: &NewRelease{
+			Version: NewLine("v0.7.1"),
+			Notes:   NewText("## What's changed\n- source update lists renamed files once\n- doctor names each dropped file's binding\n- fixes for Windows paths in import\n"),
+			URL:     NewLine("https://github.com/ctxtra/ctxtra/releases/tag/v0.7.1"),
+			Command: NewLine("brew upgrade atelpis/tap/ctxtra"),
+		},
+		Checked: now.Add(-2 * time.Hour),
+	}
+}
+
+func (f *fake) aboutCall(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.aboutCalls = append(f.aboutCalls, name)
+}
+
+func (f *fake) callList() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.aboutCalls...)
+}
+
+func (f *fake) Star(context.Context) (Starred, error) {
+	f.aboutCall("star")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.starErr == nil && f.starRes != StarOpened {
+		f.snap.About.Star = StarData{Starred: true}
+	}
+	return f.starRes, f.starErr
+}
+
+func (f *fake) StarLater(context.Context) error {
+	f.aboutCall("later")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snap.About.Star.Ask = false
+	return nil
+}
+
+func (f *fake) StarNever(context.Context) error {
+	f.aboutCall("never")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snap.About.Star.Ask = false
+	return nil
+}
+
+func (f *fake) Feedback(context.Context) error {
+	f.aboutCall("feedback")
 	return nil
 }
 

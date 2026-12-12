@@ -131,7 +131,8 @@ ctxtra skill show ctxtra      # the skill's files, exactly as the agents get the
 ctxtra skill install ctxtra   # enables it for every session
 ```
 
-The command adds the name to `system-skills` in your config. Remove the name from that list to disable it.
+The command adds the name to `system-skills` in your config. Remove the name from that list to disable it, or
+press `space` on the skill in the app's Settings screen.
 Once the skill is enabled, you can ask any agent "add my instructions to every session in my work
 repositories". The skill tells the agent to ask you before every change, and never to trust a repository or
 accept a new commit for you. Before setup, you can paste the output of `ctxtra skill show ctxtra` into an
@@ -690,6 +691,35 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Profiles, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
+
+**Settings** lists the program settings that `ctxtra config set` changes, with their values in the config and
+their defaults. `enter` changes the selected setting: it turns `check-releases` on or off, and opens a field for
+a count. The app writes the value as `ctxtra config set` does. A value the command refuses shows its error and
+changes nothing. `u` removes a setting from the config, as `ctxtra config unset` does, so its default applies.
+
+Below the settings are ctxtra's own skills, `ctxtra` and `ctxtra-follow`. Each row says whether `system-skills`
+enables the skill and whether its files are installed. `space` on a disabled skill enables it, as
+`ctxtra skill install NAME` does. `space` on an enabled skill removes its name from `system-skills` in the config
+and leaves the rest of the file as written; the skill's files stay. When an enabled skill's files are missing,
+the row says so, and `space` installs them. `v` shows the skill as `ctxtra skill show NAME` prints it. Enabled
+skills apply to every session.
+
+**About** shows the version, how ctxtra was installed and where it is. When the last release check found a
+newer release, About shows its notes and the command that upgrades ctxtra, the same command as the session
+notice. Press `y` to copy the command: the app sends it to the clipboard through the terminal, and the command
+stays on screen for terminals that don't support that. Press `n` to read all the notes. The app never downloads
+the release and never runs the upgrade. When ctxtra can't tell how it was installed, upgrade it the way you
+installed it.
+
+Press `s` on About to star ctxtra on GitHub. When `gh` is installed and signed in to github.com, ctxtra asks
+GitHub through `gh` whether you starred ctxtra and stars it when you haven't. It never reads or shows your token.
+Otherwise it opens github.com/ctxtra/ctxtra in your browser, and sends nothing. Press `f` to send feedback: it
+opens a new GitHub issue in your browser with only the ctxtra version and the OS filled in, such as
+"ctxtra v0.7.1, darwin". No paths, config or names. Nothing goes to GitHub before you press a key.
+
+After a week of use and 20 hook runs, Home asks whether ctxtra is useful to you: `s` stars it, `n` asks
+again in 30 days, and `x` never asks again. It doesn't ask on the app's first run, or after you starred ctxtra
+through `gh`. A newer release counts in the menu on Home and on About.
 
 Doctor shows what `ctxtra doctor` finds for the folder you started the app in: errors and notices with the
 agents they affect and their fix, the latest hook runs, and ctxtra's folders and config file. Press `enter` on

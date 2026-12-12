@@ -8,7 +8,7 @@ issue. The maintainer reviews pull requests before merging; address review comme
 checks pass. Add automated tests for major new functionality and regression tests for bug fixes.
 Update the docs when behavior changes.
 
-Build and test (Go 1.27.4+, macOS or Linux):
+Build and test (Go 1.27.5+, macOS or Linux):
 
 ```bash
 go install ./cmd/ctxtra        # into $(go env GOPATH)/bin

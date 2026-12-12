@@ -188,7 +188,7 @@ func runApp(t *testing.T, dir, keys string) string {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- tui.Run(ctx, tuiBackend{version: "v0.7.0", dir: dir}, tui.Options{In: in, Out: out, NoColor: true, Width: 200, Height: 34})
+		done <- tui.Run(ctx, tuiBackend{version: "v0.7.0", dir: dir, star: &starRun{}}, tui.Options{In: in, Out: out, NoColor: true, Width: 200, Height: 34})
 	}()
 	for !strings.Contains(out.String(), "isn't built yet") {
 		if ctx.Err() != nil {

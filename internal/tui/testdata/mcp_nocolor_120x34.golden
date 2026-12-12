@@ -1,7 +1,7 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m7 [m    [1mMCP servers[m   6 servers · 2 used here                                                            
+   Home          [1m8 [m    [1mMCP servers[m   6 servers · 2 used here                                                            
    Doctor        [1m1 [m                                                                                                     
                             [1mSERVER[m            [1mFROM[m            [1mAPPROVAL[m       [1mSIGN-IN[m             [1mHERE[m                   
    Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
@@ -11,7 +11,7 @@
    Profiles              [1m✓[m  [1miam-team:jira[m     source iam-team approved       signed in           no                     
                          [1m✓[m  [1msentry[m            config          not needed     not known yet       no                     
    Settings              [1m✓[m  [1mpg[m                config          not needed     none needed         yes                    
-   About                                                                                                                
+   About         [1m1 [m                                                                                                     
    Get started           [1mobs:grafana[m                                                                                    
                          from      source obs at 4c2e1aa, remote                                                        
                          approval  approval needed: its definition changed since it was approved on this machine        
