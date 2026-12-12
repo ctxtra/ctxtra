@@ -90,7 +90,6 @@ func def(id ScreenID) screenDef {
 // separator is a gap between groups of the menu.
 const separator ScreenID = -1
 
-// Profiles stays hidden until the app can create profiles.
 const showProfiles = false
 
 func screenVisible(id ScreenID) bool { return id != Profiles || showProfiles }
