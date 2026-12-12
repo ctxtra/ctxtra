@@ -3,7 +3,6 @@ package tui
 import (
 	"bytes"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,7 +70,7 @@ func TestDoctorRunsFix(t *testing.T) {
 		t.Fatalf("fixes run: %+v", f.fixes)
 	}
 	s := ansi.Strip(m.render())
-	if !strings.Contains(s, "ran ctxtra setup --agent codex") || !strings.Contains(s, "✓ Done.") {
+	if !strings.Contains(s, "ran set up codex") || !strings.Contains(s, "✓ Done.") {
 		t.Errorf("the dialog doesn't show the result:\n%s", s)
 	}
 	if strings.Contains(strings.Join(strings.Split(s, "\n")[6:12], "\n"), "codex: SessionStart") && len(m.snap.Doctor.Issues) != 3 {
@@ -94,57 +93,45 @@ func TestDoctorRunsFix(t *testing.T) {
 	}
 }
 
-// Decisions open where they are made; commands are only shown.
+// Decisions open their dialog on the screen where they are made.
 func TestDoctorRoutesFix(t *testing.T) {
 	for _, tc := range []struct {
+		action FixAction
 		kind   string
-		screen ScreenID
-	}{{"mcp-approve", MCP}, {"source-update", Sources}} {
+		open   func(dialog) bool
+	}{
+		{FixReview, "source-update", func(d dialog) bool { _, ok := d.(*reviewDialog); return ok }},
+		{FixTrust, "source-trust", func(d dialog) bool { _, ok := d.(*trustDialog); return ok }},
+	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			f := newFake()
-			var got *goToMsg
-			i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == tc.screen })
-			old := screens[i].make
-			screens[i].make = func(*app) Screen { return &spy{got: &got} }
-			t.Cleanup(func() { screens[i].make = old })
+			name := f.snap.Sources.Sources[0].Name
+			f.snap.Doctor.Issues = []Issue{{Message: NewLine(name + " needs a decision"), Fix: Fix{Action: tc.action, Kind: tc.kind, Name: name, Label: NewLine("decide")}}}
 			m := testModel(f, 120, 34, false)
 			open(m, Doctor)
-			for range issueOf(t, f, tc.kind) {
-				press(m, kDown)
+			press(m, kEnter)
+			if s := ansi.Strip(m.render()); !strings.Contains(s, "enter  Decide") {
+				t.Errorf("the dialog doesn't offer the fix:\n%s", s)
 			}
-			press(m, kEnter, kEnter)
+			press(m, kEnter)
 			if len(f.fixes) != 0 {
 				t.Errorf("a decision ran: %+v", f.fixes)
 			}
-			want := f.snap.Doctor.Issues[issueOf(t, f, tc.kind)].Fix
-			if m.cur != tc.screen || !m.onScreen || len(m.dialogs) != 0 || got == nil || got.name != want.Name || got.action != want.Action {
-				t.Errorf("screen %s, on screen %v, %d dialogs, the screen got %+v", def(m.cur).title, m.onScreen, len(m.dialogs), got)
+			if m.cur != Sources || !m.onScreen || len(m.dialogs) != 1 || !tc.open(m.dialogs[0]) {
+				t.Errorf("screen %s, on screen %v, dialogs %T", def(m.cur).title, m.onScreen, m.dialogs)
 			}
 		})
 	}
-	t.Run("command", func(t *testing.T) {
+	t.Run("none", func(t *testing.T) {
 		f := newFake()
-		f.snap.Doctor.Issues = []Issue{{Error: true, Message: NewLine("binding infra: ~/infra.md is not a file"), Fix: Fix{Action: FixCommand, Kind: "setup-all", Command: NewLine("ctxtra setup")}}}
+		f.snap.Doctor.Issues = []Issue{{Error: true, Message: NewLine("binding infra: ~/infra.md is not a file")}}
 		m := testModel(f, 120, 34, false)
 		open(m, Doctor)
 		press(m, kEnter, kEnter)
-		if len(f.fixes) != 0 || len(m.dialogs) != 1 || !strings.Contains(ansi.Strip(m.render()), "Run in a terminal: ctxtra setup") {
-			t.Errorf("a command: %d fixes, %d dialogs", len(f.fixes), len(m.dialogs))
+		if s := ansi.Strip(m.render()); len(f.fixes) != 0 || len(m.dialogs) != 1 || strings.Contains(s, "Fix:") || strings.Contains(s, "ctxtra ") {
+			t.Errorf("no fix: %d fixes, %d dialogs\n%s", len(f.fixes), len(m.dialogs), s)
 		}
 	})
-}
-
-// spy is a screen that records where Doctor sends the user.
-type spy struct {
-	placeholder
-	got **goToMsg
-}
-
-func (s *spy) Update(msg tea.Msg) (tea.Cmd, bool) {
-	if g, ok := msg.(goToMsg); ok {
-		*s.got = &g
-	}
-	return nil, false
 }
 
 // Missing file: the error with the binding, the file and line, and the
@@ -204,7 +191,7 @@ func TestDoctorRun(t *testing.T) {
 	tm.Send(kTab)
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("RECENT HOOK RUNS")) })
 	tm.Send(kEnter)
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Run the fix")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("enter  Download")) })
 	tm.Send(kEsc)
 	tm.Send(kEsc)
 	tm.Send(kQ)
@@ -242,7 +229,7 @@ func TestDoctorCloseRunningFix(t *testing.T) {
 		t.Error("the fixed issue is still listed")
 	}
 	press(m, kEnter)
-	if s := ansi.Strip(m.render()); strings.Contains(s, "Another fix is running") || !strings.Contains(s, "Run the fix") {
+	if s := ansi.Strip(m.render()); strings.Contains(s, "Another fix is running") || !strings.Contains(s, "enter  Set up codex") {
 		t.Errorf("after the fix ended, the next one can't run:\n%s", s)
 	}
 }
@@ -258,11 +245,11 @@ func TestDoctorStaleDialog(t *testing.T) {
 	press(m, kEsc, kEnter)
 	run(m, fixCmd)
 	press(m, kEnter)
-	if s := ansi.Strip(m.render()); len(f.fixes) != 1 || !strings.Contains(s, "open the issue again") || strings.Contains(s, "Run the fix") {
+	if s := ansi.Strip(m.render()); len(f.fixes) != 1 || !strings.Contains(s, "open the issue again") || strings.Contains(s, "enter  Download") {
 		t.Errorf("%d fixes run; the stale dialog:\n%s", len(f.fixes), s)
 	}
 	press(m, kEsc, kEnter)
-	if s := ansi.Strip(m.render()); !strings.Contains(s, "Run the fix") {
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "enter  Set up codex") {
 		t.Errorf("a dialog opened after the reload can't run its fix:\n%s", s)
 	}
 }
@@ -278,14 +265,14 @@ func TestDoctorFixWaitsForReload(t *testing.T) {
 	press(m, kEsc)
 	m.Update(fixCmd()) // the reload it returns doesn't run
 	press(m, kEnter)
-	if s := ansi.Strip(m.render()); strings.Contains(s, "Run the fix") {
+	if s := ansi.Strip(m.render()); strings.Contains(s, "enter  Download") {
 		t.Errorf("a fix can run before Doctor read the state again:\n%s", s)
 	}
 	press(m, kEsc)
 	_, read := m.Update(reload())
 	run(m, read)
 	press(m, kEnter)
-	if s := ansi.Strip(m.render()); !strings.Contains(s, "Run the fix") {
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "enter  Set up codex") {
 		t.Errorf("after the reload, no fix can run:\n%s", s)
 	}
 }
