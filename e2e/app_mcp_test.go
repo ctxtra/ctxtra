@@ -6,9 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // Sign-in from the app's MCP servers screen runs ctxtra mcp login in the
@@ -85,6 +88,10 @@ func TestAppSignInInterrupted(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(mcp, "state", "work%3Aweb.json")); err == nil {
 				t.Error("the interrupted sign-in left a sign-in state")
 			}
+			// The SIGINT that ctrl+c in a child also sends to the app can
+			// reach it after the child ended; the app goes on.
+			interruptForeground(t, x)
+			time.Sleep(time.Second)
 			x.keys("q")
 			if sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") }); !strings.Contains(sc, "exit=0") {
 				t.Errorf("q after the sign-in doesn't exit 0:\n%s", sc)
@@ -111,4 +118,24 @@ func mcpAppScript(t *testing.T, home string, env []string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// interruptForeground sends SIGINT to the pane's foreground process group.
+func interruptForeground(t *testing.T, x *tui) {
+	t.Helper()
+	out, err := exec.Command(x.tmux, "display-message", "-p", "-t", x.name, "#{pane_pid}").Output()
+	if err != nil {
+		t.Fatalf("tmux: %v", err)
+	}
+	out, err = exec.Command("ps", "-o", "tpgid=", "-p", strings.TrimSpace(string(out))).Output()
+	if err != nil {
+		t.Fatalf("ps: %v", err)
+	}
+	pgid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil || pgid <= 1 {
+		t.Fatalf("no foreground process group: %q", out)
+	}
+	if err := syscall.Kill(-pgid, syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
 }
