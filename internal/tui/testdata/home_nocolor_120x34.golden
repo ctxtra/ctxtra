@@ -1,20 +1,20 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
- [7m▎ Home          8 [m    [1mHome[m                                                                                             
+ [7m▎ Home          8 [m    [1mHome[m   8 things need you                                                                         
    Doctor        [1m1 [m                                                                                                     
-                         Home isn't built yet.                                                                          
-   Sources       [1m3 [m                                                                                                     
-   Context                                                                                                              
-   Agents        [1m1 [m                                                                                                     
-   MCP servers   [1m2 [m                                                                                                     
-   Profiles                                                                                                             
                                                                                                                         
-   Settings                                                                                                             
-   About         [1m1 [m                                                                                                     
+   Sources       [1m3 [m    [7m▌ ✕  Doctor finds 3 errors        ~/.config/ctxtra/config.yaml: line 9: source security…      [m   
+   Context               [1m●[m  Review update · team-ctx     3f2a91c → 8b01d77                                        4m    
+   Agents        [1m1 [m      [1m✕[m  Fetch failed · security-kit  git ls-remote: github.com unreachable                    1h    
+   MCP servers   [1m2 [m      [1m![m  Trust notes again            its remotes changed                                            
+   Profiles              [1m▣[m  Set up cursor                found since the last setup                                     
+                         [1m◇[m  Approve obs:grafana          approval needed: its definition changed since it was …         
+   Settings              [1m◇[m  Sign in to linear            needs sign-in: the provider rejected the refresh token   2d    
+   About         [1m1 [m         ctxtra v0.7.1 is available   you have v0.7.0                                          2h    
    Get started                                                                                                          
-                                                                                                                        
-                                                                                                                        
+                       [1m  ✓ [mopenspec and dotfiles fine · 4 of 5 agents set up · 4 instructions, 3 skills, 1 MCP          
+                           server here                                                                                  
                                                                                                                         
                                                                                                                         
                                                                                                                         

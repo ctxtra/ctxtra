@@ -1858,6 +1858,21 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Trust: the dialog shows the folder and the remotes of its repository, and trusting records exactly
   those, once all of them were shown: when they don't fit, `t` shows the rest first. When they changed since the dialog opened, nothing is recorded and the dialog shows the new ones.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- Home: every screen's items in one list, in menu order, without kinds or filters: doctor's errors as one item
+  with their count, the items of Sources, agents found since the last setup that aren't set up, servers to
+  approve or sign in to, and a newer release. An item that needs attention has an icon; a newer release has
+  none. Each item has a short detail, and its age when a state time is known: the last check for an update,
+  the failed check for a fetch, the state file's time for a sign-in, the last release check for a release. A
+  summary line names the sources with nothing to do, the agents set up of those found, and the instructions,
+  skills and MCP servers a session here gets. With no items, Home says that nothing needs the user and shows
+  the summary. Home's count in the menu is the number of items.
+- Home's keys: `enter` opens where an item is handled: the review of an update or of a source to review, the
+  source's row for a failed check or a missing download, the trust dialog, the approve dialog, the server's
+  row for a sign-in, the agent's row, Doctor, or About. `a` on an update or a source to review opens its
+  review and never accepts. `d` on an update dismisses the commit Home shows, as answering no in
+  `source update` does, under the config's lock. It dismisses nothing when the source's lock entry or what it
+  follows changed since, or a check found a newer commit, and says so; Home then reads the state again. A
+  source without an accepted commit of what the config says has no `d`.
 - MCP servers: every server that `ctxtra mcp list` knows, with where it comes from, its approval state, its
   sign-in state and whether a session here gets it. "Here" uses the default agent (the latest hook run in the
   folder, else the first set-up agent) and the active profiles; a bound server that isn't approved shows as

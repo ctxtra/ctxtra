@@ -46,9 +46,6 @@ func row(m *model, name string) string {
 func TestAgentsSetUp(t *testing.T) {
 	f := newFake()
 	m := testModel(f, 120, 34, false)
-	if r := row(m, "cursor"); r != "" {
-		t.Fatalf("cursor on Home before Agents opens: %q", r)
-	}
 	if got := agentsAttention(m.snap); len(got) != 1 || got[0].Title.String() != "Set up cursor" {
 		t.Errorf("Home items %+v", got)
 	}

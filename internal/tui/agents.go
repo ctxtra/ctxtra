@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -79,7 +80,8 @@ func agentsAttention(s *Snapshot) []Item {
 	var out []Item
 	for _, a := range s.Agents.Agents {
 		if a.New && a.State == AgentNotSetUp {
-			out = append(out, Item{Agents, NewLine("Set up " + a.Name.String())})
+			out = append(out, Item{Screen: Agents, Title: NewLine("Set up " + a.Name.String()), Detail: NewLine("found since the last setup"),
+				Icon: "▣", Open: goTo(Agents, FixNone, a.ID)})
 		}
 	}
 	return out
@@ -147,6 +149,11 @@ func (s *agents) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.outs[msg.id] = msg.out
 		}
 		return reload, true
+	case goToMsg:
+		if i := slices.IndexFunc(s.data.Agents, func(a Agent) bool { return a.ID == msg.name }); i >= 0 {
+			s.sel = i
+		}
+		return nil, true
 	case tea.KeyPressMsg:
 		if len(s.data.Agents) == 0 {
 			return nil, false

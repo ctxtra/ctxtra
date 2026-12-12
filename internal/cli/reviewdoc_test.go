@@ -20,6 +20,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
+	"github.com/ctxtra/ctxtra/internal/tui"
 	"github.com/ctxtra/ctxtra/internal/update"
 )
 
@@ -394,6 +395,12 @@ func TestDismissGuarded(t *testing.T) {
 					if !doc.CanDismiss() {
 						t.Fatal("no dismiss")
 					}
+					// Home shows the row of the snapshot read before the
+					// other check.
+					row := sourceRow(t, "team")
+					if row.Head.String() != source.Short(b) {
+						t.Fatalf("Home shows %s, want B %s", row.Head, source.Short(b))
+					}
 					if !first {
 						other()
 					}
@@ -401,7 +408,13 @@ func TestDismissGuarded(t *testing.T) {
 					if by == "review" {
 						newer, err = dismissReview(doc)
 					} else {
-						newer, err = dismissHead("team", remote, "branch main", accepted, b)
+						var line tui.Line
+						line, err = (tuiBackend{}).DismissHead(t.Context(), &row)
+						if line.String() == source.Short(c) {
+							newer = c
+						} else {
+							newer = line.String()
+						}
 					}
 					if err != nil {
 						t.Fatal(err)

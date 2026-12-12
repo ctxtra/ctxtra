@@ -37,6 +37,9 @@
 - The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or
   dismisses an update in a dialog with the diff and its warnings. It checks a source now, trusts a dir
   source again, and downloads an accepted commit.
+- The app's Home lists what needs you from every screen, with ages, and one line of what is fine. `enter`
+  opens where an item is handled, `a` opens an update's review, and `d` dismisses the commit Home shows,
+  unless a check found a newer one since.
 
 ## v0.7.2
 

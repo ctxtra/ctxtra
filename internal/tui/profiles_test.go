@@ -167,7 +167,7 @@ func TestProfilesUnused(t *testing.T) {
 func TestProfilesRun(t *testing.T) {
 	f := noneStored()
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: time.Now}, true), teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) }, teatest.WithDuration(10*time.Second))
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) }, teatest.WithDuration(10*time.Second))
 	for _, k := range []tea.KeyPressMsg{kDown, kDown, kDown, kDown, kDown, kDown, kEnter, kDown, kSpace, kEnter} {
 		tm.Send(k)
 	}

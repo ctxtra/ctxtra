@@ -32,6 +32,9 @@ type SourcesBackend interface {
 	// check found a newer commit since: then it returns that commit and
 	// dismisses nothing.
 	Dismiss(ctx context.Context, r *Review) (newer Line, err error)
+	// DismissHead records the Head of s as dismissed, as Dismiss does for
+	// a review: Home's d, which dismisses the commit Home shows.
+	DismissHead(ctx context.Context, s *Source) (newer Line, err error)
 	// CheckNow runs the update check of source name now, as
 	// check-updates does for it, and returns the commit it found.
 	CheckNow(ctx context.Context, name string) (found Line, err error)
@@ -79,8 +82,10 @@ type Source struct {
 	CheckErr    Line
 	CheckFailed time.Time
 	// Head is a commit that a check found and the user hasn't reviewed,
-	// short; empty for none.
-	Head Line
+	// short; empty for none. HeadToken is the backend's own, for
+	// DismissHead.
+	Head      Line
+	HeadToken any
 	// Dismissed is the commit the user didn't accept, short; empty for
 	// none.
 	Dismissed Line
@@ -624,26 +629,31 @@ type sourceItem struct {
 // gives them.
 func sourceItems(r *Source) []sourceItem {
 	var out []sourceItem
-	add := func(title string, target sourceTarget) {
-		out = append(out, sourceItem{Item{Screen: Sources, Title: NewLine(title)}, openSourceMsg{r.Name, target}})
+	add := func(it Item, target sourceTarget) {
+		open := openSourceMsg{r.Name, target}
+		it.Screen = Sources
+		it.Open = tea.Batch(goTo(Sources, FixNone, r.Name), func() tea.Msg { return open })
+		out = append(out, sourceItem{it, open})
 	}
 	switch {
 	case !r.Head.Empty():
-		add("Review update · "+r.Name, targetReview)
+		add(Item{Title: NewLine("Review update · " + r.Name), Detail: NewLine(r.Accepted.String() + " → " + r.Head.String()),
+			Icon: "●", At: r.Checked, Source: r}, targetReview)
 	case r.State == SourceToReview:
-		add("Review "+r.Name+" to use it", targetReview)
+		add(Item{Title: NewLine("Review " + r.Name + " to use it"), Detail: NewLine("follows " + r.Follows.String()),
+			Icon: "●", Source: r}, targetReview)
 	}
 	if !r.CheckErr.Empty() {
-		add("Fetch failed · "+r.Name, targetRow)
+		add(Item{Title: NewLine("Fetch failed · " + r.Name), Detail: r.CheckErr, Icon: "✕", Err: true, At: r.CheckFailed}, targetRow)
 	}
 	switch r.State {
 	case SourceToTrust:
-		add("Trust "+r.Name, targetTrust)
+		add(Item{Title: NewLine("Trust " + r.Name), Detail: NewLine("a dir source in a repository, never trusted here"), Icon: "!"}, targetTrust)
 	case SourceTrustAgain:
-		add("Trust "+r.Name+" again", targetTrust)
+		add(Item{Title: NewLine("Trust " + r.Name + " again"), Detail: NewLine("its remotes changed"), Icon: "!"}, targetTrust)
 	}
 	if r.Missing {
-		add("Download "+r.Name, targetRow)
+		add(Item{Title: NewLine("Download " + r.Name), Detail: NewLine("commit " + r.Accepted.String() + " isn't on this machine"), Icon: "↓"}, targetRow)
 	}
 	return out
 }

@@ -107,14 +107,21 @@ func newDoctor(a *app) Screen { return &doctor{app: a} }
 // doctorAttention is the one Home item for doctor's errors, with their
 // count.
 func doctorAttention(s *Snapshot) []Item {
-	switch n := s.Doctor.errorCount(); n {
-	case 0:
+	n := s.Doctor.errorCount()
+	if n == 0 {
 		return nil
-	case 1:
-		return []Item{{Doctor, NewLine("Doctor finds 1 error")}}
-	default:
-		return []Item{{Doctor, NewLine(fmt.Sprintf("Doctor finds %d errors", n))}}
 	}
+	it := Item{Screen: Doctor, Title: NewLine("Doctor finds 1 error"), Icon: "✕", Err: true}
+	if n > 1 {
+		it.Title = NewLine(fmt.Sprintf("Doctor finds %d errors", n))
+	}
+	for _, is := range s.Doctor.Issues {
+		if is.Error {
+			it.Detail = is.Message
+			break
+		}
+	}
+	return []Item{it}
 }
 
 var keyDetails = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "details"))
@@ -269,11 +276,17 @@ type fixDoneMsg struct {
 }
 
 // goToMsg opens screen, with what action needs for name when the screen
-// has it: the review, trust or approve dialog, or the sign-in.
+// has it: the review, trust or approve dialog, or the sign-in. With
+// FixNone it selects name's row, when the screen has rows.
 type goToMsg struct {
 	screen ScreenID
 	action FixAction
 	name   string
+}
+
+// goTo is the command that sends goToMsg.
+func goTo(screen ScreenID, action FixAction, name string) tea.Cmd {
+	return func() tea.Msg { return goToMsg{screen, action, name} }
 }
 
 // issueDialog is an issue's full text, and its fix that enter runs or
