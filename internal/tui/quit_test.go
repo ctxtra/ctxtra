@@ -144,3 +144,14 @@ func TestQuitTooSmall(t *testing.T) {
 		t.Errorf("a small terminal shows %q while quitting", s)
 	}
 }
+
+// SIGINT doesn't end the app: it comes from ctrl+c in a sign-in that runs
+// in the terminal, after which the app goes on.
+func TestInterruptIgnored(t *testing.T) {
+	if msg := ignoreInterrupt(nil, tea.InterruptMsg{}); msg != nil {
+		t.Errorf("the interrupt passes: %#v", msg)
+	}
+	if msg := ignoreInterrupt(nil, tea.QuitMsg{}); msg != (tea.QuitMsg{}) {
+		t.Errorf("a quit is dropped: %#v", msg)
+	}
+}

@@ -1864,6 +1864,27 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Trust: the dialog shows the folder and the remotes of its repository, and trusting records exactly
   those, once all of them were shown: when they don't fit, `t` shows the rest first. When they changed since the dialog opened, nothing is recorded and the dialog shows the new ones.
 - The app saves no UI state between runs: no screen, selection, size or order.
+- MCP servers: every server that `ctxtra mcp list` knows, with where it comes from, its approval state, its
+  sign-in state and whether a session here gets it. "Here" uses the default agent (the latest hook run in the
+  folder, else the first set-up agent) and the active profiles; a bound server that isn't approved shows as
+  bound but not served. The sign-in state comes from the server's state file only. A remote server without
+  one is "not known yet". A state file that says the server needs sign-in shows the reason and its age. An
+  access token that expired but can be refreshed doesn't count. The screen shows where the key of the
+  credentials is, and the last session here as `ctxtra mcp status` shows it.
+- What needs the user on MCP servers: the source servers that need approval (never approved, or changed
+  since they were approved), and the servers whose state file says they need sign-in. A declined or revoked
+  server isn't counted until its definition changes.
+- Approve (`a`) opens a dialog with the definition. When the source's previously accepted commit is still in
+  the store and an allowed approval record holds the server's definition in it, the dialog shows the change
+  from that definition and warns about each host the new one adds. Otherwise it shows the whole definition,
+  says that the earlier approved definition isn't known, and warns about every host. Nothing is stored for
+  this but the previously accepted commit in `state.json`. Opening the dialog creates no key and writes no
+  file. Approving connects to nothing; under the config's lock it saves the approval only if the definition
+  is still the one shown, else it says the definition changed and saves nothing.
+- Revoke (`v`) and sign out (`o`) ask in a dialog first, then do what `ctxtra mcp revoke` and
+  `ctxtra mcp logout` do. Sign in (`l`) hands the terminal to `ctxtra mcp login REF` and reads the state
+  again when it ends, whatever its exit code. `ctrl+c` there ends the sign-in, not the app, and an
+  approval it saved before stays. The app ignores SIGINT: in the app `ctrl+c` is a key.
 - Settings: `check-releases`, `max-ctx-chars`, `session-message.max-instructions` and
   `session-message.max-skills`, each with its value in the config and its default. `enter` turns
   `check-releases` on or off, or opens a field for a count, and writes the value as `config set` does; `u`

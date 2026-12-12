@@ -81,9 +81,11 @@ func tuiFix(f fix.Fix) tui.Fix {
 		t.Action, t.Label = tui.FixReview, tui.NewLine("review")
 	case fix.Trust:
 		t.Action, t.Label = tui.FixTrust, tui.NewLine("trust")
+	case fix.Approve:
+		t.Action, t.Label = tui.FixApprove, tui.NewLine("approve")
+	case fix.SignIn:
+		t.Action, t.Label = tui.FixSignIn, tui.NewLine("sign in")
 	default:
-		// Approve and SignIn have none until MCP servers opens its
-		// dialogs for Doctor.
 		return tui.Fix{}
 	}
 	return t
