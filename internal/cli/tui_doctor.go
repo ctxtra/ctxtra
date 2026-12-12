@@ -115,8 +115,9 @@ func (b tuiBackend) RunFix(ctx context.Context, f tui.Fix) (tui.Text, error) {
 }
 
 // ctxtraCommand is advice to run a ctxtra command that fixes a problem:
-// "run `ctxtra source download`", "ctxtra setup writes it again".
-var ctxtraCommand = regexp.MustCompile("(?i)(\\brun )?`?\\bctxtra (setup|source|skill|mcp|profile)([ `]|$)")
+// "run `ctxtra source download`", "ctxtra setup writes it again", "see
+// ctxtra doctor". Commands are lowercase: "the ctxtra MCP proxy" is none.
+var ctxtraCommand = regexp.MustCompile("(?i:\\brun )?`?\\bctxtra (setup|source|skill|mcp|profile|doctor)([ `]|$)")
 
 // clauseSep separates the clauses of a message.
 var clauseSep = regexp.MustCompile(`; |\n|\. `)

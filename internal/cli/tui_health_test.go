@@ -84,6 +84,10 @@ func TestWithoutCommand(t *testing.T) {
 			"~/.cursor/mcp.json: the MCP server ctxtra-proxy doesn't run ctxtra mcp proxy; rename or delete it"},
 		{"~/dev/dotfiles is in a repository with the remotes github.com/me/dotfiles, which others can push to; to read it live, run `ctxtra source trust dotfiles`; to read reviewed commits, use a repo source: `ctxtra source add --repo ~/dev/dotfiles`",
 			"~/dev/dotfiles is in a repository with the remotes github.com/me/dotfiles, which others can push to"},
+		{"the ctxtra MCP proxy is gone from ~/.cursor/mcp.json; if that wasn't on purpose, run ctxtra setup --agent cursor; if it was, ctxtra setup --remove --agent cursor stops this notice",
+			"the ctxtra MCP proxy is gone from ~/.cursor/mcp.json"},
+		{"the ctxtra MCP proxy is missing; run ctxtra setup --agent cursor", "the ctxtra MCP proxy is missing"},
+		{"team: the source has errors; see ctxtra doctor", "team: the source has errors"},
 		{"~/.ctxtra can be deleted once every agent is set up again with ctxtra setup", "~/.ctxtra can be deleted once every agent is set up again"},
 	} {
 		if got := withoutCommand(tc.in); got != tc.want {
