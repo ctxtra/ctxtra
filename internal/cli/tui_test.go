@@ -190,12 +190,16 @@ func runApp(t *testing.T, dir, keys string) string {
 	go func() {
 		done <- tui.Run(ctx, tuiBackend{version: "v0.7.0", dir: dir, star: &starRun{}}, tui.Options{In: in, Out: out, NoColor: true, Width: 200, Height: 34})
 	}()
-	// Home is drawn.
-	for s := out.String(); !strings.Contains(s, "need"); s = out.String() {
+	// Home is drawn, or Get started while no agent is set up.
+	for s := out.String(); !strings.Contains(s, "need") && !strings.Contains(s, "ctxtra's skills"); s = out.String() {
 		if ctx.Err() != nil {
 			t.Fatalf("the app didn't start:\n%q", out.String())
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if !strings.Contains(out.String(), "need") {
+		// Get started has the keyboard: tab gives it to the menu.
+		io.WriteString(typed, "\t")
 	}
 	io.WriteString(typed, strings.Repeat("\x1b[B", 12)+keys)
 	if err := <-done; err != nil {
