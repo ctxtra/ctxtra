@@ -95,8 +95,8 @@ pass `CTXTRA_NO_MODIFY_PATH=1` to the installer.
 curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | CTXTRA_NO_MODIFY_PATH=1 sh
 ```
 
-Run the installer again to upgrade in place. To install a specific release or release candidate, for example
-to go back to an earlier one, pass its version:
+Run `ctxtra update` to update to the latest release, or run the installer again. To install a specific
+release or release candidate, for example to go back to an earlier one, pass its version:
 
 ```bash
 curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh -s -- v0.7.2
@@ -107,8 +107,8 @@ To verify the signed release provenance, see [Releasing](../RELEASING.md).
 
 You can also install with Homebrew (`brew install atelpis/tap/ctxtra`) or Go 1.27.5+
 (`go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest`). To upgrade, run
-`brew upgrade atelpis/tap/ctxtra` or repeat the `go install` command. If you build from a clone,
-check out the version you want and rebuild it.
+`brew upgrade atelpis/tap/ctxtra` or repeat the `go install` command: `ctxtra update` prints that command for
+you. If you build from a clone, check out the version you want and rebuild it.
 
 Set up the agent hooks after installing:
 
