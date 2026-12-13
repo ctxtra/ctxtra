@@ -334,3 +334,23 @@ func TestHomeRun(t *testing.T) {
 		t.Errorf("calls %q", calls)
 	}
 }
+
+func TestHomeSummaryCountsUsableServers(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		entries []ContextEntry
+		want    string
+	}{
+		{name: "unapproved", entries: []ContextEntry{{Kind: Server, Note: NewLine("not approved")}}},
+		{name: "approved", entries: []ContextEntry{{Kind: Server}}, want: "1 MCP server here"},
+		{name: "mixed", entries: []ContextEntry{{Kind: Server}, {Kind: Server, Note: NewLine("not approved")}}, want: "1 MCP server here"},
+		{name: "left out", entries: []ContextEntry{{Kind: Server, Left: NewLine("left out")}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			snap := &Snapshot{Context: ContextData{View: ContextView{Entries: tc.entries}}}
+			if got := summary(snap).here; got != tc.want {
+				t.Fatalf("summary %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

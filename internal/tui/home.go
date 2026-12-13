@@ -365,7 +365,7 @@ func summary(snap *Snapshot) homeSummary {
 	}
 	var count [3]int
 	for _, e := range snap.Context.View.Entries {
-		if e.Left.Empty() && int(e.Kind) < len(count) {
+		if e.Left.Empty() && (e.Kind != Server || e.Note.Empty()) && int(e.Kind) < len(count) {
 			count[e.Kind]++
 		}
 	}
