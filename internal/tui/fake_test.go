@@ -25,8 +25,10 @@ type fake struct {
 	// fixes and setups are the fixes run and the agents set up, in order.
 	fixes  []Fix
 	setups []string
-	// fixErr and setupErr are what RunFix and SetupAgent return.
+	// fixErr and setupErr are what RunFix and SetupAgent return; failSetup
+	// fails the setup of the agents it names.
 	fixErr, setupErr error
+	failSetup        map[string]error
 
 	// contexts are the agent and profiles of each Context read.
 	contexts [][]string
@@ -154,6 +156,10 @@ func (f *fake) SetupAgent(_ context.Context, name string) (Text, error) {
 	if f.setupErr != nil {
 		return Text{}, f.setupErr
 	}
+	if err := f.failSetup[name]; err != nil {
+		return Text{}, err
+	}
+	f.snap.NoAgentSetUp = false
 	as := slices.Clone(f.snap.Agents.Agents)
 	for i := range as {
 		if as[i].ID == name {
@@ -387,10 +393,18 @@ func (f *fake) bare() *fake {
 	return f
 }
 
-// notUsed is the fake of a machine where ctxtra isn't used yet.
+// notUsed is the fake of a machine where ctxtra isn't used yet: three
+// agents found and none set up, ctxtra's skills not enabled.
 func (f *fake) notUsed() *fake {
-	f.snap.NotUsed = true
+	f.snap.NoAgentSetUp = true
 	f.snap.Header.Profiles, f.snap.Header.Release, f.snap.Agent = nil, Line{}, Line{}
+	f.snap.Agents.Agents = []Agent{
+		{Name: NewLine("claude-code"), ID: "claude-code"},
+		{Name: NewLine("codex"), ID: "codex"},
+		{Name: NewLine("cursor"), ID: "cursor"},
+	}
+	f.snap.Settings.Skills = []OwnSkill{{Name: "ctxtra"}, {Name: "ctxtra-follow"}}
+	f.snap.Start.Notes = map[string]Line{"codex": NewLine("trust the hook once in /hooks")}
 	return f
 }
 

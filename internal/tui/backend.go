@@ -36,9 +36,9 @@ type Backend interface {
 // after each action and on ctrl+r. Each screen shows its part.
 type Snapshot struct {
 	Header Header
-	// NotUsed is set while ctxtra isn't used yet: no config and no set-up
-	// agent. The TUI then opens Get started when that screen is visible.
-	NotUsed bool
+	// NoAgentSetUp is set while setup set up no agent. The TUI then opens
+	// Get started.
+	NoAgentSetUp bool
 	// Agent is the agent that screens about sessions here show by default:
 	// the agent of the latest hook run in the folder, else the first set-up
 	// agent; empty for none.

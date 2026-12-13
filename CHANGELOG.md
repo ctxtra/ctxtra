@@ -10,7 +10,10 @@
 
 ### Experimental
 
-- The app hides Get started until it is built and opens Home for new users too.
+- The app opens Get started while no agent is set up: the agents found on this machine and ctxtra's skills,
+  each checked, and one button that sets up the checked agents and enables the checked skills. Each row then
+  shows what it did. Get started stays in the menu until the app quits; with an agent set up, it isn't in the
+  menu.
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
   repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to

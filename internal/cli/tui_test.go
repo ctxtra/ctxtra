@@ -45,8 +45,9 @@ func TestTUIWanted(t *testing.T) {
 	}
 }
 
-// NotUsed is set only while there is no config and setup set up no agent.
-func TestNotUsed(t *testing.T) {
+// NoAgentSetUp is set only while setup set up no agent, with a config or
+// without.
+func TestNoAgentSetUp(t *testing.T) {
 	for _, tc := range []struct {
 		name, config, setups string
 		want                 bool
@@ -56,8 +57,8 @@ func TestNotUsed(t *testing.T) {
 		{name: "an empty entry", setups: `{"installed": {"claude-code": []}}`, want: true},
 		{name: "broken setup.json", setups: `{"installed":`, want: true},
 		{name: "an agent set up", setups: `{"installed": {"claude-code": ["/h/.claude/settings.json"]}}`},
-		{name: "a config", config: "schema: ctxtra/config/v1\n"},
-		{name: "a broken config", config: "bindings: [\n"},
+		{name: "a config", config: "schema: ctxtra/config/v1\n", want: true},
+		{name: "a config and an agent", config: "schema: ctxtra/config/v1\n", setups: `{"installed": {"codex": ["/h/.codex/hooks.json"]}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := testenv.Home(t)
@@ -68,8 +69,8 @@ func TestNotUsed(t *testing.T) {
 				testenv.Write(t, state.SetupsPath(), tc.setups)
 			}
 			s := snapshot(t, h)
-			if s.NotUsed != tc.want {
-				t.Errorf("NotUsed = %v, want %v", s.NotUsed, tc.want)
+			if s.NoAgentSetUp != tc.want {
+				t.Errorf("NoAgentSetUp = %v, want %v", s.NoAgentSetUp, tc.want)
 			}
 		})
 	}

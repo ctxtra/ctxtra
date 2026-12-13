@@ -40,7 +40,10 @@ type model struct {
 	started bool
 	// onScreen is set while the screen has the keyboard, not the menu.
 	onScreen bool
-	dialogs  []dialog
+	// start is set once a snapshot had no agent set up: Get started is then
+	// in the menu until the app quits, so that it stays after its setup.
+	start   bool
+	dialogs []dialog
 	// quitting is set once the user quit while writes ran: the app ends when
 	// they end, or after quitWait.
 	quitting bool
@@ -120,7 +123,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case quitDeadlineMsg:
 		return m, tea.Quit
 	case goToMsg:
-		if !screenVisible(msg.screen) {
+		if !m.visible(msg.screen) {
 			return m, nil
 		}
 		m.cur, m.onScreen = msg.screen, true
@@ -170,11 +173,13 @@ func (m *model) loaded(msg snapshotMsg) tea.Cmd {
 		}
 	}
 	m.counts = counts(attention(m.snap))
+	m.start = m.start || m.snap.NoAgentSetUp
 	if !m.started {
 		m.started = true
 		m.cur = Home
-		if m.snap.NotUsed && screenVisible(Start) {
-			m.cur = Start
+		if m.start {
+			// Get started's keys work at once.
+			m.cur, m.onScreen = Start, true
 		}
 	}
 	return tea.Batch(cmds...)
@@ -273,12 +278,15 @@ func (m *model) quit() tea.Cmd {
 
 // move selects the screen dir items up or down the menu.
 func (m *model) move(dir int) {
-	order := slices.DeleteFunc(menuOrder(m.snap.NotUsed), func(id ScreenID) bool { return id == separator })
+	order := slices.DeleteFunc(menuOrder(m.start), func(id ScreenID) bool { return id == separator })
 	i := slices.Index(order, m.cur) + dir
 	if i >= 0 && i < len(order) {
 		m.cur = order[i]
 	}
 }
+
+// visible reports whether the screen id is in the menu.
+func (m *model) visible(id ScreenID) bool { return screenVisible(id) && (id != Start || m.start) }
 
 func (m *model) tooSmall() bool { return m.w < minWidth || m.h < minHeight }
 
@@ -435,7 +443,7 @@ func (m *model) menu(p theme.Palette) []string {
 	w := menuWidth
 	out := []string{theme.Space(w, bg), theme.Row(w, bg, theme.Space(3, bg), p.Mark(bg)), theme.Space(w, bg)}
 	if m.started {
-		for _, id := range menuOrder(m.snap.NotUsed) {
+		for _, id := range menuOrder(m.start) {
 			if id == separator {
 				out = append(out, theme.Space(w, bg))
 				continue

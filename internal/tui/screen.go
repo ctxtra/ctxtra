@@ -104,19 +104,18 @@ func def(id ScreenID) screenDef {
 // separator is a gap between groups of the menu.
 const separator ScreenID = -1
 
-// Hidden screens stay out of the menu, Home and navigation.
-var hidden = map[ScreenID]bool{Profiles: true, Start: true}
+// Hidden screens stay out of the menu, Home and navigation. Get started
+// shows only in a run that saw no agent set up: the shell decides.
+var hidden = map[ScreenID]bool{Profiles: true}
 
 func screenVisible(id ScreenID) bool { return !hidden[id] }
 
 // menuOrder is the menu: Home and Doctor, what sessions get, ctxtra
-// itself. While ctxtra isn't used yet, Get started is first when visible.
-func menuOrder(notUsed bool) []ScreenID {
-	var order []ScreenID
-	if notUsed && screenVisible(Start) {
-		order = []ScreenID{Start, separator, Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About}
-	} else {
-		order = []ScreenID{Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About, Start}
+// itself, with Get started first when start is set.
+func menuOrder(start bool) []ScreenID {
+	order := []ScreenID{Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About}
+	if start {
+		order = append([]ScreenID{Start, separator}, order...)
 	}
 	return slices.DeleteFunc(order, func(id ScreenID) bool { return !screenVisible(id) })
 }
@@ -143,15 +142,4 @@ func counts(items []Item) map[ScreenID]int {
 		}
 	}
 	return out
-}
-
-// placeholder is a screen that isn't built yet.
-type placeholder struct{ title string }
-
-func (placeholder) Load(*Snapshot)                        {}
-func (placeholder) Update(tea.Msg) (tea.Cmd, bool)        { return nil, false }
-func (placeholder) Status(theme.Palette) (string, string) { return "", "" }
-func (placeholder) Keys() []key.Binding                   { return nil }
-func (s placeholder) View(p theme.Palette, w, h int) []string {
-	return theme.Block([]string{theme.Row(w, p.Bg, theme.Paint("  "+s.title+" isn't built yet.", p.Dim, p.Bg, false))}, w, h, p.Bg)
 }

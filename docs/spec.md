@@ -1809,11 +1809,12 @@ terminals, `--no-input` isn't set and `TERM` isn't `dumb`. Otherwise it prints t
 ctxtra doesn't look for agents in the environment: agents run `ctxtra help`. A config or lock that can't be
 used doesn't stop the app. The app prints no setup notices when it exits.
 
-- First screen: Home, including when there is no config and no agent set up.
+- First screen: Get started while setup set up no agent, with a config or without; Home otherwise.
 - Shell: a header with the folder ctxtra started in, its repository (its main remote), the active profiles,
   the version and a newer release that the last check found. A menu in the order Home, Doctor · Sources,
-  Context, Agents, MCP servers · Settings, About. Profiles and Get started are hidden from the menu,
-  Home's items and navigation. A key bar shows the keys of what has the keyboard.
+  Context, Agents, MCP servers · Settings, About. Get started is first, above Home, in a run that opened on it
+  or read a state with no agent set up, until the app quits; otherwise it isn't in the menu. Profiles is
+  hidden from the menu, Home's items and navigation. A key bar shows the keys of what has the keyboard.
 - Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
   back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read
   at a time), `q` quits. `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
@@ -1933,6 +1934,16 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Feedback (`f` on About) opens `https://github.com/ctxtra/ctxtra/issues/new` with a body of the version and
   the OS only, such as "ctxtra v0.7.1, darwin".
 
+- Get started: the agents found on this machine that setup didn't set up, and ctxtra's skills that aren't enabled
+  and installed, each checked, and one button that counts what `enter` does ("Set up 3 agents and 2 skills").
+  An agent has a note only when the user takes a step in it after setup (Codex: trust the hook once in
+  `/hooks`); a skill has a one-line description. The screen opens with the keyboard. `space` checks and
+  unchecks; with nothing checked the button is inactive and `enter` does nothing. `enter` sets up the checked
+  agents as `setup --agent NAME` does and enables the checked skills as `skill install NAME` does, one at a
+  time, as writes that quitting waits for; the row in progress says so. Then each row shows `✓` or `✕` with
+  the error, the checkboxes and the button are inactive, a line says where to change agents and skills, and
+  `enter` opens Home. The screen stays, and the app reads the state again. Get started doesn't import the
+  agents' own instructions.
 - Doctor shows what `ctxtra doctor` reports for the folder ctxtra started in: its errors and notices, each with
   the agents it affects and its fix; the latest hook runs in any folder, from the current and the rotated log;
   and the config, data, state and cache folders with the config file. The warnings of an agent whose setup

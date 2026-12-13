@@ -84,6 +84,10 @@ ctxtra setup --dry-run            # show what would change
 ctxtra setup                      # every agent found on this machine, or --agent claude-code --agent codex
 ```
 
+To be guided instead, run `ctxtra onboard`, or `ctxtra` to open the app on Get started (experimental). Both
+set up your agents and ctxtra's skills; `onboard` also offers to move your agents' own instructions into
+ctxtra.
+
 `setup` adds hooks that run the binary you started it from, by its full path: agents started from the Dock
 often don't have `~/go/bin` in their `PATH`. It changes only its own hook entries and backs up each file it
 changes to `~/.local/state/ctxtra/backups`. Setup and config edits keep the latest three backups per original file,
@@ -690,6 +694,12 @@ error.
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 The app opens Home. The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Settings and About.
+
+**Get started** opens instead while no agent is set up, and is first in the menu until you quit the app. It
+lists the agents found on this machine and ctxtra's skills, each checked. Press `space` to uncheck one, and
+`enter` to set up the checked agents and enable the checked skills. Each row then shows whether it worked,
+with the error when it didn't. Change agents later in Agents and skills in Settings. Get started doesn't
+move the agents' own instruction files into ctxtra; `ctxtra onboard` also does that.
 
 **Home** lists everything that needs you, from every screen, in one list: updates to review, failed update
 checks, dir sources to trust again, accepted commits that aren't downloaded, MCP servers to approve or sign in

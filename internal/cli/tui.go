@@ -2,9 +2,7 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,7 +73,7 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	env := loadEnv()
 	setups, _, _ := state.LoadSetups()
 	agent := defaultAgent(b.dir, setups)
-	s := &tui.Snapshot{Taken: taken, NotUsed: notUsed(setups), Agent: tui.NewLine(agent)}
+	s := &tui.Snapshot{Taken: taken, NoAgentSetUp: noAgentSetUp(setups), Agent: tui.NewLine(agent)}
 	h := &s.Header
 	h.Folder, h.Version = tui.NewLine(paths.Tilde(b.dir)), tui.NewLine(b.version)
 	if _, remote, err := gitrepo.MainRemote(b.dir); err == nil {
@@ -99,13 +97,10 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	return s, nil
 }
 
-// notUsed reports whether ctxtra isn't used yet: there is no config and
-// setup set up no agent. The MCP entries that setup records don't count,
-// and a missing or broken setup.json counts as none.
-func notUsed(setups state.Setups) bool {
-	if _, err := os.Stat(paths.ConfigPath()); !errors.Is(err, fs.ErrNotExist) {
-		return false
-	}
+// noAgentSetUp reports whether setup set up no agent. The MCP entries
+// that setup records don't count, and a missing or broken setup.json counts
+// as none.
+func noAgentSetUp(setups state.Setups) bool {
 	for name, paths := range setups.Installed {
 		if len(paths) > 0 && !strings.HasSuffix(name, setup.MCPKey("")) {
 			return false

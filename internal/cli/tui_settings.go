@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -71,8 +72,11 @@ func (b tuiBackend) InstallSkill(_ context.Context, name string) error {
 	if ctxtra.Skill(name) == nil {
 		return fmt.Errorf("no skill %q; skills: %s", name, skillNames())
 	}
-	_, _, err := installSkill(appSources(), name)
-	return err
+	if _, _, err := installSkill(appSources(), name); err != nil {
+		// The app never tells the user to run a command.
+		return errors.New(withoutCommand(err.Error()))
+	}
+	return nil
 }
 
 func (b tuiBackend) RemoveSkill(_ context.Context, name string) error {

@@ -8,22 +8,19 @@ import (
 	"time"
 )
 
-// Bare ctxtra in a real terminal opens the app, which draws its own
-// screen with no escapes of its own showing, and q quits it with exit code
-// 0, also with a broken config. With --no-input, or with TERM=dumb, it
+// Bare ctxtra in a real terminal opens the app on Get started, as no agent
+// is set up. It draws its own screen with no escapes of its own showing, and
+// q quits it with exit code 0, also with a broken config. With --no-input, or with TERM=dumb, it
 // prints the help instead.
 func TestApp(t *testing.T) {
 	tmux := tmuxBin(t)
 	t.Run("app", func(t *testing.T) {
 		x := startTUI(t, tmux, appScript(t, "xterm-256color", ""))
-		sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "Nothing needs you.") })
-		for _, want := range []string{"ctxtra_", "Home", "MCP servers", "q quit"} {
+		sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "Enable 2 skills") })
+		for _, want := range []string{"ctxtra_", "Get started", "Home", "MCP servers", "ctxtra finds no agents on this machine.", "q quit"} {
 			if !strings.Contains(sc, want) {
 				t.Errorf("the app's screen has no %q:\n%s", want, sc)
 			}
-		}
-		if strings.Contains(sc, "Get started") {
-			t.Errorf("the app shows Get started:\n%s", sc)
 		}
 		for _, escaped := range []string{`\u00`, "^[", "[38;", "[48;", "\x1b"} {
 			if strings.Contains(sc, escaped) {
@@ -35,14 +32,17 @@ func TestApp(t *testing.T) {
 		if !strings.Contains(sc, "exit=0") {
 			t.Errorf("q doesn't quit with exit code 0:\n%s", sc)
 		}
-		if strings.Contains(sc, "Nothing needs you.") {
+		if strings.Contains(sc, "Enable 2 skills") {
 			t.Errorf("the terminal isn't restored after q:\n%s", sc)
 		}
 	})
-	// A config that can't be used doesn't stop the app; with a config,
-	// it opens Home, which lists the doctor error.
+	// A config that can't be used doesn't stop the app; Home, below Get
+	// started in the menu, lists the doctor error.
 	t.Run("broken config", func(t *testing.T) {
 		x := startTUI(t, tmux, appScript(t, "xterm-256color", "bindings: [\n"))
+		until(t, x, func(sc string) bool { return strings.Contains(sc, "Enable 2 skills") })
+		x.keys("Tab")
+		x.keys("Down")
 		until(t, x, func(sc string) bool { return strings.Contains(sc, "Doctor finds 1 error") })
 		x.keys("q")
 		if sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") }); !strings.Contains(sc, "exit=0") {
