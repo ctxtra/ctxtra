@@ -1941,8 +1941,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   NAME`, `ctxtra source download`, `ctxtra skill install NAME` or `ctxtra profile clear`, with the code of that
   command, and shows what it printed. Doctor gives each fix as a kind with its name, and the app chooses by the
   kind, never by the text. A fix that is a decision opens where it is made: reviewing and accepting a commit or
-  trusting a source opens Sources, approving a server or signing in opens MCP servers. Any other fix, and a
-  command that only appears in an issue's text, is shown as a command to run in a terminal. Doctor gives
+  trusting a source opens Sources, approving a server or signing in opens MCP servers. Fixes the app cannot
+  run have no action. Advice to run ctxtra commands is omitted from issue text. Doctor gives
   `ctxtra profile clear` for a stored profile that no binding uses, not for one in `CTXTRA_PROFILES`. It gives
   `ctxtra setup --agent NAME` for an agent whose setup checks say to run it; Codex's trust of its hooks is
   the user's to give in Codex.
