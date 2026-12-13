@@ -43,6 +43,10 @@ steps must use the same version. The dependency-audit workflow checks the
 e2e agents' npm lockfile on PRs, pushes to `main` and a weekly schedule. The lint job runs `govulncheck`
 for both Go modules.
 
+GoReleaser generates `THIRD_PARTY_NOTICES.md` for CI snapshots and tagged releases. Packaging fails
+if a linked module has no license file. To generate the notices locally, run
+`go test -count=1 ./internal/notices -write`.
+
 Go fuzz tests check config and manifest parsing, source path containment and invalid hook input. Ordinary `go test`
 runs their seed cases. The fuzz workflow explores each target for 10 seconds on PRs and pushes, and two
 minutes each night. Run a longer check locally with:
