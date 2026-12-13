@@ -87,7 +87,7 @@ curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
 The installer downloads the GitHub release archive, checks its SHA-256 checksum, and links
 `~/.local/bin/ctxtra` to the binary in `~/.local/lib/ctxtra`. If the directory is missing from `PATH`,
 the installer adds it to the startup files for Bash, Zsh, or Fish and prints the files it changed.
-Open a new terminal to use `ctxtra` by name or run `~/.local/bin/ctxtra` in your current terminal.
+Open a new terminal to use `ctxtra` by name, or run `~/.local/bin/ctxtra` in your current terminal.
 For other shells, configure `PATH` in the shell's startup file. To leave startup files alone,
 pass `CTXTRA_NO_MODIFY_PATH=1` to the installer.
 
@@ -95,7 +95,14 @@ pass `CTXTRA_NO_MODIFY_PATH=1` to the installer.
 curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | CTXTRA_NO_MODIFY_PATH=1 sh
 ```
 
-Run the installer again to upgrade in place. You can fetch the script without `| sh` to read it first.
+Run the installer again to upgrade in place. To install a specific release or release candidate, for example
+to go back to an earlier one, pass its version:
+
+```bash
+curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh -s -- v0.7.2
+```
+
+You can fetch the script without `| sh` to read it first.
 To verify the signed release provenance, see [Releasing](../RELEASING.md).
 
 You can also install with Homebrew (`brew install atelpis/tap/ctxtra`) or Go 1.27.3+
@@ -111,7 +118,8 @@ ctxtra setup            # every agent found on this machine, or --agent claude-c
 ```
 
 `setup` adds hooks that run the binary you started it from, by its full path: agents started from the Dock
-often don't have `~/go/bin` in their `PATH`. It changes only its own hook entries and backs up each file it
+often don't have `~/go/bin` in their `PATH`. For the curl installer's binary, that path is the `~/.local/bin/ctxtra` link,
+even when you start setup before that folder is in your `PATH`. It changes only its own hook entries and backs up each file it
 changes to `~/.local/state/ctxtra/backups`. Setup and config edits keep the latest three backups per original file,
 pruning only after a successful change. The latest backup is reused when its content is unchanged.
 Cleanup is best effort: if an older backup cannot be removed, extra copies stay without failing the
@@ -146,6 +154,19 @@ same path, so the hooks keep working. It also follows every release, and its upd
 candidates. Update it with `brew upgrade atelpis/tap/ctxtra-rc`. You can't install both formulas. To go
 back, run `brew uninstall ctxtra-rc && brew install atelpis/tap/ctxtra`. The older release may not serve
 what a release candidate set up: if you ran `ctxtra setup` with it, run `ctxtra setup` again.
+
+To uninstall, remove the hooks first, then the binary:
+
+```bash
+ctxtra setup --remove
+rm -r ~/.local/bin/ctxtra ~/.local/lib/ctxtra   # curl installer; or brew uninstall, or delete the go install binary
+```
+
+The curl installer marks the lines it adds to startup files with `# PATH set by the ctxtra installer`. Delete
+that comment and the lines below it. Your config and data stay in `~/.config/ctxtra`, `~/.local/share/ctxtra`,
+`~/.local/state/ctxtra` and `~/.cache/ctxtra`, or under your `XDG_*` folders. Delete them to remove those too.
+If you added MCP servers, the key of their credentials stays in your OS keychain as `ctxtra` /
+`mcp-credentials` until you delete it there.
 
 ## Let your agent help
 

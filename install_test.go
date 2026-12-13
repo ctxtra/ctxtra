@@ -44,7 +44,9 @@ while [ "$#" -gt 1 ]; do
 done
 releases=https://github.com/ctxtra/ctxtra/releases
 case $1 in
-    "$releases/latest") printf '%s/tag/%s' "$releases" "$TEST_TAG" ;;
+    "$releases/latest")
+        if [ "$TEST_FAILURE" = latest ]; then exit 1; fi
+        printf '%s/tag/%s' "$releases" "$TEST_TAG" ;;
     "$releases/download/$TEST_TAG/checksums.txt") cp "$TEST_FIXTURES/$TEST_TAG.sha" "$destination" ;;
     "$releases/download/$TEST_TAG/ctxtra_${TEST_TAG#v}_${TEST_OS}_${TEST_ARCH}.tar.gz")
         if [ "$TEST_FAILURE" = network ]; then
@@ -56,6 +58,9 @@ case $1 in
         ;;
     *) exit 1 ;;
 esac
+`), 0o755)
+	write("sysctl", []byte(`#!/bin/sh
+[ "$*" = "-n sysctl.proc_translated" ] && [ -n "${TEST_ROSETTA:-}" ] && printf '1\n'
 `), 0o755)
 	write("uname", []byte(`#!/bin/sh
 case $1 in
@@ -70,8 +75,8 @@ esac
 			sha256.Sum256(archive), version, sha256.Sum256(archive), version)
 		write("v"+version+".sha", []byte(manifest), 0o644)
 	}
-	run := func(tag, osName, arch, failure string, env ...string) (string, error) {
-		cmd := exec.Command("/bin/sh")
+	runArgs := func(args []string, tag, osName, arch, failure string, env ...string) (string, error) {
+		cmd := exec.Command("/bin/sh", append([]string{"-s", "--"}, args...)...)
 		cmd.Stdin = bytes.NewReader(script)
 		cmd.Env = append(os.Environ(),
 			"HOME="+home, "PATH="+fixtures+":/usr/bin:/bin",
@@ -83,6 +88,10 @@ esac
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
+	run := func(tag, osName, arch, failure string, env ...string) (string, error) {
+		return runArgs(nil, tag, osName, arch, failure, env...)
+	}
+	const fullPath = `"$HOME/.local/bin/ctxtra" onboard`
 	assertVersion := func(want string) {
 		t.Helper()
 		out, err := exec.Command(link, "version").CombinedOutput()
@@ -103,8 +112,8 @@ esac
 	}
 	if out, err := run("v1.0.0", "Darwin", "arm64", ""); err != nil {
 		t.Fatalf("fresh install: %v\n%s", err, out)
-	} else if !strings.Contains(out, "Added ~/.local/bin to PATH in "+profile) {
-		t.Fatalf("installer did not report the updated profile:\n%s", out)
+	} else if !strings.Contains(out, "Added ~/.local/bin to PATH in "+profile) || !strings.Contains(out, fullPath) {
+		t.Fatalf("installer did not report the updated profile and the full path:\n%s", out)
 	}
 	startup, err := os.ReadFile(profile)
 	if err != nil || !bytes.HasPrefix(startup, []byte("# existing config\n")) {
@@ -129,11 +138,32 @@ esac
 	}
 	if out, err := run("v1.1.0", "Linux", "x86_64", ""); err != nil {
 		t.Fatalf("upgrade: %v\n%s", err, out)
+	} else if strings.Contains(out, fullPath) {
+		t.Fatalf("upgrade suggested onboarding:\n%s", out)
 	}
 	if got, err := os.ReadFile(profile); err != nil || !bytes.Equal(got, startup) {
 		t.Fatalf("upgrade rewrote the shell profile: %q, %v", got, err)
 	}
 	assertVersion("v1.1.0")
+	for _, arg := range []string{"v1.0.0", "1.0.0"} {
+		if out, err := runArgs([]string{arg}, "v1.0.0", "Linux", "x86_64", "latest"); err != nil {
+			t.Fatalf("install %s: %v\n%s", arg, err, out)
+		}
+		assertVersion("v1.0.0")
+	}
+	for _, args := range [][]string{{"latest"}, {"v1.0"}, {"v1.0.0", "v1.1.0"}} {
+		if out, err := runArgs(args, "v1.1.0", "Linux", "x86_64", ""); err == nil {
+			t.Fatalf("install %q succeeded:\n%s", args, out)
+		}
+		assertVersion("v1.0.0")
+	}
+	if out, err := run("v1.1.0", "Darwin", "x86_64", "", "TEST_ROSETTA=1", "TEST_ARCH=arm64"); err != nil {
+		t.Fatalf("install under Rosetta: %v\n%s", err, out)
+	}
+	assertVersion("v1.1.0")
+	if out, err := run("v1.1.0", "Darwin", "x86_64", ""); err == nil || !strings.Contains(out, "no valid checksum for ctxtra_1.1.0_darwin_amd64.tar.gz") {
+		t.Fatalf("Intel Mac install: %v\n%s", err, out)
+	}
 	if err := os.Remove(link); err != nil {
 		t.Fatal(err)
 	}
@@ -162,6 +192,8 @@ esac
 		path := fixtures + ":" + filepath.Join(home, ".local", "bin") + ":/usr/bin:/bin"
 		if out, err := run("v1.1.0", "Linux", "x86_64", "", "HOME="+home, "PATH="+path); err != nil {
 			t.Fatalf("install with bin directory on PATH: %v\n%s", err, out)
+		} else if strings.Contains(out, fullPath) {
+			t.Fatalf("install with bin directory on PATH suggested the full path:\n%s", out)
 		}
 		if _, err := os.Stat(filepath.Join(home, ".zshrc")); !os.IsNotExist(err) {
 			t.Fatalf("install with bin directory on PATH touched the shell profile: %v", err)

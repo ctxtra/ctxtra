@@ -25,7 +25,7 @@ Let's add another layer.
 
 ```bash
 curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
-"$HOME/.local/bin/ctxtra" onboard
+ctxtra onboard
 ```
 
 <p align="center">
@@ -166,10 +166,11 @@ to upgrade. See the [install guide](docs/guide.md#install) for the PATH opt-out,
 Then run:
 
 ```bash
-"$HOME/.local/bin/ctxtra" onboard
+ctxtra onboard
 ```
 
-Open a new terminal to run `ctxtra` by name. Then open your agent in one of your repos and ask it, for example:
+If the installer added `~/.local/bin` to PATH, open a new terminal first, or use the full path it prints.
+Then open your agent in one of your repos and ask it, for example:
 "Use ctxtra to add an instruction file for this repo to every session here." Or do it yourself, in the repo:
 
 ```bash

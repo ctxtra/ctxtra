@@ -3,8 +3,11 @@
 ## Unreleased
 
 - Install and upgrade the latest stable release on macOS and Linux with `https://ctxtra.dev/install.sh`.
-  The installer sets up PATH for Bash, Zsh, and Fish when needed. Release notices for this install show
-  the command to run again.
+  The installer sets up PATH for Bash, Zsh, and Fish when needed. Pass a version to install a specific
+  release. Release notices for this install show the command to run again.
+- `ctxtra setup` runs a ctxtra from the curl installer through `~/.local/bin/ctxtra`, also before that folder
+  is in PATH, without a warning.
+- The guide says how to uninstall ctxtra.
 
 ## v0.7.2
 

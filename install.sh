@@ -69,13 +69,29 @@ esac'
 main() {
     set -eu
 
+    if [ "$#" -gt 1 ]; then
+        fail 'usage: install.sh [VERSION]'
+    fi
+    tag=
+    if [ "$#" = 1 ]; then
+        tag=v${1#v}
+        printf '%s\n' "$tag" | LC_ALL=C grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' ||
+            fail "not a release version: $1"
+    fi
+
     case $(uname -s) in
         Darwin) os=darwin ;;
         Linux) os=linux ;;
         *) fail "unsupported operating system: $(uname -s)" ;;
     esac
     case $(uname -m) in
-        x86_64) arch=amd64 ;;
+        x86_64)
+            arch=amd64
+            # A shell under Rosetta reports x86_64 on Apple silicon.
+            if [ "$os" = darwin ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = 1 ]; then
+                arch=arm64
+            fi
+            ;;
         arm64|aarch64) arch=arm64 ;;
         *) fail "unsupported architecture: $(uname -m)" ;;
     esac
@@ -88,19 +104,23 @@ main() {
     install_dir=$HOME/.local/lib/ctxtra
     link=$bin_dir/ctxtra
     binary=$install_dir/ctxtra
+    fresh=true
     if [ -e "$link" ] || [ -L "$link" ]; then
         installed_link || fail "$link already exists. Move it before installing."
+        fresh=false
     fi
     if [ -L "$binary" ] || { [ -e "$binary" ] && [ ! -f "$binary" ]; }; then
         fail "cannot install over $binary"
     fi
 
     releases=https://github.com/ctxtra/ctxtra/releases
-    latest=$(download --head -o /dev/null -w '%{url_effective}' "$releases/latest") ||
-        fail 'could not find the latest stable release'
-    tag=${latest#"$releases/tag/"}
-    printf '%s\n' "$tag" | LC_ALL=C grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
-        fail 'could not determine the latest stable release tag'
+    if [ -z "$tag" ]; then
+        latest=$(download --head -o /dev/null -w '%{url_effective}' "$releases/latest") ||
+            fail 'could not find the latest stable release'
+        tag=${latest#"$releases/tag/"}
+        printf '%s\n' "$tag" | LC_ALL=C grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
+            fail 'could not determine the latest stable release tag'
+    fi
     archive=ctxtra_${tag#v}_${os}_${arch}.tar.gz
     assets=$releases/download/$tag
 
@@ -110,7 +130,7 @@ main() {
     trap 'rm -rf "$work"' EXIT
     trap 'exit 1' HUP INT TERM
 
-    download -o "$work/checksums.txt" "$assets/checksums.txt" || fail "could not download checksums for $tag"
+    download -o "$work/checksums.txt" "$assets/checksums.txt" || fail "could not download checksums for $tag. Is it a release?"
     expected=$(LC_ALL=C awk -v archive="$archive" '
         $2 == archive { count++; hash = $1 }
         END {
@@ -142,18 +162,20 @@ main() {
                 printf 'Your shell finds %s before %s on PATH.\nTo use this install by name, put ~/.local/bin first on PATH.\n' \
                     "$found" "$link" >&2
             fi
-            ;;
-        *)
-            if [ "${CTXTRA_NO_MODIFY_PATH:-}" = 1 ]; then
-                printf 'Skipped PATH setup.\n'
-            elif configure_path; then
-                printf 'Open a new terminal to run ctxtra by name.\n'
-            else
-                printf 'Add ~/.local/bin to your shell\047s PATH to run ctxtra by name.\n' >&2
-            fi
+            return 0
             ;;
     esac
+    if [ "${CTXTRA_NO_MODIFY_PATH:-}" = 1 ]; then
+        printf 'Skipped PATH setup. Add ~/.local/bin to PATH to run ctxtra by name.\n'
+    elif configure_path; then
+        printf 'Open a new terminal to run ctxtra by name.\n'
+    else
+        printf 'Add ~/.local/bin to your shell\047s PATH to run ctxtra by name.\n' >&2
+    fi
+    if [ "$fresh" = true ]; then
+        printf 'Until then, use its full path:\n  "$HOME/.local/bin/ctxtra" onboard\n'
+    fi
 }
 
 # A piped download must reach the end of the script before installation starts.
-main
+main "$@"
