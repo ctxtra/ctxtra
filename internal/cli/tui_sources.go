@@ -537,7 +537,7 @@ func (b tuiBackend) Download(ctx context.Context, name string) (tui.Line, error)
 			msg = done
 		}
 		msg = strings.TrimPrefix(msg, "ctxtra source download: ")
-		return tui.Line{}, errors.New(strings.TrimPrefix(msg, name+": "))
+		return tui.Line{}, errors.New(withoutCommand(strings.TrimPrefix(msg, name+": ")))
 	}
 	return tui.NewLine(done), nil
 }

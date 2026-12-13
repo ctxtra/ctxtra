@@ -150,10 +150,10 @@ type (
 
 func (a *app) star(from ScreenID) tea.Cmd {
 	b, ctx := a.backend, a.ctx
-	return func() tea.Msg {
+	return a.write("starring ctxtra", func() tea.Msg {
 		res, err := b.Star(ctx)
 		return starDoneMsg{from, res, err}
-	}
+	})
 }
 
 // starNote is what a star did, for the user.

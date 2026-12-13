@@ -181,9 +181,9 @@ func (s *home) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 		return nil, true
 	case key.Matches(k, keyLater):
-		return func() tea.Msg { return starAnsweredMsg{Home, b.StarLater(ctx)} }, true
+		return s.app.write("saving star answer", func() tea.Msg { return starAnsweredMsg{Home, b.StarLater(ctx)} }), true
 	case key.Matches(k, keyNever):
-		return func() tea.Msg { return starAnsweredMsg{Home, b.StarNever(ctx)} }, true
+		return s.app.write("saving star answer", func() tea.Msg { return starAnsweredMsg{Home, b.StarNever(ctx)} }), true
 	}
 	return nil, false
 }
@@ -365,7 +365,7 @@ func summary(snap *Snapshot) homeSummary {
 	}
 	var count [3]int
 	for _, e := range snap.Context.View.Entries {
-		if e.Left.Empty() && int(e.Kind) < len(count) {
+		if e.Left.Empty() && (e.Kind != Server || e.Note.Empty()) && int(e.Kind) < len(count) {
 			count[e.Kind]++
 		}
 	}

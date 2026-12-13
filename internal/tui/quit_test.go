@@ -155,3 +155,26 @@ func TestInterruptIgnored(t *testing.T) {
 		t.Errorf("a quit is dropped: %#v", msg)
 	}
 }
+
+func TestQuitWaitsForSettingsSkillEnable(t *testing.T) {
+	f := newFake()
+	f.snap.Settings.Skills[1].Enabled = false
+	m := settingsModel(f, 120, 34, true, rowFollow)
+	m.quitWait = 0
+	_, enable := m.Update(kSpace)
+	if enable == nil || len(m.app.writes) != 1 {
+		t.Fatal("skill enable is not registered as a write")
+	}
+	if _, cmd := m.Update(kCtrlC); quits(cmd) || !m.quitting {
+		t.Fatal("ctrl+c quits before the skill enable finishes")
+	}
+	if len(f.changes) != 0 {
+		t.Fatal("skill enable did not stay in its command")
+	}
+	if _, cmd := m.Update(enable()); !quits(cmd) {
+		t.Fatal("the app does not quit when the skill enable finishes")
+	}
+	if len(f.changes) != 1 || f.changes[0] != "install ctxtra-follow" {
+		t.Fatalf("changes %q", f.changes)
+	}
+}

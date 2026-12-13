@@ -357,3 +357,14 @@ bindings:
 		t.Errorf("used by %q", got)
 	}
 }
+
+func TestTUIDownloadWithoutAcceptedCommit(t *testing.T) {
+	reviewSetup(t, nil)
+	if err := os.Remove(lock.Path(paths.ConfigPath())); err != nil {
+		t.Fatal(err)
+	}
+	_, err := (tuiBackend{}).Download(t.Context(), "team")
+	if err == nil || err.Error() != "ctxtra.lock has no accepted commit of it" {
+		t.Fatalf("download: %v", err)
+	}
+}

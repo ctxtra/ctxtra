@@ -306,13 +306,13 @@ func (s *sourcesScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return s.trust(r), true
 	case key.Matches(k, keyDownload) && r.Missing:
 		s.note, s.failed = "downloading "+name+"…", false
-		return func() tea.Msg {
+		return s.a.write("downloading "+name, func() tea.Msg {
 			done, err := b.Download(ctx, name)
 			if err != nil {
 				return sourceNoteMsg{"downloading " + name + " failed: " + NewLine(err.Error()).String(), true}
 			}
 			return sourceNoteMsg{done.String(), false}
-		}, true
+		}), true
 	}
 	return nil, false
 }
