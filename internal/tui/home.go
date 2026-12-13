@@ -181,9 +181,9 @@ func (s *home) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 		return nil, true
 	case key.Matches(k, keyLater):
-		return func() tea.Msg { return starAnsweredMsg{Home, b.StarLater(ctx)} }, true
+		return s.app.write("saving star answer", func() tea.Msg { return starAnsweredMsg{Home, b.StarLater(ctx)} }), true
 	case key.Matches(k, keyNever):
-		return func() tea.Msg { return starAnsweredMsg{Home, b.StarNever(ctx)} }, true
+		return s.app.write("saving star answer", func() tea.Msg { return starAnsweredMsg{Home, b.StarNever(ctx)} }), true
 	}
 	return nil, false
 }

@@ -166,9 +166,11 @@ func (s *settingsScreen) skill() *OwnSkill {
 }
 
 // do runs a change in the background.
-func (s *settingsScreen) do(did string, fn func(ctx context.Context) error) tea.Cmd {
+func (s *settingsScreen) do(did string, from *settingDialog, fn func(ctx context.Context) error) tea.Cmd {
 	s.busy, s.note = true, Text{}
-	return func() tea.Msg { return settingsDoneMsg{did: did, err: fn(s.app.ctx)} }
+	return s.app.write("saving settings", func() tea.Msg {
+		return settingsDoneMsg{did: did, err: fn(s.app.ctx), from: from}
+	})
 }
 
 func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
@@ -215,21 +217,21 @@ func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			if set.value() == "true" {
 				v = "false"
 			}
-			return s.do("Set "+k+" to "+v+".", func(ctx context.Context) error { return b.SetSetting(ctx, k, v) }), true
+			return s.do("Set "+k+" to "+v+".", nil, func(ctx context.Context) error { return b.SetSetting(ctx, k, v) }), true
 		case set != nil && key.Matches(msg, keySettingChange):
 			return openDialog(newSettingDialog(s, *set)), true
 		case set != nil && !set.Value.Empty() && key.Matches(msg, keySettingReset):
 			k := set.Key
-			return s.do("Removed "+k+" from the config: its default applies.", func(ctx context.Context) error { return b.ResetSetting(ctx, k) }), true
+			return s.do("Removed "+k+" from the config: its default applies.", nil, func(ctx context.Context) error { return b.ResetSetting(ctx, k) }), true
 		case sk != nil && sk.Enabled && sk.Installed && key.Matches(msg, keySkillToggle):
 			n := sk.Name
-			return s.do("Disabled "+n+": removed it from system-skills. Its files stay.", func(ctx context.Context) error { return b.RemoveSkill(ctx, n) }), true
+			return s.do("Disabled "+n+": removed it from system-skills. Its files stay.", nil, func(ctx context.Context) error { return b.RemoveSkill(ctx, n) }), true
 		case sk != nil && key.Matches(msg, keySkillToggle):
 			n, did := sk.Name, "Enabled "+sk.Name+": new sessions get it."
 			if sk.Enabled {
 				did = "Installed the files of " + sk.Name + "."
 			}
-			return s.do(did, func(ctx context.Context) error { return b.InstallSkill(ctx, n) }), true
+			return s.do(did, nil, func(ctx context.Context) error { return b.InstallSkill(ctx, n) }), true
 		default:
 			return nil, false
 		}
@@ -381,13 +383,9 @@ func (d *settingDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, msg.String() != "esc"
 		case key.Matches(msg, keyDialogSave):
 			k, v, s := d.set.Key, string(d.field), d.screen
-			cmd := s.do("Set "+k+" to "+NewLine(v).String()+".", func(ctx context.Context) error { return s.app.backend.SetSetting(ctx, k, v) })
+			cmd := s.do("Set "+k+" to "+NewLine(v).String()+".", d, func(ctx context.Context) error { return s.app.backend.SetSetting(ctx, k, v) })
 			d.busy, d.err = true, Text{}
-			return func() tea.Msg {
-				m := cmd().(settingsDoneMsg)
-				m.from = d
-				return m
-			}, true
+			return cmd, true
 		case msg.String() == "backspace":
 			if n := len(d.field); n > 0 {
 				d.field = d.field[:n-1]
