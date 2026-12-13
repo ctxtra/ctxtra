@@ -1,0 +1,26 @@
+                                                                                          
+   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api                       v0.7.0   
+                                                                                          
+ > Get started         [1mGet started[m                                                        
+                                                                                          
+   Home                 [1mAgents[m                                                            
+   Doctor                 ctxtra adds a session-start hook to each.                       
+                          Nothing is written into your repositories.                      
+   Sources                [1m[x][m claude-code      ✓ set up                                   
+   Context                [1m[x][m codex            ✓ set up · trust the hook once in /hooks   
+   Agents                 [1m[x][m cursor           ✕ can't write ~/.cursor/hooks.json:        
+   MCP servers                                 permission denied                          
+                                                                                          
+   Settings             [1mctxtra's skills[m                                                   
+   About                  [1m[x][m ctxtra           ✓ enabled                                  
+                          [1m[ ][m ctxtra-follow    get your instructions when work moves to   
+                                               another folder                             
+                                                                                          
+                          [enter  Set up 3 agents and 1 skill]                            
+                                                                                          
+                          Some steps failed. Try again in Agents and Settings.            
+                          [1menter[m opens Home                                                
+                                                                                          
+                                                                                          
+                       [1menter[m Home    [1mesc[m menu    [1m?[m keys    [1mq[m quit                         
+                                                                                          

@@ -159,7 +159,7 @@ Install with Homebrew on macOS or Linux:
 brew install atelpis/tap/ctxtra
 ```
 
-Or with Go 1.27.3+ (installs into `~/go/bin`):
+Or with Go 1.27.5+ (installs into `~/go/bin`):
 
 ```bash
 go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest
@@ -170,6 +170,9 @@ Then run:
 ```bash
 ctxtra onboard
 ```
+
+Or run `ctxtra` to open the app (experimental): it opens on Get started, which sets up your agents and
+ctxtra's skills.
 
 Then open your agent in one of your repos and ask it, for example: "Use ctxtra to add an instruction file for this
 repo to every session here." Or do it yourself, in the repo:

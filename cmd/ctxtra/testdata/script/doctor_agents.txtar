@@ -33,6 +33,13 @@ exec ctxtra setup --remove --agent codex
 exec ctxtra doctor dev/app
 stdout '^  agent: none set up: bindings with agents don''t apply$'
 
+# An unreadable setup.json is an error: which agents are set up isn't known.
+cp broken.json .local/state/ctxtra/setup.json
+! exec ctxtra doctor dev/app
+stdout '^hooks:\n  ERROR: ~/.local/state/ctxtra/setup.json: invalid character .*: which agents ctxtra set up isn''t known; ctxtra setup writes it again$'
+! exec ctxtra doctor --json dev/app
+stdout '"message": "~/.local/state/ctxtra/setup.json: invalid character .*: which agents ctxtra set up isn''t known; ctxtra setup writes it again"'
+
 -- me.md --
 me
 -- claude.md --
@@ -58,3 +65,5 @@ schema: ctxtra/config/v1
 bindings:
   - name: me
     instructions: [~/me.md]
+-- broken.json --
+{not json

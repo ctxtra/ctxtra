@@ -189,7 +189,12 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 // remote's name and its address, normalized; "" when dir is outside git or
 // no remote fits.
 func MainRemote(dir string) (name, remote string, err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	return MainRemoteContext(context.Background(), dir)
+}
+
+// MainRemoteContext is MainRemote with cancellation for its git commands.
+func MainRemoteContext(ctx context.Context, dir string) (name, remote string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	out, err := git(ctx, dir, "remote")
 	switch {

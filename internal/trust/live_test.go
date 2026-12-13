@@ -15,12 +15,15 @@ func TestLiveFolders(t *testing.T) {
 		h := testenv.Home(t)
 		dir := testenv.Repo(t, filepath.Join(h, "dotfiles"), "")
 		var live Live
-		if why := live.Check("dotfiles", "~/dotfiles", dir); why != "" {
+		if why, _ := live.Check("dotfiles", "~/dotfiles", dir); why != "" {
 			t.Fatal(why)
 		}
 		testenv.Run(t, dir, "git", "remote", "add", "origin", "git@github.com:me/dotfiles.git")
 		live = Live{}
-		why := live.Check("dotfiles", "~/dotfiles", dir)
+		why, trusting := live.Check("dotfiles", "~/dotfiles", dir)
+		if !trusting {
+			t.Error("source trust isn't the fix")
+		}
 		for _, text := range []string{"remotes github.com/me/dotfiles", "ctxtra source trust dotfiles", "ctxtra source add --repo ~/dotfiles"} {
 			if !strings.Contains(why, text) {
 				t.Errorf("%q does not contain %q", why, text)
@@ -37,14 +40,14 @@ func TestLiveFolders(t *testing.T) {
 		for _, remote := range []string{"git@github.com:me/dotfiles.git", "https://github.com/me/dotfiles"} {
 			testenv.Run(t, dir, "git", "remote", "set-url", "origin", remote)
 			var live Live
-			if why := live.Check("dotfiles", "~/dotfiles", dir); why != "" {
+			if why, _ := live.Check("dotfiles", "~/dotfiles", dir); why != "" {
 				t.Fatal(why)
 			}
 		}
 		testenv.Run(t, dir, "git", "remote", "set-url", "origin", "https://github.com/other/dotfiles")
 		var live Live
-		if why := live.Check("dotfiles", "~/dotfiles", dir); !strings.Contains(why, "changed since you trusted it") {
-			t.Fatalf("a changed remote: %s", why)
+		if why, trusting := live.Check("dotfiles", "~/dotfiles", dir); !strings.Contains(why, "changed since you trusted it") || !trusting {
+			t.Fatalf("a changed remote: %s, trust is the fix: %v", why, trusting)
 		}
 	})
 }

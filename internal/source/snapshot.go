@@ -220,9 +220,7 @@ func (s *Snapshot) ReadFile(name string) ([]byte, error) {
 	if b, ok := s.blobs[e.OID]; ok {
 		return bytes.Clone(b), nil
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, readTimeout)
-	defer cancel()
-	b, err := s.r.gitMax(ctx, true, nil, int(e.Size), "cat-file", "blob", e.OID)
+	b, err := s.r.ReadBlob(s.ctx, e)
 	if err != nil {
 		return nil, &fs.PathError{Op: "read", Path: name, Err: err}
 	}
@@ -295,4 +293,11 @@ func (d *dirFile) ReadDir(n int) ([]fs.DirEntry, error) {
 	}
 	d.off += len(left)
 	return slices.Clone(left), nil
+}
+
+// ReadBlob is the content of the regular file e of a commit in the cache.
+func (r *Repo) ReadBlob(ctx context.Context, e Entry) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	return r.gitMax(ctx, true, nil, int(e.Size), "cat-file", "blob", e.OID)
 }

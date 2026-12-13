@@ -59,7 +59,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestScript(t *testing.T) {
-	testscript.Run(t, testscript.Params{
+	p := testscript.Params{
 		Dir:                 "testdata/script",
 		Setup:               setupEnv,
 		RequireExplicitExec: true,
@@ -73,7 +73,9 @@ func TestScript(t *testing.T) {
 			"mcp":       mcpClient,
 			"fakeauth":  fakeAuth,
 		},
-	})
+	}
+	recordGoldens(t, &p)
+	testscript.Run(t, p)
 }
 
 // setupEnv makes the script's work folder its HOME, by its path without
@@ -258,6 +260,9 @@ func runHook(ts *testscript.TestScript, neg bool, args []string) {
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
+	if rec, ok := ts.Value(recorderKey{}).(*recorder); ok {
+		rec.add(ts, append([]string{"runhook"}, args...), stdout.String(), stderr.String(), err)
+	}
 	fmt.Fprint(ts.Stdout(), stdout.String())
 	fmt.Fprint(ts.Stderr(), stderr.String())
 	if (err != nil) != neg {
