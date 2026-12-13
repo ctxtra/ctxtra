@@ -40,7 +40,12 @@ func TestProfileClearStartsOver(t *testing.T) {
 			}
 			t.Fatalf("%s didn't appear:\n%s", what, x.screen())
 		}
-		waitFor("prompt", func(sc string) bool { return strings.Contains(sc, "Ask anything") })
+		// OpenCode draws its input before the configured provider loads. An
+		// Enter in that moment is dropped or opens the provider login.
+		ready := func(sc string) bool {
+			return strings.Contains(sc, "Ask anything") && strings.Contains(sc, "mock-model mock")
+		}
+		waitFor("prompt with the mock model", ready)
 		x.prompt(t, m, 0)
 		Text{t, "before clear", firstMain(t, m, 0)}.Has("IAM").Lacks("OBS")
 		waitFor("reply", func(sc string) bool { return strings.Contains(sc, mock.Reply) })
@@ -53,7 +58,7 @@ func TestProfileClearStartsOver(t *testing.T) {
 		})
 		x.keys("Enter")
 		waitFor("cleared prompt", func(sc string) bool {
-			return strings.Contains(sc, "Ask anything") && !strings.Contains(sc, mock.Prompt)
+			return ready(sc) && !strings.Contains(sc, mock.Prompt)
 		})
 		x.prompt(t, m, seen)
 		Text{t, "after clear", firstMain(t, m, seen)}.Has("OBS").Lacks("IAM")
