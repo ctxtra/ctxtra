@@ -1809,13 +1809,11 @@ terminals, `--no-input` isn't set and `TERM` isn't `dumb`. Otherwise it prints t
 ctxtra doesn't look for agents in the environment: agents run `ctxtra help`. A config or lock that can't be
 used doesn't stop the app. The app prints no setup notices when it exits.
 
-- First screen: Get started while ctxtra isn't used yet, else Home. Not used yet means that the config file
-  doesn't exist and `setup.json` records no set-up agent. Its MCP entries don't count, and a missing or
-  unreadable `setup.json` counts as none.
+- First screen: Home, including when there is no config and no agent set up.
 - Shell: a header with the folder ctxtra started in, its repository (its main remote), the active profiles,
   the version and a newer release that the last check found. A menu in the order Home, Doctor · Sources,
-  Context, Agents, MCP servers · Settings, About, Get started; while ctxtra isn't used yet, Get started
-  is first instead of last. A key bar shows the keys of what has the keyboard.
+  Context, Agents, MCP servers · Settings, About. Profiles and Get started are hidden from the menu,
+  Home's items and navigation. A key bar shows the keys of what has the keyboard.
 - Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
   back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read
   at a time), `q` quits. `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.

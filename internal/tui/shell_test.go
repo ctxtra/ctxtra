@@ -61,16 +61,29 @@ func checkFrame(t *testing.T, frame string, w, h int) {
 	}
 }
 
-func TestProfilesHidden(t *testing.T) {
-	for _, unused := range []bool{false, true} {
-		if slices.Contains(menuOrder(unused), Profiles) {
-			t.Fatal("Profiles is in the menu")
+func TestHiddenScreens(t *testing.T) {
+	for _, id := range []ScreenID{Profiles, Start} {
+		for _, unused := range []bool{false, true} {
+			order := menuOrder(unused)
+			if slices.Contains(order, id) || order[0] != Home {
+				t.Fatalf("menu %v includes %s or doesn't start with Home", order, def(id).title)
+			}
 		}
-	}
-	m := testModel(newFake(), 120, 34, true)
-	m.Update(goToMsg{screen: Profiles})
-	if m.cur == Profiles {
-		t.Fatal("a link opened Profiles")
+		m := testModel(newFake(), 120, 34, true)
+		m.Update(goToMsg{screen: id})
+		if m.cur != Home {
+			t.Fatalf("a link opened %s", def(m.cur).title)
+		}
+		i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == id })
+		old := screens[i].attention
+		screens[i].attention = func(*Snapshot) []Item {
+			return []Item{{Screen: id, Title: NewLine("hidden item")}}
+		}
+		m = testModel(newFake(), 120, 34, true)
+		screens[i].attention = old
+		if m.counts[id] != 0 || slices.ContainsFunc(m.screens[Home].(*home).items, func(it Item) bool { return it.Screen == id }) {
+			t.Fatalf("Home includes an item from %s", def(id).title)
+		}
 	}
 }
 
@@ -136,14 +149,15 @@ func TestFirstScreen(t *testing.T) {
 	}
 	t.Run("new user", func(t *testing.T) {
 		m := testModel(newFake().notUsed(), 120, 34, false)
-		if m.cur != Start {
-			t.Errorf("opened %s, want Get started", def(m.cur).title)
+		if m.cur != Home {
+			t.Errorf("opened %s, want Home", def(m.cur).title)
 		}
-		if got := menu(m); got[0] != "Get started" || got[len(got)-1] != "About" {
-			t.Errorf("menu %q, want Get started first", got)
+		want := []string{"Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About"}
+		if got := menu(m); !slices.Equal(got, want) {
+			t.Errorf("menu %q, want %q", got, want)
 		}
-		if !strings.Contains(m.render(), "Get started isn't built yet") {
-			t.Error("Get started isn't shown")
+		if strings.Contains(m.render(), "Get started") {
+			t.Error("Get started is shown")
 		}
 	})
 	t.Run("existing user", func(t *testing.T) {
@@ -151,7 +165,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Home {
 			t.Errorf("opened %s, want Home", def(m.cur).title)
 		}
-		want := []string{"Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About", "Get started"}
+		want := []string{"Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About"}
 		if got := menu(m); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("menu %q, want %q", got, want)
 		}
@@ -159,7 +173,7 @@ func TestFirstScreen(t *testing.T) {
 	t.Run("reload keeps the screen", func(t *testing.T) {
 		f := newFake().notUsed()
 		m := testModel(f, 120, 34, false)
-		press(m, kDown, kDown)
+		press(m, kDown)
 		f.snap.NotUsed = false
 		press(m, kCtrlR)
 		if m.cur != Doctor {
@@ -169,6 +183,28 @@ func TestFirstScreen(t *testing.T) {
 			t.Errorf("menu %q after setup, want Home first", got)
 		}
 	})
+}
+
+func TestStartVisible(t *testing.T) {
+	old := hidden
+	hidden = nil
+	t.Cleanup(func() { hidden = old })
+	m := testModel(newFake().notUsed(), 120, 34, false)
+	if m.cur != Start || menuOrder(true)[0] != Start {
+		t.Fatal("visible Get started isn't the first screen for a new user")
+	}
+	if !strings.Contains(m.render(), "Get started isn't built yet") {
+		t.Fatal("the retained Get started screen isn't shown")
+	}
+	m = testModel(newFake(), 120, 34, false)
+	order := menuOrder(false)
+	if m.cur != Home || order[len(order)-1] != Start {
+		t.Fatal("visible Get started isn't last for an existing user")
+	}
+	m.Update(goToMsg{screen: Start})
+	if m.cur != Start {
+		t.Fatal("a link doesn't open visible Get started")
+	}
 }
 
 // Each screen counts its items in the menu; Home counts them all.
@@ -196,7 +232,7 @@ func TestFirstScreenRun(t *testing.T) {
 	for _, tc := range []struct {
 		f    *fake
 		want string
-	}{{newFake().notUsed(), "Get started isn't built yet"}, {newFake(), "things need you"}} {
+	}{{newFake().notUsed(), "things need you"}, {newFake(), "things need you"}} {
 		tm := teatest.NewTestModel(t, newModel(&app{backend: tc.f, ctx: t.Context(), now: time.Now}, true),
 			teatest.WithInitialTermSize(120, 34))
 		teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte(tc.want)) })

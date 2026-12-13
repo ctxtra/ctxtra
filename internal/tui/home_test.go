@@ -64,9 +64,9 @@ func TestHomeItems(t *testing.T) {
 			continue
 		}
 		before := strings.Fields(r[:strings.Index(r, tc.title)])
-		icon := before[len(before)-1]
-		if !strings.Contains("✕●!▣◇↓", icon) {
-			icon = ""
+		icon := ""
+		if len(before) > 0 && strings.Contains("✕●!▣◇↓", before[len(before)-1]) {
+			icon = before[len(before)-1]
 		}
 		if icon != tc.icon || !strings.Contains(r, tc.detail) || !strings.HasSuffix(strings.TrimSpace(r), tc.age) {
 			t.Errorf("row %q, want icon %q, %q and age %q", r, tc.icon, tc.detail, tc.age)

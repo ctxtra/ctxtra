@@ -173,7 +173,7 @@ func (m *model) loaded(msg snapshotMsg) tea.Cmd {
 	if !m.started {
 		m.started = true
 		m.cur = Home
-		if m.snap.NotUsed {
+		if m.snap.NotUsed && screenVisible(Start) {
 			m.cur = Start
 		}
 	}

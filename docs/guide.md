@@ -689,8 +689,7 @@ error.
 
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
-The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Settings, About and Get started.
-While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
+The app opens Home. The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Settings and About.
 
 **Home** lists everything that needs you, from every screen, in one list: updates to review, failed update
 checks, dir sources to trust again, accepted commits that aren't downloaded, MCP servers to approve or sign in

@@ -104,15 +104,16 @@ func def(id ScreenID) screenDef {
 // separator is a gap between groups of the menu.
 const separator ScreenID = -1
 
-const showProfiles = false
+// Hidden screens stay out of the menu, Home and navigation.
+var hidden = map[ScreenID]bool{Profiles: true, Start: true}
 
-func screenVisible(id ScreenID) bool { return id != Profiles || showProfiles }
+func screenVisible(id ScreenID) bool { return !hidden[id] }
 
 // menuOrder is the menu: Home and Doctor, what sessions get, ctxtra
-// itself. While ctxtra isn't used yet, Get started is first.
+// itself. While ctxtra isn't used yet, Get started is first when visible.
 func menuOrder(notUsed bool) []ScreenID {
 	var order []ScreenID
-	if notUsed {
+	if notUsed && screenVisible(Start) {
 		order = []ScreenID{Start, separator, Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About}
 	} else {
 		order = []ScreenID{Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About, Start}
