@@ -665,7 +665,7 @@ The notices go only to you, never to the model, in the agents that show a messag
 
 - The release notice comes first. It compares with the version of the ctxtra that runs, so it goes away
   after an upgrade. Its second line, the upgrade command, is there only when ctxtra was installed with
-  Homebrew, `go install`, or the curl installer. The curl installer keeps the binary at
+  Homebrew, `go install`, or the curl installer, for which it is `ctxtra update`. The curl installer keeps the binary at
   `~/.local/lib/ctxtra/ctxtra` and links to it from `~/.local/bin/ctxtra`. The notice recognizes the
   resolved binary path. Development builds (`dev`, or a version from a commit) aren't checked at session start.
 - A release candidate, such as `v0.6.0-rc.1`, is a version too. It is older than its release: `v0.6.0-rc.2`
@@ -681,6 +681,12 @@ The notices go only to you, never to the model, in the agents that show a messag
   are off.
 - `ctxtra check-updates` runs the checks now and shows their results. It exits with 1 when a check fails,
   or when it can't save the results for sessions.
+- `ctxtra update` updates ctxtra itself, also when the config can't be read, and with `check-releases: false`.
+  A ctxtra from the curl installer asks GitHub for the latest release, as the release check does. When it is
+  newer, or this is a development build, ctxtra runs its own embedded `install.sh` for that version, with
+  `~/.local/bin` first in `PATH` so that the startup files stay as they are. For Homebrew and `go install`,
+  it prints the command that updates ctxtra and exits with 0. When ctxtra can't tell how it was installed, it
+  says so and exits with 1, as it does when the release can't be found or the installer fails.
 - `CTXTRA_NO_UPDATE_CHECK=1` stops the checks that sessions start when the hook inherits the variable.
   Muse clears its hook environment: use top-level `check-releases: false` for release checks and
   `check-updates: false` on each repo source instead. Notices from earlier checks still show.

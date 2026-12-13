@@ -17,8 +17,8 @@ cd e2e && go test -count=1 ./...      # agent contract tests, a separate module:
 
 - `cmd/ctxtra`: the binary; `testdata/script/*.txtar` are CLI integration tests (testscript).
 - `internal/`: one package per concern (`agent/<name>` per agent, `setup`, `hook`, `config`, `source`, …).
-- `docs/` and `skills/` are embedded in the binary (`embed.go`): `ctxtra help` and `ctxtra skill` serve
-  them. A change there is a change of the binary.
+- `docs/`, `skills/` and `install.sh` are embedded in the binary (`embed.go`): `ctxtra help` and
+  `ctxtra skill` serve them, and `ctxtra update` runs the installer. A change there is a change of the binary.
 - `e2e/`: real agents against a mock model.
 - `testdata/clients/<id>`: what `ctxtra setup` wrote, one fixture for each setup, for the upgrade tests.
 

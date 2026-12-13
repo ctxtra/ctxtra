@@ -160,8 +160,8 @@ curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
 ```
 
 The installer checks the archive's SHA-256 checksum and links the binary into `~/.local/bin`.
-If needed, it adds the directory to PATH for new Bash, Zsh, or Fish sessions. Run the installer again
-to upgrade. See the [install guide](docs/guide.md#install) for the PATH opt-out, Homebrew, and Go.
+If needed, it adds the directory to PATH for new Bash, Zsh, or Fish sessions. Run `ctxtra update`
+to update. See the [install guide](docs/guide.md#install) for the PATH opt-out, Homebrew, and Go.
 
 Then run:
 

@@ -50,7 +50,7 @@ const (
 	brewUpgrade   = "brew upgrade atelpis/tap/ctxtra"
 	brewUpgradeRC = "brew upgrade atelpis/tap/ctxtra-rc"
 	goInstall     = "go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest"
-	curlInstall   = "curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh"
+	curlInstall   = "ctxtra update"
 )
 
 // Variables for tests.
@@ -362,7 +362,13 @@ func upgradeCommand(exe string) string {
 	if err != nil {
 		return ""
 	}
-	switch method(real) {
+	return UpgradeCommand(method(real))
+}
+
+// UpgradeCommand is the command that upgrades a ctxtra installed with m, or
+// "" when ctxtra has none.
+func UpgradeCommand(m Method) string {
+	switch m {
 	case Homebrew:
 		return brewUpgrade
 	case HomebrewRC:
@@ -580,6 +586,17 @@ func latestRelease(ctx context.Context, version string) (ghRelease, error) {
 	}
 	return rel, nil
 }
+
+// Latest is the version of the latest ctxtra release, as a release check
+// finds it for the running ctxtra, whose version is version.
+func Latest(ctx context.Context, version string) (string, error) {
+	rel, err := latestRelease(ctx, version)
+	return rel.Tag, err
+}
+
+// Newer reports whether release version a is newer than b: false when
+// either isn't a release version.
+func Newer(a, b string) bool { return newer(a, b) }
 
 // newestCandidate returns the newest release candidate in GitHub's list of
 // releases, or none when it lists none. Other prereleases, which the

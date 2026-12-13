@@ -56,7 +56,7 @@ Run ` + "`ctxtra`" + ` with no command in a terminal to open the app (experiment
 		&cobra.Group{ID: "help", Title: "Help:"},
 	)
 	root.AddCommand(
-		a.onboardCmd(), a.setupCmd(), a.importCmd(),
+		a.onboardCmd(), a.setupCmd(), a.updateCmd(), a.importCmd(),
 		a.sourceCmd(), a.bindingCmd(), a.skillCmd(), a.mcpCmd(), a.profileCmd(),
 		a.groupCmd(false), a.groupCmd(true), a.configCmd(),
 		a.contextCmd(), a.doctorCmd(), a.checkUpdatesCmd(),

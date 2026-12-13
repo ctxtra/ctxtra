@@ -1,5 +1,6 @@
 // Package ctxtra holds the files the binary serves as they are: the docs
-// (ctxtra help TOPIC) and ctxtra's skills (ctxtra skill show). They live at the
+// (ctxtra help TOPIC), ctxtra's skills (ctxtra skill show) and the
+// installer that ctxtra update runs. They live at the
 // top of the repository, where people and skill installers find them, and
 // the binary embeds them, so it always serves the version it was built from.
 package ctxtra
@@ -15,6 +16,12 @@ var docs embed.FS
 
 //go:embed skills
 var skills embed.FS
+
+//go:embed install.sh
+var installScript []byte
+
+// InstallScript is install.sh.
+func InstallScript() []byte { return installScript }
 
 // Doc returns the content of an embedded docs file, by its path in the
 // repository.
