@@ -342,3 +342,11 @@ func readAll(t *testing.T, files []string) []string {
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestTUISnapshotCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := (tuiBackend{}).Snapshot(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled snapshot: %v", err)
+	}
+}

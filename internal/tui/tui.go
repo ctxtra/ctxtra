@@ -26,6 +26,8 @@ type Options struct {
 
 // Run runs the TUI until the user quits or ctx ends.
 func Run(ctx context.Context, b Backend, o Options) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	m := newModel(&app{backend: b, ctx: ctx, now: time.Now}, o.NoColor)
 	opts := []tea.ProgramOption{
 		tea.WithContext(ctx), tea.WithInput(o.In), tea.WithOutput(o.Out), tea.WithFilter(ignoreInterrupt),

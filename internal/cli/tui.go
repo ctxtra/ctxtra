@@ -70,7 +70,10 @@ type tuiBackend struct {
 	star *starRun
 }
 
-func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
+func (b tuiBackend) Snapshot(ctx context.Context) (*tui.Snapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	taken := time.Now()
 	env := loadEnv()
 	setups, _, _ := state.LoadSetups()
@@ -78,8 +81,11 @@ func (b tuiBackend) Snapshot(context.Context) (*tui.Snapshot, error) {
 	s := &tui.Snapshot{Taken: taken, NotUsed: notUsed(setups), Agent: tui.NewLine(agent)}
 	h := &s.Header
 	h.Folder, h.Version = tui.NewLine(paths.Tilde(b.dir)), tui.NewLine(b.version)
-	if _, remote, err := gitrepo.MainRemote(b.dir); err == nil {
+	if _, remote, err := gitrepo.MainRemoteContext(ctx, b.dir); err == nil {
 		h.Repo = tui.NewLine(remote)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	active := profile.Current()
 	for _, n := range active.Names {
