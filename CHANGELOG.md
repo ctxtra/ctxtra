@@ -8,6 +8,54 @@
 - `ctxtra setup` runs a ctxtra from the curl installer through `~/.local/bin/ctxtra`, also before that folder
   is in PATH, without a warning.
 - The guide says how to uninstall ctxtra.
+- Building from source requires Go 1.27.5 or newer. Go and `golang.org/x/net` include security fixes.
+- `ctxtra doctor` reports an unreadable `setup.json` as an error.
+- `source update` accepts only while the config and the source's entry in `ctxtra.lock` are as the review read
+  them; otherwise it says to review again. Answering no dismisses nothing when an update check found a newer
+  commit meanwhile, and says so. `state.json` records the commit that an accept replaced.
+
+### Experimental
+
+- The app opens Get started while no agent is set up: the agents found on this machine and ctxtra's skills,
+  each checked, and one button that sets up the checked agents and enables the checked skills. Each row then
+  shows what it did. Get started stays in the menu until the app quits; with an agent set up, it isn't in the
+  menu.
+- Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
+  repository, the active profiles and the version, and keyboard navigation. Without a
+  terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
+  open the app, and ctxtra's skill tells agents to run `ctxtra help`. Its Settings screen changes program
+  settings as `ctxtra config set` and `ctxtra config unset` do, and enables or disables ctxtra's own skills.
+  Disabling removes the skill's name from `system-skills`; its files stay.
+- The app's MCP servers screen shows each server's approval, sign-in and use in this folder, and the last
+  session here. It approves, revokes and signs out after a dialog, and signs in by running
+  `ctxtra mcp login` in the terminal. The approve dialog shows the change from the approved definition
+  when ctxtra still has the previously accepted commit, and warns about new hosts.
+- The app's About screen shows the version, how ctxtra was installed, and a newer release with its notes and the
+  upgrade command, which `y` copies. It stars ctxtra on GitHub through `gh`, or opens the page in the browser,
+  and opens a feedback issue with only the version and the OS. After a week of use and 20 hook runs, Home asks
+  for a star, until you star ctxtra through `gh` or answer `x`. The release check now also stores the release's notes and page in `release-notes.json`;
+  setup records the time of the first setup in `setup.json`.
+- The app's Doctor shows what `ctxtra doctor` finds, the latest hook runs and ctxtra's folders. `enter` shows an
+  issue and runs its fix when it needs no decision: setting up an agent or every agent, downloading sources,
+  enabling a skill or clearing the stored profiles. A review or trust opens its dialog on Sources. The app
+  names each fix by what `enter` does, and shows no CLI commands to run. Agents lists the agents on this machine with their setup; `enter` sets up the
+  selected one or repairs its setup, except a Hermes plugin that only you can enable. Quitting while the app
+  writes waits for the write, at most 10 seconds.
+- The app's Context screen shows what a session in the folder gets, its size against `max-ctx-chars`, what the
+  limits leave out and the bindings that don't apply, as any agent and with any profiles, without storing them.
+  `enter` previews an instruction file or a skill’s SKILL.md in a wide, scrollable dialog, up to 256 KiB.
+  The preview keeps spaces and shows the full file size in bytes.
+  Profiles is hidden from the app menu for now. About hides its star action after a recorded star and checks
+  for an existing star through signed-in `gh` once when opened.
+- The app's Sources screen lists the sources with their state and what uses them, and reviews, accepts or
+  dismisses an update in a dialog with the diff and its warnings. It checks a source now, trusts a dir
+  source again, and downloads an accepted commit. The review takes the whole terminal: `tab` moves between
+  the list of files and the diff, which each scroll on their own.
+- Each dialog of the app shows its own keys at its bottom. The app's colors are calmer, as on ctxtra.dev:
+  dark teal for borders and keys, violet only for the selection and the main button, amber only for warnings.
+- The app's Home lists what needs you from every screen, with ages, and one line of what is fine. `enter`
+  opens where an item is handled, `a` opens an update's review, and `d` dismisses the commit Home shows,
+  unless a check found a newer one since.
 
 ## v0.7.2
 

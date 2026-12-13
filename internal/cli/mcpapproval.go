@@ -95,19 +95,38 @@ func (a *app) approveMCP(s upstream.Server) error {
 	if err != nil {
 		return err
 	}
-	if err := withLock(func() error {
-		cur, ok := findServer(s.ID)
-		if !ok || creds.Fingerprint(cur) != creds.Fingerprint(s) {
-			return fmt.Errorf("%s changed while you considered approval; nothing saved", s.ID)
-		}
-		return creds.Open().DecideApproval(s, accepted)
-	}); err != nil {
+	if err := decideApproval(s.ID, creds.Fingerprint(s), accepted); err != nil {
 		return err
 	}
 	if !accepted {
 		return fmt.Errorf("approval of %s declined; no connection or command started", s.ID)
 	}
 	return nil
+}
+
+// decideApproval records the decision about server ref, under the lock of
+// config writes, only while its definition is still the one with
+// fingerprint that the user decided about.
+func decideApproval(ref, fingerprint string, accepted bool) error {
+	return withLock(func() error {
+		cur, ok := findServer(ref)
+		if !ok || creds.Fingerprint(cur) != fingerprint {
+			return fmt.Errorf("%s changed while you considered approval; nothing saved", ref)
+		}
+		return creds.Open().DecideApproval(cur, accepted)
+	})
+}
+
+// revokeMCP withdraws the approval of server ref.
+func revokeMCP(ref string) (upstream.Server, error) {
+	s, ok := findServer(ref)
+	if !ok {
+		return s, fmt.Errorf("no MCP server %q", ref)
+	}
+	if !s.Pinned {
+		return s, fmt.Errorf("%s is a server of the config or of a dir source: it needs no approval", s.ID)
+	}
+	return s, creds.Open().DecideApproval(s, false)
 }
 
 func (a *app) requireMCPApproval(s upstream.Server) error {
@@ -133,6 +152,14 @@ func (a *app) mcpApprovalCmd(revoke bool) *cobra.Command {
 					result = exitCode(newSources(a.IO).fail("mcp "+verb, result))
 				}
 			}()
+			if revoke {
+				s, err := revokeMCP(args[0])
+				if err != nil {
+					return err
+				}
+				fmt.Fprintf(a.Out, "revoked approval of %s; new connections need approval again. Credentials and provider grants remain. Close existing sessions to stop their connections.\n", s.ID)
+				return nil
+			}
 			s, ok := findServer(args[0])
 			if !ok {
 				return fmt.Errorf("no MCP server %q", args[0])
@@ -140,17 +167,10 @@ func (a *app) mcpApprovalCmd(revoke bool) *cobra.Command {
 			if !s.Pinned {
 				return fmt.Errorf("%s is a server of the config or of a dir source: it needs no approval", s.ID)
 			}
-			if !revoke {
-				if err := a.approveMCP(s); err != nil {
-					return err
-				}
-				fmt.Fprintf(a.Out, "approved %s on this machine; no connection or command started\n", s.ID)
-				return nil
-			}
-			if err := creds.Open().DecideApproval(s, false); err != nil {
+			if err := a.approveMCP(s); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.Out, "revoked approval of %s; new connections need approval again. Credentials and provider grants remain. Close existing sessions to stop their connections.\n", s.ID)
+			fmt.Fprintf(a.Out, "approved %s on this machine; no connection or command started\n", s.ID)
 			return nil
 		}),
 	}

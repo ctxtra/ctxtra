@@ -1,0 +1,235 @@
+
+$ ctxtra source add --repo $WORK/dev/dotfiles
+[stdout]
+fetched dotfiles: main at {commit 1:7} (~/dev/dotfiles)
+created ~/.config/ctxtra/config.yaml
+added source dotfiles: new commits apply after you accept them in ctxtra source update dotfiles
+it has no ctxtra-source.yaml; its files:
+  work.md
+sessions check dotfiles for new commits at most once an hour and tell you when there are some
+bind it, for example: ctxtra binding add dotfiles --source dotfiles --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  dotfiles:
+    repo: ~/dev/dotfiles
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id dotfiles}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/dotfiles"
+    }
+  }
+}
+[store]
+{id dotfiles}/{commit 1}
+
+$ ctxtra source trust dotfiles --dry-run
+[exit 1]
+[stderr]
+ctxtra source trust: dotfiles is a repo source: its commits are reviewed with ctxtra source update; only a dir source is trusted
+
+$ ctxtra source add --dir dev/dotfiles --name dotfiles-live
+[stdout]
+added source dotfiles-live: dir ~/dev/dotfiles, read live; changes apply to new sessions right away
+its repository has the remotes 127.0.0.1/dotfiles, which others can push to; to read it live, run ctxtra source trust dotfiles-live
+it has no ctxtra-source.yaml; its files:
+  work.md
+bind it, for example: ctxtra binding add dotfiles-live --source dotfiles-live --instruction PATH
+
+$ ctxtra source trust dotfiles-live --dry-run
+[stdout]
+~/dev/dotfiles: its files, servers and repo sets will be used as they are, without review, including other people's changes pulled into the folder
+would trust dotfiles-live with the remotes 127.0.0.1/dotfiles
+nothing changed (--dry-run)
+
+$ ctxtra source trust dotfiles-live
+[stdout]
+~/dev/dotfiles: its files, servers and repo sets will be used as they are, without review, including other people's changes pulled into the folder
+trusted dotfiles-live: ~/dev/dotfiles is read live while its repository has the remotes 127.0.0.1/dotfiles; when they change, ctxtra stops reading it until you trust it again
+
+$ ctxtra binding add work --instruction dotfiles-live:work.md
+[stdout]
+added binding work to ~/.config/ctxtra/config.yaml:
+  - name: work
+    instructions:
+      - dotfiles-live:work.md
+it applies in every session
+a session there gets:
+  file        dotfiles-live:work.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra context files notes
+[stdout]
+$WORK/dev/dotfiles/work.md
+
+$ ctxtra context show notes
+[stdout]
+Contents of $WORK/dev/dotfiles/work.md (instructions added by ctxtra for every session; binding: work):
+
+LIVE-EDIT
+
+$ ctxtra source add --repo $WORK/dev/team-ctx
+[stdout]
+fetched team-ctx: main at {commit 2:7} (~/dev/team-ctx)
+added source team-ctx: new commits apply after you accept them in ctxtra source update team-ctx
+it has no ctxtra-source.yaml; its files:
+  jira-ticket.md
+  services-overview.md
+sessions check team-ctx for new commits at most once an hour and tell you when there are some
+bind it, for example: ctxtra binding add team-ctx --source team-ctx --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  dotfiles:
+    repo: ~/dev/dotfiles
+    branch: main
+    commit: {commit 1}
+  team-ctx:
+    repo: ~/dev/team-ctx
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id dotfiles}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/dotfiles"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/team-ctx"
+    }
+  }
+}
+[store]
+{id dotfiles}/{commit 1}
+{id team-ctx}/{commit 2}
+
+$ ctxtra binding add pinned --instruction team-ctx:services-overview.md
+[stdout]
+added binding pinned to ~/.config/ctxtra/config.yaml:
+  - name: pinned
+    instructions:
+      - team-ctx:services-overview.md
+it applies in every session
+a session there gets:
+  file        team-ctx:services-overview.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra source add --dir dev/team-ctx --name team-ctx-live
+[stdout]
+added source team-ctx-live: dir ~/dev/team-ctx, read live; changes apply to new sessions right away
+its repository has the remotes 127.0.0.1/team-ctx, which others can push to; to read it live, run ctxtra source trust team-ctx-live
+it has no ctxtra-source.yaml; its files:
+  jira-ticket.md
+  services-overview.md
+bind it, for example: ctxtra binding add team-ctx-live --source team-ctx-live --instruction PATH
+
+$ ctxtra source trust team-ctx-live
+[stdout]
+~/dev/team-ctx: its files, servers and repo sets will be used as they are, without review, including other people's changes pulled into the folder
+trusted team-ctx-live: ~/dev/team-ctx is read live while its repository has the remotes 127.0.0.1/team-ctx; when they change, ctxtra stops reading it until you trust it again
+
+$ ctxtra binding add own --instruction dev/team-ctx/jira-ticket.md
+[stdout]
+added binding own to ~/.config/ctxtra/config.yaml:
+  - name: own
+    instructions:
+      - ~/dev/team-ctx/jira-ticket.md
+it applies in every session
+a session there gets:
+  file        ~/dev/team-ctx/jira-ticket.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra context show notes
+[stdout]
+Contents of $WORK/dev/dotfiles/work.md (instructions added by ctxtra for every session; binding: work):
+
+LIVE-EDIT
+
+Contents of $WORK/.local/share/ctxtra/store/{id team-ctx}/{commit 2}/services-overview.md (instructions added by ctxtra for every session; binding: pinned):
+
+overview
+
+Contents of $WORK/dev/team-ctx/jira-ticket.md (instructions added by ctxtra for every session; binding: own):
+
+jira
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/other
+[stdout]
+fetched other: main at {commit 3:7} (https://127.0.0.1:{port}/other)
+added source other: new commits apply after you accept them in ctxtra source update other
+it has no ctxtra-source.yaml; its files:
+  a.md
+sessions check other for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add other --source other --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  dotfiles:
+    repo: ~/dev/dotfiles
+    branch: main
+    commit: {commit 1}
+  other:
+    repo: https://127.0.0.1:{port}/other
+    branch: main
+    commit: {commit 3}
+  team-ctx:
+    repo: ~/dev/team-ctx
+    branch: main
+    commit: {commit 2}
+[state.json]
+{
+  "sources": {
+    "{id dotfiles}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/dotfiles"
+    },
+    "{id other}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 3}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/other"
+    },
+    "{id team-ctx}@branch main": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main",
+      "head": "{commit 2}",
+      "lastCheck": "{time}",
+      "url": "$WORK/dev/team-ctx"
+    }
+  }
+}
+[store]
+{id dotfiles}/{commit 1}
+{id other}/{commit 3}
+{id team-ctx}/{commit 2}
+
+$ ctxtra source trust other
+[exit 1]
+[stderr]
+ctxtra source trust: other is a repo source: its commits are reviewed with ctxtra source update; only a dir source is trusted

@@ -33,10 +33,7 @@ jobs:
           go-version-file: go.mod
           check-latest: true
       - run: go vet ./...
-      - run: go test -race ./...
-      # Never from the test cache: it can't see the dependency graph that
-      # the test reads through go list.
-      - run: go test -count=1 ./internal/notices
+      - run: go test -race -timeout 20m ./...
 
   # gofmt runs as a golangci-lint formatter (.golangci.yml).
   lint:

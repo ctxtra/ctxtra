@@ -170,6 +170,9 @@ ctxtra onboard
 ```
 
 If the installer added `~/.local/bin` to PATH, open a new terminal first, or use the full path it prints.
+Or run `ctxtra` to open the app (experimental): it opens on Get started, which sets up your agents and
+ctxtra's skills.
+
 Then open your agent in one of your repos and ask it, for example:
 "Use ctxtra to add an instruction file for this repo to every session here." Or do it yourself, in the repo:
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/paths"
@@ -19,6 +20,9 @@ type Setups struct {
 	// Installed is the config paths where setup set up each agent, absolute.
 	Installed map[string][]string `json:"installed"`
 	Detected  []string            `json:"detected"`
+	// First is when setup first set up an agent. Setups of earlier versions
+	// have none.
+	First time.Time `json:"first,omitzero"`
 }
 
 // SetupsPath is ~/.local/state/ctxtra/setup.json.

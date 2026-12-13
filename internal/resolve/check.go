@@ -34,10 +34,7 @@ func (env *Env) Alone(b *config.Binding, in Input) *Result {
 		}
 	}
 	r.res.Trace = []Trace{t}
-	if m := env.Config.MaxCtxChars; m != nil && *m > 0 {
-		r.res.MaxChars = *m
-		r.res.Fit(func(res *Result) bool { return Chars(res.Render()) <= res.MaxChars }, "max-ctx-chars")
-	}
+	r.res.FitMaxChars(env.Config.MaxCtxChars)
 	return r.res
 }
 

@@ -21,32 +21,33 @@ type Live struct {
 
 // Check says why a source cannot be read live, or "" when its repository
 // has no remotes or has the recorded ones. top is the real source folder;
-// dir is its spelling in the config.
-func (l *Live) Check(name, dir, top string) string {
+// dir is its spelling in the config. trusting reports whether ctxtra
+// source trust is the fix.
+func (l *Live) Check(name, dir, top string) (why string, trusting bool) {
 	repo, remotes, err := Remotes(top)
 	switch {
 	case err != nil:
-		return fmt.Sprintf("the remotes of %s can't be read (%v); it is not read until they can be", paths.Tilde(repo), err)
+		return fmt.Sprintf("the remotes of %s can't be read (%v); it is not read until they can be", paths.Tilde(repo), err), false
 	case len(remotes) == 0:
-		return ""
+		return "", false
 	}
 	if !l.read {
 		l.read = true
 		l.trusted, l.err = state.LoadTrusted()
 	}
 	if l.err != nil {
-		return l.err.Error()
+		return l.err.Error(), false
 	}
 	was, ok := state.TrustedRemotes(l.trusted, top)
 	switch {
 	case !ok:
 		return fmt.Sprintf("%s is in a repository with the remotes %s, which others can push to; to read it live, run `ctxtra source trust %s`; to read reviewed commits, use a repo source: `ctxtra source add --repo %s`",
-			dir, strings.Join(remotes, ", "), name, paths.Tilde(repo))
+			dir, strings.Join(remotes, ", "), name, paths.Tilde(repo)), true
 	case !slices.Equal(was, remotes):
 		return fmt.Sprintf("the remotes of %s changed since you trusted it (now %s); it is not read until you run `ctxtra source trust %s` again",
-			dir, strings.Join(remotes, ", "), name)
+			dir, strings.Join(remotes, ", "), name), true
 	}
-	return ""
+	return "", false
 }
 
 // Route checks each symlink on the way to dir at its own location, using

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/lock"
 	"github.com/ctxtra/ctxtra/internal/manifest"
@@ -254,10 +255,11 @@ func (c *Catalog) Errors() []*Error {
 // source is s with what this machine has of it.
 func (c *Catalog) source(s *config.Source, l *lock.Lock) *Source {
 	src := &Source{Source: s}
+	var with fix.Fix
 	fail := func(state State, m yamlx.Mistake, format string, args ...any) *Source {
 		src.State, src.Why = state, fmt.Sprintf(format, args...)
 		if m != 0 {
-			src.Err = &Error{File: c.file, Err: &yamlx.Error{Pos: s.Pos, Mistake: m, Part: yamlx.Part{Kind: "source", Name: s.Name}, Msg: src.Why}}
+			src.Err = &Error{File: c.file, Err: &yamlx.Error{Pos: s.Pos, Mistake: m, Part: yamlx.Part{Kind: "source", Name: s.Name}, Msg: src.Why, Fix: with}}
 		}
 		return src
 	}
@@ -273,8 +275,11 @@ func (c *Catalog) source(s *config.Source, l *lock.Lock) *Source {
 			return fail(Broken, yamlx.BrokenSource, "dir %s %s", s.Dir, why)
 		}
 		src.Top = paths.Real(dir)
-		if why := c.live.Check(s.Name, s.Dir, src.Top); why != "" {
+		if why, trusting := c.live.Check(s.Name, s.Dir, src.Top); why != "" {
 			src.Top = ""
+			if trusting {
+				with = fix.Fix{Kind: fix.Trust, Arg: s.Name}
+			}
 			return fail(Inactive, yamlx.Inactive, "%s", why)
 		}
 		return src
@@ -297,6 +302,7 @@ func (c *Catalog) source(s *config.Source, l *lock.Lock) *Source {
 		return fail(Inactive, 0, "ctxtra.lock can't be read")
 	}
 	e := l.Entry(s.Name)
+	with = fix.Fix{Kind: fix.Review, Arg: s.Name}
 	if e == nil {
 		return fail(Inactive, yamlx.Inactive, "ctxtra.lock has no accepted commit of it; run `ctxtra source update %s`", s.Name)
 	}
@@ -306,6 +312,7 @@ func (c *Catalog) source(s *config.Source, l *lock.Lock) *Source {
 	}
 	dir := commitDir(e)
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		with = fix.Fix{Kind: fix.Download}
 		return fail(Inactive, yamlx.Inactive, "the accepted commit %s is not downloaded on this machine; run `ctxtra source download`",
 			source.Short(e.Commit))
 	}

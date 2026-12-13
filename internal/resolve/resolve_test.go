@@ -9,6 +9,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
@@ -276,6 +277,11 @@ func TestNotices(t *testing.T) {
 		res := env.Resolve(Input{Dir: dir})
 		if len(res.Errors) > 0 {
 			t.Fatalf("errors %v", messages(res.Errors))
+		}
+		for _, n := range res.Notices {
+			if f := res.NoticeFixes[n]; f != (fix.Fix{Kind: fix.Review, Arg: "team"}) {
+				t.Errorf("the fix of %q is %+v", n, f)
+			}
 		}
 		return res.Notices
 	}

@@ -8,7 +8,7 @@ issue. The maintainer reviews pull requests before merging; address review comme
 checks pass. Add automated tests for major new functionality and regression tests for bug fixes.
 Update the docs when behavior changes.
 
-Build and test (Go 1.27.4+, macOS or Linux):
+Build and test (Go 1.27.5+, macOS or Linux):
 
 ```bash
 go install ./cmd/ctxtra        # into $(go env GOPATH)/bin
@@ -42,6 +42,10 @@ it accepts the workflow's results. Dependabot groups CodeQL actions into one PR 
 steps must use the same version. The dependency-audit workflow checks the
 e2e agents' npm lockfile on PRs, pushes to `main` and a weekly schedule. The lint job runs `govulncheck`
 for both Go modules.
+
+GoReleaser generates `THIRD_PARTY_NOTICES.md` for CI snapshots and tagged releases. Packaging fails
+if a linked module has no license file. To generate the notices locally, run
+`go test -count=1 ./internal/notices -write`.
 
 Go fuzz tests check config and manifest parsing, source path containment and invalid hook input. Ordinary `go test`
 runs their seed cases. The fuzz workflow explores each target for 10 seconds on PRs and pushes, and two

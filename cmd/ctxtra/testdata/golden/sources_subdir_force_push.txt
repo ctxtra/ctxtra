@@ -1,0 +1,38 @@
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/ctx --subdir teams/billing --name billing
+[stdout]
+fetched billing: main at {commit 1:7} (https://127.0.0.1:{port}/ctx)
+added source billing: new commits apply after you accept them in ctxtra source update billing
+it has no ctxtra-source.yaml; its files:
+  a.md
+sessions check billing for new commits at most once an hour and tell you when there are some
+checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
+bind it, for example: ctxtra binding add billing --source billing --instruction PATH
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  billing:
+    repo: https://127.0.0.1:{port}/ctx
+    branch: main
+    subdir: teams/billing
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id billing}@branch main subdir teams/billing": {
+      "checkAttempt": "{time}",
+      "checked": "{time}",
+      "follows": "branch main subdir teams/billing",
+      "head": "{commit 1}",
+      "lastCheck": "{time}",
+      "url": "https://127.0.0.1:{port}/ctx"
+    }
+  }
+}
+[store]
+{id billing:teams/billing}/{commit 1}
+
+$ ctxtra source update billing --dry-run
+[stdout]
+billing: up to date: main at {commit 2:7} changes nothing under teams/billing since {commit 1:7}
+warning: {commit 2:7} doesn't continue {commit 1:7}: the branch was force-pushed, or {commit 1:7} was never pushed

@@ -27,8 +27,8 @@ func (OpenCode) Command(bin, home, dir, mockURL, prompt string, _ Options, env [
 	cmd.Dir = dir
 	// No model catalog download, update check or file watcher: the only
 	// network calls left are to the mock.
-	cmd.Env = append(env, "E2E_MOCK_KEY=mock", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_AUTOUPDATE=1",
-		"OPENCODE_DISABLE_FILEWATCHER=1")
+	cmd.Env = append(env, "E2E_MOCK_KEY=mock", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_FREE_MODELS=1",
+		"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_FILEWATCHER=1")
 	return cmd, nil
 }
 

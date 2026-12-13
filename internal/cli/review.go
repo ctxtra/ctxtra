@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -198,11 +199,11 @@ func storedSkills(cs *catalog.Source, commit string) *skillmap.Map {
 	return m
 }
 
-// printErrors reports the errors of now that before doesn't have, of
-// source name, with the bindings they affect when the error doesn't name
-// them. An error that before has too is new for the bindings it didn't
-// affect before.
-func (s *sources) printErrors(name string, now, before *used) {
+// newErrors are the errors of now that before doesn't have, of a source,
+// with the bindings they affect when the error doesn't name them. An error
+// that before has too is new for the bindings it didn't affect before.
+func newErrors(now, before *used) []string {
+	var out []string
 	for _, e := range now.errors {
 		bs := now.by[e]
 		if slices.Contains(before.errors, e) {
@@ -214,28 +215,31 @@ func (s *sources) printErrors(name string, now, before *used) {
 		if len(bs) > 0 && !slices.ContainsFunc(bs, func(b string) bool { return strings.Contains(e, "binding "+b+":") }) {
 			e += " (" + bindingNames(bs) + ")"
 		}
-		e = source.Sanitize(e)
-		fmt.Fprintf(s.Out, "  error: %s\n", e)
-		s.diags = append(s.diags, diagnostic{Severity: "error", Message: source.Sanitize(name+": ") + e})
+		out = append(out, e)
 	}
+	return out
 }
 
-// review shows what changes in source cs from its accepted commit old to
-// commit, whose files are in was and now, or from nothing when old is "":
-// files the config uses (with either commit) in full, every other changed
-// file by name, new errors of the entries that use the source, its MCP
-// servers, and content warnings for the added lines shown. With s.full,
-// every changed file in full. It reads only ctxtra's copy of the
-// repository in the cache.
-func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, old, commit string, was, now *source.Snapshot) error {
+// review starts doc with what changes in source cs from its accepted commit
+// doc.Old to doc.Commit, whose files are in was and now, or from nothing
+// when doc.Old is "": files the config uses (with either commit) in full,
+// every other changed file by name, new errors of the entries that use the
+// source, its MCP servers, and content warnings for the added lines shown.
+// With full, every changed file in full. It reads only ctxtra's copy of the
+// repository in the cache. It stops at the first error, in doc.Err. The
+// diffs follow with nextDiff.
+func (doc *reviewDoc) review(ctx context.Context, env *resolve.Env, cs *catalog.Source, was, now *source.Snapshot, full bool) {
 	name, subdir := cs.Name, config.CleanSubdir(cs.Subdir)
+	old, commit, r := doc.Old, doc.Commit, doc.r
 	base, head := emptyTree(commit), source.Treeish(commit, subdir)
 	if old != "" {
 		base = source.Treeish(old, subdir)
 	}
-	changes, err := r.Changes(s.ctx, base, head)
+	doc.base, doc.head = base, head
+	changes, err := r.Changes(ctx, base, head)
 	if err != nil {
-		return err
+		doc.Err = err
+		return
 	}
 	top := reviewTop(name)
 	after := env.Catalog.WithFiles(name, now, top).WithSkillMap(name, storedSkills(cs, commit))
@@ -266,84 +270,112 @@ func (s *sources) review(env *resolve.Env, r *source.Repo, cs *catalog.Source, o
 		}
 	}
 	u.dirs = append(u.dirs, bu.dirs...)
-	s.printErrors(name, u, bu)
-	if before != nil {
-		s.collectionChanges(name, u, before, after)
+	doc.stage = stageFiles
+	for _, e := range newErrors(u, bu) {
+		doc.note(reviewNote{Kind: noteError, Severity: "error", Text: e}, true)
 	}
-	s.setChanges(name, u, before, after)
-	s.mcpDefinitionWarnings(name, before, after)
+	if before != nil {
+		doc.collectionChanges(u, before, after)
+	}
+	doc.setChanges(u, before, after)
+	for _, n := range mcpNotes(name, before, after) {
+		doc.note(n, false)
+	}
 
-	var shown, other []source.Change
 	changedLink := false
 	for _, c := range changes {
 		used := u.has(c.Path)
-		if s.full || used {
-			shown = append(shown, c)
+		if full || used {
+			doc.Files = append(doc.Files, reviewFile{Change: c})
 			changedLink = changedLink || used && (c.OldMode == "120000" || c.NewMode == "120000")
 		} else {
-			other = append(other, c)
+			doc.Other = append(doc.Other, reviewFile{Change: c})
 		}
 	}
 	switch {
 	case len(changes) == 0 && subdir != "":
-		fmt.Fprintf(s.Out, "nothing changed under %s\n", source.Sanitize(subdir))
+		doc.Summary = nothingUnderSubdir
 	case len(changes) == 0:
-		fmt.Fprintln(s.Out, "no files changed")
-	case len(shown) == 0:
-		fmt.Fprintln(s.Out, "no changes in files you use")
+		doc.Summary = noFilesChanged
+	case len(doc.Files) == 0:
+		doc.Summary = noUsedChanges
 	}
 	// Content warnings for the regular files shown. URLs that the accepted
 	// commit has in the files used or shown are not new.
-	cc := s.contentCheck(name)
+	cc := newContentCheck(name, &doc.diags)
 	check := map[string]bool{}
-	for _, c := range shown {
-		cc.newExecutable(s.Out, c, true)
-		check[c.Path] = regular(c.NewMode)
+	byPath := map[string]*reviewFile{}
+	for i := range doc.Files {
+		f := &doc.Files[i]
+		f.NewExec = cc.newExecutable(f.Change)
+		check[f.Path] = regular(f.NewMode)
+		byPath[f.Path] = f
 	}
-	for _, c := range other {
-		cc.newExecutable(s.Out, c, false)
-	}
-	inShown := map[string]bool{}
-	for _, c := range shown {
-		inShown[c.Path] = true
+	for i := range doc.Other {
+		doc.Other[i].NewExec = cc.newExecutable(doc.Other[i].Change)
 	}
 	if old != "" {
 		known := u
 		if changedLink {
 			known = bu
 		}
-		cc.known(was, func(p string) bool { return known.has(p) || inShown[p] })
+		cc.known(was, func(p string) bool { return known.has(p) || byPath[p] != nil })
 	}
-	// In batches, so that a large skill doesn't run git once per file.
-	for batch := range slices.Chunk(shown, 100) {
-		var ps []string
-		for _, c := range batch {
-			ps = append(ps, c.Path)
-		}
-		d, err := r.Diff(s.ctx, base, head, ps...)
-		if err != nil {
-			return err
-		}
-		cc.printDiff(s.Out, d, now, check)
-	}
-	if was != nil && changedLink {
-		if err := cc.showLinkedTargets(was, now, logicalFiles, logicalDirs, changes); err != nil {
-			return err
-		}
-	}
-	if len(other) > 0 {
-		fmt.Fprintln(s.Out, "also changed, not used by you:")
-		for _, c := range other {
-			fmt.Fprintf(s.Out, "  %s\n", describeChange(c))
-		}
-		fmt.Fprintln(s.Out, "Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.")
-	}
-	return nil
+	doc.work = &reviewWork{cc: cc, was: was, now: now, check: check, byPath: byPath,
+		files: logicalFiles, dirs: logicalDirs, changes: changes, changedLink: changedLink}
 }
 
-// showLinkedTargets shows newly reached content that a Git diff of the
-// link itself cannot show.
-func (c *contentCheck) showLinkedTargets(was, now *source.Snapshot, files map[string]bool, dirs []string, changes []source.Change) error {
+// reviewWork is what the review's diffs still need.
+type reviewWork struct {
+	cc          *contentCheck
+	was, now    *source.Snapshot
+	check       map[string]bool
+	byPath      map[string]*reviewFile
+	files       map[string]bool
+	dirs        []string
+	changes     []source.Change
+	changedLink bool
+	next        int // the next batch
+}
+
+// nextDiff reads the next batch of the diffs of the files shown, checks it
+// for content warnings and returns its text. The batches keep a large skill
+// from running git once per file. After the last batch, it checks the files
+// that changed links reach and returns ok false. A failure stops the
+// review: doc.Err.
+func (doc *reviewDoc) nextDiff(ctx context.Context) (d string, ok bool) {
+	w := doc.work
+	if w == nil {
+		return "", false
+	}
+	if start := w.next * diffBatch; start < len(doc.Files) {
+		batch := doc.Files[start:min(start+diffBatch, len(doc.Files))]
+		d, err := reviewDiff(ctx, doc.r, doc.base, doc.head, filePaths(batch)...)
+		if err != nil {
+			doc.Err, doc.work = err, nil
+			return "", false
+		}
+		w.cc.checkDiff(d, w.next, w.now, w.check, w.byPath)
+		for i := range batch {
+			batch[i].loaded = true
+		}
+		w.next++
+		return d, true
+	}
+	doc.work = nil
+	if w.was != nil && w.changedLink {
+		if err := doc.linkedTargets(w.cc, w.was, w.now, w.files, w.dirs, w.changes); err != nil {
+			doc.Err = err
+			return "", false
+		}
+	}
+	doc.stage = stageDone
+	return "", false
+}
+
+// linkedTargets adds the newly reached content that a Git diff of the link
+// itself cannot show.
+func (doc *reviewDoc) linkedTargets(c *contentCheck, was, now *source.Snapshot, files map[string]bool, dirs []string, changes []source.Change) error {
 	shown := map[string]bool{}
 	changedLinks := map[string]bool{}
 	for _, change := range changes {
@@ -368,7 +400,7 @@ func (c *contentCheck) showLinkedTargets(was, now *source.Snapshot, files map[st
 			return err
 		}
 		shown[next.Path] = true
-		c.printLinkedFile(name, prev, next, data)
+		doc.Linked = append(doc.Linked, c.linkedFile(name, prev, next, data))
 		return nil
 	}
 	for _, file := range slices.Sorted(maps.Keys(files)) {
@@ -410,7 +442,8 @@ func (c *contentCheck) showLinkedTargets(was, now *source.Snapshot, files map[st
 // bindings use with either commit, nested ones included, whether the new
 // commit removes it, and for each that they name, what it newly adds:
 // servers, skills and files.
-func (s *sources) collectionChanges(name string, u *used, before, after *catalog.Catalog) {
+func (doc *reviewDoc) collectionChanges(u *used, before, after *catalog.Catalog) {
+	name := doc.Name
 	m, _ := after.Manifest(after.Source(name))
 	by := func(bindings []string) string {
 		if len(bindings) > 1 {
@@ -420,9 +453,7 @@ func (s *sources) collectionChanges(name string, u *used, before, after *catalog
 	}
 	for _, c := range slices.Sorted(maps.Keys(u.using)) {
 		if m == nil || m.Collection(c) == nil {
-			msg := fmt.Sprintf("collection %s is removed; %s", c, by(u.using[c]))
-			fmt.Fprintf(s.Out, "%s\n", source.Sanitize(msg))
-			s.diags = append(s.diags, diagnostic{Severity: "warning", Message: source.Sanitize(name + ": " + msg)})
+			doc.note(reviewNote{Kind: noteCollection, Severity: "warning", Text: fmt.Sprintf("collection %s is removed; %s", c, by(u.using[c]))}, true)
 		}
 	}
 	for _, c := range slices.Sorted(maps.Keys(u.named)) {
@@ -453,9 +484,8 @@ func (s *sources) collectionChanges(name string, u *used, before, after *catalog
 			}
 		}
 		if len(added) > 0 {
-			msg := fmt.Sprintf("collection %s newly adds %s; %s", c, strings.Join(added, ", "), by(u.named[c]))
-			fmt.Fprintf(s.Out, "%s\n", source.Sanitize(msg))
-			s.diags = append(s.diags, diagnostic{Severity: "notice", Message: source.Sanitize(name + ": " + msg)})
+			doc.note(reviewNote{Kind: noteCollection, Severity: "notice",
+				Text: fmt.Sprintf("collection %s newly adds %s; %s", c, strings.Join(added, ", "), by(u.named[c]))}, true)
 		}
 	}
 }
@@ -465,7 +495,8 @@ func (s *sources) collectionChanges(name string, u *used, before, after *catalog
 // adds to or removes from it, and warns about added entries that match
 // every repository of a host. A set that the accepted commit's errors
 // left out adds all its entries. before is nil for a review from nothing.
-func (s *sources) setChanges(name string, u *used, before, after *catalog.Catalog) {
+func (doc *reviewDoc) setChanges(u *used, before, after *catalog.Catalog) {
+	name := doc.Name
 	sets := func(cat *catalog.Catalog) map[string]*config.RepoSet {
 		out := map[string]*config.RepoSet{}
 		if cat == nil {
@@ -480,8 +511,7 @@ func (s *sources) setChanges(name string, u *used, before, after *catalog.Catalo
 	}
 	was, now := sets(before), sets(after)
 	report := func(severity, msg string) {
-		fmt.Fprintf(s.Out, "%s\n", source.Sanitize(msg))
-		s.diags = append(s.diags, diagnostic{Severity: severity, Message: source.Sanitize(name + ": " + msg)})
+		doc.note(reviewNote{Kind: noteRepoSet, Severity: severity, Text: msg}, true)
 	}
 	names := slices.Sorted(maps.Keys(u.sets))
 	for c := range u.excluding {

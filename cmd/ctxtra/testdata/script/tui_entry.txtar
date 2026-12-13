@@ -1,0 +1,44 @@
+# Bare ctxtra opens the app only in a terminal. Here stdin and stdout aren't
+# terminals, as in an agent's tool shell: it prints the root help, which
+# says how to open the app, and exits 0. --help prints the same, and help
+# says it too.
+exec ctxtra
+cp stdout bare.txt
+stdout 'Run `ctxtra` with no command in a terminal to open the app \(experimental\)\.'
+stdout '^Help topics'
+! stderr .
+exec ctxtra --help
+cmp stdout bare.txt
+exec ctxtra help
+stdout 'Run `ctxtra` with no command in a terminal to open the app'
+stdout '^Help topics'
+
+# --no-input prints the help too.
+exec ctxtra --no-input
+cmp stdout bare.txt
+
+# A mistaken root invocation is still a usage error.
+! exec ctxtra --bogus
+stderr 'unknown flag: --bogus'
+stderr '^Usage: ctxtra COMMAND \[flags\]'
+! stdout .
+! exec ctxtra bogus
+stderr 'unknown command "bogus"'
+
+# A broken config, or a setup.json that can't be read, doesn't fail bare
+# ctxtra, and it prints no setup notices.
+mkdir .config/ctxtra .local/state/ctxtra
+cp broken.yaml .config/ctxtra/config.yaml
+cp broken.json .local/state/ctxtra/setup.json
+exec ctxtra version
+exec ctxtra
+cmp stdout bare.txt
+! stderr .
+! exec ctxtra binding list
+stderr 'fix it first'
+
+-- broken.yaml --
+schema: ctxtra/config/v1
+bindings: [
+-- broken.json --
+{"installed":

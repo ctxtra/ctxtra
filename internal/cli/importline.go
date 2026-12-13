@@ -396,7 +396,7 @@ func (im *lineImport) fetch() error {
 	} else if im.plugin != nil {
 		im.commit, im.head, err = im.fetchPluginStart()
 	} else {
-		im.commit, err = im.fetchRef(im.repo, im.ref)
+		im.commit, err = fetchRef(im.ctx, im.repo, im.ref)
 		im.head = im.commit
 	}
 	if err != nil {

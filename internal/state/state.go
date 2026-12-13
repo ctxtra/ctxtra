@@ -11,6 +11,7 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -29,6 +30,9 @@ type Source struct {
 	Follows   string    `json:"follows"`
 	LastCheck time.Time `json:"lastCheck,omitzero"`  // the last fetch of the branch or tag that worked
 	Dismissed string    `json:"dismissed,omitempty"` // the last commit the user didn't accept
+	// Previous is the commit accepted before the one in the lock, by the
+	// review that replaced it.
+	Previous string `json:"previous,omitempty"`
 	Check
 	Head string `json:"head,omitempty"` // the branch's or tag's commit at Checked
 	// Unchanged is a commit whose files under the source's subdir are
@@ -113,6 +117,23 @@ func UpdateReleaseWithin(wait time.Duration, change func(*Release)) error {
 	})
 }
 
+// RecordReleaseWithin is UpdateReleaseWithin for a check that found a
+// release: when change returns notes, they are written after state.json, under
+// the same lock, so that a failed state.json write leaves the notes of the
+// version it still records. A failed notes write keeps the version.
+func RecordReleaseWithin(wait time.Duration, change func(*Release) *ReleaseNotes) error {
+	var notes *ReleaseNotes
+	err := updateWithin(wait, func(s *State) error {
+		notes = change(&s.Ctxtra)
+		return nil
+	}, func() {
+		if notes != nil {
+			_ = writeReleaseNotes(*notes)
+		}
+	})
+	return err
+}
+
 // ChangeWithin changes the whole state in one write, and waits at most wait
 // for the lock.
 func ChangeWithin(wait time.Duration, change func(*State)) error {
@@ -132,6 +153,39 @@ func UpdateWithin(wait time.Duration, id, url, follows string, change func(*Sour
 		e := s.Get(id, url, follows)
 		change(&e)
 		s.Sources[key(id, follows)] = e
+		return nil
+	})
+}
+
+// Dismiss records commit as the dismissed commit of the source id unless
+// a check found another commit since: it writes only when the entry's head
+// is commit, accepted (the source's accepted commit) or none. Otherwise it
+// writes nothing and returns that head.
+func Dismiss(id, url, follows, commit, accepted string) (newer string, err error) {
+	err = updateWithin(0, func(s *State) error {
+		e := s.Get(id, url, follows)
+		if e.Head != "" && e.Head != commit && e.Head != accepted {
+			newer = e.Head
+			return errUnchanged
+		}
+		e.Dismissed = commit
+		s.Put(id, e)
+		return nil
+	})
+	return newer, err
+}
+
+// ClearDismissed clears the dismissed commit of the source id when its head
+// is accepted, the source's accepted commit: one that a check found later
+// stays dismissed.
+func ClearDismissed(id, url, follows, accepted string) error {
+	return updateWithin(0, func(s *State) error {
+		e := s.Get(id, url, follows)
+		if e.Head != accepted || e.Dismissed == "" {
+			return errUnchanged
+		}
+		e.Dismissed = ""
+		s.Put(id, e)
 		return nil
 	})
 }
@@ -179,7 +233,9 @@ func ClaimChecks(release bool, srcs []Claim, now func() time.Time, interval, wai
 
 func lockPath() string { return filepath.Join(paths.StateDir(), "state.lock") }
 
-func updateWithin(wait time.Duration, change func(*State) error) error {
+// updateWithin changes the state under the lock; after runs under the lock
+// too, once the state is written.
+func updateWithin(wait time.Duration, change func(*State) error, after ...func()) error {
 	lock := fsutil.Lock
 	if wait > 0 {
 		lock = func(path string) (func(), error) { return fsutil.LockTimeout(path, wait) }
@@ -190,11 +246,24 @@ func updateWithin(wait time.Duration, change func(*State) error) error {
 	}
 	defer unlock()
 	s := Load()
-	if err := change(&s); err != nil {
+	switch err := change(&s); {
+	case errors.Is(err, errUnchanged):
+		return nil
+	case err != nil:
 		return err
 	}
-	return writeJSON(Path(), s)
+	if err := writeJSON(Path(), s); err != nil {
+		return err
+	}
+	for _, f := range after {
+		f()
+	}
+	return nil
 }
+
+// errUnchanged is a change that leaves the file as it is: nothing is
+// written.
+var errUnchanged = errors.New("unchanged")
 
 // writeJSON writes v to path atomically, if it fits the size the readers
 // accept.

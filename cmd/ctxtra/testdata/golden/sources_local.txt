@@ -1,0 +1,174 @@
+
+$ ctxtra source add --dir dev/dotfiles --dry-run
+[stdout]
+would add source dotfiles: dir ~/dev/dotfiles, read live
+nothing changed (--dry-run)
+
+$ ctxtra source add --dir dev/dotfiles
+[stdout]
+created ~/.config/ctxtra/config.yaml
+added source dotfiles: dir ~/dev/dotfiles, read live; changes apply to new sessions right away
+its repository has the remotes github.com/me/dotfiles, which others can push to; to read it live, run ctxtra source trust dotfiles
+it has no ctxtra-source.yaml; its files:
+  work.md
+bind it, for example: ctxtra binding add dotfiles --source dotfiles --instruction PATH
+
+$ ctxtra source trust dotfiles
+[stdout]
+~/dev/dotfiles: its files, servers and repo sets will be used as they are, without review, including other people's changes pulled into the folder
+trusted dotfiles: ~/dev/dotfiles is read live while its repository has the remotes github.com/me/dotfiles; when they change, ctxtra stops reading it until you trust it again
+
+$ ctxtra binding add work --repo github.com/acme/** --instruction dotfiles:work.md
+[stdout]
+added binding work to ~/.config/ctxtra/config.yaml:
+  - name: work
+    location:
+      repos:
+        - 'github.com/acme/**'
+    instructions:
+      - dotfiles:work.md
+it applies in sessions where its location matches
+a session there gets:
+  file        dotfiles:work.md
+new sessions get it; a running session keeps what it got at its start
+
+$ ctxtra context files notes
+
+$ ctxtra source add --dir notes --name my-notes
+[stdout]
+added source my-notes: dir ~/notes, read live; changes apply to new sessions right away
+it has no ctxtra-source.yaml; its files:
+  me.md
+bind it, for example: ctxtra binding add my-notes --source my-notes --instruction PATH
+
+$ ctxtra source add --dir notes
+[stdout]
+~/notes is the source my-notes already
+
+$ ctxtra source add --dir notes/me.md
+[exit 1]
+[stderr]
+ctxtra source add: ~/notes/me.md is not a folder
+
+$ ctxtra binding add outside --instruction dotfiles:../notes/me.md --dry-run
+[exit 1]
+[stderr]
+ctxtra binding add: sessions wouldn't get the binding as asked; nothing changed:
+  line 16: binding outside: dotfiles:../notes/me.md: the path leaves its source; the entry is left out
+
+$ ctxtra-tty source update
+[stdout]
+no repo sources
+
+$ ctxtra-tty source update dotfiles
+[exit 1]
+[stderr]
+ctxtra source update: dotfiles is a dir source: it is read live and has no commits
+
+$ ctxtra context files notes
+[exit 1]
+[stdout]
+$WORK/notes/me.md
+[stderr]
+error: ~/.config/ctxtra/config.yaml: line 5: source team: ctxtra.lock has no accepted commit of it; run `ctxtra source update team`; source team is left out
+
+$ ctxtra source update --dry-run
+[stdout]
+team: no accepted commit for it yet; main is at {commit 1:7} (https://127.0.0.1:{port}/team)
+diff --git a/a.md b/a.md
+new file mode 100644
+index 0000000..a4248e3
+--- /dev/null
++++ b/a.md
+@@ -0,0 +1 @@
++team
+team: not accepted (--dry-run); to accept it, run in a terminal: ctxtra source update team
+
+$ ctxtra source download team
+[exit 1]
+[stderr]
+team: ctxtra.lock has no accepted commit of it; run `ctxtra source update team`
+
+$ ctxtra-tty source update
+[stdout]
+team: no accepted commit for it yet; main is at {commit 1:7} (https://127.0.0.1:{port}/team)
+diff --git a/a.md b/a.md
+new file mode 100644
+index 0000000..a4248e3
+--- /dev/null
++++ b/a.md
+@@ -0,0 +1 @@
++team
+not accepted; team has no accepted commit yet
+[stderr]
+Accept {commit 1:7} as the first version of team? [y/N] 
+(no newline at end)
+
+$ ctxtra context files notes
+[exit 1]
+[stdout]
+$WORK/notes/me.md
+[stderr]
+error: ~/.config/ctxtra/config.yaml: line 5: source team: ctxtra.lock has no accepted commit of it; run `ctxtra source update team`; source team is left out
+
+$ ctxtra-tty source update
+[stdout]
+team: no accepted commit for it yet; main is at {commit 1:7} (https://127.0.0.1:{port}/team)
+diff --git a/a.md b/a.md
+new file mode 100644
+index 0000000..a4248e3
+--- /dev/null
++++ b/a.md
+@@ -0,0 +1 @@
++team
+accepted team {commit 1:7} (ctxtra.lock updated)
+[stderr]
+Accept {commit 1:7} as the first version of team? [y/N] 
+(no newline at end)
+[ctxtra.lock]
+schema: ctxtra/lock/v1
+sources:
+  team:
+    repo: https://127.0.0.1:{port}/team
+    branch: main
+    commit: {commit 1}
+[state.json]
+{
+  "sources": {
+    "{id team}@branch main": {
+      "follows": "branch main",
+      "url": "https://127.0.0.1:{port}/team"
+    }
+  }
+}
+[store]
+{id team}/{commit 1}
+
+$ ctxtra context files notes
+[stdout]
+$WORK/notes/me.md
+$WORK/.local/share/ctxtra/store/{id team}/{commit 1}/a.md
+
+$ ctxtra source add --repo file:///tmp/x
+[exit 1]
+[stderr]
+ctxtra source add: "file:///tmp/x" is not a git URL ctxtra can fetch: use https://, ssh:// or user@host:path
+
+$ ctxtra source add --repo team/missing
+[exit 1]
+[stderr]
+ctxtra source add: ~/team/missing is not in a git clone with a working tree
+
+$ ctxtra source add --repo ./missing
+[exit 1]
+[stderr]
+ctxtra source add: ~/missing is not in a git clone with a working tree
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team
+[stdout]
+https://127.0.0.1:{port}/team, branch main, is the source team already
+
+$ ctxtra source add --repo https://127.0.0.1:{port}/team/ --branch other --name dotfiles
+[exit 1]
+[stderr]
+ctxtra source add: the name dotfiles is taken by the source for dir ~/dev/dotfiles; choose another name with --name
