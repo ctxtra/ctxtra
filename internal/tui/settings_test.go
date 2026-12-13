@@ -251,7 +251,7 @@ func TestSettingsRun(t *testing.T) {
 	f.snap.Settings.Skills[1].Enabled = false
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("isn't built yet")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
 	for range 6 {
 		tm.Send(kDown)
 	}

@@ -43,6 +43,9 @@
   the list of files and the diff, which each scroll on their own.
 - Each dialog of the app shows its own keys at its bottom. The app's colors are calmer, as on ctxtra.dev:
   dark teal for borders and keys, violet only for the selection and the main button, amber only for warnings.
+- The app's Home lists what needs you from every screen, with ages, and one line of what is fine. `enter`
+  opens where an item is handled, `a` opens an update's review, and `d` dismisses the commit Home shows,
+  unless a check found a newer one since.
 
 ## v0.7.2
 

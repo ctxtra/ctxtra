@@ -190,7 +190,8 @@ func runApp(t *testing.T, dir, keys string) string {
 	go func() {
 		done <- tui.Run(ctx, tuiBackend{version: "v0.7.0", dir: dir, star: &starRun{}}, tui.Options{In: in, Out: out, NoColor: true, Width: 200, Height: 34})
 	}()
-	for !strings.Contains(out.String(), "isn't built yet") {
+	// The first screen is drawn: Home or Get started.
+	for s := out.String(); !strings.Contains(s, "need") && !strings.Contains(s, "isn't built yet"); s = out.String() {
 		if ctx.Err() != nil {
 			t.Fatalf("the app didn't start:\n%q", out.String())
 		}

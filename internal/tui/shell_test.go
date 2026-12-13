@@ -176,7 +176,7 @@ func TestCounts(t *testing.T) {
 	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Sources })
 	old := screens[i].attention
 	screens[i].attention = func(*Snapshot) []Item {
-		return []Item{{Sources, NewLine("Review update · team-ctx")}, {Sources, NewLine("Fetch failed · security-kit")}}
+		return []Item{{Screen: Sources, Title: NewLine("Review update · team-ctx")}, {Screen: Sources, Title: NewLine("Fetch failed · security-kit")}}
 	}
 	t.Cleanup(func() { screens[i].attention = old })
 	m := testModel(newFake().bare(), 120, 34, false)
@@ -196,7 +196,7 @@ func TestFirstScreenRun(t *testing.T) {
 	for _, tc := range []struct {
 		f    *fake
 		want string
-	}{{newFake().notUsed(), "Get started isn't built yet"}, {newFake(), "Home isn't built yet"}} {
+	}{{newFake().notUsed(), "Get started isn't built yet"}, {newFake(), "things need you"}} {
 		tm := teatest.NewTestModel(t, newModel(&app{backend: tc.f, ctx: t.Context(), now: time.Now}, true),
 			teatest.WithInitialTermSize(120, 34))
 		teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte(tc.want)) })
@@ -264,7 +264,7 @@ func TestLongHeader(t *testing.T) {
 func TestResize(t *testing.T) {
 	tm := teatest.NewTestModel(t, newModel(&app{backend: newFake(), ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
 	tm.Send(kDown)
 	tm.Send(kDown)
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Sources")) })
@@ -284,7 +284,7 @@ func TestQuit(t *testing.T) {
 		t.Run(k.String(), func(t *testing.T) {
 			tm := teatest.NewTestModel(t, newModel(&app{backend: newFake(), ctx: t.Context(), now: time.Now}, true),
 				teatest.WithInitialTermSize(120, 34))
-			teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) })
+			teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
 			tm.Send(k)
 			tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 		})
@@ -483,7 +483,7 @@ func TestReload(t *testing.T) {
 	press(m, kCtrlR)
 	frame := m.render()
 	checkFrame(t, frame, 120, 34)
-	if s := ansi.Strip(frame); !strings.Contains(s, `Can't read ctxtra's state: state.json: permission denied\u001b[2J`) || !strings.Contains(s, "Home isn't built yet") {
+	if s := ansi.Strip(frame); !strings.Contains(s, `Can't read ctxtra's state: state.json: permission denied\u001b[2J`) || !strings.Contains(s, "things need you") {
 		t.Errorf("a failed reload isn't shown over the last state:\n%s", s)
 	}
 }
@@ -535,7 +535,9 @@ func TestOutsideText(t *testing.T) {
 func TestPlainCount(t *testing.T) {
 	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Home })
 	old := screens[i].attention
-	screens[i].attention = func(*Snapshot) []Item { return []Item{{Home, NewLine("one")}, {Home, NewLine("two")}} }
+	screens[i].attention = func(*Snapshot) []Item {
+		return []Item{{Screen: Home, Title: NewLine("one")}, {Screen: Home, Title: NewLine("two")}}
+	}
 	t.Cleanup(func() { screens[i].attention = old })
 	m := testModel(newFake().bare(), 120, 34, true)
 	press(m, kTab)

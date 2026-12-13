@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -61,6 +62,19 @@ type screenDef struct {
 type Item struct {
 	Screen ScreenID
 	Title  Line
+	// Detail says more in a few words, such as the commit found.
+	Detail Line
+	// Icon marks an item that needs attention, in the error color with
+	// Err; empty for news, such as a new release.
+	Icon string
+	Err  bool
+	// At is when it happened, for its age on Home; zero when not known.
+	At time.Time
+	// Open opens where the item is handled; nil opens its screen.
+	Open tea.Cmd
+	// Source is the source of an item whose review a opens, and whose
+	// shown commit d dismisses when it has a Head.
+	Source *Source
 }
 
 // screens are every screen, in the order of the menu. Each lives in its own

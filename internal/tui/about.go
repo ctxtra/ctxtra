@@ -104,7 +104,8 @@ func newAbout(a *app) Screen { return &about{app: a} }
 // aboutAttention is a newer release.
 func aboutAttention(s *Snapshot) []Item {
 	if r := s.About.Release; r != nil {
-		return []Item{{About, NewLine("ctxtra " + r.Version.String() + " is available")}}
+		return []Item{{Screen: About, Title: NewLine("ctxtra " + r.Version.String() + " is available"),
+			Detail: NewLine("you have " + s.About.Version.String()), At: s.About.Checked}}
 	}
 	return nil
 }

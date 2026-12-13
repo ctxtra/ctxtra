@@ -301,14 +301,17 @@ func (s *mcpScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// goTo selects the server that Doctor's fix names and starts the fix as
-// its key does: the approve dialog or the sign-in.
+// goTo selects the server that msg names and starts its action as its key
+// does: the approve dialog or the sign-in. FixNone only selects it.
 func (s *mcpScreen) goTo(msg goToMsg) tea.Cmd {
 	i := slices.IndexFunc(s.data.Servers, func(r MCPServer) bool { return r.Ref == msg.name })
 	if i < 0 {
 		return nil
 	}
 	s.sel, s.more = i, 0
+	if msg.action == FixNone {
+		return nil
+	}
 	k := keyApprove
 	if msg.action == FixSignIn {
 		k = keySignIn
@@ -659,10 +662,12 @@ func mcpAttention(s *Snapshot) []Item {
 	var out []Item
 	for _, r := range s.MCP.Servers {
 		if r.Approval.toApprove() {
-			out = append(out, Item{Screen: MCP, Title: NewLine("Approve " + r.ID.String())})
+			out = append(out, Item{Screen: MCP, Title: NewLine("Approve " + r.ID.String()), Detail: r.ApprovalText, Icon: "◇",
+				Open: goTo(MCP, FixApprove, r.Ref)})
 		}
 		if r.SignIn == SignInNeeded {
-			out = append(out, Item{Screen: MCP, Title: NewLine("Sign in to " + r.ID.String())})
+			out = append(out, Item{Screen: MCP, Title: NewLine("Sign in to " + r.ID.String()), Detail: r.SignInText, Icon: "◇",
+				At: r.SignInAt, Open: goTo(MCP, FixNone, r.Ref)})
 		}
 	}
 	return out

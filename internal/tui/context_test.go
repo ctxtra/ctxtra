@@ -211,7 +211,7 @@ func TestContextOutsideText(t *testing.T) {
 func TestContextRun(t *testing.T) {
 	f := newFake()
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: time.Now}, true), teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Home isn't built yet")) }, teatest.WithDuration(10*time.Second))
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) }, teatest.WithDuration(10*time.Second))
 	for _, k := range []tea.KeyPressMsg{kDown, kDown, kDown, kEnter, kP, kDown, kDown, kSpace, kEnter} {
 		tm.Send(k)
 	}

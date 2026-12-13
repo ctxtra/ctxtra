@@ -692,6 +692,20 @@ on the left, and the folder you started it in, its repository, the active profil
 The menu lists Home, Doctor, Sources, Context, Agents, MCP servers, Settings, About and Get started.
 While ctxtra isn't used yet (no config and no agent set up), the app opens Get started. Otherwise it opens Home.
 
+**Home** lists everything that needs you, from every screen, in one list: updates to review, failed update
+checks, dir sources to trust again, accepted commits that aren't downloaded, MCP servers to approve or sign in
+to, doctor's errors (one item with their count), agents found since the last setup, and a newer ctxtra release.
+Items that need attention have an icon; a release has none. Each item says a little more, and shows its age
+when ctxtra recorded a time for it. Below the list, one line says what is fine: the sources with nothing to do,
+the agents set up, and what a session in the folder gets. When nothing needs you, Home says so.
+
+Press `enter` on an item to open where it is handled: the review of an update, the source's row on Sources for
+a failed check or a missing download, the trust dialog, the approve dialog, the server's row on MCP servers for
+a sign-in, the agent's row on Agents, Doctor for errors, and About for a release. `a` on an update opens its
+review; it never accepts. `d` on an update dismisses the commit Home shows, as answering no in
+`ctxtra source update` does. When a check found a newer commit since, `d` dismisses nothing and Home shows the
+newer commit. A source without an accepted commit of what the config says has no `d`.
+
 **Settings** lists the program settings that `ctxtra config set` changes, with their values in the config and
 their defaults. `enter` changes the selected setting: it turns `check-releases` on or off, and opens a field for
 a count. The app writes the value as `ctxtra config set` does. A value the command refuses shows its error and

@@ -88,7 +88,8 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 			r.CheckErr, r.CheckFailed = tui.NewLine(s.Error), s.Attempt
 		}
 		if s.New(e.Commit) {
-			r.Head = tui.NewLine(source.Short(s.Head))
+			_, remote, follows := update.StateKey(src)
+			r.Head, r.HeadToken = tui.NewLine(source.Short(s.Head)), headToken{remote, follows, e.Commit, s.Head}
 		}
 		switch {
 		case r.State == tui.SourceNotDownloaded:
@@ -411,6 +412,28 @@ func (b tuiBackend) Accept(ctx context.Context, r *tui.Review) (tui.Line, error)
 		warn.WriteString(s)
 	}
 	return tui.NewLine(warn.String()), nil
+}
+
+// headToken is the update a source's row shows, for Home's dismissal: the
+// state key's remote and follows, the accepted commit and the commit found.
+type headToken struct{ remote, follows, accepted, head string }
+
+// DismissHead dismisses the commit that Home shows for s; see dismissHead.
+func (b tuiBackend) DismissHead(_ context.Context, s *tui.Source) (tui.Line, error) {
+	t, ok := s.HeadToken.(headToken)
+	if !ok {
+		return tui.Line{}, errors.New("no update of " + s.Name + " to dismiss")
+	}
+	// Under the config's lock, as the review's dismissal.
+	var newer string
+	err := configFiles().Locked(func() (err error) {
+		newer, err = dismissHead(s.Name, t.remote, t.follows, t.accepted, t.head)
+		return err
+	})
+	if err != nil || newer == "" {
+		return tui.Line{}, err
+	}
+	return tui.NewLine(source.Short(newer)), nil
 }
 
 // Dismiss dismisses the commit that r reviewed; see dismissReview.

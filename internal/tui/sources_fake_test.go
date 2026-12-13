@@ -197,6 +197,22 @@ func (f *fake) Dismiss(_ context.Context, r *Review) (Line, error) {
 	return Line{}, nil
 }
 
+func (f *fake) DismissHead(_ context.Context, r *Source) (Line, error) {
+	f.call("dismiss head " + r.Name + " " + r.Head.String())
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.src.dismissErr != nil {
+		return Line{}, f.src.dismissErr
+	}
+	if !f.src.newer.Empty() {
+		newer := f.src.newer
+		f.setSource(r.Name, func(s *Source) { s.Head = newer })
+		return newer, nil
+	}
+	f.setSource(r.Name, func(s *Source) { s.State, s.Dismissed, s.Head = SourceUpToDate, r.Head, Line{} })
+	return Line{}, nil
+}
+
 func (f *fake) CheckNow(_ context.Context, name string) (Line, error) {
 	f.call("check " + name)
 	f.mu.Lock()
