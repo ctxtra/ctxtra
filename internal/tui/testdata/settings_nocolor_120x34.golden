@@ -11,7 +11,7 @@
                        [7m▌ session-message.max-skills          default       30                                        [m   
  > Settings                                                                                                             
    About         [1m1 [m      [1mCTXTRA'S SKILLS[m   system-skills: enabled ones apply to every session                           
-   Get started           [1mSKILL[m             [1mENABLED[m   [1mFILES[m          [1mWHAT IT DOES[m                                        
+                         [1mSKILL[m             [1mENABLED[m   [1mFILES[m          [1mWHAT IT DOES[m                                        
                        ──────────────────────────────────────────────────────────────────────────────────────────────   
                          ctxtra            [1m✓ yes[m     installed      Teaches agents ctxtra's commands and safe confi…    
                          ctxtra-follow     [1m✓ yes[m     installed      Gets your context for another folder the agent …    

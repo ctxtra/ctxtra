@@ -11,7 +11,7 @@
                          [1m![m  team-ctx has new commits on main                                           review           
    Settings                                                                                                             
    About         [1m1 [m      [1mRECENT HOOK RUNS[m  ~/.local/state/ctxtra/log.jsonl                                              
-   Get started           [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
+                         [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
                        ──────────────────────────────────────────────────────────────────────────────────────────────   
                          4m     claude-code   SessionStart   ~/dev/acme/api         4 files, 3 skills                   
                          1h     codex         SessionStart   ~/dev/acme/api         2 errors: binding infra: securi…    

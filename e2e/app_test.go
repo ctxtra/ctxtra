@@ -16,11 +16,14 @@ func TestApp(t *testing.T) {
 	tmux := tmuxBin(t)
 	t.Run("app", func(t *testing.T) {
 		x := startTUI(t, tmux, appScript(t, "xterm-256color", ""))
-		sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "Get started isn't built yet") })
+		sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "Nothing needs you.") })
 		for _, want := range []string{"ctxtra_", "Home", "MCP servers", "q quit"} {
 			if !strings.Contains(sc, want) {
 				t.Errorf("the app's screen has no %q:\n%s", want, sc)
 			}
+		}
+		if strings.Contains(sc, "Get started") {
+			t.Errorf("the app shows Get started:\n%s", sc)
 		}
 		for _, escaped := range []string{`\u00`, "^[", "[38;", "[48;", "\x1b"} {
 			if strings.Contains(sc, escaped) {
@@ -32,7 +35,7 @@ func TestApp(t *testing.T) {
 		if !strings.Contains(sc, "exit=0") {
 			t.Errorf("q doesn't quit with exit code 0:\n%s", sc)
 		}
-		if strings.Contains(sc, "isn't built yet") {
+		if strings.Contains(sc, "Nothing needs you.") {
 			t.Errorf("the terminal isn't restored after q:\n%s", sc)
 		}
 	})

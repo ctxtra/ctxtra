@@ -10,6 +10,7 @@
 
 ### Experimental
 
+- The app hides Get started until it is built and opens Home for new users too.
 - Bare `ctxtra` in a terminal opens a full-screen app: a menu of every screen, a header with the folder, its
   repository, the active profiles and the version, and keyboard navigation. Without a
   terminal, with `--no-input` or with `TERM=dumb`, `ctxtra` prints the help as before. The root help says how to
