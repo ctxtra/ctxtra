@@ -24,7 +24,7 @@ neatly into either.
 Let's add another layer.
 
 ```bash
-curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
+brew install atelpis/tap/ctxtra
 ctxtra onboard
 ```
 
@@ -153,15 +153,17 @@ You keep running plain `claude` or `codex`.
 
 ## Quick start
 
-Install the latest stable release on macOS or Linux (Intel or ARM64):
+Install with Homebrew on macOS or Linux:
 
 ```bash
-curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
+brew install atelpis/tap/ctxtra
 ```
 
-The installer checks the archive's SHA-256 checksum and links the binary into `~/.local/bin`.
-If needed, it adds the directory to PATH for new Bash, Zsh, or Fish sessions. Run the installer again
-to upgrade. See the [install guide](docs/guide.md#install) for the PATH opt-out, Homebrew, and Go.
+Or with Go 1.27.5+ (installs into `~/go/bin`):
+
+```bash
+go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest
+```
 
 Then run:
 
@@ -169,12 +171,11 @@ Then run:
 ctxtra onboard
 ```
 
-If the installer added `~/.local/bin` to PATH, open a new terminal first, or use the full path it prints.
 Or run `ctxtra` to open the app (experimental): it opens on Get started, which sets up your agents and
 ctxtra's skills.
 
-Then open your agent in one of your repos and ask it, for example:
-"Use ctxtra to add an instruction file for this repo to every session here." Or do it yourself, in the repo:
+Then open your agent in one of your repos and ask it, for example: "Use ctxtra to add an instruction file for this
+repo to every session here." Or do it yourself, in the repo:
 
 ```bash
 mkdir -p ~/agent-context && touch ~/agent-context/my-repo.md       # write your instructions for this repo in this file
