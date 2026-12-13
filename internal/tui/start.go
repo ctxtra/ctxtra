@@ -42,6 +42,7 @@ var (
 	keyStartCheck = key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "check"))
 	keyStartRun   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "set up"))
 	keyStartHome  = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "Home"))
+	keyStartMore  = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "more"))
 )
 
 // startRow is an agent to set up or a skill to enable.
@@ -70,6 +71,9 @@ type start struct {
 	running bool
 	cur     int
 	done    bool
+	// top is the first line shown once done, and maxTop the last top that
+	// the screen's height allows, from the last View.
+	top, maxTop int
 }
 
 // startStepMsg is the end of row i's setup.
@@ -90,7 +94,9 @@ func (s *start) Load(snap *Snapshot) {
 	}
 	var rows []startRow
 	for _, a := range snap.Agents.Agents {
-		if a.State == AgentNotSetUp {
+		// An agent whose setup record can't be read is offered too: setup
+		// writes the record again.
+		if a.State == AgentNotSetUp || a.State == AgentUnknown {
 			rows = append(rows, startRow{id: a.ID, name: a.Name, note: snap.Start.Notes[a.ID].String(), on: true})
 		}
 	}
@@ -149,6 +155,8 @@ func (s *start) label() string {
 
 func (s *start) Keys() []key.Binding {
 	switch {
+	case s.done && s.maxTop > 0:
+		return []key.Binding{keyStartMore, keyStartHome}
 	case s.done:
 		return []key.Binding{keyStartHome}
 	case s.running || len(s.rows) == 0:
@@ -200,8 +208,13 @@ func (s *start) Update(msg tea.Msg) (tea.Cmd, bool) {
 			// Keys wait for the setup; the shell's keys still work.
 			return nil, !key.Matches(msg, keyBack, keySwitch, keyQuit, keyHelp, keyReload)
 		case s.done:
-			if key.Matches(msg, keyStartHome) {
+			switch {
+			case key.Matches(msg, keyStartHome):
 				return goTo(Home, FixNone, ""), true
+			case key.Matches(msg, keyUp):
+				s.top = max(min(s.top, s.maxTop)-1, 0)
+			case key.Matches(msg, keyDown):
+				s.top = min(s.top+1, s.maxTop)
 			}
 			return nil, key.Matches(msg, keyUp, keyDown, keyStartCheck)
 		case len(s.rows) == 0:
@@ -251,12 +264,20 @@ func (s *start) View(p theme.Palette, w, h int) []string {
 	if !right {
 		leftW = w
 	}
+	// selAt is the selected row's line in agents or skills.
 	var agents, skills []string
+	selAt := 0
 	for i, r := range s.rows {
 		ls := s.row(p, w, leftW, i)
 		if r.skill {
+			if i == s.sel {
+				selAt = len(skills)
+			}
 			skills = append(skills, ls...)
 		} else {
+			if i == s.sel {
+				selAt = len(agents)
+			}
 			agents = append(agents, ls...)
 		}
 	}
@@ -276,14 +297,21 @@ func (s *start) View(p theme.Palette, w, h int) []string {
 			agents = []string{theme.Row(w, bg, theme.Space(3, bg), theme.Paint(none, p.Dim, bg, false))}
 		}
 	}
+	if len(s.rows) > 0 && !s.rows[s.sel].skill {
+		selAt += len(out)
+	}
 	out = append(out, agents...)
 	if len(skills) > 0 {
 		out = append(out, theme.Space(w, bg), head("ctxtra's skills"))
+		if len(s.rows) > 0 && s.rows[s.sel].skill {
+			selAt += len(out)
+		}
 		out = append(out, skills...)
 	}
 	a, k := s.checked()
 	active := !s.running && !s.done && a+k > 0
-	out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(3, bg), startButton(p, s.label(), active)))
+	button := startButton(p, s.label(), active)
+	var bottom []string
 	if s.done {
 		msg := "Done. Change agents in Agents and skills in Settings."
 		for _, r := range s.rows {
@@ -292,11 +320,28 @@ func (s *start) View(p theme.Palette, w, h int) []string {
 				break
 			}
 		}
-		out = append(out, theme.Space(w, bg),
+		bottom = append(bottom, theme.Space(w, bg),
 			theme.Row(w, bg, theme.Space(3, bg), theme.Paint(msg, p.Sub, bg, false)),
 			theme.Row(w, bg, theme.Space(3, bg), theme.Paint("enter", p.Detail, bg, true), theme.Paint(" opens Home", p.Sub, bg, false)))
 	}
-	return theme.Block(out, w, h, bg)
+	// The button and what follows it always show: the rows above them
+	// scroll, with the selection, or with ↑↓ once done.
+	avail := max(h-len(bottom)-2, 1)
+	s.maxTop = max(len(out)-avail, 0)
+	top := 0
+	switch {
+	case s.maxTop == 0:
+	case s.done:
+		top = min(s.top, s.maxTop)
+	default:
+		top = min(max(selAt-avail+2, 0), s.maxTop)
+	}
+	if s.maxTop > 0 {
+		button += theme.Space(3, bg) + theme.Paint("↑↓ more", p.Dim, bg, false)
+		out = out[top:min(top+avail, len(out))]
+	}
+	out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(3, bg), button))
+	return theme.Block(append(out, bottom...), w, h, bg)
 }
 
 // nameW is the width of the names' column.

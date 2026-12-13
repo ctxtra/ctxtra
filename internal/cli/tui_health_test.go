@@ -249,9 +249,9 @@ func TestTUIAgents(t *testing.T) {
 		t.Errorf("cursor with an unreadable setup.json: %+v", a)
 	}
 
-	// A failed setup returns its error.
+	// A failed setup returns its error, without the command's name.
 	binary = func() (string, []string, error) { return "", nil, os.ErrPermission }
-	if _, err := b.SetupAgent(t.Context(), "cursor"); err == nil || !strings.Contains(err.Error(), "permission denied") {
+	if _, err := b.SetupAgent(t.Context(), "cursor"); err == nil || !strings.Contains(err.Error(), "permission denied") || strings.HasPrefix(err.Error(), "ctxtra") {
 		t.Errorf("a failed setup: %v", err)
 	}
 }

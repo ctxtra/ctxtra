@@ -235,7 +235,7 @@ func TestStartGolden(t *testing.T) {
 		name         string
 		w, h         int
 		light, plain bool
-		done         bool
+		done, many   bool
 	}{
 		{name: "start_dark_120x34", w: 120, h: 34},
 		{name: "start_light_120x34", w: 120, h: 34, light: true},
@@ -243,10 +243,15 @@ func TestStartGolden(t *testing.T) {
 		{name: "start_dark_90x26", w: 90, h: 26},
 		{name: "start_done_dark_120x34", w: 120, h: 34, done: true},
 		{name: "start_done_nocolor_90x26", w: 90, h: 26, plain: true, done: true},
+		{name: "start_many_dark_90x26", w: 90, h: 26, many: true},
+		{name: "start_many_done_dark_90x26", w: 90, h: 26, many: true, done: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFake().bare().notUsed()
 			f.failSetup = map[string]error{"cursor": errors.New("can't write ~/.cursor/hooks.json: permission denied")}
+			if tc.many {
+				f = manyAgents()
+			}
 			m := testModel(f, tc.w, tc.h, tc.plain)
 			if tc.light {
 				m.Update(tea.BackgroundColorMsg{Color: theme.Light().Bg})
@@ -258,5 +263,89 @@ func TestStartGolden(t *testing.T) {
 			checkFrame(t, frame, tc.w, tc.h)
 			golden(t, tc.name, frame)
 		})
+	}
+}
+
+// runStart runs the app over f as Bubble Tea does, presses keys on Get
+// started, quits, and returns the model as it was before q.
+func runStart(t *testing.T, f *fake, w, h int, keys ...tea.KeyPressMsg) *model {
+	t.Helper()
+	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: func() time.Time { return now }}, true),
+		teatest.WithInitialTermSize(w, h))
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("ctxtra's skills")) })
+	for _, k := range keys {
+		tm.Send(k)
+	}
+	tm.Send(kQ)
+	m := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second)).(*model)
+	m.quitting = false
+	return m
+}
+
+// The label follows the checkboxes, and enter with nothing checked does
+// nothing, as Bubble Tea runs the app.
+func TestStartRunKeys(t *testing.T) {
+	m := runStart(t, newFake().notUsed(), 120, 34, kSpace, kDown, kDown, kDown, kSpace)
+	if startLine(m, "enter  Set up 2 agents and 1 skill") == "" {
+		t.Errorf("no button for 2 agents and 1 skill:\n%s", startText(m))
+	}
+	f := newFake().notUsed()
+	m = runStart(t, f, 120, 34, kSpace, kDown, kSpace, kDown, kSpace, kDown, kSpace, kDown, kSpace, kEnter)
+	if len(f.setups) > 0 || len(f.changes) > 0 || m.screens[Start].(*start).running || startLine(m, "[enter  Nothing checked]") == "" {
+		t.Errorf("enter with nothing checked: setups %v, changes %v:\n%s", f.setups, f.changes, startText(m))
+	}
+}
+
+// manyAgents is a new user with eleven agents found.
+func manyAgents() *fake {
+	f := newFake().bare().notUsed()
+	var as []Agent
+	for _, n := range []string{"antigravity", "claude-code", "codex", "cursor", "devin", "dsh", "github-copilot", "hermes-agent", "muse", "opencode", "pi"} {
+		as = append(as, Agent{Name: NewLine(n), ID: n})
+	}
+	f.snap.Agents.Agents = as
+	f.failSetup = map[string]error{}
+	for _, n := range []string{"cursor", "devin", "pi"} {
+		f.failSetup[n] = errors.New("can't write ~/." + n + "/hooks.json: permission denied, and the rest of a long error")
+	}
+	return f
+}
+
+// With many agents at 90×26 the button and the results' help always show:
+// the rows scroll, with the selection and, once done, with ↑↓.
+func TestStartScroll(t *testing.T) {
+	m := testModel(manyAgents(), 90, 26, false)
+	if startLine(m, "Set up 11 agents and 2 skills") == "" {
+		t.Fatalf("no button at 90×26:\n%s", startText(m))
+	}
+	for range 12 {
+		press(m, kDown)
+	}
+	if startLine(m, "ctxtra-follow") == "" || startLine(m, "Set up 11 agents and 2 skills") == "" {
+		t.Fatalf("the selected last row or the button is cut:\n%s", startText(m))
+	}
+	press(m, kEnter)
+	if startLine(m, "Some steps failed.") == "" || startLine(m, "opens Home") == "" {
+		t.Fatalf("no help line after the run at 90×26:\n%s", startText(m))
+	}
+	if startLine(m, "antigravity") == "" {
+		t.Errorf("the run doesn't show the first rows:\n%s", startText(m))
+	}
+	for range 30 {
+		press(m, kDown)
+	}
+	if startLine(m, "✓ enabled") == "" || startLine(m, "opens Home") == "" {
+		t.Errorf("↓ doesn't reach the last row:\n%s", startText(m))
+	}
+	checkFrame(t, m.render(), 90, 26)
+}
+
+// An agent whose setup record can't be read is offered.
+func TestStartUnknown(t *testing.T) {
+	f := newFake().notUsed()
+	f.snap.Agents.Agents = []Agent{{Name: NewLine("codex"), ID: "codex", State: AgentUnknown}}
+	m := testModel(f, 120, 34, false)
+	if startLine(m, "[x] codex") == "" || startLine(m, "Set up 1 agent and 2 skills") == "" {
+		t.Errorf("an agent with an unknown setup isn't offered:\n%s", startText(m))
 	}
 }

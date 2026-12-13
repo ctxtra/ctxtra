@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/agent"
@@ -86,5 +87,10 @@ func pluginOff(a agent.Agent, notices []string) string {
 func (b tuiBackend) SetupAgent(_ context.Context, name string) (tui.Text, error) {
 	var out bytes.Buffer
 	code := setupHooks(IO{In: strings.NewReader(""), Out: &out, Err: &out}, setup.Options{Agents: []string{name}})
-	return commandResult(out.String(), code)
+	text, err := commandResult(out.String(), code)
+	if err != nil {
+		// The row names the agent: the command's name adds nothing.
+		err = errors.New(strings.TrimPrefix(err.Error(), "ctxtra setup: "))
+	}
+	return text, err
 }

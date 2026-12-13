@@ -63,8 +63,10 @@ func TestAppSignInInterrupted(t *testing.T) {
 				}
 			}
 			x := startTUI(t, tmux, mcpAppScript(t, home, env))
-			until(t, x, func(sc string) bool { return strings.Contains(sc, "Home") })
-			x.keys("Down", "Down", "Down", "Down", "Down", "Enter")
+			// No agent is set up: the app opens Get started, above Home.
+			until(t, x, func(sc string) bool { return strings.Contains(sc, "Enable 2 skills") })
+			x.keys("Tab")
+			x.keys("Down", "Down", "Down", "Down", "Down", "Down", "Enter")
 			until(t, x, func(sc string) bool { return strings.Contains(sc, "work:web") && strings.Contains(sc, "l sign in") })
 			x.keys("l")
 			until(t, x, func(sc string) bool { return strings.Contains(sc, "Allow this server? [y/N]") })
