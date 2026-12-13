@@ -161,6 +161,18 @@ func Running() string {
 	return filepath.Clean(exe)
 }
 
+// installerLink is ~/.local/bin/ctxtra when exe is the binary that the curl
+// installer keeps in ~/.local/lib/ctxtra and that link points to it, else "".
+func installerLink(exe string) string {
+	home := paths.Home()
+	real := paths.Real(exe)
+	link := filepath.Join(home, ".local", "bin", "ctxtra")
+	if real != filepath.Join(paths.Real(filepath.Join(home, ".local", "lib", "ctxtra")), "ctxtra") || paths.Real(link) != real {
+		return ""
+	}
+	return link
+}
+
 func inTemp(p string) bool {
 	tmp := paths.Real(os.TempDir())
 	return strings.HasPrefix(paths.Real(p), tmp+string(filepath.Separator))
@@ -179,14 +191,26 @@ func Binary() (bin string, warnings []string, err error) {
 	if inTemp(exe) {
 		return "", nil, errors.New("this ctxtra is in a temporary folder (go run?); install it first, for example with go install ./cmd/ctxtra")
 	}
+	return binaryFor(exe)
+}
+
+func binaryFor(exe string) (bin string, warnings []string, err error) {
 	bin = exe
+	// The curl installer's link stays the same across upgrades, and the
+	// first run after an install usually starts before PATH has the link.
+	link := installerLink(exe)
+	if link != "" {
+		bin = link
+	}
 	if found, err := exec.LookPath("ctxtra"); err != nil {
-		warnings = append(warnings, fmt.Sprintf("ctxtra is not in PATH; the hooks will run %s. Run setup again if you move it.", exe))
+		if link == "" {
+			warnings = append(warnings, fmt.Sprintf("ctxtra is not in PATH; the hooks will run %s. Run setup again if you move it.", exe))
+		}
 	} else if found, err = filepath.Abs(found); err == nil {
-		if paths.Real(found) == paths.Real(exe) {
+		if paths.Real(found) != paths.Real(exe) {
+			warnings = append(warnings, fmt.Sprintf("the hooks will run %s, but ctxtra in PATH is %s", bin, found))
+		} else if link == "" {
 			bin = found
-		} else {
-			warnings = append(warnings, fmt.Sprintf("the hooks will run %s, but ctxtra in PATH is %s", exe, found))
 		}
 	}
 	if err := agent.ValidBinaryPath(bin); err != nil {

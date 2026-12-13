@@ -4,6 +4,7 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -15,6 +16,41 @@ import (
 	"github.com/ctxtra/ctxtra/internal/setup"
 	"github.com/ctxtra/ctxtra/internal/testenv"
 )
+
+func TestImportAgentFindsRunningCtxtra(t *testing.T) {
+	dir := t.TempDir()
+	current := filepath.Join(dir, "ctxtra")
+	if err := os.WriteFile(current, []byte("#!/bin/sh\necho current\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	otherDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(otherDir, "ctxtra"), []byte("#!/bin/sh\necho other\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, path := range map[string]string{"missing": t.TempDir(), "shadowed": otherDir, "current": dir} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("PATH", path)
+			cmd := exec.Command("/bin/sh", "-c", "ctxtra version")
+			cmd.Env = importAgentEnv(current)
+			if out, err := cmd.CombinedOutput(); err != nil || string(out) != "current\n" {
+				t.Fatalf("import agent picked the wrong ctxtra: %q, %v", out, err)
+			}
+		})
+	}
+	t.Run("symlink", func(t *testing.T) {
+		link := filepath.Join(t.TempDir(), "ctxtra")
+		if err := os.Symlink(current, link); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", otherDir)
+		cmd := exec.Command("/bin/sh", "-c", "command -v ctxtra")
+		cmd.Env = importAgentEnv(link)
+		out, err := cmd.CombinedOutput()
+		if real, resolveErr := filepath.EvalSymlinks(current); err != nil || resolveErr != nil || strings.TrimSpace(string(out)) != real {
+			t.Fatalf("want ctxtra from the binary directory: %q, %v, %v", out, err, resolveErr)
+		}
+	})
+}
 
 // A FIFO among the rules doesn't block the search for an agent's own
 // instruction files: it is listed as a file that can't be read, and import

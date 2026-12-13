@@ -309,7 +309,8 @@ func quoted(path string) string {
 func runAgent(bin string, args []string, dir string) error {
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
-	cmd.Env = absEnv(os.Environ())
+	exe, _ := os.Executable()
+	cmd.Env = importAgentEnv(exe)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
@@ -321,6 +322,24 @@ func runAgent(bin string, args []string, dir string) error {
 		return fmt.Errorf("exited: %w", err)
 	}
 	return nil
+}
+
+// The import skill calls ctxtra by name, even when onboarding started it by its full path.
+func importAgentEnv(exe string) []string {
+	env := absEnv(os.Environ())
+	if filepath.Base(exe) != "ctxtra" {
+		return env
+	}
+	real := paths.Real(exe)
+	if found, err := exec.LookPath("ctxtra"); err == nil && paths.Real(found) == real {
+		return env
+	}
+	// Prefer the binary's directory to avoid changing the priority of unrelated tools beside a symlink.
+	if filepath.Base(real) == "ctxtra" {
+		exe = real
+	}
+	path := append([]string{filepath.Dir(exe)}, filepath.SplitList(os.Getenv("PATH"))...)
+	return append(env, "PATH="+strings.Join(path, string(os.PathListSeparator)))
 }
 
 // pathVars are the variables with a path that ctxtra and the agents read

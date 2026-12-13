@@ -90,6 +90,8 @@ func installWords(m update.Method) string {
 		return "Homebrew, the ctxtra-rc formula"
 	case update.GoInstall:
 		return "go install"
+	case update.CurlInstall:
+		return "the curl installer"
 	}
 	return ""
 }

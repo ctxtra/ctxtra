@@ -33,6 +33,14 @@ For releases without an attached bundle, try
 `gh attestation verify ARCHIVE --repo atelpis/ctxtra` to fetch their attestations from GitHub.
 Availability after the transfer must be checked; a failed lookup is not successful verification.
 
+## Curl installer
+
+`https://ctxtra.dev/install.sh` redirects to the raw `install.sh` file at a reviewed commit in
+the public repository. After a change to the script, update the Cloudflare redirect to the new
+commit and check that `curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh` returns the
+script. The script finds the latest stable release on GitHub each time it runs, so a new binary
+release by itself needs no redirect change.
+
 ## Each release
 
 1. CI and e2e are green on `main`, and the latest nightly e2e-latest run is green or its failure is

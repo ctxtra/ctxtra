@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Install and upgrade the latest stable release on macOS and Linux with `https://ctxtra.dev/install.sh`.
+  The installer sets up PATH for Bash, Zsh, and Fish when needed. Pass a version to install a specific
+  release. Release notices for this install show the command to run again.
+- `ctxtra setup` runs a ctxtra from the curl installer through `~/.local/bin/ctxtra`, also before that folder
+  is in PATH, without a warning.
+- The guide says how to uninstall ctxtra.
 - Building from source requires Go 1.27.5 or newer. Go and `golang.org/x/net` include security fixes.
 - `ctxtra doctor` reports an unreadable `setup.json` as an error.
 - `source update` accepts only while the config and the source's entry in `ctxtra.lock` are as the review read
