@@ -1,0 +1,148 @@
+# Removing a source takes every part of the config that names it: the
+# entries of its files, skills, servers, collections and repo sets, the
+# config's skills and servers in it, and bindings left with nothing.
+
+# --dry-run lists what goes and changes nothing.
+cp .config/ctxtra/config.yaml before.yaml
+exec ctxtra source remove team --dry-run
+cmp stdout dry.txt
+! stderr .
+cmp .config/ctxtra/config.yaml before.yaml
+
+exec ctxtra source remove team
+cmp stdout removed.txt
+! stderr .
+cmp .config/ctxtra/config.yaml after.yaml
+exec ctxtra doctor notes
+! stdout 'team'
+
+! exec ctxtra source remove team
+stderr '^ctxtra source remove: no source named team in ~/.config/ctxtra/config.yaml$'
+
+-- dry.txt --
+would remove source team from ~/.config/ctxtra/config.yaml
+would remove skill review: its folder is team:skills/review
+would remove MCP server jira: it is team:jira
+would remove collection kit: nothing else is left in it
+would remove from collection mixed: instructions team:a.md
+would remove from binding keep: instructions team:a.md
+would remove from binding keep: skills review
+would remove from binding keep: mcp-servers jira
+would remove binding only-team: nothing else is left in it
+would remove binding through-kit: nothing else is left in it
+would remove binding in-set: it applies only in team:go
+would remove from binding in-two-sets: location.repo-sets team:go
+nothing changed (--dry-run)
+-- removed.txt --
+removed source team from ~/.config/ctxtra/config.yaml
+removed skill review: its folder is team:skills/review
+removed MCP server jira: it is team:jira
+removed collection kit: nothing else is left in it
+removed from collection mixed: instructions team:a.md
+removed from binding keep: instructions team:a.md
+removed from binding keep: skills review
+removed from binding keep: mcp-servers jira
+removed binding only-team: nothing else is left in it
+removed binding through-kit: nothing else is left in it
+removed binding in-set: it applies only in team:go
+removed from binding in-two-sets: location.repo-sets team:go
+-- after.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  other: {dir: ~/other}
+skills:
+  mine: other:skills/mine
+collections:
+  mixed:
+    instructions: [other:b.md]
+bindings:
+  # Keeps its other entries.
+  - name: keep
+    location:
+      dirs: ['~/notes/**']
+    instructions:
+      - other:b.md
+    skills: [mine]
+
+  - name: through-mixed
+    collections: [mixed]
+
+  - name: in-two-sets
+    location:
+      repo-sets: ['other:go']
+    instructions: [other:b.md]
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  team: {dir: ~/team}
+  other: {dir: ~/other}
+skills:
+  review: team:skills/review
+  mine: other:skills/mine
+mcp-servers:
+  jira: {use: 'team:jira'}
+collections:
+  kit:
+    collections: ['team:kit']
+  mixed:
+    instructions: [team:a.md, other:b.md]
+bindings:
+  # Keeps its other entries.
+  - name: keep
+    location:
+      dirs: ['~/notes/**']
+    instructions:
+      - team:a.md   # the team's notes
+      - other:b.md
+    skills: [review, mine]
+    mcp-servers: [jira]
+
+  - name: only-team
+    instructions: [team:a.md]
+
+  - name: through-kit
+    collections: [kit]
+
+  - name: through-mixed
+    collections: [mixed]
+
+  - name: in-set
+    location:
+      repo-sets: ['team:go']
+    instructions: [other:b.md]
+
+  - name: in-two-sets
+    location:
+      repo-sets: ['team:go', 'other:go']
+    instructions: [other:b.md]
+-- notes/.keep --
+-- team/a.md --
+A
+-- team/skills/review/SKILL.md --
+---
+name: review
+description: Review
+---
+-- team/ctxtra-source.yaml --
+schema: ctxtra/source/v1
+collections:
+  kit:
+    instructions: [a.md]
+repo-sets:
+  go: [github.com/acme/go]
+mcp-servers:
+  jira:
+    command: [jira-mcp]
+-- other/b.md --
+B
+-- other/skills/mine/SKILL.md --
+---
+name: mine
+description: Mine
+---
+-- other/ctxtra-source.yaml --
+schema: ctxtra/source/v1
+repo-sets:
+  go: [github.com/acme/other]

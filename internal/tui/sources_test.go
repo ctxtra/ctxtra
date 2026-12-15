@@ -85,6 +85,9 @@ func TestSourcesGoldenFrames(t *testing.T) {
 		{name: "review_diff_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kEnter, kDown, kTab}},
 		{name: "review_other_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kEnter, srcKey("f")}},
 		{name: "trust_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, kDown, kDown, kDown, srcKey("t")}},
+		{name: "remove_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{srcKey("x")}},
+		{name: "remove_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{srcKey("x")}},
+		{name: "remove_nocolor_120x34", w: 120, h: 34, plain: true, keys: []tea.KeyPressMsg{srcKey("x")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := onSources(newFake(), tc.w, tc.h, tc.plain)
@@ -120,7 +123,7 @@ func TestSourcesTable(t *testing.T) {
 }
 
 // The key bar has review, check now, trust and download, each only on a
-// source it applies to, and no add or remove.
+// source it applies to, remove on every source, and no add.
 func TestSourcesKeys(t *testing.T) {
 	f := newFake()
 	f.snap.Sources.Sources[1].Missing = true
@@ -134,10 +137,8 @@ func TestSourcesKeys(t *testing.T) {
 		if want != "" && !strings.Contains(bar, want) {
 			t.Errorf("row %d: key bar %q, want %q", i+1, bar, want)
 		}
-		for _, no := range []string{"add", "remove"} {
-			if strings.Contains(bar, no) {
-				t.Errorf("row %d: key bar %q has %s", i+1, bar, no)
-			}
+		if strings.Contains(bar, "add") || !strings.Contains(bar, "x remove") {
+			t.Errorf("row %d: key bar %q", i+1, bar)
 		}
 		press(m, kDown)
 	}
@@ -552,7 +553,7 @@ func TestReviewAccept(t *testing.T) {
 		t.Errorf("calls %q", got)
 	}
 	s := plainFrame(m)
-	if !strings.Contains(s, "accepted team-ctx 8b01d77") || !strings.Contains(s, "8b01d77   up to date") {
+	if !strings.Contains(s, "accepted team-ctx 8b01d77") || !strings.Contains(s, "8b01d77  up to date") {
 		t.Errorf("Sources doesn't show the accept:\n%s", s)
 	}
 }
@@ -1051,4 +1052,82 @@ func TestSourcesDialogEdges(t *testing.T) {
 			t.Errorf("the commits are cut:\n%s", plainFrame(m))
 		}
 	})
+}
+
+// BINDINGS shows the names that fit and +N for the others; the card lists
+// them all.
+func TestSourcesBindings(t *testing.T) {
+	m := onSources(newFake(), 120, 34, false)
+	s := plainFrame(m)
+	for _, want := range []string{"BINDINGS", "go-repos +1", "infra", "everywhere", "used by   bindings go-repos, review"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Sources doesn't show %q:\n%s", want, s)
+		}
+	}
+	for _, tc := range []struct {
+		names []string
+		w     int
+		want  string
+	}{
+		{nil, 12, ""},
+		{[]string{"a", "b"}, 12, "a, b"},
+		{[]string{"go-repos", "review", "infra"}, 12, "go-repos +2"},
+		{[]string{"a-very-long-binding", "b"}, 12, "a-very-l… +1"},
+		{[]string{"a-very-long-binding"}, 12, "a-very-long…"},
+	} {
+		if got := bindingsCell(lines(tc.names...), tc.w); got != tc.want || theme.Width(got) > tc.w {
+			t.Errorf("bindingsCell(%q, %d) = %q, want %q", tc.names, tc.w, got, tc.want)
+		}
+	}
+}
+
+// x lists what goes; esc changes nothing, and x again removes it.
+func TestSourcesRemove(t *testing.T) {
+	f := newFake()
+	m := onSources(f, 120, 34, false)
+	press(m, srcKey("x"))
+	if !strings.Contains(plainFrame(m), "╭─ Remove team-ctx ─") {
+		t.Fatalf("no remove dialog:\n%s", plainFrame(m))
+	}
+	s := dialogText(m)
+	for _, want := range []string{"✕ source team-ctx git@github.com:acme/team-ctx.git", "− binding go-repos collections team-ctx:essentials instructions team-ctx:go/style.md",
+		"✕ binding review nothing else is left in it", "Its accepted commit goes from ctxtra.lock", "esc Cancel", "x Remove"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("remove dialog without %q:\n%s", want, s)
+		}
+	}
+	press(m, kEsc)
+	if len(m.dialogs) > 0 || len(f.calls()) > 0 || len(m.snap.Sources.Sources) != 5 {
+		t.Fatalf("esc: dialogs %d, calls %q", len(m.dialogs), f.calls())
+	}
+	// The dialog removes only after it showed its last row.
+	press(m, srcKey("x"))
+	plainFrame(m)
+	press(m, srcKey("x"))
+	if !slices.Equal(f.src.removed, []string{"team-ctx"}) || len(m.dialogs) > 0 {
+		t.Fatalf("removed %q, dialogs %d", f.src.removed, len(m.dialogs))
+	}
+	s = plainFrame(m)
+	if !strings.Contains(s, "removed source team-ctx and every part of the config that named it") || strings.Contains(s, "team-ctx  ") {
+		t.Errorf("after the remove:\n%s", s)
+	}
+}
+
+// A remove whose uses changed while the dialog was open removes nothing
+// and shows them as they are now.
+func TestSourcesRemoveChanged(t *testing.T) {
+	f := newFake()
+	f.src.usesMoved = true
+	m := onSources(f, 120, 34, false)
+	press(m, srcKey("x"))
+	plainFrame(m)
+	press(m, kEnter)
+	s := dialogText(m)
+	if len(f.src.removed) > 0 || !strings.Contains(s, "nothing was removed") || !strings.Contains(s, "binding infra skills team-ctx:deploy") {
+		t.Fatalf("uses changed while the dialog was open:\n%s", s)
+	}
+	press(m, srcKey("x"))
+	if !slices.Equal(f.src.removed, []string{"team-ctx"}) {
+		t.Errorf("removed %q", f.src.removed)
+	}
 }

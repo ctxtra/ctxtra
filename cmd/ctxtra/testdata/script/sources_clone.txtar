@@ -56,18 +56,19 @@ stdout 'accepted team-ctx'
 exec ctxtra doctor notes
 stdout 'source team-ctx: repo ~/dev/team-ctx, branch main, at [0-9a-f]{7}'
 
-# Removing a source keeps bindings and reports each dangling reference.
+# Removing a source takes the bindings that had only its files.
 exec ctxtra source remove team-ctx --dry-run
 stdout '^would remove source team-ctx from ~/.config/ctxtra/config.yaml$'
+stdout '^would remove binding me: nothing else is left in it$'
 grep 'team-ctx:' .config/ctxtra/config.yaml
 exec ctxtra source remove team-ctx
 stdout '^removed source team-ctx from ~/.config/ctxtra/config.yaml$'
-stderr '^warning: binding me still uses team-ctx:jira-ticket.md; that entry is an error until you remove it$'
-stderr '^warning: binding team still uses team-ctx:services-overview.md; that entry is an error until you remove it$'
-! grep '^  team-ctx:' .config/ctxtra/config.yaml
+stdout '^removed binding me: nothing else is left in it$'
+stdout '^removed binding team: nothing else is left in it$'
+! stderr .
+! grep 'team-ctx' .config/ctxtra/config.yaml
 ! grep '^  team-ctx:' .config/ctxtra/ctxtra.lock
-! exec ctxtra context files notes
-stderr 'the config has no source team-ctx'
+exec ctxtra context files notes
 ! stdout 'jira-ticket.md'
 
 -- notes/.keep --

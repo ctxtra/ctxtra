@@ -9,6 +9,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
@@ -49,6 +50,11 @@ type SourcesBackend interface {
 	// machine doesn't have it, as source download does; done says what it
 	// did, as source download says it.
 	Download(ctx context.Context, name string) (done Line, err error)
+	// RemoveSource removes source name, its lock entry and what r lists
+	// from the config, as source remove does, when that is still what
+	// removing it takes out. Otherwise it removes nothing and returns what
+	// removing it takes out now.
+	RemoveSource(ctx context.Context, name string, r *SourceRemoval) (fresh *SourceRemoval, err error)
 }
 
 // SourcesData is Sources' part of the snapshot.
@@ -100,8 +106,32 @@ type Source struct {
 	// Gives is what its manifest offers; Manifest is false without one.
 	Gives    []Line
 	Manifest bool
-	// UsedBy are the bindings that take something from it.
+	// UsedBy are the bindings that name it, also through the config's
+	// collections.
 	UsedBy []Line
+	// Removal is what removing it takes out of the config.
+	Removal SourceRemoval
+}
+
+// SourceRemoval is what removing a source takes out of the config, besides
+// the source itself and its lock entry.
+type SourceRemoval struct {
+	// Parts are the parts of the config that go, or lose entries, in the
+	// order source remove lists them.
+	Parts []RemovalPart
+	// Token is the backend's own, for RemoveSource to compare.
+	Token any
+}
+
+// RemovalPart is a part of the config that goes, or loses entries.
+type RemovalPart struct {
+	// What names the part, such as "binding go-repos".
+	What Line
+	// Why says why the whole part goes; empty when it stays.
+	Why Line
+	// Entries are the entries that go from a part that stays, such as
+	// "instructions team-ctx:go.md".
+	Entries []Line
 }
 
 // SourceState is a source's state on this machine, the one its row shows.
@@ -153,6 +183,7 @@ var (
 	keyCheckNow = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "check now"))
 	keyTrust    = key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "trust"))
 	keyDownload = key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "download"))
+	keyRemove   = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "remove"))
 )
 
 // sourcesScreen is Sources: the sources, their updates and the review.
@@ -313,6 +344,9 @@ func (s *sourcesScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			}
 			return sourceNoteMsg{done.String(), false}
 		}), true
+	case key.Matches(k, keyRemove):
+		s.note = ""
+		return openDialog(&removeDialog{a: s.a, src: *r, removal: r.Removal}), true
 	}
 	return nil, false
 }
@@ -340,7 +374,7 @@ func (s *sourcesScreen) Keys() []key.Binding {
 		for _, k := range []struct {
 			b  key.Binding
 			ok bool
-		}{{keyReview, r.canReview()}, {keyCheckNow, r.CanCheck}, {keyTrust, r.canTrust()}, {keyDownload, r.Missing}} {
+		}{{keyReview, r.canReview()}, {keyCheckNow, r.CanCheck}, {keyTrust, r.canTrust()}, {keyDownload, r.Missing}, {keyRemove, true}} {
 			if k.ok {
 				ks = append(ks, k.b)
 			}
@@ -394,35 +428,52 @@ func (s *sourcesScreen) View(p theme.Palette, w, h int) []string {
 
 // table is the sources' table, with rows top to top+n.
 func (s *sourcesScreen) table(p theme.Palette, w, top, n int) []string {
-	heads := []string{"", "NAME", "TYPE", "FOLLOWS", "ACCEPTED", "STATE", "CHECKED"}
-	widths := []int{3, 16, 6, 16, 10, 0, 8}
+	heads := []string{"", "NAME", "FOLLOWS", "ACCEPTED", "STATE", "BINDINGS", "CHECKED"}
+	widths := []int{3, 15, 13, 9, 0, bindingsWidth, 7}
 	wide := w >= 90
 	if !wide {
-		heads = []string{"", "NAME", "FOLLOWS", "STATE", "CHECKED"}
-		widths = []int{3, 16, 16, 0, 8}
+		heads = []string{"", "NAME", "STATE", "BINDINGS", "CHECKED"}
+		widths = []int{3, 15, 0, bindingsWidth, 7}
 	}
 	var rows [][]theme.Cell
 	for _, r := range s.data.Sources[top:min(top+n, len(s.data.Sources))] {
 		icon, state := s.stateCells(p, &r)
-		kind := "repo"
-		if r.Dir {
-			kind = "dir"
-		}
 		checked := theme.Cell{C: p.Dim}
 		if !r.Checked.IsZero() {
 			checked.S = s.age(r.Checked)
 		}
 		row := []theme.Cell{icon, {S: r.Name, C: p.Text, Bold: true}}
 		if wide {
-			row = append(row, theme.Cell{S: kind, C: p.Sub})
+			row = append(row, theme.Cell{S: r.Follows.String(), C: p.Sub}, theme.Cell{S: r.Accepted.String(), C: p.Detail})
 		}
-		row = append(row, theme.Cell{S: r.Follows.String(), C: p.Sub})
-		if wide {
-			row = append(row, theme.Cell{S: r.Accepted.String(), C: p.Detail})
-		}
-		rows = append(rows, append(row, state, checked))
+		rows = append(rows, append(row, state, theme.Cell{S: bindingsCell(r.UsedBy, bindingsWidth-1), C: p.Sub}, checked))
 	}
 	return p.Table(w, heads, widths, rows, s.sel-top)
+}
+
+// bindingsWidth is the width of the table's BINDINGS column.
+const bindingsWidth = 13
+
+// bindingsCell is the names joined with commas in at most w cells: the
+// names that fit, then +N for the others. The card lists them all.
+func bindingsCell(names []Line, w int) string {
+	for k := len(names); k > 0; k-- {
+		s := joinSep(names[:k], ", ")
+		if k < len(names) {
+			s += fmt.Sprintf(" +%d", len(names)-k)
+		}
+		if theme.Width(s) <= w {
+			return s
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	more := ""
+	if len(names) > 1 {
+		more = fmt.Sprintf(" +%d", len(names)-1)
+	}
+	return ansi.Truncate(names[0].String(), max(w-theme.Width(more), 1), "…") + more
 }
 
 // stateCells are the icon and the state of a row.
@@ -526,7 +577,7 @@ func (s *sourcesScreen) card(p theme.Palette, w int) []string {
 	var bs []string
 	for _, k := range s.Keys()[1:] {
 		hl := k.Help()
-		label := map[string]string{"review": "Review", "check now": "Check now", "trust": "Trust", "download": "Download"}[hl.Desc]
+		label := map[string]string{"review": "Review", "check now": "Check now", "trust": "Trust", "download": "Download", "remove": "Remove"}[hl.Desc]
 		if hl.Desc == "review" && r.State == SourceUpdate {
 			label = "Review the update"
 		}
@@ -814,6 +865,175 @@ func (d *trustDialog) View(p theme.Palette, w, h int) []string {
 		label = "Show the rest"
 	}
 	bs := p.Button("t", label, true, c)
+	if !d.busy {
+		bs = p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + bs
+	}
+	return append(out, theme.Split(where, bs, w, c))
+}
+
+// removeDoneMsg is the end of a remove from d.
+type removeDoneMsg struct {
+	d     *removeDialog
+	fresh *SourceRemoval
+	err   error
+}
+
+// removeDialog lists what removing a source takes out of the config, and
+// removes exactly that on x or enter, once all of it was shown: when it
+// doesn't fit, x shows the rest first.
+type removeDialog struct {
+	a       *app
+	src     Source
+	removal SourceRemoval
+	busy    bool
+	// changed is set when what the remove takes out changed since the
+	// dialog showed it; err is a failed remove.
+	changed bool
+	err     error
+	// off is the first row shown, page the rows at the last draw; seen is
+	// set once the last row was shown.
+	off, page int
+	seen      bool
+}
+
+var keyRemoveConfirm = key.NewBinding(key.WithKeys("x", "enter"), key.WithHelp("x", "remove"))
+
+func (d *removeDialog) Title() string       { return "Remove " + d.src.Name }
+func (d *removeDialog) Width(w int) int     { return min(w-20, 76) }
+func (d *removeDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll, keyRemoveConfirm} }
+
+// Busy is set while the remove is written.
+func (d *removeDialog) Busy() bool { return d.busy }
+
+func (d *removeDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case removeDoneMsg:
+		if msg.d != d {
+			return nil, false
+		}
+		d.busy = false
+		switch {
+		case msg.err != nil:
+			d.err = msg.err
+		case msg.fresh != nil:
+			d.removal, d.changed, d.err, d.off, d.seen = *msg.fresh, true, nil, 0, false
+		default:
+			note := "removed source " + d.src.Name
+			if len(d.removal.Parts) > 0 {
+				note += " and every part of the config that named it"
+			}
+			return tea.Batch(closeDialog(d), func() tea.Msg { return sourceNoteMsg{note, false} }), true
+		}
+		return nil, true
+	case tea.KeyPressMsg:
+		switch {
+		case d.busy:
+			// The write runs to its end: esc doesn't leave it unseen.
+			return nil, true
+		case key.Matches(msg, keyUp):
+			d.off--
+			return nil, true
+		case key.Matches(msg, keyDown):
+			d.off++
+			return nil, true
+		case !key.Matches(msg, keyRemoveConfirm):
+			return nil, false
+		case !d.seen:
+			d.off += max(d.page-1, 1)
+			return nil, true
+		}
+		d.busy = true
+		b, ctx, name, r := d.a.backend, d.a.ctx, d.src.Name, d.removal
+		return d.a.write("removing "+name, func() tea.Msg {
+			fresh, err := b.RemoveSource(ctx, name, &r)
+			return removeDoneMsg{d, fresh, err}
+		}), true
+	}
+	return nil, false
+}
+
+func (d *removeDialog) View(p theme.Palette, w, h int) []string {
+	c := p.Panel
+	var out []string
+	para := func(s string, fg color.Color) {
+		for _, l := range theme.Wrap(s, w) {
+			out = append(out, theme.Row(w, c, theme.Paint(l, fg, c, false)))
+		}
+	}
+	if d.changed {
+		para("The config changed since this dialog opened: nothing was removed. Check the list again.", p.Warn)
+		out = append(out, theme.Space(w, c))
+	}
+	para("Removing "+d.src.Name+" takes these out of the config:", p.Sub)
+	out = append(out, theme.Space(w, c))
+	type row struct {
+		icon string
+		gone bool
+		what string
+		text []string
+	}
+	rows := []row{{"✕", true, "source " + d.src.Name, []string{d.src.Location.String()}}}
+	for _, pt := range d.removal.Parts {
+		if !pt.Why.Empty() {
+			rows = append(rows, row{"✕", true, pt.What.String(), []string{pt.Why.String()}})
+			continue
+		}
+		var es []string
+		for _, e := range pt.Entries {
+			es = append(es, e.String())
+		}
+		rows = append(rows, row{"−", false, pt.What.String(), es})
+	}
+	lw := 0
+	for _, r := range rows {
+		lw = max(lw, theme.Width(r.what))
+	}
+	lw = min(lw+2, w/2)
+	for _, r := range rows {
+		icon, fg := theme.Paint(r.icon+" ", p.Warn, c, true), p.Sub
+		if r.gone {
+			icon = theme.Paint(r.icon+" ", p.Err, c, true)
+		}
+		label := theme.Fit(theme.Paint(ansi.Truncate(r.what, lw-1, "…"), p.Text, c, false), lw, c)
+		first := true
+		for _, t := range r.text {
+			for _, l := range wrapCells(t, max(w-2-lw, 1)) {
+				lead := theme.Space(2+lw, c)
+				if first {
+					lead, first = icon+label, false
+				}
+				out = append(out, theme.Row(w, c, lead, theme.Paint(l, fg, c, false)))
+			}
+		}
+	}
+	out = append(out, theme.Space(w, c))
+	rest := "Its folder stays on disk. Other parts of the config stay as they are."
+	if !d.src.Dir {
+		rest = "Its accepted commit goes from ctxtra.lock. Other parts of the config stay as they are."
+	}
+	para(rest, p.Dim)
+	if d.err != nil {
+		out = append(out, theme.Space(w, c))
+		para("✕ "+NewLine(d.err.Error()).String(), p.Err)
+	}
+	page := max(h-2, 1)
+	d.page = page
+	d.off = max(min(d.off, len(out)-page), 0)
+	end := min(d.off+page, len(out))
+	d.seen = d.seen || end == len(out)
+	where := ""
+	if len(out) > page {
+		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(out)), p.Dim, c, false)
+	}
+	out = append(out[d.off:end:end], theme.Space(w, c))
+	label := "Remove"
+	switch {
+	case d.busy:
+		label = "Removing…"
+	case !d.seen:
+		label = "Show the rest"
+	}
+	bs := p.Button("x", label, true, c)
 	if !d.busy {
 		bs = p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + bs
 	}

@@ -585,10 +585,16 @@ Exit code: 0 without errors, also with warnings; 1 with errors.`,
 func (a *app) sourceRemoveCmd() *cobra.Command {
 	var dryRun bool
 	c := &cobra.Command{
-		Use:     "remove NAME",
-		Short:   "Remove a source and its accepted commit",
-		Example: `  ctxtra source remove team`,
-		Args:    exactly("NAME"),
+		Use:   "remove NAME",
+		Short: "Remove a source, its accepted commit and every part of the config that names it",
+		Long: `Remove a source, its accepted commit and every part of the config that names
+it: entries from the source in bindings and collections, the config's skills
+and MCP servers in it, the entries that name those, and bindings and
+collections left with nothing. It prints each one; --dry-run prints them and
+changes nothing.`,
+		Example: `  ctxtra source remove team --dry-run
+  ctxtra source remove team`,
+		Args: exactly("NAME"),
 		RunE: a.run(func(_ *cobra.Command, args []string) error {
 			s := newSources(a.IO)
 			return s.result("source remove", s.removeSource(args[0], dryRun))

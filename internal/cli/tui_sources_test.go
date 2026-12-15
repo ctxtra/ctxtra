@@ -320,8 +320,10 @@ func TestTUIDismissAfterAnotherAccept(t *testing.T) {
 	}
 }
 
-// Used by: a binding that takes a source's collection through the
-// config's own collection uses it; one with only a ! entry of it doesn't.
+// Used by: the bindings that name the source, as source remove finds
+// them: also through the config's collections and servers, and with !
+// entries; a pattern over names doesn't name it. The app's remove takes
+// them out as listed, and removes nothing when the config changed since.
 func TestTUIUsedBy(t *testing.T) {
 	h := testenv.Home(t)
 	url, _ := teamRepo(t, h, "team", map[string]string{
@@ -353,9 +355,31 @@ bindings:
 	for _, l := range sourceRow(t, "team").UsedBy {
 		got = append(got, l.String())
 	}
-	if strings.Join(got, ",") != "through-local,direct,alias,alias-glob" {
+	if strings.Join(got, ",") != "through-local,only-not,direct,alias,server-left-out,alias-left-out" {
 		t.Errorf("used by %q", got)
 	}
+
+	b, r := tuiBackend{}, sourceRow(t, "team").Removal
+	testenv.Write(t, cfg, strings.Replace(string(mustRead(t, cfg)), "  - {name: direct,", "  - {name: direct2, location: {dirs: ['~/dev/**']}, instructions: ['team:a.md']}\n  - {name: direct,", 1))
+	fresh, err := b.RemoveSource(t.Context(), "team", &r)
+	if err != nil || fresh == nil || !strings.Contains(string(mustRead(t, cfg)), "team:") {
+		t.Fatalf("remove after a change: %v, fresh %+v", err, fresh)
+	}
+	if fresh, err := b.RemoveSource(t.Context(), "team", fresh); err != nil || fresh != nil {
+		t.Fatalf("remove: %v, fresh %+v", err, fresh)
+	}
+	if text := string(mustRead(t, cfg)); strings.Contains(text, "team") || !strings.Contains(text, "alias-glob") {
+		t.Errorf("config after the remove:\n%s", text)
+	}
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 func TestTUIDownloadWithoutAcceptedCommit(t *testing.T) {

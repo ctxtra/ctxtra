@@ -623,15 +623,9 @@ team-ctx: not accepted (--dry-run); to accept it, run in a terminal: ctxtra sour
 $ ctxtra source remove team-ctx
 [stdout]
 removed source team-ctx from ~/.config/ctxtra/config.yaml
-[stderr]
-warning: binding team still uses team-ctx:guide.md; that entry is an error until you remove it
-warning: binding team still uses team-ctx:skills/tool; that entry is an error until you remove it
+removed binding team: nothing else is left in it
 [ctxtra.lock]
 schema: ctxtra/lock/v1
-
-$ ctxtra binding remove team
-[stdout]
-removed binding team from ~/.config/ctxtra/config.yaml
 
 $ ctxtra source add --repo https://127.0.0.1:{port}/team-ctx
 [stdout]

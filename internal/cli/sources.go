@@ -10,7 +10,6 @@ import (
 	"os"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -964,8 +963,9 @@ func trustTarget(env *resolve.Env, name string) (src *config.Source, real string
 	return src, real, remotes, nil
 }
 
-// removeSource is source remove: the source and its lock entry go; entries
-// that use it are left for the user, with a warning.
+// removeSource is source remove: the source, its lock entry and every
+// part of the config that names it go, in one write; see
+// config.SourceUses.
 func (s *sources) removeSource(name string, dryRun bool) error {
 	env, err := s.load()
 	if err != nil {
@@ -974,24 +974,20 @@ func (s *sources) removeSource(name string, dryRun bool) error {
 	if env.Config.Source(name) == nil {
 		return fmt.Errorf("no source named %s in %s", name, paths.Tilde(s.file))
 	}
-	verb := "removed"
-	if dryRun {
-		verb = "would remove"
-	} else if err := s.write(func(tx *edit.Tx) error { return tx.Config.Remove(config.Sources, name) }); err != nil {
-		return err
+	u := env.Config.SourceUses(name)
+	verb := "would remove"
+	if !dryRun {
+		verb = "removed"
+		if err := s.write(func(tx *edit.Tx) error {
+			u, err = removeUses(tx, s.files.Options, name)
+			return err
+		}); err != nil {
+			return err
+		}
 	}
 	fmt.Fprintf(s.Out, "%s source %s from %s\n", verb, name, paths.Tilde(s.file))
-	for _, b := range env.Config.Bindings {
-		for _, e := range slices.Concat(b.Instructions, b.Skills, b.SkillDirs, b.MCPServers, b.Collections) {
-			if e.InSource && e.Source == name {
-				fmt.Fprintf(s.Err, "warning: binding %s still uses %s; that entry is an error until you remove it\n", b.Name, e.Text)
-			}
-		}
-	}
-	for _, d := range env.Config.Skills {
-		if d.Folder.InSource && d.Folder.Source == name {
-			fmt.Fprintf(s.Err, "warning: the config's skill %s is %s; bindings that name it get an error until you change it\n", d.Name, d.Folder.Text)
-		}
+	for _, l := range usesLines(u) {
+		fmt.Fprintf(s.Out, "%s %s\n", verb, l)
 	}
 	if dryRun {
 		fmt.Fprintln(s.Out, "nothing changed (--dry-run)")
@@ -1004,6 +1000,34 @@ func (s *sources) removeSource(name string, dryRun bool) error {
 	}
 	s.cleanStore()
 	return nil
+}
+
+// removeUses takes source name and its uses out of the config of tx, as
+// the config is under the write's lock, and returns the uses.
+func removeUses(tx *edit.Tx, opts config.Options, name string) (*config.SourceUses, error) {
+	c := config.Parse(tx.Config.Bytes(), opts)
+	if c.Source(name) == nil {
+		return nil, fmt.Errorf("the config has no source %s", name)
+	}
+	u := c.SourceUses(name)
+	return u, u.Remove(tx.Config)
+}
+
+// usesLines are the parts of u that go, and the entries that go from the
+// parts that stay, a line each: what source remove prints after removed.
+func usesLines(u *config.SourceUses) []string {
+	var out []string
+	for _, p := range u.Parts {
+		what := p.Section.Kind() + " " + p.Name
+		if p.Gone {
+			out = append(out, what+": "+p.Why)
+			continue
+		}
+		for _, e := range p.Entries {
+			out = append(out, "from "+what+": "+e.Key+" "+e.Text)
+		}
+	}
+	return out
 }
 
 // cleanStore deletes the commits no session used for a while, except the

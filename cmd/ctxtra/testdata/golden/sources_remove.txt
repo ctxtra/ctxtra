@@ -1,0 +1,78 @@
+
+$ ctxtra source remove team --dry-run
+[stdout]
+would remove source team from ~/.config/ctxtra/config.yaml
+would remove skill review: its folder is team:skills/review
+would remove MCP server jira: it is team:jira
+would remove collection kit: nothing else is left in it
+would remove from collection mixed: instructions team:a.md
+would remove from binding keep: instructions team:a.md
+would remove from binding keep: skills review
+would remove from binding keep: mcp-servers jira
+would remove binding only-team: nothing else is left in it
+would remove binding through-kit: nothing else is left in it
+would remove binding in-set: it applies only in team:go
+would remove from binding in-two-sets: location.repo-sets team:go
+nothing changed (--dry-run)
+
+$ ctxtra source remove team
+[stdout]
+removed source team from ~/.config/ctxtra/config.yaml
+removed skill review: its folder is team:skills/review
+removed MCP server jira: it is team:jira
+removed collection kit: nothing else is left in it
+removed from collection mixed: instructions team:a.md
+removed from binding keep: instructions team:a.md
+removed from binding keep: skills review
+removed from binding keep: mcp-servers jira
+removed binding only-team: nothing else is left in it
+removed binding through-kit: nothing else is left in it
+removed binding in-set: it applies only in team:go
+removed from binding in-two-sets: location.repo-sets team:go
+
+$ ctxtra doctor notes
+[stdout]
+ctxtra dev: release check off (check-releases: false)
+folders:
+  config: $WORK/.config/ctxtra
+  data: $WORK/.local/share/ctxtra
+  state: $WORK/.local/state/ctxtra
+  cache: $WORK/.cache/ctxtra
+profiles: none
+config: $WORK/.config/ctxtra/config.yaml
+  bindings: 3
+  source other: dir ~/other: read live, changes apply without review
+  skill name mine -> other:skills/mine (binding keep)
+
+session folder: $WORK/notes
+  agent: none set up: bindings with agents don't apply
+  file: $WORK/other/b.md (2 chars, keep)
+  skill: mine ($WORK/other/skills/mine/SKILL.md, keep)
+
+hooks:
+  claude-code: not set up  ($WORK/.claude/settings.json)
+    MCP: no MCP entry (~/.claude.json)
+  codex: not set up  ($WORK/.codex/hooks.json)
+    MCP: no MCP entry (~/.codex/config.toml)
+  pi: not set up  ($WORK/.pi/agent/extensions/ctxtra.ts)
+    MCP: no MCP entry (~/.pi/agent/mcp.json)
+  opencode: not set up  ($WORK/.config/opencode/plugins/ctxtra.ts)
+    MCP: no MCP entry (~/.config/opencode/opencode.json)
+  muse: not set up  ($WORK/.config/muse/settings.json)
+    MCP: no MCP entry (~/.config/muse/settings.json)
+  hermes-agent: not set up  ($WORK/.hermes/plugins/ctxtra/__init__.py)
+  dsh: not set up  ($WORK/.dsh/cordis.patch.yml)
+  cursor: not set up  ($WORK/.cursor/hooks.json)
+    MCP: no MCP entry (~/.cursor/mcp.json)
+  github-copilot: not set up  ($WORK/.copilot/hooks/ctxtra.json)
+  antigravity: not set up  ($WORK/.gemini/config/hooks.json)
+    MCP: no MCP entry (~/.gemini/config/mcp_config.json)
+  devin: not set up  ($WORK/.config/devin/config.json)
+
+last hook runs here:
+  none yet
+
+$ ctxtra source remove team
+[exit 1]
+[stderr]
+ctxtra source remove: no source named team in ~/.config/ctxtra/config.yaml
