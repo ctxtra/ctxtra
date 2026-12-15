@@ -20,7 +20,6 @@ import (
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
-	"github.com/ctxtra/ctxtra/internal/tui"
 	"github.com/ctxtra/ctxtra/internal/update"
 )
 
@@ -347,11 +346,11 @@ func (h *hookReader) Read(p []byte) (int, error) {
 }
 
 // The review shows B; a check then finds C, which another terminal
-// dismisses. Dismissing B (the review's d, Home's d, the CLI's no) dismisses
+// dismisses. Dismissing B (the review's d, the CLI's no) dismisses
 // nothing and says C was found; dismissing B before C was found and
 // dismissed ends the same. The lock doesn't change.
 func TestDismissGuarded(t *testing.T) {
-	for _, by := range []string{"review", "home", "cli"} {
+	for _, by := range []string{"review", "cli"} {
 		for _, first := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s first %v", by, first), func(t *testing.T) {
 				_, dir := reviewSetup(t, nil)
@@ -395,27 +394,11 @@ func TestDismissGuarded(t *testing.T) {
 					if !doc.CanDismiss() {
 						t.Fatal("no dismiss")
 					}
-					// Home shows the row of the snapshot read before the
-					// other check.
-					row := sourceRow(t, "team")
-					if row.Head.String() != source.Short(b) {
-						t.Fatalf("Home shows %s, want B %s", row.Head, source.Short(b))
-					}
 					if !first {
 						other()
 					}
 					var err error
-					if by == "review" {
-						newer, err = dismissReview(doc)
-					} else {
-						var line tui.Line
-						line, err = (tuiBackend{}).DismissHead(t.Context(), &row)
-						if line.String() == source.Short(c) {
-							newer = c
-						} else {
-							newer = line.String()
-						}
-					}
+					newer, err = dismissReview(doc)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -448,7 +431,7 @@ func TestDismissGuarded(t *testing.T) {
 	}
 }
 
-// With the head at the accepted commit, Home's d dismisses the commit
+// With the head at the accepted commit, dismissHead dismisses the commit
 // shown; a new source or a changed ref has no dismissal.
 func TestDismissUpToDateAndNoDismiss(t *testing.T) {
 	_, dir := reviewSetup(t, nil)
@@ -482,7 +465,7 @@ func TestDismissUpToDateAndNoDismiss(t *testing.T) {
 		t.Error("dismissed a changed ref's review")
 	}
 	if _, err := dismissHead("team", remote, "branch main", accepted, b); err == nil {
-		t.Error("Home dismissed for a changed ref")
+		t.Error("dismissed the head for a changed ref")
 	}
 }
 

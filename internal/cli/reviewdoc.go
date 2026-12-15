@@ -620,8 +620,8 @@ func dismissReview(doc *reviewDoc) (newer string, err error) {
 }
 
 // dismissHead dismisses commit, which a check found for source name at
-// remote that followed follows from the accepted commit accepted: Home's
-// dismissal; see dismissCommit. It dismisses nothing when the source
+// remote that followed follows from the accepted commit accepted; see
+// dismissCommit. It dismisses nothing when the source
 // changed since.
 func dismissHead(name, remote, follows, accepted, commit string) (newer string, err error) {
 	env := loadEnv()

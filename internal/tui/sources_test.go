@@ -668,13 +668,14 @@ func TestReviewHeaderNotes(t *testing.T) {
 	}
 }
 
-// c checks the selected source; a moved tag shows on its row and adds a
-// Home item.
+// c checks the selected source; a moved tag shows on its row, and Sources
+// counts it while Home's list leaves it out.
 func TestSourcesCheckNow(t *testing.T) {
 	f := newFake()
 	f.src.found = NewLine("c94e2a0")
 	f.snap.Sources.Sources[1].State, f.snap.Sources.Sources[1].CheckErr = SourceUpToDate, Line{}
 	m := onSources(f, 120, 34, false)
+	before := m.counts
 	press(m, kDown, srcKey("c"))
 	if got := f.calls(); !slices.Equal(got, []string{"check security-kit"}) {
 		t.Errorf("calls %q", got)
@@ -683,8 +684,12 @@ func TestSourcesCheckNow(t *testing.T) {
 	if !strings.Contains(s, "the tag moved to c94e2a0") || !strings.Contains(s, "checked security-kit: its newest commit is c94e2a0") {
 		t.Errorf("after the check:\n%s", s)
 	}
-	if !slices.ContainsFunc(attention(m.snap), func(it Item) bool { return it.Title.String() == "Review update · security-kit" }) {
-		t.Error("no Home item for the moved tag")
+	moved := func(it Item) bool { return it.Title.String() == "Review update · security-kit" }
+	if !slices.ContainsFunc(attention(m.snap), moved) || m.counts[Sources] != before[Sources]+1 || m.counts[Home] != before[Home] {
+		t.Errorf("counts %v, before the check %v", m.counts, before)
+	}
+	if slices.ContainsFunc(m.screens[Home].(*home).items, moved) {
+		t.Error("Home lists the moved tag")
 	}
 
 	// No check for a rev source: its row says why.

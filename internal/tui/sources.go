@@ -32,9 +32,6 @@ type SourcesBackend interface {
 	// check found a newer commit since: then it returns that commit and
 	// dismisses nothing.
 	Dismiss(ctx context.Context, r *Review) (newer Line, err error)
-	// DismissHead records the Head of s as dismissed, as Dismiss does for
-	// a review: Home's d, which dismisses the commit Home shows.
-	DismissHead(ctx context.Context, s *Source) (newer Line, err error)
 	// CheckNow runs the update check of source name now, as
 	// check-updates does for it, and returns the commit it found.
 	CheckNow(ctx context.Context, name string) (found Line, err error)
@@ -82,10 +79,8 @@ type Source struct {
 	CheckErr    Line
 	CheckFailed time.Time
 	// Head is a commit that a check found and the user hasn't reviewed,
-	// short; empty for none. HeadToken is the backend's own, for
-	// DismissHead.
-	Head      Line
-	HeadToken any
+	// short; empty for none.
+	Head Line
 	// Dismissed is the commit the user didn't accept, short; empty for
 	// none.
 	Dismissed Line
