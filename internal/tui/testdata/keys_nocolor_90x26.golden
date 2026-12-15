@@ -1,26 +1,26 @@
                                                                                           
-   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam      v0.7.0  [1m↑ 0.7.1[m   
-                                                                                          
- [7m▎ Home      [m[1m[m╭─ [1mKeys[m ───────────────────────────────────────────────────────╮  [7m[m[1m[m           
-   Doctor    [1m[m│ [1mThis screen[m                                                  │  [1m[m           
-             │ [1m↑↓[m        move                                               │             
-   Sources   [1m[m[7m[m│ [1menter[m     open                                               │  [1m[m[7mg…      [m   
-   Context   [1m[m│                                                              │  [1m[m     4m    
-   Agents    [1m[m[1m[m│ [1mEverywhere[m                                                   │  [1m[m[1m[mc…   1h    
-   MCP server[1m[m[1m[m│ [1m↑/k[m       up                                                 │  [1m[m[1m[m           
-             [1m[m│ [1m↓/j[m       down                                               │  [1m[me…         
-   Settings  [1m[m│ [1menter/→/l[m open                                               │  [1m[me…         
-   About     [1m[m[1m[m│ [1mtab/⇧tab[m  between the menu and the screen                    │  [1m[m[1m[mv…   2d    
-             │ [1mesc[m       back                                               │       2h    
-             │ [1mctrl+r[m    read ctxtra's state again                          │             
+   [1mctxtra_[m   [1m[m[1m[m[1m[m╭─ [1mKeys[m ───────────────────────────────────────────────────────╮  [1m[m[1m[m[1m[m [1m↑ 0.7.1[m   
+             │ [1mThis screen[m                                                  │             
+ [7m▎ Home      [m[1m[m│ [1m↑↓[m        move                                               │  [7m[m[1m[m           
+             │ [1menter[m     open                                               │             
+   Sources   [1m[m│ [1mi[m         details                                            │  [1m[m           
+   Context   [1m[m│ [1my[m         copy the command                                   │  [1m[m           
+   Agents    [1m[m[1m[m[1m[m[1m[m│ [1mr[m         release notes                                      │  [1m[m[1m[m[1m[m [1mr[m notes   
+   MCP server[1m[m[1m[m│ [1ms[m         star                                               │  [1m[m[1mtra[m        
+             │ [1mf[m         feedback                                           │             
+   Settings  [7m[m│                                                              │  [7mdownload[m   
+             [1m[m│ [1mEverywhere[m                                                   │  [1m[mup codex   
+             [1m[m│ [1m↑/k[m       up                                                 │  [1m[m      1h   
+             [1m[m│ [1m↓/j[m       down                                               │  [1m[m      1h   
+             [1m[m│ [1menter/→/l[m open                                               │  [1m[mle skill   
+             [1m[m│ [1mtab/⇧tab[m  between the menu and the screen                    │  [1m[m      4m   
+             [1m[m│ [1mesc[m       back                                               │  [1m[m           
+             [1m[m│ [1mctrl+r[m    read ctxtra's state again                          │  [1m[m           
              [1m[m│ [1m?[m         keys                                               │  [1m[m           
              │ [1mq[m         quit                                               │             
-             │ [1mctrl+c[m    quit, also while typing                            │             
-             │                                                              │             
              │                                                 [7m esc  Close [m │             
              │ ──────────────────────────────────────────────────────────── │             
-             │ [1mesc[m close                                                    │             
-             ╰──────────────────────────────────────────────────────────────╯             
-                                                                                          
+             │ [1mesc[m close                                                    │  ────────   
+             [1m[m[1m[m[1m[m╰──────────────────────────────────────────────────────────────╯  [1m[m[1m[m[1m[mback       
                                                                                           
                                                                                           

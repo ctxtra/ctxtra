@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Experimental
+
+- The app's Home shows how ctxtra is doing on one page, and the menu no longer has Doctor and About. Home has
+  the version and a newer release with its upgrade command and notes, then doctor's problems with their fixes
+  on `enter`, hook runs that failed in other folders, and the other screens' items, errors first. A short
+  summary says what applies in the folder, the agents set up and the number of sources. The last line has
+  ctxtra's GitHub page, the star and feedback; `i` shows where ctxtra's files are. Source updates show only on
+  Sources, and hook runs that worked aren't listed. With nothing wrong, Home says "Everything is set up."
+
 ## v0.8.0
 
 - Install and upgrade the latest stable release on macOS and Linux with `https://ctxtra.dev/install.sh`.

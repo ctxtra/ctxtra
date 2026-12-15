@@ -98,8 +98,8 @@ var (
 // newSettings is Settings: program settings and ctxtra's own skills.
 func newSettings(a *app) Screen { return &settingsScreen{app: a} }
 
-// settingsAttention is what needs the user on Settings: nothing. Doctor
-// reports an enabled skill whose files are missing.
+// settingsAttention is what needs the user on Settings: nothing. Home lists
+// doctor's issue for an enabled skill whose files are missing.
 func settingsAttention(*Snapshot) []Item { return nil }
 
 var (

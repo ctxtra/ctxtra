@@ -26,7 +26,7 @@ func srcKey(s string) tea.KeyPressMsg {
 // keyboard on it.
 func onSources(f *fake, w, h int, noColor bool) *model {
 	m := testModel(f, w, h, noColor)
-	press(m, kDown, kDown, kTab)
+	press(m, kDown, kTab)
 	return m
 }
 
@@ -785,7 +785,6 @@ func TestReviewRun(t *testing.T) {
 	m := newModel(&app{backend: f, ctx: context.Background(), now: func() time.Time { return now }}, true)
 	tm := teatest.NewTestModel(t, m, teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return strings.Contains(string(b), "Sources") }, teatest.WithDuration(5*time.Second))
-	tm.Send(kDown)
 	tm.Send(kDown)
 	tm.Send(kTab)
 	tm.Send(kEnter)

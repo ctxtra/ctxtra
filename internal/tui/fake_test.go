@@ -41,8 +41,8 @@ type fake struct {
 	// changeErr fails the next one.
 	changes   []string
 	changeErr error
-	// aboutCalls are the About actions run, in order: star, later, never,
-	// feedback.
+	// aboutCalls are the star and feedback actions run, in order: star,
+	// later, never, feedback.
 	aboutCalls []string
 	// starRes and starErr are what Star returns.
 	starRes     Starred
@@ -93,7 +93,7 @@ func newFake() *fake {
 	return f.withMCP()
 }
 
-// fakeDoctor is the previews' Doctor.
+// fakeDoctor is the previews' doctor report and failed hook runs.
 func fakeDoctor() DoctorData {
 	return DoctorData{
 		Issues: []Issue{
@@ -103,15 +103,13 @@ func fakeDoctor() DoctorData {
 				Details: []Line{NewLine("~/.codex/hooks.json: SessionStart has 3 of the 40 ctxtra hooks")},
 				Fix:     Fix{Action: FixRun, Kind: "setup", Name: "codex", Label: NewLine("set up codex")}},
 			{Error: true, Message: NewLine("~/.config/ctxtra/config.yaml: binding x: MCP server obs:grafana: it isn't approved on this machine; it is left out"),
-				Agents: []Line{NewLine("claude-code")}},
-			{Message: NewLine("team-ctx has new commits on main"),
-				Fix: Fix{Action: FixReview, Kind: "source-update", Name: "team-ctx", Label: NewLine("review")}},
+				Agents: []Line{NewLine("claude-code")}, Fix: Fix{Action: FixApprove, Kind: "mcp-approve", Name: "obs:grafana", Label: NewLine("approve")}},
+			{Message: NewLine("skill ctxtra-follow: its files are missing; sessions don't get it"),
+				Fix: Fix{Action: FixRun, Kind: "skill-install", Name: "ctxtra-follow", Label: NewLine("enable skill")}},
 		},
-		Runs: []HookRun{
-			{When: now.Add(-4 * time.Minute), Agent: NewLine("claude-code"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/api"), Result: NewLine("4 files, 3 skills")},
-			{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/api"), Result: NewLine("2 errors: binding infra: security-kit:infra.md not found"), Failed: true},
-			{When: now.Add(-3 * time.Hour), Agent: NewLine("pi"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/dotfiles"), Result: NewLine("1 file")},
-			{When: now.Add(-26 * time.Hour), Agent: NewLine("claude-code"), Event: NewLine("SubagentStart"), Folder: NewLine("~/dev/acme/web"), Result: NewLine("3 files, 2 skills")},
+		Failed: []HookRun{
+			{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/web"),
+				Error: NewLine("2 errors: binding infra: security-kit:infra.md not found")},
 		},
 		Log: NewLine("~/.local/state/ctxtra/log.jsonl"),
 		Folders: []Folder{{"config", NewLine("~/.config/ctxtra")}, {"data", NewLine("~/.local/share/ctxtra")},
@@ -328,7 +326,7 @@ func (f *fake) ShowSkill(_ context.Context, name string) (Text, error) {
 	return NewText(b.String()), nil
 }
 
-// fakeAbout is the previews' About.
+// fakeAbout is the previews' version, release and star.
 func fakeAbout() AboutData {
 	return AboutData{
 		Version: NewLine("v0.7.0"),

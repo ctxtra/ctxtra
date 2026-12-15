@@ -98,7 +98,7 @@ func TestGoldenFrames(t *testing.T) {
 		{name: "home_light_120x34", w: 120, h: 34, light: true},
 		{name: "home_nocolor_120x34", w: 120, h: 34, plain: true},
 		{name: "home_dark_90x26", w: 90, h: 26},
-		{name: "sources_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kDown, kDown}},
+		{name: "sources_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kDown}},
 		{name: "keys_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kHelp}},
 		{name: "keys_light_90x26", w: 90, h: 26, light: true, keys: []tea.KeyPressMsg{kHelp}},
 		{name: "keys_nocolor_90x26", w: 90, h: 26, plain: true, keys: []tea.KeyPressMsg{kHelp}},
@@ -152,7 +152,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Start {
 			t.Errorf("opened %s, want Get started", def(m.cur).title)
 		}
-		want := []string{"Get started", "Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About"}
+		want := []string{"Get started", "Home", "Sources", "Context", "Agents", "MCP servers", "Settings"}
 		if got := menu(m); !slices.Equal(got, want) {
 			t.Errorf("menu %q, want %q", got, want)
 		}
@@ -162,7 +162,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Home {
 			t.Errorf("opened %s, want Home", def(m.cur).title)
 		}
-		want := []string{"Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About"}
+		want := []string{"Home", "Sources", "Context", "Agents", "MCP servers", "Settings"}
 		if got := menu(m); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("menu %q, want %q", got, want)
 		}
@@ -173,8 +173,8 @@ func TestFirstScreen(t *testing.T) {
 		press(m, kEsc, kDown, kDown)
 		f.snap.NoAgentSetUp = false
 		press(m, kCtrlR)
-		if m.cur != Doctor {
-			t.Errorf("after a reload, the screen is %s, want Doctor", def(m.cur).title)
+		if m.cur != Sources {
+			t.Errorf("after a reload, the screen is %s, want Sources", def(m.cur).title)
 		}
 		if got := menu(m); got[0] != "Get started" {
 			t.Errorf("menu %q after setup, want Get started first", got)
@@ -191,11 +191,11 @@ func TestCounts(t *testing.T) {
 	}
 	t.Cleanup(func() { screens[i].attention = old })
 	m := testModel(newFake().bare(), 120, 34, false)
-	if m.counts[Sources] != 2 || m.counts[Home] != 2 || m.counts[Doctor] != 0 {
+	if m.counts[Sources] != 2 || m.counts[Home] != 2 || m.counts[Agents] != 0 {
 		t.Errorf("counts %v, want 2 on Sources and Home", m.counts)
 	}
 	lines := strings.Split(ansi.Strip(m.render()), "\n")
-	for _, want := range []string{" ▎ Home          2 ", "   Sources       2 ", "   Doctor          "} {
+	for _, want := range []string{" ▎ Home          2 ", "   Sources       2 ", "   Agents          "} {
 		if !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, want) }) {
 			t.Errorf("no menu line %q:\n%s", want, strings.Join(lines, "\n"))
 		}
@@ -277,7 +277,6 @@ func TestResize(t *testing.T) {
 		teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
 	tm.Send(kDown)
-	tm.Send(kDown)
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Sources")) })
 	tm.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("make the window at least 90×26")) })
@@ -350,7 +349,7 @@ func (r *rows) Update(msg tea.Msg) (tea.Cmd, bool) {
 // withRows makes Sources the rows screen for one test.
 func withRows(t *testing.T) *rows {
 	r := &rows{}
-	i := 2
+	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Sources })
 	old := screens[i].make
 	screens[i].make = func(*app) Screen { return r }
 	t.Cleanup(func() { screens[i].make = old })
@@ -362,7 +361,7 @@ func withRows(t *testing.T) *rows {
 func TestKeyboardOnly(t *testing.T) {
 	r := withRows(t)
 	m := testModel(newFake(), 90, 26, false)
-	press(m, kDown, kJ, kTab, kDown, kEnter)
+	press(m, kJ, kTab, kDown, kEnter)
 	if m.cur != Sources || r.sel != 1 || !r.card {
 		t.Fatalf("screen %s, row %d, card %v; want Sources, row 2 and its card", def(m.cur).title, r.sel+1, r.card)
 	}
@@ -394,7 +393,7 @@ func TestKeyboardOnly(t *testing.T) {
 func TestQuitWhileTyping(t *testing.T) {
 	r := withRows(t)
 	m := testModel(newFake(), 120, 34, false)
-	press(m, kDown, kDown, kEnter)
+	press(m, kDown, kEnter)
 	r.typing = true
 	if _, cmd := m.Update(kQ); cmd != nil {
 		t.Error("q quits while typing")

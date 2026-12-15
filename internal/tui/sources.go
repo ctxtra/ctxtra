@@ -131,7 +131,7 @@ const (
 	SourceLive
 	// SourceNotHere is a source that isn't on this machine.
 	SourceNotHere
-	// SourceBroken is a source with errors; Doctor shows them.
+	// SourceBroken is a source with errors; Home shows them.
 	SourceBroken
 	// SourceInactive is a source that isn't read for another reason; Why
 	// says it.
@@ -455,7 +455,7 @@ func (s *sourcesScreen) stateCells(p theme.Palette, r *Source) (icon, state them
 	case SourceNotHere:
 		return theme.Cell{S: "○", C: p.Dim, Bold: true}, theme.Cell{S: "not on this machine", C: p.Dim}
 	case SourceBroken:
-		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "errors: see Doctor", C: p.Err}
+		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "errors: see Home", C: p.Err}
 	case SourceInactive:
 		return warn("not read: see below")
 	}

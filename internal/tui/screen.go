@@ -17,14 +17,12 @@ type ScreenID int
 // The screens, in the order of the menu.
 const (
 	Home ScreenID = iota
-	Doctor
 	Sources
 	Context
 	Agents
 	MCP
 	Profiles
 	Settings
-	About
 	Start
 )
 
@@ -75,20 +73,20 @@ type Item struct {
 	// Source is the source of an item whose review a opens, and whose
 	// shown commit d dismisses when it has a Head.
 	Source *Source
+	// Issue is the issue of a Home item, whose dialog enter opens.
+	Issue *Issue
 }
 
 // screens are every screen, in the order of the menu. Each lives in its own
 // file, with its part of the backend and of the snapshot.
 var screens = []screenDef{
 	{Home, "Home", newHome, homeAttention},
-	{Doctor, "Doctor", newDoctor, doctorAttention},
 	{Sources, "Sources", newSources, sourcesAttention},
 	{Context, "Context", newContext, contextAttention},
 	{Agents, "Agents", newAgents, agentsAttention},
 	{MCP, "MCP servers", newMCP, mcpAttention},
 	{Profiles, "Profiles", newProfiles, profilesAttention},
 	{Settings, "Settings", newSettings, settingsAttention},
-	{About, "About", newAbout, aboutAttention},
 	{Start, "Get started", newStart, startAttention},
 }
 
@@ -110,10 +108,10 @@ var hidden = map[ScreenID]bool{Profiles: true}
 
 func screenVisible(id ScreenID) bool { return !hidden[id] }
 
-// menuOrder is the menu: Home and Doctor, what sessions get, ctxtra
-// itself, with Get started first when start is set.
+// menuOrder is the menu: Home, what sessions get, ctxtra's settings, with
+// Get started first when start is set.
 func menuOrder(start bool) []ScreenID {
-	order := []ScreenID{Home, Doctor, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings, About}
+	order := []ScreenID{Home, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings}
 	if start {
 		order = append([]ScreenID{Start, separator}, order...)
 	}

@@ -473,11 +473,20 @@ func (m *model) menu(p theme.Palette) []string {
 	return theme.Block(out, w, m.h, bg)
 }
 
+// barKeyer is a screen whose key bar has fewer keys than its key help:
+// it shows the others beside what they are for.
+type barKeyer interface{ BarKeys() []key.Binding }
+
 // keyBar is the keys of what has the keyboard: the menu or the screen.
 func (m *model) keyBar(p theme.Palette, w int) string {
 	ks := []key.Binding{keyMove, keyOpen}
 	if m.onScreen && m.started {
-		ks = append(m.screens[m.cur].Keys(), key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")))
+		s := m.screens[m.cur]
+		ks = s.Keys()
+		if b, ok := s.(barKeyer); ok {
+			ks = b.BarKeys()
+		}
+		ks = append(slices.Clip(ks), key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")))
 	}
 	return keyBar(p, w, append(ks, keyHelp, keyQuit))
 }

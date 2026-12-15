@@ -55,7 +55,7 @@ func (r *starRun) isFirst() bool {
 	return r.first
 }
 
-// aboutData is the app's About part of the snapshot.
+// aboutData is the app's version, release and star, for Home.
 func (b tuiBackend) aboutData(env *resolve.Env) tui.AboutData {
 	d := tui.AboutData{Version: tui.NewLine(b.version)}
 	m, path := update.Installed()
@@ -81,7 +81,7 @@ func (b tuiBackend) aboutData(env *resolve.Env) tui.AboutData {
 	return d
 }
 
-// installWords names an install method for About.
+// installWords names an install method for Home.
 func installWords(m update.Method) string {
 	switch m {
 	case update.Homebrew:

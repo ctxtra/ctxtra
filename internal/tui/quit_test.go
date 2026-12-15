@@ -102,13 +102,13 @@ func TestQuitIgnoresQueuedKeys(t *testing.T) {
 }
 
 // Writes on two screens, the first of which fails: the app quits when the
-// last one ends. Doctor's fix counts after its dialog closed.
+// last one ends. Home's fix counts after its dialog closed.
 func TestQuitWaitsForEveryWrite(t *testing.T) {
 	f := newFake()
 	f.setupErr = errors.New("permission denied")
 	m := testModel(f, 120, 34, false)
 	m.quitWait = 0
-	open(m, Doctor)
+	open(m, Home)
 	press(m, kEnter)
 	_, fix := m.Update(kEnter)
 	press(m, kEsc, kTab)
@@ -121,7 +121,7 @@ func TestQuitWaitsForEveryWrite(t *testing.T) {
 	if _, cmd := m.Update(kQ); quits(cmd) {
 		t.Fatal("the app quits while writes run")
 	}
-	if s := ansi.Strip(m.render()); !strings.Contains(s, "doctor: download…") || !strings.Contains(s, "setting up cursor…") {
+	if s := ansi.Strip(m.render()); !strings.Contains(s, "fixing: download…") || !strings.Contains(s, "setting up cursor…") {
 		t.Errorf("the writes aren't shown:\n%s", s)
 	}
 	if _, cmd := m.Update(setup()); quits(cmd) {

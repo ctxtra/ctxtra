@@ -1,19 +1,25 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
- [7m▎ Home          8 [m    [1mHome[m   8 things need you                                                                         
-   Doctor        [1m1 [m                                                                                                     
+ [7m▎ Home         10 [m    [1mHome[m   10 things need you                                                                        
                                                                                                                         
-   Sources       [1m3 [m    [7m▌ ✕  Doctor finds 3 errors        ~/.config/ctxtra/config.yaml: line 9: source security…      [m   
-   Context               [1m●[m  Review update · team-ctx     3f2a91c → 8b01d77                                        4m    
-   Agents        [1m1 [m      [1m✕[m  Fetch failed · security-kit  git ls-remote: github.com unreachable                    1h    
-   MCP servers   [1m2 [m      [1m![m  Trust notes again            its remotes changed                                            
+   Sources       [1m3 [m                                                                                                     
+   Context               [1mctxtra v0.7.0[m   installed with Homebrew                                                        
+   Agents        [1m1 [m      [1m↑ ctxtra v0.7.1 is available[m                            [1my[m copy the command   [1mr[m release notes   
+   MCP servers   [1m2 [m      Upgrade in your terminal: [1mbrew upgrade atelpis/tap/ctxtra[m                                      
+                                                                                                                        
+   Settings            [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted com…     download[m   
+                         [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.codex/hooks.json)       set up codex   
+                         [1m✕[m  Hook run failed · codex      ~/dev/acme/web: 2 errors: binding infra: secur…           1h   
+                         [1m✕[m  Fetch failed · security-kit  git ls-remote: github.com unreachable                     1h   
+                         [1m![m  skill ctxtra-follow: its files are missing; sessions don't get it            enable skill   
+                         [1m●[m  Review update · team-ctx     3f2a91c → 8b01d77                                         4m   
+                         [1m![m  Trust notes again            its remotes changed                                            
                          [1m▣[m  Set up cursor                found since the last setup                                     
-   Settings              [1m◇[m  Approve obs:grafana          approval needed: its definition changed since it was …         
-   About         [1m1 [m      [1m◇[m  Sign in to linear            needs sign-in: the provider rejected the refresh token   2d    
-                            ctxtra v0.7.1 is available   you have v0.7.0                                          2h    
+                         [1m◇[m  Approve obs:grafana          approval needed: its definition changed since …                
+                         [1m◇[m  Sign in to linear            needs sign-in: the provider rejected the refre…           2d   
                                                                                                                         
-                       [1m  ✓ [mopenspec and dotfiles fine · 4 instructions, 3 skills, 1 MCP server here                     
+                         here: 4 instructions, 3 skills, 1 MCP server · 3 of 5 agents set up · 5 sources                
                                                                                                                         
                        [1m  ☆ [mIs ctxtra useful to you? A star on GitHub helps others find it.                              
                            [1ms[m star   [1mn[m not now   [1mx[m don't ask again                                                       
@@ -22,13 +28,7 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
+                       ──────────────────────────────────────────────────────────────────────────────────────────────   
+                         github.com/ctxtra/ctxtra   [1m☆ [m[1ms[m star on GitHub   [1mf[m feedback                                     
                        [1m↑↓[m move    [1menter[m open    [1m?[m keys    [1mq[m quit                                                        
                                                                                                                         

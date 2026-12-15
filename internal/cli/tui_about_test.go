@@ -16,7 +16,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
 
-// About shows the release that the last check found, with the notes that
+// Home shows the release that the last check found, with the notes that
 // it stored for that version, cleaned.
 func TestAboutRelease(t *testing.T) {
 	h := testenv.Home(t)

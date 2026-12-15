@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,6 +20,7 @@ import (
 
 // The app runs setup, download, enabling a skill and profile clear;
 // decisions open their dialog or the sign-in; each says what enter does.
+// A review is Sources' own, so it has none.
 func TestTUIFixKinds(t *testing.T) {
 	for _, tc := range []struct {
 		fix   fix.Fix
@@ -30,7 +32,7 @@ func TestTUIFixKinds(t *testing.T) {
 		{fix.Fix{Kind: fix.Download}, tui.FixRun, "download"},
 		{fix.Fix{Kind: fix.SkillInstall, Arg: "ctxtra"}, tui.FixRun, "enable skill"},
 		{fix.Fix{Kind: fix.ProfileClear}, tui.FixRun, "clear profiles"},
-		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixReview, "review"},
+		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixNone, ""},
 		{fix.Fix{Kind: fix.Trust, Arg: "notes"}, tui.FixTrust, "trust"},
 		{fix.Fix{Kind: fix.Approve, Arg: "obs:grafana"}, tui.FixApprove, "approve"},
 		{fix.Fix{Kind: fix.SignIn, Arg: "obs:grafana"}, tui.FixSignIn, "sign in"},
@@ -173,31 +175,66 @@ bindings:
 	}
 }
 
-// Recent runs: the rotated log first, the latest run first, broken lines
-// and other records skipped, every folder.
-func TestTUIHookRuns(t *testing.T) {
+// A source to review is Sources' own item, with its review: the app's
+// doctor data leaves out the issues whose fix is a review.
+func TestTUIDoctorLeavesOutReviews(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+sources:
+  team:
+    repo: https://github.com/acme/team-ctx
+    branch: main
+bindings:
+  - name: all
+    instructions: [team:a.md]
+`)
+	r := report{version: "test"}
+	rep := r.doctorData(h)
+	reviews := 0
+	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
+		if it.Fix.Kind == fix.Review {
+			reviews++
+		}
+	}
+	if reviews == 0 {
+		t.Fatal("doctor reports no review: the test doesn't test anything")
+	}
+	if d := doctor(tuiBackend{version: "test", dir: h}); len(d.Issues) != 0 {
+		t.Errorf("issues %+v, want none", d.Issues)
+	}
+	s := snapshot(t, h)
+	if len(s.Sources.Sources) != 1 || s.Sources.Sources[0].State != tui.SourceToReview {
+		t.Errorf("Sources %+v, want team to review", s.Sources.Sources)
+	}
+}
+
+// Failed runs: of the latest run of each agent in each folder, those that
+// failed, the latest first; the rotated log is read, broken lines and other
+// records skipped, and the folder ctxtra started in is left out.
+func TestTUIFailedRuns(t *testing.T) {
 	h := testenv.Home(t)
 	log := paths.LogPath()
 	line := func(e hook.Entry) string { b, _ := json.Marshal(e); return string(b) + "\n" }
-	testenv.Write(t, log+".1", line(hook.Entry{Ts: "2026-12-07T10:00:00Z", Harness: "pi", Event: "SessionStart", Dir: filepath.Join(h, "a"), Files: []string{"x"}})+"{broken\n")
-	testenv.Write(t, log, line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "codex", Event: "SessionStart", Dir: filepath.Join(h, "b"), Errors: []string{"binding x: gone", "y"}})+
-		`{"ts":"2026-12-07T11:30:00Z","kind":"mcp","harness":"codex"}`+"\n"+
-		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: filepath.Join(h, "a"), Error: "can't read the config"})+
+	dir := func(name string) string { return filepath.Join(h, name) }
+	testenv.Write(t, log+".1", line(hook.Entry{Ts: "2026-12-07T10:00:00Z", Harness: "pi", Event: "SessionStart", Dir: dir("a"), Files: []string{"x"}})+
+		line(hook.Entry{Ts: "2026-12-07T09:30:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("d"), Error: "fixed since"})+"{broken\n")
+	testenv.Write(t, log, line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("b"), Errors: []string{"binding x: gone; run `ctxtra source download`", "y"}})+
+		`{"ts":"2026-12-07T11:30:00Z","kind":"mcp","harness":"codex","error":"proxy"}`+"\n"+
+		line(hook.Entry{Ts: "2026-12-07T10:30:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("d")})+
+		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: dir("c"), Error: "can't read the config"})+
+		line(hook.Entry{Ts: "2026-12-07T12:30:00Z", Harness: "claude-code", Event: "SessionStart", Dir: dir("here"), Error: "doctor's to report"})+
 		// A slow run that started first and ended last.
-		line(hook.Entry{Ts: "2026-12-07T09:00:00Z", Harness: "muse", Event: "SessionStart", Dir: filepath.Join(h, "c"), Skipped: "resume"}))
-	runs := hookRuns()
+		line(hook.Entry{Ts: "2026-12-07T09:00:00Z", Harness: "muse", Event: "SessionStart", Dir: dir("c"), Skipped: "resume"}))
 	var got []string
-	for _, r := range runs {
-		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), r.Result.String()}, " | "))
+	for _, r := range failedRuns(dir("here")) {
+		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), r.Error.String()}, " | "))
 	}
 	want := []string{
-		"12:00 | claude-code | SubagentStart | ~/a | can't read the config",
+		"12:00 | claude-code | SubagentStart | ~/c | can't read the config",
 		"11:00 | codex | SessionStart | ~/b | 2 errors: binding x: gone",
-		"10:00 | pi | SessionStart | ~/a | 1 file",
-		"09:00 | muse | SessionStart | ~/c | skipped: resume",
 	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") || !runs[0].Failed || runs[2].Failed {
-		t.Errorf("runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("failed runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

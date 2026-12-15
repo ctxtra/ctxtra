@@ -120,7 +120,7 @@ func (f *fake) withMCP() *fake {
 }
 
 // toMCP moves from the menu to MCP servers' rows.
-var toMCP = []tea.KeyPressMsg{kDown, kDown, kDown, kDown, kDown, kEnter}
+var toMCP = []tea.KeyPressMsg{kDown, kDown, kDown, kDown, kEnter}
 
 var (
 	kV = tea.KeyPressMsg{Code: 'v', Text: "v"}

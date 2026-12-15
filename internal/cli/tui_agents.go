@@ -42,7 +42,7 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 		}
 		switch {
 		case !h.known && rep.setupsErr != nil:
-			ag.State, ag.Note = tui.AgentUnknown, tui.NewLine("setup.json can't be read: see Doctor")
+			ag.State, ag.Note = tui.AgentUnknown, tui.NewLine("setup.json can't be read: see Home")
 		case !h.known:
 			ag.State = tui.AgentNotSetUp
 			if rep.readable && !rep.records.Seen(h.Agent) {

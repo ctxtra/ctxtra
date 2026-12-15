@@ -2,15 +2,14 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
  [7m▎ Home            [m    [1mHome[m                                                                                             
-   Doctor                                                                                                               
                                                                                                                         
-   Sources             [1m  ✓ [m[1mNothing needs you.[m                                                                           
-   Context                 openspec and dotfiles fine · 4 instructions, 3 skills, 1 MCP server here                     
-   Agents                                                                                                               
+   Sources                                                                                                              
+   Context               [1mctxtra v0.7.0[m   installed with Homebrew                                                        
+   Agents                [1m✓ [mNo newer release, checked 2h ago.                                                            
    MCP servers                                                                                                          
-                                                                                                                        
+                       [1m  ✓ [m[1mEverything is set up.[m                                                                        
    Settings                                                                                                             
-   About                                                                                                                
+                         here: 4 instructions, 3 skills, 1 MCP server · 3 of 3 agents set up · 2 sources                
                                                                                                                         
                                                                                                                         
                                                                                                                         
@@ -29,6 +28,7 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                                                                                                                        
+                       ──────────────────────────────────────────────────────────────────────────────────────────────   
+                         github.com/ctxtra/ctxtra   [1m★ [mstarred, thank you   [1mf[m feedback                                   
                        [1m↑↓[m move    [1menter[m open    [1m?[m keys    [1mq[m quit                                                        
                                                                                                                         

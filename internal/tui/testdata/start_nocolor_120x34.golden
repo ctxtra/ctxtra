@@ -4,15 +4,15 @@
  > Get started         [1mGet started[m                                                            ctxtra isn't set up yet   
                                                                                                                         
    Home                 [1mAgents[m                                              ctxtra adds a session-start hook to each.   
-   Doctor               [7m▌ [x] claude-code[m                                  Nothing is written into your repositories.   
-                          [1m[x][m codex            trust the hook once in /hooks                                            
-   Sources                [1m[x][m cursor                                                                                    
-   Context                                                                                                              
-   Agents               [1mctxtra's skills[m                                                                                 
-   MCP servers            [1m[x][m ctxtra           manage ctxtra from your agents                                           
-                          [1m[x][m ctxtra-follow    get your instructions when work moves to another folder                  
-   Settings                                                                                                             
-   About                  [7m enter  Set up 3 agents and 2 skills [m                                                         
+                        [7m▌ [x] claude-code[m                                  Nothing is written into your repositories.   
+   Sources                [1m[x][m codex            trust the hook once in /hooks                                            
+   Context                [1m[x][m cursor                                                                                    
+   Agents                                                                                                               
+   MCP servers          [1mctxtra's skills[m                                                                                 
+                          [1m[x][m ctxtra           manage ctxtra from your agents                                           
+   Settings               [1m[x][m ctxtra-follow    get your instructions when work moves to another folder                  
+                                                                                                                        
+                          [7m enter  Set up 3 agents and 2 skills [m                                                         
                                                                                                                         
                                                                                                                         
                                                                                                                         
