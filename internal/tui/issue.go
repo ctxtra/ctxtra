@@ -198,7 +198,7 @@ func (d *issueDialog) open() tea.Cmd {
 	case d.done:
 		return closeDialog(d)
 	case f.Action == FixRun:
-		d.running, d.screen.running = true, true
+		d.running, d.screen.running, d.screen.fixed = true, true, time.Time{}
 		b, ctx := d.app.backend, d.app.ctx
 		return d.app.write("fixing: "+f.Label.String(), func() tea.Msg {
 			out, err := b.RunFix(ctx, f)

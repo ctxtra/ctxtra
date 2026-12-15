@@ -65,10 +65,15 @@ func (f *fake) CheckStar(context.Context) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.starChecks++
-	if f.checkedStar {
-		f.snap.About.Star = StarData{Starred: true}
-	}
 	return f.checkedStar, nil
+}
+
+func (f *fake) RecordStar(context.Context) error {
+	f.aboutCall("record")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snap.About.Star = StarData{Starred: true}
+	return nil
 }
 
 func newFake() *fake {

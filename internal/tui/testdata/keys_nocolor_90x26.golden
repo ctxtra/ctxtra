@@ -13,10 +13,10 @@
              [1m[m│ [1m↑/k[m       up                                                 │  [1m[m      1h   
              [1m[m│ [1m↓/j[m       down                                               │  [1m[m      1h   
              [1m[m│ [1menter/→/l[m open                                               │  [1m[mle skill   
-             [1m[m│ [1mtab/⇧tab[m  between the menu and the screen                    │  [1m[m      4m   
+             [1m[m│ [1mtab/⇧tab[m  between the menu and the screen                    │  [1m[m           
              [1m[m│ [1mesc[m       back                                               │  [1m[m           
              [1m[m│ [1mctrl+r[m    read ctxtra's state again                          │  [1m[m           
-             [1m[m│ [1m?[m         keys                                               │  [1m[m           
+             [1m[m│ [1m?[m         keys                                               │  [1m[m      2d   
              │ [1mq[m         quit                                               │             
              │                                                 [7m esc  Close [m │             
              │ ──────────────────────────────────────────────────────────── │             

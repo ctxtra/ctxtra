@@ -182,6 +182,14 @@ func TestTUIOutsideText(t *testing.T) {
 // through the whole menu and then keys, and returns what it wrote.
 func runApp(t *testing.T, dir, keys string) string {
 	t.Helper()
+	// Home's star check runs gh in the background; a real gh would write
+	// its state into the test's home after the test.
+	bin := t.TempDir()
+	testenv.Write(t, filepath.Join(bin, "gh"), "#!/bin/sh\nexit 1\n")
+	if err := os.Chmod(filepath.Join(bin, "gh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	in, typed := io.Pipe()
 	out := &syncBuffer{}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)

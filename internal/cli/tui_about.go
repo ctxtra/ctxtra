@@ -63,6 +63,11 @@ func (b tuiBackend) aboutData(env *resolve.Env) tui.AboutData {
 	cfg := update.FromConfig(env.Config, env.Lock)
 	st := state.Load()
 	if latest, command := update.Available(cfg, st, b.version); latest != "" {
+		// The app never tells the user to run a ctxtra command, such as
+		// ctxtra update for the curl installer: it shows the release only.
+		if strings.HasPrefix(command, "ctxtra ") {
+			command = ""
+		}
 		r := &tui.NewRelease{Version: tui.NewLine(latest), Command: tui.NewLine(command)}
 		if n := state.LoadReleaseNotes(); n.Version == latest {
 			r.Notes, r.URL = tui.NewText(n.Notes), tui.NewLine(n.URL)
@@ -173,10 +178,11 @@ func (b tuiBackend) CheckStar(ctx context.Context) (bool, error) {
 	if errors.Is(err, errNoGH) {
 		return false, nil
 	}
-	if err != nil || !starred {
-		return false, err
-	}
-	return true, state.ChangeStarRequest(func(r *state.StarRequest) { r.Starred = true })
+	return starred, err
+}
+
+func (b tuiBackend) RecordStar(context.Context) error {
+	return state.ChangeStarRequest(func(r *state.StarRequest) { r.Starred = true })
 }
 
 // Star stars ctxtra through gh when gh is signed in to github.com, else

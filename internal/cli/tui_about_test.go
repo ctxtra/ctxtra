@@ -381,11 +381,15 @@ func TestCheckStar(t *testing.T) {
 			if strings.Contains(strings.Join(calls(), "|"), "PUT") {
 				t.Fatal("check added a star")
 			}
+			// The lookup writes nothing: RecordStar records what it found.
 			r, err := state.LoadStarRequest()
-			if err != nil || r.Starred != starred {
-				t.Fatalf("recorded %+v, %v", r, err)
+			if err != nil || r.Starred {
+				t.Fatalf("the lookup recorded %+v, %v", r, err)
 			}
 			if gh == "yes" {
+				if err := b.RecordStar(t.Context()); err != nil {
+					t.Fatal(err)
+				}
 				before := strings.Join(calls(), "|")
 				if starred, err := b.CheckStar(t.Context()); !starred || err != nil {
 					t.Fatal(starred, err)

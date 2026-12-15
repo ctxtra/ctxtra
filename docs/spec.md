@@ -1875,31 +1875,31 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - The app saves no UI state between runs: no screen, selection, size or order.
 - Home says how ctxtra is doing. At the top: the version and the install method (Homebrew, the `ctxtra-rc`
   formula, `go install`, or another way). Below it, a newer release that the last check found, chosen as for
-  the session notice, with the upgrade command; for an install without one, it says to upgrade the way ctxtra
-  was installed. Without a newer release, it says when the last check ran, or that checks are off or the
+  the session notice, with a package manager's upgrade command. The app never shows a ctxtra command: for
+  the curl installer, whose command is `ctxtra update`, it shows the release only. For an unknown install
+  method, it says to upgrade the way ctxtra was installed. Without a newer release, it says when the last check ran, or that checks are off or the
   build isn't a release.
 - Home's problems, in one list, errors first and otherwise in menu order: what `ctxtra doctor` reports for the
-  folder ctxtra started in, the hook runs that failed in other folders, and every screen's items: the items
-  of Sources, agents found since the last setup that aren't set up, and servers to approve or sign in to.
-  A failed run is the latest run of an agent in a folder, among the latest 20 runs of the current and the
-  rotated log; a run in the folder ctxtra started in is doctor's to report. Doctor's issues whose fix is a
-  review aren't listed: Sources shows the update or the source to review. An issue whose fix another
+  folder ctxtra started in, the hook runs that failed, and every screen's items but the source updates: the
+  items of Sources, agents found since the last setup that aren't set up, and servers to approve or sign in
+  to. A source update, a new commit or a moved tag, isn't a problem: Sources lists it and counts it in the
+  menu, and Home doesn't. A failed run is the latest run of an agent in a folder, among the latest 20 runs
+  of the current and the rotated log; a run in the folder ctxtra started in is left out when doctor reports
+  each of its errors. Doctor's issues whose fix is a review aren't listed: Sources shows the update or the
+  source to review. An issue whose fix another
   screen's item offers (a source to trust, a commit to download, a server to approve or sign in to) is
   listed once, as that item. An item that needs attention has an icon. Each has a short detail: for an
   issue, the agents it affects, and its fix at the end of the row; for an item, its age when a state time is
-  known: the last check for an update, the failed check for a fetch, the state file's time for a sign-in,
+  known: the failed check for a fetch, the state file's time for a sign-in,
   the run's time for a failed run. With no problems, Home says that everything is set up. Home's count in
   the menu is the number of problems.
 - Below the problems, a summary says what is set up: the instructions, skills and MCP servers a session here
   gets, the agents set up of those found, and the number of sources, on as many lines as the parts need. A
   footer has ctxtra's GitHub page, the star with whether the user starred ctxtra, and feedback.
-- Home's keys: `enter` opens where a problem is handled: an issue's dialog, the review of an update or of a
-  source to review, the source's row for a failed check or a missing download, the trust dialog, the approve
-  dialog, the server's row for a sign-in, or the agent's row. `a` on an update or a source to review opens
-  its review and never accepts. `d` on an update dismisses the commit Home shows, as answering no in `source
-  update` does, under the config's lock. It dismisses nothing when the source's lock entry or what it follows
-  changed since, or a check found a newer commit, and says so; Home then reads the state again. A source
-  without an accepted commit of what the config says has no `d`. `i` shows the details: the version and the
+- Home's keys: `enter` opens where a problem is handled: an issue's dialog, the review of a source to
+  review, the source's row for a failed check or a missing download, the trust dialog, the approve
+  dialog, the server's row for a sign-in, or the agent's row. `a` on a source to review opens its review and
+  never accepts. `i` shows the details: the version and the
   install method, the binary's path, the config file, the hook log, and the config, data, state and cache
   folders. `y` copies the upgrade command through the terminal's clipboard sequence (OSC 52) and leaves it on
   screen. `r` shows the release's stored notes as cleaned plain text; notes stored for another version
@@ -1957,6 +1957,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   succeeds, with its output discarded, `gh api --hostname github.com user/starred/ctxtra/ctxtra` tells whether
   ctxtra is starred, and the same address with `--method PUT` stars it. Adding a star runs only on the key.
   Home also checks for an existing star when the app starts, at most once per app run, and records one it finds.
+  Quitting doesn't wait for the check; it waits for the record, a short write of the state file.
   A recorded star hides the star action and key. After a star
   through `gh`, or an existing one, the request doesn't show again. Otherwise the app opens
   `https://github.com/ctxtra/ctxtra` with `$BROWSER`, `open` or `xdg-open`.

@@ -65,7 +65,6 @@ func handledElsewhere(s *Snapshot, f Fix) bool {
 var (
 	keyHomeOpen    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open"))
 	keyHomeReview  = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "review"))
-	keyHomeDismiss = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "dismiss"))
 	keyHomeDetails = key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "details"))
 )
 
@@ -83,35 +82,34 @@ type home struct {
 	starring bool
 	// checked is set once the existing star was checked in this run.
 	checked bool
-	// dismissing is the source whose shown commit d dismisses now.
-	dismissing string
-	// running is set while a fix runs, also after its dialog closed: one
-	// runs at a time.
+	// running is set from the start of a fix until Home has a snapshot read
+	// after the fix ended, at fixed: one runs at a time, each on the state
+	// the last one left.
 	running bool
+	fixed   time.Time
 	// loads counts the snapshots Home got: a dialog opened before the last
 	// one shows an issue that may be fixed already.
 	loads int
 	note  note
 }
 
-// homeDismissedMsg is the end of Home's d.
-type homeDismissedMsg struct {
-	name  string
-	shown Line
-	newer Line
-	err   error
-}
+// starRecordedMsg is the end of recording a star that the check found.
+type starRecordedMsg struct{}
 
 func (s *home) Load(snap *Snapshot) {
 	s.loads++
-	s.running = false
+	// A snapshot read while the fix ran, such as after the star check,
+	// doesn't end the wait.
+	if s.running && !s.fixed.IsZero() && !snap.Taken.Before(s.fixed) {
+		s.running, s.fixed = false, time.Time{}
+	}
 	s.about, s.doctor = snap.About, snap.Doctor
 	s.ask = snap.About.Star.Ask
 	title := ""
 	if it := s.item(); it != nil {
 		title = it.Title.String()
 	}
-	s.items = attention(snap)
+	s.items = slices.DeleteFunc(attention(snap), func(it Item) bool { return !onHome(it) })
 	// Errors first; else in the menu's order.
 	slices.SortStableFunc(s.items, func(a, b Item) int {
 		return cmp.Compare(boolInt(b.Err), boolInt(a.Err))
@@ -133,8 +131,13 @@ func boolInt(b bool) int {
 	return 0
 }
 
+// onHome reports whether Home lists it: a commit that a check found is
+// Sources' own.
+func onHome(it Item) bool { return it.Source == nil || it.Source.Head.Empty() }
+
 // Refresh checks for an existing star once a run, in the background, so
-// that the footer shows it.
+// that the footer shows it. The lookup isn't a write: quitting doesn't wait
+// for it; recording what it found is.
 func (s *home) Refresh() tea.Cmd {
 	if s.checked || s.about.Star.Starred {
 		return nil
@@ -174,9 +177,6 @@ func (s *home) BarKeys() []key.Binding {
 		ks = append(ks, keyMove, keyHomeOpen)
 		if it.Source != nil {
 			ks = append(ks, keyHomeReview)
-			if canDismissHead(it) {
-				ks = append(ks, keyHomeDismiss)
-			}
 		}
 	}
 	return append(ks, keyHomeDetails)
@@ -201,23 +201,25 @@ func (s *home) Keys() []key.Binding {
 	return append(ks, keyFeedback)
 }
 
-// canDismissHead reports whether d dismisses the commit that it shows: a
-// commit a check found of a source with an accepted commit of what the
-// config says, as the snapshot gives a Head only then.
-func canDismissHead(it *Item) bool { return it.Source != nil && !it.Source.Head.Empty() }
-
 func (s *home) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case fixDoneMsg:
 		// Home reads the state again, whether the dialog is still open or
 		// not. The next fix waits for that state.
+		s.fixed = s.app.now()
 		return reload, false
 	case starCheckedMsg:
-		if msg.starred {
-			s.about.Star, s.ask = StarData{Starred: true}, false
-			return reload, true
+		if !msg.starred {
+			return nil, true
 		}
-		return nil, true
+		s.about.Star, s.ask = StarData{Starred: true}, false
+		b, ctx := s.app.backend, s.app.ctx
+		return s.app.write("recording your star", func() tea.Msg {
+			_ = b.RecordStar(ctx)
+			return starRecordedMsg{}
+		}), true
+	case starRecordedMsg:
+		return reload, true
 	case starDoneMsg:
 		s.starring, s.note = false, starNote(msg)
 		return reload, true
@@ -233,17 +235,6 @@ func (s *home) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.note = note{"Opened a new issue in your browser.", false}
 		}
 		return nil, true
-	case homeDismissedMsg:
-		s.dismissing = ""
-		switch {
-		case msg.err != nil:
-			s.note = note{"Can't dismiss " + msg.shown.String() + " of " + msg.name + ": " + NewLine(msg.err.Error()).String(), true}
-		case !msg.newer.Empty():
-			s.note = note{"A check found " + msg.newer.String() + " of " + msg.name + " since; nothing is dismissed.", true}
-		default:
-			s.note = note{"Dismissed " + msg.shown.String() + " of " + msg.name + ".", false}
-		}
-		return reload, true
 	case tea.KeyPressMsg:
 		s.note = note{}
 		return s.key(msg)
@@ -278,11 +269,6 @@ func (s *home) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 				return it.Open, true
 			}
 			return nil, true
-		case key.Matches(k, keyHomeDismiss):
-			if canDismissHead(it) && s.dismissing == "" {
-				return s.dismiss(*it.Source), true
-			}
-			return nil, true
 		}
 	}
 	b, ctx := s.app.backend, s.app.ctx
@@ -308,17 +294,6 @@ func (s *home) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return s.app.write("saving star answer", func() tea.Msg { return starAnsweredMsg{b.StarNever(ctx)} }), true
 	}
 	return nil, false
-}
-
-// dismiss dismisses the commit that Home shows for src, unless a check
-// found a newer one since.
-func (s *home) dismiss(src Source) tea.Cmd {
-	s.dismissing = src.Name
-	b, ctx := s.app.backend, s.app.ctx
-	return s.app.write("dismissing "+src.Head.String()+" of "+src.Name, func() tea.Msg {
-		newer, err := b.DismissHead(ctx, &src)
-		return homeDismissedMsg{src.Name, src.Head, newer, err}
-	})
 }
 
 func (s *home) View(p theme.Palette, w, h int) []string {
@@ -393,8 +368,11 @@ func (s *home) version(p theme.Palette, w int) []string {
 			break
 		}
 	}
-	if r.Command.Empty() {
+	switch {
+	case r.Command.Empty() && d.Install.Empty():
 		return append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("Upgrade ctxtra the way you installed it: ctxtra can't tell how.", p.Dim, bg, false)))
+	case r.Command.Empty():
+		return out
 	}
 	label := "Upgrade in your terminal: "
 	if theme.Width(label+r.Command.String()) <= w-2 {
@@ -431,9 +409,7 @@ func (s *home) bottom(p theme.Palette, w int) []string {
 		out = append(out, theme.Row(w, bg, theme.Space(4, bg), star, theme.Space(3, bg),
 			hint(p, "n", "not now"), theme.Space(3, bg), hint(p, "x", "don't ask again")))
 	}
-	if s.dismissing != "" {
-		out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("dismissing…", p.Sub, bg, false)))
-	} else if s.note.text != "" {
+	if s.note.text != "" {
 		c := p.Ok
 		if s.note.err {
 			c = p.Err

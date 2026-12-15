@@ -129,13 +129,13 @@ func attention(s *Snapshot) []Item {
 	return out
 }
 
-// counts are the menu's numbers: each screen's items, and all of them on
-// Home.
+// counts are the menu's numbers: each screen's items, and on Home those
+// that Home lists.
 func counts(items []Item) map[ScreenID]int {
 	out := map[ScreenID]int{}
 	for _, it := range items {
 		out[it.Screen]++
-		if it.Screen != Home {
+		if it.Screen != Home && onHome(it) {
 			out[Home]++
 		}
 	}

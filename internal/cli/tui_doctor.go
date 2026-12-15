@@ -30,7 +30,11 @@ func (b tuiBackend) healthData(env *resolve.Env) (tui.DoctorData, tui.AgentsData
 	r := report{version: b.version, profiles: profile.Current()}
 	rep := r.doctorData(b.dir)
 	d := doctorData(env, rep)
-	d.Failed = failedRuns(b.dir)
+	reported := map[string]bool{}
+	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
+		reported[it.Message] = true
+	}
+	d.Failed = failedRuns(b.dir, reported)
 	return d, agentsData(rep)
 }
 
@@ -200,11 +204,11 @@ func commandResult(out string, code int) (tui.Text, error) {
 	return tui.NewText(strings.Join(lines[:len(lines)-1], "\n")), errors.New(last)
 }
 
-// failedRuns are the hook runs that failed in folders other than dir, the
-// latest first: of the latest recentRuns runs, the latest of each agent in
-// each folder, when it failed. A failure in dir is doctor's to report, as
-// doctor checks the folder as it is now.
-func failedRuns(dir string) []tui.HookRun {
+// failedRuns are the hook runs that failed, the latest first: of the latest
+// recentRuns runs, the latest of each agent in each folder, when it failed.
+// A run in dir is left out when doctor reports each of its errors, as
+// reported has them: doctor checks the folder as it is now.
+func failedRuns(dir string, reported map[string]bool) []tui.HookRun {
 	var last []hook.Entry
 	hook.Runs("", func(e hook.Entry) {
 		if last = append(last, e); len(last) > recentRuns {
@@ -225,7 +229,7 @@ func failedRuns(dir string) []tui.HookRun {
 		}
 		seen[k] = true
 		msg := runError(e)
-		if msg == "" || e.Dir == here {
+		if msg == "" || e.Dir == here && allReported(e, reported) {
 			continue
 		}
 		when, _ := time.Parse(time.RFC3339, e.Ts)
@@ -233,6 +237,20 @@ func failedRuns(dir string) []tui.HookRun {
 			Folder: tui.NewLine(paths.Tilde(e.Dir)), Error: tui.NewLine(msg)})
 	}
 	return out
+}
+
+// allReported reports whether doctor reports each error of hook run e.
+func allReported(e hook.Entry, reported map[string]bool) bool {
+	errs := e.Errors
+	if e.Error != "" {
+		errs = append(slices.Clip(errs), e.Error)
+	}
+	for _, m := range errs {
+		if !reported[m] {
+			return false
+		}
+	}
+	return true
 }
 
 // runError is the error of hook run e, "" when it didn't fail.

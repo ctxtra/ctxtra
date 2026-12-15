@@ -15,9 +15,11 @@ import (
 
 // AboutBackend stars ctxtra and opens feedback, for Home.
 type AboutBackend interface {
-	// CheckStar checks an existing star through signed-in gh and records it.
-	// It never stars the repository or opens a browser.
+	// CheckStar looks up an existing star through signed-in gh. It never
+	// stars the repository, opens a browser or writes a file.
 	CheckStar(ctx context.Context) (bool, error)
+	// RecordStar records that the user starred ctxtra, as CheckStar found.
+	RecordStar(ctx context.Context) error
 	// Star stars ctxtra on GitHub through gh when gh is signed in to
 	// github.com, and else opens ctxtra's GitHub page in the browser.
 	Star(ctx context.Context) (Starred, error)
@@ -80,8 +82,8 @@ type NewRelease struct {
 	Notes Text
 	// URL is the release's page; empty when unknown.
 	URL Line
-	// Command upgrades this ctxtra; empty when the install method is
-	// unknown.
+	// Command upgrades this ctxtra through its package manager; empty when
+	// the install method is unknown or its command is ctxtra's own.
 	Command Line
 }
 

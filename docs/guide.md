@@ -749,20 +749,22 @@ with the error when it didn't. Change agents later in Agents and skills in Setti
 move the agents' own instruction files into ctxtra; `ctxtra onboard` also does that.
 
 **Home** says how ctxtra is doing. At the top are the version and how ctxtra was installed. When the last
-release check found a newer release, Home shows it with the command that upgrades ctxtra, the same command as
-the session notice. Press `y` to copy the command: the app sends it to the clipboard through the terminal, and
-the command stays on screen for terminals that don't support that. Press `r` to read the release notes. The app
+release check found a newer release, Home shows it. For a package manager such as Homebrew, Home also shows
+the command that upgrades ctxtra. Press `y` to copy the command: the app sends it to the clipboard through the
+terminal, and the command stays on screen for terminals that don't support that. For the install script, Home
+shows only the release; the session notice says how to upgrade. Press `r` to read the release notes. The app
 never downloads the release and never runs the upgrade. When ctxtra can't tell how it was installed, upgrade
 it the way you installed it.
 
 Below that, Home lists the problems, errors first: what `ctxtra doctor` finds for the folder you started the
-app in, hook runs that failed in other folders, updates to review, failed update checks, dir sources to trust
-again, accepted commits that aren't downloaded, MCP servers to approve or sign in to, and agents found since
-the last setup. A failed hook run shows when it was the latest run of that agent in that folder; runs that
-worked aren't listed. Each problem says a little more: a doctor problem names the agents it affects and its
-fix, and other problems show their age when ctxtra recorded a time. Source updates are on Sources, with their
-review, so doctor's notices about them aren't repeated on Home. When nothing is wrong, Home says "Everything is
-set up."
+app in, hook runs that failed, sources to review before they are used, failed update checks, dir sources to
+trust again, accepted commits that aren't downloaded, MCP servers to approve or sign in to, and agents found
+since the last setup. A failed hook run shows when it was the latest run of that agent in that folder; runs
+that worked aren't listed. In the folder you started the app in, a failed run whose errors doctor already
+reports isn't listed again. Each problem says a little more: a doctor problem names the agents it affects and
+its fix, and other problems show their age when ctxtra recorded a time. Updates of sources, new commits or a
+moved tag, aren't problems: they are on Sources, with their review, and the menu counts them there. When
+nothing is wrong, Home says "Everything is set up."
 
 A short summary follows: what applies in the folder, the agents set up, and the number of sources. The last
 line links to github.com/ctxtra/ctxtra, with the star and feedback.
@@ -772,11 +774,9 @@ full text, and `enter` there fixes it. The app runs fixes that need no decision 
 up agents` set up agents as `ctxtra setup` does, `download` downloads accepted commits, `enable skill` enables a
 skill, and `clear profiles` clears the stored profiles. `trust` is a decision: it opens the trust dialog on
 Sources. The app shows messages without the CLI commands that fix them. On other problems, `enter` opens the
-review of an update, the source's row on Sources for a failed check or a missing download, the trust dialog,
-the approve dialog, the server's row on MCP servers for a sign-in, or the agent's row on Agents. `a` on an
-update opens its review; it never accepts. `d` on an update dismisses the commit Home shows, as answering no in
-`ctxtra source update` does. When a check found a newer commit since, `d` dismisses nothing and Home shows the
-newer commit. A source without an accepted commit of what the config says has no `d`. Press `i` for the
+review of a source to review, the source's row on Sources for a failed check or a missing download, the trust
+dialog, the approve dialog, the server's row on MCP servers for a sign-in, or the agent's row on Agents. `a` on
+a source to review opens its review; it never accepts. Press `i` for the
 details: where the ctxtra binary, the config file, the hook log and ctxtra's folders are.
 
 **Settings** lists the program settings that `ctxtra config set` changes, with their values in the config and
@@ -795,7 +795,7 @@ Press `s` on Home to star ctxtra on GitHub. When `gh` is installed and signed in
 GitHub through `gh` whether you starred ctxtra and stars it when you haven't. It never reads or shows your token.
 Otherwise it opens github.com/ctxtra/ctxtra in your browser, and sends nothing. When ctxtra has recorded your
 star, Home says so and has no `s`. Once each time the app starts, Home also checks for an existing star through
-signed-in `gh` in the background and records one it finds. Press `f` to send feedback: it opens a new GitHub
+signed-in `gh` in the background and records one it finds; quitting waits for that record, not for the check. Press `f` to send feedback: it opens a new GitHub
 issue in your browser with only the ctxtra version and the OS filled in, such as "ctxtra v0.7.1, darwin". No
 paths, config or names.
 

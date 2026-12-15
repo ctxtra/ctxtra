@@ -16,7 +16,6 @@ import (
 )
 
 var (
-	kD = tea.KeyPressMsg{Code: 'd', Text: "d"}
 	kF = tea.KeyPressMsg{Code: 'f', Text: "f"}
 	kI = tea.KeyPressMsg{Code: 'i', Text: "i"}
 	kN = tea.KeyPressMsg{Code: 'n', Text: "n"}
@@ -84,11 +83,11 @@ func onHomeItem(t *testing.T, m *model, title string) {
 func TestHomeItems(t *testing.T) {
 	m := testModel(newFake(), 120, 34, false)
 	s := plainFrame(m)
-	if !strings.Contains(s, "Home   10 things need you") {
+	if !strings.Contains(s, "Home   9 things need you") {
 		t.Errorf("no count in the title row:\n%s", s)
 	}
 	want := []string{downloadIssue, setupIssue, failedRun, "Fetch failed · security-kit",
-		skillIssue, "Review update · team-ctx", "Trust notes again", "Set up cursor", "Approve obs:grafana", "Sign in to linear"}
+		skillIssue, "Trust notes again", "Set up cursor", "Approve obs:grafana", "Sign in to linear"}
 	if got := homeTitles(m); !slices.Equal(got, want) {
 		t.Errorf("items\n%q, want\n%q", got, want)
 	}
@@ -98,7 +97,6 @@ func TestHomeItems(t *testing.T) {
 		{failedRun, "✕", "~/dev/acme/web: 2 errors: binding infra", "1h"},
 		{"Fetch failed · security-kit", "✕", "github.com unreachable", "1h"},
 		{skillIssue, "!", "", "enable skill"},
-		{"Review update · team-ctx", "●", "3f2a91c → 8b01d77", "4m"},
 		{"Trust notes again", "!", "its remotes changed", ""},
 		{"Set up cursor", "▣", "found since the last setup", ""},
 		{"Approve obs:grafana", "◇", "approval needed", ""},
@@ -120,6 +118,11 @@ func TestHomeItems(t *testing.T) {
 	}
 	if homeRow(m, approveIssue) != "" {
 		t.Error("Home lists the approve issue beside MCP servers' item")
+	}
+	// A commit that a check found is Sources' own: Sources counts it, Home
+	// doesn't list it.
+	if homeRow(m, "Review update") != "" || m.counts[Sources] != 3 || m.counts[Home] != 9 {
+		t.Errorf("counts %v:\n%s", m.counts, s)
 	}
 	for _, want := range []string{
 		"ctxtra v0.7.0   installed with Homebrew",
@@ -224,7 +227,7 @@ func TestHomeOpen(t *testing.T) {
 		{downloadIssue, Home, "Error", ""},
 		{skillIssue, Home, "Notice", ""},
 		{failedRun, Home, "Error", ""},
-		{"Review update · team-ctx", Sources, "Review team-ctx", "team-ctx"},
+		{"Review new-ctx to use it", Sources, "Review new-ctx", "new-ctx"},
 		{"Fetch failed · security-kit", Sources, "", "security-kit"},
 		{"Trust notes again", Sources, "Trust notes", "notes"},
 		{"Set up cursor", Agents, "", "cursor"},
@@ -232,6 +235,7 @@ func TestHomeOpen(t *testing.T) {
 		{"Sign in to linear", MCP, "", "linear"},
 	} {
 		f := newFake()
+		f.snap.Sources.Sources = append(f.snap.Sources.Sources, Source{Name: "new-ctx", Follows: NewLine("branch main"), State: SourceToReview})
 		m := testModel(f, 120, 34, false)
 		onHomeItem(t, m, tc.title)
 		press(m, kEnter)
@@ -516,6 +520,36 @@ func TestHomeStaleDialog(t *testing.T) {
 	}
 }
 
+// A snapshot read while a fix runs, such as after the star check, doesn't
+// let another fix start; one read after the fix ended does.
+func TestHomeReloadDuringFix(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, false)
+	onHomeItem(t, m, setupIssue)
+	press(m, kEnter)
+	_, fixCmd := m.Update(kEnter)
+	press(m, kEsc)
+	_, read := m.Update(reload())
+	run(m, read)
+	for _, title := range []string{setupIssue, downloadIssue} {
+		onHomeItem(t, m, title)
+		press(m, kEnter)
+		if s := plainFrame(m); !strings.Contains(s, "Another fix is running") || strings.Contains(s, "enter  Set up codex") || strings.Contains(s, "enter  Download") {
+			t.Errorf("%s: a second fix can start while one runs:\n%s", title, s)
+		}
+		press(m, kEnter, kEsc)
+	}
+	if len(f.fixes) != 0 || len(m.app.writes) != 1 {
+		t.Fatalf("%d fixes, %d writes while the first runs", len(f.fixes), len(m.app.writes))
+	}
+	run(m, fixCmd)
+	onHomeItem(t, m, downloadIssue)
+	press(m, kEnter)
+	if s := plainFrame(m); !strings.Contains(s, "enter  Download") {
+		t.Errorf("after the fix ended and the state was read, no fix can run:\n%s", s)
+	}
+}
+
 // A fix that ended keeps the next one waiting until Home read the state
 // again: until then, an open issue may be fixed already.
 func TestHomeFixWaitsForReload(t *testing.T) {
@@ -555,97 +589,24 @@ func TestHomeFixRun(t *testing.T) {
 	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 }
 
-// a on an update opens its review and accepts nothing; on other items it
-// does nothing.
+// a on a source to review opens its review and accepts nothing; on other
+// items it does nothing.
 func TestHomeAcceptKey(t *testing.T) {
 	f := newFake()
+	f.snap.Sources.Sources = append(f.snap.Sources.Sources, Source{Name: "new-ctx", Follows: NewLine("branch main"), State: SourceToReview})
 	m := testModel(f, 120, 34, false)
 	onHomeItem(t, m, "Fetch failed · security-kit")
 	press(m, kA)
 	if m.cur != Home || len(m.dialogs) != 0 {
 		t.Errorf("a on a failed fetch: on %s, %d dialogs", def(m.cur).title, len(m.dialogs))
 	}
-	onHomeItem(t, m, "Review update · team-ctx")
+	onHomeItem(t, m, "Review new-ctx to use it")
 	press(m, kA)
-	if n := len(m.dialogs); n == 0 || m.dialogs[n-1].Title() != "Review team-ctx" {
+	if n := len(m.dialogs); n == 0 || m.dialogs[n-1].Title() != "Review new-ctx" {
 		t.Fatalf("a doesn't open the review:\n%s", plainFrame(m))
 	}
-	if calls := f.calls(); !slices.Equal(calls, []string{"review team-ctx"}) {
+	if calls := f.calls(); !slices.Equal(calls, []string{"review new-ctx"}) {
 		t.Errorf("calls %q, want only the review", calls)
-	}
-}
-
-// d dismisses the commit Home shows: the item leaves Home and the lock is
-// left alone.
-func TestHomeDismiss(t *testing.T) {
-	f := newFake()
-	m := testModel(f, 120, 34, false)
-	onHomeItem(t, m, "Review update · team-ctx")
-	press(m, kD)
-	if calls := f.calls(); !slices.Equal(calls, []string{"dismiss head team-ctx 8b01d77"}) {
-		t.Errorf("calls %q", calls)
-	}
-	s := plainFrame(m)
-	if homeRow(m, "Review update · team-ctx") != "" || !strings.Contains(s, "Dismissed 8b01d77 of team-ctx.") {
-		t.Errorf("after d:\n%s", s)
-	}
-	if r := f.snap.Sources.Sources[0]; r.Accepted.String() != "3f2a91c" || r.Dismissed.String() != "8b01d77" {
-		t.Errorf("team-ctx accepted %s, dismissed %s", r.Accepted, r.Dismissed)
-	}
-	if m.counts[Sources] != 2 || m.counts[Home] != 9 {
-		t.Errorf("counts %v after d", m.counts)
-	}
-}
-
-// A newer commit was found meanwhile: Home shows 8b01d77, a check records
-// c94e2a0, and d dismisses nothing; Home shows c94e2a0.
-func TestHomeDismissNewer(t *testing.T) {
-	f := newFake()
-	f.src.newer = NewLine("c94e2a0")
-	m := testModel(f, 120, 34, false)
-	onHomeItem(t, m, "Review update · team-ctx")
-	press(m, kD)
-	r := homeRow(m, "Review update · team-ctx")
-	if !strings.Contains(r, "3f2a91c → c94e2a0") {
-		t.Errorf("Home doesn't show the newer commit: %q", r)
-	}
-	if s := plainFrame(m); !strings.Contains(s, "A check found c94e2a0 of team-ctx since; nothing is dismissed.") {
-		t.Errorf("no note:\n%s", s)
-	}
-	if got := f.snap.Sources.Sources[0].Dismissed; !got.Empty() {
-		t.Errorf("dismissed %s", got)
-	}
-}
-
-// A dismissal that fails says so, and the item stays.
-func TestHomeDismissError(t *testing.T) {
-	f := newFake()
-	f.src.dismissErr = errors.New("team-ctx changed since the update was found; nothing dismissed")
-	m := testModel(f, 120, 34, false)
-	onHomeItem(t, m, "Review update · team-ctx")
-	press(m, kD)
-	s := plainFrame(m)
-	if !strings.Contains(strings.Join(strings.Fields(s), " "), "Can't dismiss 8b01d77 of team-ctx: team-ctx changed since the update was found; nothing dismissed") ||
-		homeRow(m, "Review update · team-ctx") == "" {
-		t.Errorf("after a failed d:\n%s", s)
-	}
-}
-
-// d does nothing on a source with no accepted commit of what the config
-// says, nor on other items, and the key bar doesn't offer it there.
-func TestHomeNoDismiss(t *testing.T) {
-	f := newFake()
-	f.snap.Sources.Sources = append(f.snap.Sources.Sources, Source{Name: "new-ctx", Follows: NewLine("branch main"), State: SourceToReview})
-	m := testModel(f, 120, 34, false)
-	for _, title := range []string{"Review new-ctx to use it", "Fetch failed · security-kit", "Set up cursor", setupIssue} {
-		onHomeItem(t, m, title)
-		if s := plainFrame(m); strings.Contains(s, "d dismiss") {
-			t.Errorf("%s: the key bar offers d:\n%s", title, s)
-		}
-		press(m, kD)
-	}
-	if calls := f.calls(); len(calls) != 0 {
-		t.Errorf("calls %q", calls)
 	}
 }
 
@@ -702,24 +663,6 @@ func TestHomeShort(t *testing.T) {
 	}
 }
 
-// In a running program: Home opens first, d dismisses the update, and the
-// item leaves.
-func TestHomeRun(t *testing.T) {
-	f := newFake()
-	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: func() time.Time { return now }}, true),
-		teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("10 things need you")) })
-	for _, k := range []tea.KeyPressMsg{kEnter, kDown, kDown, kDown, kDown, kDown, kD} {
-		tm.Send(k)
-	}
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Dismissed 8b01d77 of team-ctx.")) })
-	tm.Send(kQ)
-	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
-	if calls := f.calls(); !slices.Equal(calls, []string{"dismiss head team-ctx 8b01d77"}) {
-		t.Errorf("calls %q", calls)
-	}
-}
-
 func TestHomeSummaryCountsUsableServers(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -767,6 +710,14 @@ func TestHomeRelease(t *testing.T) {
 	}
 	if _, cmd := m.Update(kY); cmd != nil {
 		t.Error("y does something without a command")
+	}
+	// The curl installer's command is ctxtra's own: Home shows the release
+	// and its notes only.
+	f.snap.About.Install = NewLine("the curl installer")
+	m = testModel(f, 120, 34, false)
+	s = plainFrame(m)
+	if !strings.Contains(s, "↑ ctxtra v0.7.1 is available") || strings.Contains(s, "Upgrade") || strings.Contains(s, "ctxtra update") || !strings.Contains(s, "r release notes") {
+		t.Errorf("Home for the curl installer:\n%s", s)
 	}
 	for _, tc := range []struct {
 		checks ReleaseChecks
@@ -868,9 +819,9 @@ func TestHomeExistingStar(t *testing.T) {
 			t.Fatal("the check didn't stay in a command, or is a write")
 		}
 		run(m, cmd)
-		wantChecks := 1
+		wantChecks, wantCalls := 1, []string{"record"}
 		if recorded {
-			wantChecks = 0
+			wantChecks, wantCalls = 0, nil
 		}
 		if f.starChecks != wantChecks {
 			t.Fatalf("checks %d, want %d", f.starChecks, wantChecks)
@@ -880,9 +831,26 @@ func TestHomeExistingStar(t *testing.T) {
 			t.Fatalf("the footer doesn't show the star:\n%s", text)
 		}
 		press(m, kEnter, kS, kCtrlR)
-		if f.starChecks != wantChecks || len(f.aboutCalls) != 0 {
-			t.Fatal("existing star checked or added again")
+		if f.starChecks != wantChecks || !slices.Equal(f.callList(), wantCalls) {
+			t.Fatalf("existing star checked or added again: %d checks, calls %q", f.starChecks, f.callList())
 		}
+	}
+}
+
+// The lookup of an existing star isn't a write; recording the star it
+// found is, and quitting waits for it.
+func TestHomeStarRecordIsWrite(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, false)
+	_, cmd := m.Update(starCheckedMsg{starred: true})
+	if len(m.app.writes) != 1 || len(f.callList()) != 0 {
+		t.Fatalf("%d writes, calls %q", len(m.app.writes), f.callList())
+	}
+	if _, quit := m.Update(kQ); quits(quit) {
+		t.Error("the app quits while the star is recorded")
+	}
+	if _, next := m.Update(cmd()); !quits(next) || !slices.Equal(f.callList(), []string{"record"}) {
+		t.Errorf("after the record: calls %q", f.callList())
 	}
 }
 

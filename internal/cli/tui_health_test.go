@@ -210,7 +210,9 @@ bindings:
 
 // Failed runs: of the latest run of each agent in each folder, those that
 // failed, the latest first; the rotated log is read, broken lines and other
-// records skipped, and the folder ctxtra started in is left out.
+// records skipped. In the folder ctxtra started in, a run whose errors
+// doctor reports is left out; one with an error doctor doesn't report, such
+// as the update check's, stays.
 func TestTUIFailedRuns(t *testing.T) {
 	h := testenv.Home(t)
 	log := paths.LogPath()
@@ -222,19 +224,49 @@ func TestTUIFailedRuns(t *testing.T) {
 		`{"ts":"2026-12-07T11:30:00Z","kind":"mcp","harness":"codex","error":"proxy"}`+"\n"+
 		line(hook.Entry{Ts: "2026-12-07T10:30:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("d")})+
 		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: dir("c"), Error: "can't read the config"})+
-		line(hook.Entry{Ts: "2026-12-07T12:30:00Z", Harness: "claude-code", Event: "SessionStart", Dir: dir("here"), Error: "doctor's to report"})+
+		line(hook.Entry{Ts: "2026-12-07T12:30:00Z", Harness: "claude-code", Event: "SessionStart", Dir: dir("here"), Errors: []string{"doctor reports it"}})+
+		line(hook.Entry{Ts: "2026-12-07T12:40:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("here"), Error: "can't start the update check: permission denied"})+
 		// A slow run that started first and ended last.
 		line(hook.Entry{Ts: "2026-12-07T09:00:00Z", Harness: "muse", Event: "SessionStart", Dir: dir("c"), Skipped: "resume"}))
 	var got []string
-	for _, r := range failedRuns(dir("here")) {
+	for _, r := range failedRuns(dir("here"), map[string]bool{"doctor reports it": true}) {
 		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), r.Error.String()}, " | "))
 	}
 	want := []string{
+		"12:40 | codex | SessionStart | ~/here | can't start the update check: permission denied",
 		"12:00 | claude-code | SubagentStart | ~/c | can't read the config",
 		"11:00 | codex | SessionStart | ~/b | 2 errors: binding x: gone",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("failed runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// In the folder ctxtra started in, Home gets a failed run whose error
+// doctor doesn't report, and not one whose errors doctor reports.
+func TestTUIFailedRunsHere(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+bindings:
+  - name: infra
+    instructions: [~/infra.md]
+`)
+	b := tuiBackend{version: "test", dir: h}
+	var msg string
+	for _, it := range doctor(b).Issues {
+		if strings.Contains(it.Message.String(), "~/infra.md is not a file") {
+			msg = it.Message.String()
+		}
+	}
+	if msg == "" {
+		t.Fatal("doctor reports no missing file")
+	}
+	line := func(e hook.Entry) string { b, _ := json.Marshal(e); return string(b) + "\n" }
+	testenv.Write(t, paths.LogPath(), line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "claude-code", Event: "SessionStart", Dir: paths.Real(h), Errors: []string{msg}})+
+		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "codex", Event: "SessionStart", Dir: paths.Real(h), Error: "can't start the update check: permission denied"}))
+	d := doctor(b)
+	if len(d.Failed) != 1 || d.Failed[0].Agent.String() != "codex" || d.Failed[0].Error.String() != "can't start the update check: permission denied" {
+		t.Errorf("failed runs %+v", d.Failed)
 	}
 }
 
