@@ -899,6 +899,7 @@ accepted commit that isn't downloaded.
 | `c` | Check now: look for a new commit of the selected source, also with `check-updates: false` |
 | `t` | Trust the selected dir source, or trust it again after its remotes changed |
 | `D` | Download the accepted commit, as `ctxtra source download NAME` does |
+| `s` | List the selected source's skills, as `ctxtra source skills NAME` does |
 | `x` | Remove the selected source, as `ctxtra source remove NAME` does |
 
 `c` works for a repo source whose accepted commit matches the config. A source at a `rev` has nothing to
@@ -906,6 +907,10 @@ check: it changes only when you edit `rev`. `x` first lists what goes: the sourc
 a binding or another part of the config, and each part that goes whole. Nothing changes until you press `x`
 again. If the config changed meanwhile, it removes nothing and shows the new list. The app doesn't add
 sources: run `ctxtra source add`.
+
+`s` lists each skill's name and description, at the accepted commit or live from a dir source's folder.
+Under the list, a notice or warning says why a skill takes no name. `s` works for a source that ctxtra
+reads on this machine.
 
 The review shows what `ctxtra source update` shows: the commits, what the commit changes besides files,
 the changed files you use with their warnings, and each file's diff with warnings under their lines. Tabs

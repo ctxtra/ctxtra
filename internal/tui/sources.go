@@ -55,6 +55,10 @@ type SourcesBackend interface {
 	// removing it takes out. Otherwise it removes nothing and returns what
 	// removing it takes out now.
 	RemoveSource(ctx context.Context, name string, r *SourceRemoval) (fresh *SourceRemoval, err error)
+	// SourceSkills reads the skills that source name offers, as source
+	// skills lists them: at its accepted commit, or in its folder for a
+	// dir source. It reads local files only.
+	SourceSkills(ctx context.Context, name string) (*SourceOffer, error)
 }
 
 // SourcesData is Sources' part of the snapshot.
@@ -99,6 +103,9 @@ type Source struct {
 	ChecksOff bool
 	// Missing is set when the accepted commit isn't downloaded.
 	Missing bool
+	// Readable is set when ctxtra reads the source on this machine: s
+	// lists its skills.
+	Readable bool
 	// CanCheck is set when c can check it now: a branch or a tag, on this
 	// machine, without errors, with an accepted commit of what the config
 	// says.
@@ -188,6 +195,7 @@ var (
 	keyTrust    = key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "trust"))
 	keyDownload = key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "download"))
 	keyRemove   = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "remove"))
+	keySkills   = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "skills"))
 )
 
 // sourcesScreen is Sources: the sources, their updates and the review.
@@ -348,6 +356,13 @@ func (s *sourcesScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			}
 			return sourceNoteMsg{done.String(), false}
 		}), true
+	case key.Matches(k, keySkills) && r.Readable:
+		s.note = ""
+		d := &offerDialog{name: name, src: *r, loading: true}
+		return openDialogThen(d, func() tea.Msg {
+			o, err := b.SourceSkills(ctx, name)
+			return offerMsg{d, o, err}
+		}), true
 	case key.Matches(k, keyRemove):
 		s.note = ""
 		return openDialog(&removeDialog{a: s.a, name: r.Name, removal: r.Removal}), true
@@ -378,7 +393,7 @@ func (s *sourcesScreen) Keys() []key.Binding {
 		for _, k := range []struct {
 			b  key.Binding
 			ok bool
-		}{{keyReview, r.canReview()}, {keyCheckNow, r.CanCheck}, {keyTrust, r.canTrust()}, {keyDownload, r.Missing}, {keyRemove, true}} {
+		}{{keyReview, r.canReview()}, {keyCheckNow, r.CanCheck}, {keyTrust, r.canTrust()}, {keyDownload, r.Missing}, {keySkills, r.Readable}, {keyRemove, true}} {
 			if k.ok {
 				ks = append(ks, k.b)
 			}
@@ -581,14 +596,29 @@ func (s *sourcesScreen) card(p theme.Palette, w int) []string {
 	var bs []string
 	for _, k := range s.Keys()[1:] {
 		hl := k.Help()
-		label := map[string]string{"review": "Review", "check now": "Check now", "trust": "Trust", "download": "Download", "remove": "Remove"}[hl.Desc]
+		label := map[string]string{"review": "Review", "check now": "Check now", "trust": "Trust", "download": "Download", "skills": "Skills", "remove": "Remove"}[hl.Desc]
 		if hl.Desc == "review" && r.State == SourceUpdate {
 			label = "Review the update"
 		}
 		bs = append(bs, p.Button(hl.Key, label, len(bs) == 0, c))
 	}
 	if len(bs) > 0 {
-		lines = append(lines, "", strings.Join(bs, theme.Space(2, c)))
+		lines = append(lines, "")
+	}
+	// The buttons that don't fit go on the next line.
+	row := ""
+	for i, b := range bs {
+		next := row + theme.Space(2, c) + b
+		if i == 0 {
+			next = b
+		}
+		if i > 0 && theme.Width(next) > iw {
+			lines, next = append(lines, row), b
+		}
+		row = next
+	}
+	if row != "" {
+		lines = append(lines, row)
 	}
 	return p.Card(w, lines...)
 }

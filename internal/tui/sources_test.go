@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -88,6 +89,13 @@ func TestSourcesGoldenFrames(t *testing.T) {
 		{name: "remove_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{srcKey("x")}},
 		{name: "remove_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{srcKey("x")}},
 		{name: "remove_nocolor_120x34", w: 120, h: 34, plain: true, keys: []tea.KeyPressMsg{srcKey("x")}},
+		{name: "skills_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{srcKey("s")}},
+		{name: "skills_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{srcKey("s")}},
+		{name: "skills_nocolor_120x34", w: 120, h: 34, plain: true, keys: []tea.KeyPressMsg{srcKey("s")}},
+		{name: "skills_none_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, kDown, srcKey("s")}},
+		{name: "skills_none_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kDown, kDown, srcKey("s")}},
+		{name: "skills_noname_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, kDown, kDown, srcKey("s")}},
+		{name: "skills_noname_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kDown, kDown, kDown, srcKey("s")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := onSources(newFake(), tc.w, tc.h, tc.plain)
@@ -1130,5 +1138,94 @@ func TestSourcesRemoveChanged(t *testing.T) {
 	press(m, srcKey("x"))
 	if !slices.Equal(f.src.removed, []string{"team-ctx"}) {
 		t.Errorf("removed %q", f.src.removed)
+	}
+}
+
+// s lists the skills of the selected source with their descriptions and
+// notes; esc closes the list. A source that isn't read has no s.
+func TestSourcesSkills(t *testing.T) {
+	f := newFake()
+	m := onSources(f, 120, 34, false)
+	press(m, srcKey("s"))
+	if !strings.Contains(plainFrame(m), "╭─ Skills · team-ctx ─") {
+		t.Fatalf("no skills dialog:\n%s", plainFrame(m))
+	}
+	s := dialogText(m)
+	for _, want := range []string{"At the accepted commit 3f2a91c.", "Skills 5", "deploy Deploy a service to staging", "go-style Review Go code",
+		"scratch no description"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("skills dialog without %q:\n%s", want, s)
+		}
+	}
+	press(m, kEsc)
+	if len(m.dialogs) > 0 || !slices.Equal(f.calls(), []string{"skills team-ctx"}) {
+		t.Fatalf("esc: dialogs %d, calls %q", len(m.dialogs), f.calls())
+	}
+
+	press(m, kDown, kDown, kDown, srcKey("s"))
+	s = dialogText(m)
+	for _, want := range []string{"Read live from ~/dev/dotfiles.", "Skills 1", "commit Write a commit message",
+		"· skills/notes-sync: its SKILL.md marks it as internal", "⚠ skills/broken: a session would refuse its SKILL.md"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("skills of dotfiles without %q:\n%s", want, s)
+		}
+	}
+	press(m, kEsc, kUp, srcKey("s"))
+	if s := dialogText(m); !strings.Contains(s, "Skills 0 openspec offers no skills.") {
+		t.Errorf("skills of openspec:\n%s", s)
+	}
+
+	press(m, kEsc, kDown, kDown, srcKey("s"))
+	if len(m.dialogs) > 0 || slices.Contains(f.calls(), "skills notes") {
+		t.Errorf("s on notes, which isn't read: dialogs %d, calls %q", len(m.dialogs), f.calls())
+	}
+}
+
+// The list shows that it reads, and why it can't.
+func TestSourcesSkillsStates(t *testing.T) {
+	m := onSources(newFake(), 120, 34, false)
+	run(m, openDialog(&offerDialog{name: "team-ctx", src: m.snap.Sources.Sources[0], loading: true}))
+	if s := dialogText(m); !strings.Contains(s, "Reading its skills…") {
+		t.Errorf("loading:\n%s", s)
+	}
+
+	f := newFake()
+	f.src.offerErr = errors.New("ctxtra.lock has no accepted commit of it")
+	m = onSources(f, 120, 34, false)
+	press(m, srcKey("s"))
+	if s := dialogText(m); !strings.Contains(s, "✕ Can't read its skills: ctxtra.lock has no accepted commit of it") {
+		t.Errorf("failed read:\n%s", s)
+	}
+}
+
+// A long list scrolls, and nothing in it is cut.
+func TestSourcesSkillsScroll(t *testing.T) {
+	f := newFake()
+	o := &SourceOffer{}
+	for i := range 40 {
+		o.Skills = append(o.Skills, OfferedSkill{Name: NewLine(fmt.Sprintf("skill-%02d", i)), Description: NewLine("Does task " + strconv.Itoa(i) + ".")})
+	}
+	o.Skills = append(o.Skills, OfferedSkill{Name: NewLine(strings.Repeat("n", 64)), Description: NewLine(strings.Repeat("word ", 60))})
+	f.src.offers = map[string]*SourceOffer{"team-ctx": o}
+	m := onSources(f, 90, 26, false)
+	press(m, srcKey("s"))
+	checkFrame(t, m.render(), 90, 26)
+	s := dialogText(m)
+	if !strings.Contains(s, "skill-00 Does task 0.") || strings.Contains(s, "skill-39") || !strings.Contains(s, "rows 1–") {
+		t.Fatalf("first page:\n%s", s)
+	}
+	for range 30 {
+		press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	}
+	s = dialogText(m)
+	// The long name wraps in its column, beside its description.
+	name := 0
+	for _, w := range strings.Fields(s) {
+		if strings.Trim(w, "n") == "" {
+			name += len(w)
+		}
+	}
+	if !strings.Contains(s, "skill-39 Does task 39.") || name != 64 || strings.Count(s, "word") != 60 {
+		t.Errorf("last page:\n%s", s)
 	}
 }

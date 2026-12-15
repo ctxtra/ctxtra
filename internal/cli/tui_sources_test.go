@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -414,5 +415,51 @@ func TestTUIRemoveReplacedSource(t *testing.T) {
 	}
 	if text := string(mustRead(t, cfg)); strings.Contains(text, "work") || strings.Contains(text, "mine") {
 		t.Errorf("config after the remove:\n%s", text)
+	}
+}
+
+// The app's skills of a source are those source skills lists, with its
+// notices; a source that isn't read here offers no s.
+func TestTUISourceSkills(t *testing.T) {
+	h := testenv.Home(t)
+	url, _ := teamRepo(t, h, "team", map[string]string{
+		"skills/deploy/SKILL.md":     "---\nname: deploy\ndescription: >-\n  Deploy a service\n  to staging.\n---\nSteps.\n",
+		"skills/old/deploy/SKILL.md": "---\nname: deploy\ndescription: An older deploy.\n---\nSteps.\n",
+		"skills/review/SKILL.md":     "---\nname: review\ndescription: Review a change.\n---\nSteps.\n",
+		"skills/broken/SKILL.md":     "---\nname: broken\n---\nSteps.\n",
+		"skills/internal/SKILL.md":   "---\nname: helper\ndescription: Helps.\nmetadata:\n  internal: true\n---\nSteps.\n",
+	})
+	testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n")
+	if code, out, errOut := run("source", "add", "--repo", url); code != 0 {
+		t.Fatalf("add: %s%s", out, errOut)
+	}
+	if !sourceRow(t, "team").Readable {
+		t.Fatal("team isn't readable")
+	}
+	o, err := (tuiBackend{}).SourceSkills(t.Context(), "team")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, sk := range o.Skills {
+		got = append(got, sk.Name.String()+": "+sk.Description.String())
+	}
+	for _, n := range o.Notes {
+		got = append(got, fmt.Sprint(n.Severity)+" "+n.Text.String())
+	}
+	want := []string{"deploy: Deploy a service to staging.", "review: Review a change.",
+		"1 skills/broken: a session would refuse its SKILL.md: frontmatter has no description",
+		"0 skills/internal: its SKILL.md marks it as internal (metadata.internal)", "0 skills/old/deploy: skills/deploy has the name deploy"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		_, out, errOut := run("source", "skills", "team")
+		t.Errorf("skills:\n%s\nwant:\n%s\nsource skills:\n%s%s", strings.Join(got, "\n"), strings.Join(want, "\n"), out, errOut)
+	}
+
+	e := loadEnv().Lock.Entry("team")
+	if err := os.RemoveAll(source.GenDir(e.Repo, "", e.Commit)); err != nil {
+		t.Fatal(err)
+	}
+	if sourceRow(t, "team").Readable {
+		t.Error("team is readable without its commit")
 	}
 }

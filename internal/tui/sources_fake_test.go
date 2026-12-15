@@ -34,6 +34,9 @@ type sourcesFake struct {
 	// remove dialog is open; removed are the sources removed.
 	usesMoved bool
 	removed   []string
+	// offers are what SourceSkills reads, by source; offerErr fails it.
+	offers   map[string]*SourceOffer
+	offerErr error
 }
 
 // fakeSources is the previews' Sources.
@@ -41,7 +44,7 @@ func fakeSources() SourcesData {
 	min4 := now.Add(-4 * time.Minute)
 	return SourcesData{Sources: []Source{
 		{Name: "team-ctx", Location: NewLine("git@github.com:acme/team-ctx.git"), Follows: NewLine("branch main"), Accepted: NewLine("3f2a91c"),
-			State: SourceUpdate, Head: NewLine("8b01d77"), Checked: min4, CanCheck: true, Manifest: true,
+			State: SourceUpdate, Head: NewLine("8b01d77"), Checked: min4, CanCheck: true, Manifest: true, Readable: true,
 			Gives:  []Line{NewLine("collection essentials"), NewLine("repo set services"), NewLine("server jira")},
 			UsedBy: []Line{NewLine("go-repos"), NewLine("review")},
 			Removal: SourceRemoval{Location: NewLine("git@github.com:acme/team-ctx.git"), Token: "team-ctx", Parts: []RemovalPart{
@@ -50,11 +53,11 @@ func fakeSources() SourcesData {
 			}}},
 		{Name: "security-kit", Location: NewLine("https://github.com/acme/security-kit.git"), Follows: NewLine("tag v1.4.0"), Accepted: NewLine("9f8e7d6"),
 			State: SourceCheckFailed, Checked: now.Add(-26 * time.Hour), CheckFailed: now.Add(-time.Hour), CanCheck: true,
-			CheckErr: NewLine("git ls-remote: github.com unreachable"), UsedBy: []Line{NewLine("infra")}},
+			CheckErr: NewLine("git ls-remote: github.com unreachable"), Readable: true, UsedBy: []Line{NewLine("infra")}},
 		{Name: "openspec", Location: NewLine("https://github.com/acme/openspec.git"), Follows: NewLine("branch main"), Accepted: NewLine("1a2b3c4"),
-			State: SourceUpToDate, Checked: min4, CanCheck: true, ChecksOff: true, Manifest: true, Gives: []Line{NewLine("collection openspec")}},
+			State: SourceUpToDate, Checked: min4, CanCheck: true, ChecksOff: true, Manifest: true, Readable: true, Gives: []Line{NewLine("collection openspec")}},
 		{Name: "dotfiles", Dir: true, Location: NewLine("~/dev/dotfiles"), Follows: NewLine("live"), State: SourceLive,
-			UsedBy: []Line{NewLine("everywhere")}},
+			Readable: true, UsedBy: []Line{NewLine("everywhere")}},
 		{Name: "notes", Dir: true, Location: NewLine("~/notes"), Follows: NewLine("live"), State: SourceTrustAgain,
 			Why: NewLine("the remotes of ~/notes changed since you trusted it (now git@github.com:me/notes.git)")},
 	}}
@@ -307,4 +310,42 @@ func (f *fake) RemoveSource(_ context.Context, name string, r *SourceRemoval) (*
 	f.src.removed = append(f.src.removed, name)
 	f.snap.Sources.Sources = slices.DeleteFunc(slices.Clone(f.snap.Sources.Sources), func(s Source) bool { return s.Name == name })
 	return nil, nil
+}
+
+// fakeOffers are the previews' skills: team-ctx offers several, openspec
+// none, and one skill of dotfiles takes no name.
+func fakeOffers() map[string]*SourceOffer {
+	return map[string]*SourceOffer{
+		"team-ctx": {Skills: []OfferedSkill{
+			{Name: NewLine("deploy"), Description: NewLine("Deploy a service to staging or production with the team's checklist: build, migrate, roll out, verify.")},
+			{Name: NewLine("go-style"), Description: NewLine("Review Go code against the team's style guide.")},
+			{Name: NewLine("incident-review"), Description: NewLine("Write the review of an incident: a timeline from the logs and the chat, what went wrong, what went right, and the follow-up tasks with owners.")},
+			{Name: NewLine("release-notes"), Description: NewLine("Draft release notes from the merged pull requests since the last tag.")},
+			{Name: NewLine("scratch")},
+		}},
+		"openspec": {},
+		"dotfiles": {Skills: []OfferedSkill{
+			{Name: NewLine("commit"), Description: NewLine("Write a commit message in the house style.")},
+		}, Notes: []OfferNote{
+			{Severity: Notice, Text: NewLine("skills/notes-sync: its SKILL.md marks it as internal (metadata.internal)")},
+			{Severity: Warning, Text: NewLine("skills/broken: a session would refuse its SKILL.md: bad frontmatter: yaml: line 3: did not find expected key")},
+		}},
+	}
+}
+
+func (f *fake) SourceSkills(_ context.Context, name string) (*SourceOffer, error) {
+	f.call("skills " + name)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.src.offerErr != nil {
+		return nil, f.src.offerErr
+	}
+	offers := f.src.offers
+	if offers == nil {
+		offers = fakeOffers()
+	}
+	if o, ok := offers[name]; ok {
+		return o, nil
+	}
+	return &SourceOffer{}, nil
 }
