@@ -1537,8 +1537,9 @@ command success alone is not proof of a completed sign-in. Human-readable server
 metadata escape terminal control characters. JSON catalog output preserves the metadata values.
 
 Removing a config server deletes its credentials and reports dangling bindings. A source's server definitions are
-read-only to mcp remove. Removing a source keeps the binding entries that use it: each is reported, and stays an error
-until the user removes it. The command lists cleanup commands and keeps the source's credentials for explicit cleanup.
+read-only to mcp remove. Removing a source also removes the binding entries that use its servers, and the config's
+servers that `use` them (see Sources and trust). It prints the cleanup command and keeps the source's credentials for explicit
+cleanup.
 `mcp remove SOURCE:NAME` can delete leftover credentials once that
 identity is undeclared in the config. Existing sessions can still use those credentials until restarted.
 It is not provider-side grant revocation. Logout without a stored credential record only advances cancellation
