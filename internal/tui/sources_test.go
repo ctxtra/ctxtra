@@ -130,9 +130,9 @@ func TestSourcesKeys(t *testing.T) {
 	m := onSources(f, 120, 34, false)
 	keys := func() string {
 		lines := strings.Split(plainFrame(m), "\n")
-		return lines[len(lines)-2]
+		return strings.Join(strings.Fields(lines[len(lines)-2]), " ")
 	}
-	for i, want := range []string{"enter review    c check now", "enter review    c check now    D download", "enter review    c check now", "", "t trust"} {
+	for i, want := range []string{"enter review c check now", "enter review c check now D download", "enter review c check now", "", "t trust"} {
 		bar := keys()
 		if want != "" && !strings.Contains(bar, want) {
 			t.Errorf("row %d: key bar %q, want %q", i+1, bar, want)
@@ -1113,8 +1113,8 @@ func TestSourcesRemove(t *testing.T) {
 	}
 }
 
-// A remove whose uses changed while the dialog was open removes nothing
-// and shows them as they are now.
+// A remove whose source or uses changed while the dialog was open removes
+// nothing and shows them as they are now.
 func TestSourcesRemoveChanged(t *testing.T) {
 	f := newFake()
 	f.src.usesMoved = true
@@ -1123,7 +1123,8 @@ func TestSourcesRemoveChanged(t *testing.T) {
 	plainFrame(m)
 	press(m, kEnter)
 	s := dialogText(m)
-	if len(f.src.removed) > 0 || !strings.Contains(s, "nothing was removed") || !strings.Contains(s, "binding infra skills team-ctx:deploy") {
+	if len(f.src.removed) > 0 || !strings.Contains(s, "nothing was removed") || !strings.Contains(s, "binding infra skills team-ctx:deploy") ||
+		!strings.Contains(s, "source team-ctx ~/replacement") || !strings.Contains(s, "Its folder stays on disk") {
 		t.Fatalf("uses changed while the dialog was open:\n%s", s)
 	}
 	press(m, srcKey("x"))

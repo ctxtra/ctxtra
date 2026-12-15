@@ -291,9 +291,11 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 `source add`, `source remove` and `source trust` take `--dry-run`. A source removal is one write of the
 config and the lock. It removes the entries of bindings and collections that name the source (`SOURCE:VALUE`,
 `!` entries and `location.repo-sets` included), the config's skills with a folder in it, MCP servers that
-`use` its servers, and entries that name those. A binding or collection left with nothing goes, and so does
-a binding whose repository condition had only the source's repo sets. A `!` entry left with nothing to
-leave out goes too, so the parts that stay have no new errors. Patterns over names and bindings without a
+`use` its servers, and entries that name those. A binding or collection left with nothing goes. When the
+repository check is left without a positive entry, its `!` entries go too. The folder check stays, since
+either check can make the location hold; a binding whose location is left with no check goes, so that it
+doesn't apply everywhere. A `!` entry left with nothing to leave out goes too, so the parts that stay have
+no new errors. Patterns over names and bindings without a
 name stay. Source credentials remain until explicitly removed.
 
 ### Import from an install line

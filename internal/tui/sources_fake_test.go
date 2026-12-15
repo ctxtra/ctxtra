@@ -44,7 +44,7 @@ func fakeSources() SourcesData {
 			State: SourceUpdate, Head: NewLine("8b01d77"), Checked: min4, CanCheck: true, Manifest: true,
 			Gives:  []Line{NewLine("collection essentials"), NewLine("repo set services"), NewLine("server jira")},
 			UsedBy: []Line{NewLine("go-repos"), NewLine("review")},
-			Removal: SourceRemoval{Token: "team-ctx", Parts: []RemovalPart{
+			Removal: SourceRemoval{Location: NewLine("git@github.com:acme/team-ctx.git"), Token: "team-ctx", Parts: []RemovalPart{
 				{What: NewLine("binding go-repos"), Entries: []Line{NewLine("collections team-ctx:essentials"), NewLine("instructions team-ctx:go/style.md")}},
 				{What: NewLine("binding review"), Why: NewLine("nothing else is left in it")},
 			}}},
@@ -301,7 +301,7 @@ func (f *fake) RemoveSource(_ context.Context, name string, r *SourceRemoval) (*
 		f.src.usesMoved = false
 		fresh := *r
 		fresh.Parts = append(slices.Clone(r.Parts), RemovalPart{What: NewLine("binding infra"), Entries: []Line{NewLine("skills " + name + ":deploy")}})
-		fresh.Token = "moved"
+		fresh.Location, fresh.Dir, fresh.Token = NewLine("~/replacement"), true, "moved"
 		return &fresh, nil
 	}
 	f.src.removed = append(f.src.removed, name)

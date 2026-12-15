@@ -392,3 +392,27 @@ func TestTUIDownloadWithoutAcceptedCommit(t *testing.T) {
 		t.Fatalf("download: %v", err)
 	}
 }
+
+// A source defined again while the remove dialog is open is not removed:
+// the remove returns the new definition, and removes it once confirmed.
+func TestTUIRemoveReplacedSource(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Write(t, filepath.Join(h, "old", "a.md"), "A")
+	testenv.Write(t, filepath.Join(h, "replacement", "a.md"), "A")
+	const text = "schema: ctxtra/config/v1\ncheck-releases: false\nsources:\n  work: {dir: ~/old}\nbindings:\n  - name: mine\n    instructions: ['work:a.md']\n"
+	testenv.Config(t, h, text)
+	r := sourceRow(t, "work").Removal
+	cfg := paths.ConfigPath()
+	testenv.Write(t, cfg, strings.Replace(text, "~/old", "~/replacement", 1))
+	b := tuiBackend{}
+	fresh, err := b.RemoveSource(t.Context(), "work", &r)
+	if err != nil || fresh == nil || fresh.Location.String() != "~/replacement" || !strings.Contains(string(mustRead(t, cfg)), "~/replacement") {
+		t.Fatalf("remove of a replaced source: %v, fresh %+v", err, fresh)
+	}
+	if fresh, err := b.RemoveSource(t.Context(), "work", fresh); err != nil || fresh != nil {
+		t.Fatalf("remove: %v, fresh %+v", err, fresh)
+	}
+	if text := string(mustRead(t, cfg)); strings.Contains(text, "work") || strings.Contains(text, "mine") {
+		t.Errorf("config after the remove:\n%s", text)
+	}
+}

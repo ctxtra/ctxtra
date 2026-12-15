@@ -87,6 +87,13 @@ bindings:
       repo-sets: ['team:go', 'other:go']
     instructions: [~/notes.md]
 
+  - name: work-or-set
+    location:
+      dirs: ['~/work/**']
+      repos: ['!github.com/acme/old']
+      repo-sets: ['team:go']
+    instructions: [~/local.md]
+
   - name: not-in-set
     location:
       dirs: ['~/dev/**']
@@ -114,13 +121,14 @@ binding only-team: goes, nothing else is left in it
 binding through-kit: goes, nothing else is left in it
 binding in-set: goes, it applies only in team:go
 binding in-two-sets | location.repo-sets team:go
+binding work-or-set | location.repo-sets team:go | location.repos !github.com/acme/old
 binding not-in-set | location.repo-sets !team:go
 binding excludes | collections team:kit | instructions !team:c.md | skills !team:x | skills !other:y
 `
 	if s := usesText(u); s != want {
 		t.Errorf("uses:\n%s\nwant:\n%s", s, want)
 	}
-	if b := strings.Join(u.Bindings, ","); b != "keep,only-team,through-kit,through-mixed,in-set,in-two-sets,not-in-set,excludes" {
+	if b := strings.Join(u.Bindings, ","); b != "keep,only-team,through-kit,through-mixed,in-set,in-two-sets,work-or-set,not-in-set,excludes" {
 		t.Errorf("bindings %s", b)
 	}
 	wantText := `schema: ctxtra/config/v1
@@ -150,6 +158,11 @@ bindings:
     location:
       repo-sets: ['other:go']
     instructions: [~/notes.md]
+
+  - name: work-or-set
+    location:
+      dirs: ['~/work/**']
+    instructions: [~/local.md]
 
   - name: not-in-set
     location:

@@ -411,8 +411,8 @@ ctxtra source remove team-ctx
   in `location`;
 - the config's skills whose folder is in the source, MCP servers that use one of its servers, and the
   entries that name them;
-- a binding or collection left with nothing, and a binding whose repositories were only the source's repo
-  sets: it applied only there.
+- a binding or collection left with nothing, and a binding whose location had only the source's repo sets:
+  it applied only there. A binding that also has `dirs` keeps them and still applies in those folders.
 
 It prints each part and entry it removes, and `--dry-run` prints them and changes nothing. A `!` entry left
 with nothing to leave out goes too. Patterns over names, such as `skills: ['team-*']`, stay as written.

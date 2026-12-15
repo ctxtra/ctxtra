@@ -43,8 +43,8 @@ type UseEntry struct {
 // server that uses one of its servers, or a collection left with nothing.
 // ! entries left with nothing to leave out go too, so the part stays
 // without errors. A binding left with nothing goes, and so does one whose
-// repository condition was only the source's repo sets: it applied only
-// there. Patterns over names stay, and so do bindings without a name.
+// location has no dirs and no positive repository entry but the source's
+// repo sets: it applied only there. Patterns over names stay, and so do bindings without a name.
 func (c *Config) SourceUses(name string) *SourceUses {
 	u := &SourceUses{Source: name}
 	of := func(e Entry) bool { return e.InSource && e.Source == name }
@@ -205,19 +205,21 @@ func contentUses(c Content, drop func(key string, e Entry) bool) ([]UseEntry, bo
 	return out, empty
 }
 
-// locationUses are the entries of the source's repo sets in l that go. gone
-// is set when the repository condition had no other positive entry: the
-// binding applied only in those sets.
+// locationUses are the entries of l that go: the source's repo sets, and
+// when that leaves the repository check without a positive entry, its !
+// entries, which have nothing left to leave out. The folder check stays:
+// either check can make the location hold. gone is set when no check is
+// left, so the binding would apply everywhere instead of in those sets.
 func locationUses(l *Location, of func(Entry) bool) (why string, gone bool, out []UseEntry) {
 	if l == nil {
 		return "", false, nil
 	}
 	var sets []string
-	other := slices.ContainsFunc(l.Repos, func(r RepoEntry) bool { return !r.Not })
+	positive := slices.ContainsFunc(l.Repos, func(r RepoEntry) bool { return !r.Not })
 	for _, e := range l.RepoSets {
 		switch {
 		case !of(e):
-			other = other || !e.Not
+			positive = positive || !e.Not
 		case !e.Not:
 			sets = append(sets, e.Text)
 			fallthrough
@@ -225,8 +227,19 @@ func locationUses(l *Location, of func(Entry) bool) (why string, gone bool, out 
 			out = append(out, UseEntry{Key: "location.repo-sets", Text: e.Text})
 		}
 	}
-	if len(sets) > 0 && !other {
+	if len(sets) == 0 || positive {
+		return "", false, out
+	}
+	if len(l.Dirs) == 0 {
 		return "it applies only in " + strings.Join(sets, ", "), true, nil
+	}
+	for _, r := range l.Repos {
+		out = append(out, UseEntry{Key: "location.repos", Text: r.Text})
+	}
+	for _, e := range l.RepoSets {
+		if !of(e) {
+			out = append(out, UseEntry{Key: "location.repo-sets", Text: e.Text})
+		}
 	}
 	return "", false, out
 }

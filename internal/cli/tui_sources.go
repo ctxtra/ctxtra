@@ -23,6 +23,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/trust"
 	"github.com/ctxtra/ctxtra/internal/tui"
 	"github.com/ctxtra/ctxtra/internal/update"
+	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
 // sourcesData is the app's Sources part of the snapshot: each source of
@@ -37,7 +38,7 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 		// A name the config can't use is kept as written: escaped.
 		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(withoutCommand(cs.Why))}
 		u := env.Config.SourceUses(src.Name)
-		r.Removal = removal(u)
+		r.Removal = removal(src, u)
 		for _, b := range u.Bindings {
 			r.UsedBy = append(r.UsedBy, tui.NewLine(b))
 		}
@@ -162,8 +163,10 @@ func gives(env *resolve.Env, cs *catalog.Source) (ok bool, out []tui.Line) {
 }
 
 // removal is u as the app shows it.
-func removal(u *config.SourceUses) tui.SourceRemoval {
-	r := tui.SourceRemoval{Token: u}
+func removal(src *config.Source, u *config.SourceUses) tui.SourceRemoval {
+	def := *src
+	def.Pos, def.Errs = yamlx.Pos{}, nil
+	r := tui.SourceRemoval{Location: tui.NewLine(src.Repo + src.Dir), Dir: src.Dir != "", Token: removalToken{def, u}}
 	for _, p := range u.Parts {
 		part := tui.RemovalPart{What: tui.NewLine(p.Section.Kind() + " " + p.Name), Why: tui.NewLine(p.Why)}
 		for _, e := range p.Entries {
@@ -174,24 +177,33 @@ func removal(u *config.SourceUses) tui.SourceRemoval {
 	return r
 }
 
-// errRemovalChanged stops a remove whose uses changed since the app showed
-// them.
-var errRemovalChanged = errors.New("what removing the source takes out changed")
+// removalToken is what a remove from the app checks again under the
+// config's lock: the source as the config defines it, and its uses.
+type removalToken struct {
+	src  config.Source
+	uses *config.SourceUses
+}
+
+// errRemovalChanged stops a remove whose source or uses changed since the
+// app showed them.
+var errRemovalChanged = errors.New("the source or what removing it takes out changed")
 
 // RemoveSource removes source name and its uses, as source remove does,
-// when its uses under the config's lock are still those of r; otherwise
-// it removes nothing and returns them. Then it cleans the store.
+// when the source and its uses under the config's lock are still those of
+// r; otherwise it removes nothing and returns them. Then it cleans the
+// store.
 func (b tuiBackend) RemoveSource(_ context.Context, name string, r *tui.SourceRemoval) (*tui.SourceRemoval, error) {
 	var out bytes.Buffer
 	s := newSources(IO{In: strings.NewReader(""), Out: &out, Err: &out})
 	var fresh *tui.SourceRemoval
 	err := s.write(func(tx *edit.Tx) error {
 		c := config.Parse(tx.Config.Bytes(), s.files.Options)
-		if c.Source(name) == nil {
+		src := c.Source(name)
+		if src == nil {
 			return fmt.Errorf("the config has no source %s", name)
 		}
-		if now := c.SourceUses(name); !reflect.DeepEqual(now, r.Token) {
-			f := removal(now)
+		if now := removal(src, c.SourceUses(name)); !reflect.DeepEqual(now.Token, r.Token) {
+			f := now
 			fresh = &f
 			return errRemovalChanged
 		}

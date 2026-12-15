@@ -474,20 +474,47 @@ func (m *model) menu(p theme.Palette) []string {
 }
 
 // keyBar is the keys of what has the keyboard: the menu or the screen.
+// When they don't fit in w cells, the gaps between them get narrower; when
+// they still don't fit, the screen's last keys give way: ? lists them all.
 func (m *model) keyBar(p theme.Palette, w int) string {
-	ks := []key.Binding{keyMove, keyOpen}
-	if m.onScreen && m.started {
-		ks = append(m.screens[m.cur].Keys(), key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")))
+	if !m.onScreen || !m.started {
+		return keyBar(p, w, []key.Binding{keyMove, keyOpen, keyHelp, keyQuit}, 4)
 	}
-	return keyBar(p, w, append(ks, keyHelp, keyQuit))
+	own := m.screens[m.cur].Keys()
+	tail := []key.Binding{key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")), keyHelp, keyQuit}
+	var ks []key.Binding
+	for n := len(own); n >= min(len(own), 1); n-- {
+		ks = append(slices.Clone(own[:n]), tail...)
+		for gap := 4; gap >= 3; gap-- {
+			if keyBarWidth(ks, gap) <= w {
+				return keyBar(p, w, ks, gap)
+			}
+		}
+	}
+	return keyBar(p, w, ks, 3)
 }
 
-func keyBar(p theme.Palette, w int, ks []key.Binding) string {
-	bg := p.Bg
-	var parts []string
+// keyBarWidth is the width of ks in a key bar with gap spaces between them.
+func keyBarWidth(ks []key.Binding, gap int) int {
+	n := gap * max(len(ks)-1, 0)
 	for _, k := range ks {
 		h := k.Help()
-		parts = append(parts, theme.Paint(h.Key, p.Detail, bg, true)+theme.Paint(" "+h.Desc+"    ", p.Sub, bg, false))
+		n += theme.Width(h.Key) + 1 + theme.Width(h.Desc)
+	}
+	return n
+}
+
+func keyBar(p theme.Palette, w int, ks []key.Binding, gap int) string {
+	bg := p.Bg
+	var parts []string
+	for i, k := range ks {
+		h := k.Help()
+		after := gap
+		if i == len(ks)-1 {
+			// The last key's gap only pads: it never pushes the key out.
+			after = min(gap, max(w-keyBarWidth(ks, gap), 0))
+		}
+		parts = append(parts, theme.Paint(h.Key, p.Detail, bg, true)+theme.Paint(" "+h.Desc+strings.Repeat(" ", after), p.Sub, bg, false))
 	}
 	return theme.Row(w, bg, parts...)
 }

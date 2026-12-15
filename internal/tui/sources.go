@@ -113,9 +113,13 @@ type Source struct {
 	Removal SourceRemoval
 }
 
-// SourceRemoval is what removing a source takes out of the config, besides
-// the source itself and its lock entry.
+// SourceRemoval is what removing a source takes out of the config: the
+// source, its lock entry, and the parts of the config that name it.
 type SourceRemoval struct {
+	// Location is the source's repository or folder; Dir is set for a dir
+	// source, which has no lock entry.
+	Location Line
+	Dir      bool
 	// Parts are the parts of the config that go, or lose entries, in the
 	// order source remove lists them.
 	Parts []RemovalPart
@@ -346,7 +350,7 @@ func (s *sourcesScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		}), true
 	case key.Matches(k, keyRemove):
 		s.note = ""
-		return openDialog(&removeDialog{a: s.a, src: *r, removal: r.Removal}), true
+		return openDialog(&removeDialog{a: s.a, name: r.Name, removal: r.Removal}), true
 	}
 	return nil, false
 }
@@ -883,7 +887,7 @@ type removeDoneMsg struct {
 // doesn't fit, x shows the rest first.
 type removeDialog struct {
 	a       *app
-	src     Source
+	name    string
 	removal SourceRemoval
 	busy    bool
 	// changed is set when what the remove takes out changed since the
@@ -898,7 +902,7 @@ type removeDialog struct {
 
 var keyRemoveConfirm = key.NewBinding(key.WithKeys("x", "enter"), key.WithHelp("x", "remove"))
 
-func (d *removeDialog) Title() string       { return "Remove " + d.src.Name }
+func (d *removeDialog) Title() string       { return "Remove " + d.name }
 func (d *removeDialog) Width(w int) int     { return min(w-20, 76) }
 func (d *removeDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll, keyRemoveConfirm} }
 
@@ -918,7 +922,7 @@ func (d *removeDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case msg.fresh != nil:
 			d.removal, d.changed, d.err, d.off, d.seen = *msg.fresh, true, nil, 0, false
 		default:
-			note := "removed source " + d.src.Name
+			note := "removed source " + d.name
 			if len(d.removal.Parts) > 0 {
 				note += " and every part of the config that named it"
 			}
@@ -943,7 +947,7 @@ func (d *removeDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		d.busy = true
-		b, ctx, name, r := d.a.backend, d.a.ctx, d.src.Name, d.removal
+		b, ctx, name, r := d.a.backend, d.a.ctx, d.name, d.removal
 		return d.a.write("removing "+name, func() tea.Msg {
 			fresh, err := b.RemoveSource(ctx, name, &r)
 			return removeDoneMsg{d, fresh, err}
@@ -961,10 +965,10 @@ func (d *removeDialog) View(p theme.Palette, w, h int) []string {
 		}
 	}
 	if d.changed {
-		para("The config changed since this dialog opened: nothing was removed. Check the list again.", p.Warn)
+		para("The source or what names it changed since this dialog opened: nothing was removed. Check the list again.", p.Warn)
 		out = append(out, theme.Space(w, c))
 	}
-	para("Removing "+d.src.Name+" takes these out of the config:", p.Sub)
+	para("Removing "+d.name+" takes these out of the config:", p.Sub)
 	out = append(out, theme.Space(w, c))
 	type row struct {
 		icon string
@@ -972,7 +976,7 @@ func (d *removeDialog) View(p theme.Palette, w, h int) []string {
 		what string
 		text []string
 	}
-	rows := []row{{"✕", true, "source " + d.src.Name, []string{d.src.Location.String()}}}
+	rows := []row{{"✕", true, "source " + d.name, []string{d.removal.Location.String()}}}
 	for _, pt := range d.removal.Parts {
 		if !pt.Why.Empty() {
 			rows = append(rows, row{"✕", true, pt.What.String(), []string{pt.Why.String()}})
@@ -1008,7 +1012,7 @@ func (d *removeDialog) View(p theme.Palette, w, h int) []string {
 	}
 	out = append(out, theme.Space(w, c))
 	rest := "Its folder stays on disk. Other parts of the config stay as they are."
-	if !d.src.Dir {
+	if !d.removal.Dir {
 		rest = "Its accepted commit goes from ctxtra.lock. Other parts of the config stay as they are."
 	}
 	para(rest, p.Dim)

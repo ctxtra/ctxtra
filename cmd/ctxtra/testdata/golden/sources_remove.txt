@@ -13,6 +13,7 @@ would remove binding only-team: nothing else is left in it
 would remove binding through-kit: nothing else is left in it
 would remove binding in-set: it applies only in team:go
 would remove from binding in-two-sets: location.repo-sets team:go
+would remove from binding work-or-set: location.repo-sets team:go
 nothing changed (--dry-run)
 
 $ ctxtra source remove team
@@ -29,6 +30,7 @@ removed binding only-team: nothing else is left in it
 removed binding through-kit: nothing else is left in it
 removed binding in-set: it applies only in team:go
 removed from binding in-two-sets: location.repo-sets team:go
+removed from binding work-or-set: location.repo-sets team:go
 
 $ ctxtra doctor notes
 [stdout]
@@ -40,7 +42,7 @@ folders:
   cache: $WORK/.cache/ctxtra
 profiles: none
 config: $WORK/.config/ctxtra/config.yaml
-  bindings: 3
+  bindings: 4
   source other: dir ~/other: read live, changes apply without review
   skill name mine -> other:skills/mine (binding keep)
 

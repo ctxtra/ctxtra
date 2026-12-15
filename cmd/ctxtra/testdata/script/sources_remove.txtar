@@ -32,6 +32,7 @@ would remove binding only-team: nothing else is left in it
 would remove binding through-kit: nothing else is left in it
 would remove binding in-set: it applies only in team:go
 would remove from binding in-two-sets: location.repo-sets team:go
+would remove from binding work-or-set: location.repo-sets team:go
 nothing changed (--dry-run)
 -- removed.txt --
 removed source team from ~/.config/ctxtra/config.yaml
@@ -46,6 +47,7 @@ removed binding only-team: nothing else is left in it
 removed binding through-kit: nothing else is left in it
 removed binding in-set: it applies only in team:go
 removed from binding in-two-sets: location.repo-sets team:go
+removed from binding work-or-set: location.repo-sets team:go
 -- after.yaml --
 schema: ctxtra/config/v1
 check-releases: false
@@ -71,6 +73,11 @@ bindings:
   - name: in-two-sets
     location:
       repo-sets: ['other:go']
+    instructions: [other:b.md]
+
+  - name: work-or-set
+    location:
+      dirs: ['~/work/**']
     instructions: [other:b.md]
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1
@@ -116,6 +123,12 @@ bindings:
   - name: in-two-sets
     location:
       repo-sets: ['team:go', 'other:go']
+    instructions: [other:b.md]
+
+  - name: work-or-set
+    location:
+      dirs: ['~/work/**']
+      repo-sets: ['team:go']
     instructions: [other:b.md]
 -- notes/.keep --
 -- team/a.md --
