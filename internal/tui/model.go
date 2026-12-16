@@ -474,20 +474,71 @@ func (m *model) menu(p theme.Palette) []string {
 }
 
 // keyBar is the keys of what has the keyboard: the menu or the screen.
+// When they don't fit in w cells, the gaps between them get narrower; when
+// they still don't fit, keys give way, the least needed first: ↑↓ move,
+// esc menu, then the screen's other keys from the last, and its enter key
+// last. ? keys and q quit stay, and ? lists them all.
 func (m *model) keyBar(p theme.Palette, w int) string {
-	ks := []key.Binding{keyMove, keyOpen}
-	if m.onScreen && m.started {
-		ks = append(m.screens[m.cur].Keys(), key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")))
+	if !m.onScreen || !m.started {
+		return keyBar(p, w, []key.Binding{keyMove, keyOpen, keyHelp, keyQuit}, 4)
 	}
-	return keyBar(p, w, append(ks, keyHelp, keyQuit))
+	ks := append(slices.Clone(m.screens[m.cur].Keys()), key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")), keyHelp, keyQuit)
+	for {
+		for gap := 4; gap >= 3; gap-- {
+			if keyBarWidth(ks, gap) <= w {
+				return keyBar(p, w, ks, gap)
+			}
+		}
+		i := leastNeeded(ks)
+		if i < 0 {
+			return keyBar(p, w, ks, 3)
+		}
+		ks = slices.Delete(ks, i, i+1)
+	}
 }
 
-func keyBar(p theme.Palette, w int, ks []key.Binding) string {
-	bg := p.Bg
-	var parts []string
+// leastNeeded is the index of the key of ks that gives way first in a key
+// bar that doesn't fit, -1 when only ? and q are left.
+func leastNeeded(ks []key.Binding) int {
+	for _, name := range []string{"↑↓", "esc"} {
+		if i := slices.IndexFunc(ks, func(k key.Binding) bool { return k.Help().Key == name }); i >= 0 {
+			return i
+		}
+	}
+	primary := -1
+	for i := len(ks) - 1; i >= 0; i-- {
+		switch h := ks[i].Help().Key; {
+		case h == "?" || h == "q":
+		case slices.Contains(ks[i].Keys(), "enter"):
+			primary = i
+		default:
+			return i
+		}
+	}
+	return primary
+}
+
+// keyBarWidth is the width of ks in a key bar with gap spaces between them.
+func keyBarWidth(ks []key.Binding, gap int) int {
+	n := gap * max(len(ks)-1, 0)
 	for _, k := range ks {
 		h := k.Help()
-		parts = append(parts, theme.Paint(h.Key, p.Detail, bg, true)+theme.Paint(" "+h.Desc+"    ", p.Sub, bg, false))
+		n += theme.Width(h.Key) + 1 + theme.Width(h.Desc)
+	}
+	return n
+}
+
+func keyBar(p theme.Palette, w int, ks []key.Binding, gap int) string {
+	bg := p.Bg
+	var parts []string
+	for i, k := range ks {
+		h := k.Help()
+		after := gap
+		if i == len(ks)-1 {
+			// The last key's gap only pads: it never pushes the key out.
+			after = min(gap, max(w-keyBarWidth(ks, gap), 0))
+		}
+		parts = append(parts, theme.Paint(h.Key, p.Detail, bg, true)+theme.Paint(" "+h.Desc+strings.Repeat(" ", after), p.Sub, bg, false))
 	}
 	return theme.Row(w, bg, parts...)
 }

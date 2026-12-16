@@ -285,11 +285,18 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 | `ctxtra source update --dry-run [NAME]...` | Review without accepting or dismissing; writes only to the cache. Takes `--json` and `--full`. |
 | `ctxtra source download [NAME]...` | Download exactly the lock's commits. |
 | `ctxtra source trust NAME` | Record a dir source's remotes for live reading. |
-| `ctxtra source remove NAME` | Remove the source and its lock entry; report bindings still using it. |
+| `ctxtra source remove NAME` | Remove the source, its lock entry and every part of the config that names it; print each. |
 | `ctxtra source validate DIR` | Validate the one manifest at DIR, without config, trust or network. |
 
-`source add`, `source remove` and `source trust` take `--dry-run`. A source removal keeps the user's
-bindings and reports each dangling reference. Source credentials remain until explicitly removed.
+`source add`, `source remove` and `source trust` take `--dry-run`. A source removal is one write of the
+config and the lock. It removes the entries of bindings and collections that name the source (`SOURCE:VALUE`,
+`!` entries and `location.repo-sets` included), the config's skills with a folder in it, MCP servers that
+`use` its servers, and entries that name those. A binding or collection left with nothing goes. When the
+repository check is left without a positive entry, its `!` entries go too. The folder check stays, since
+either check can make the location hold; a binding whose location is left with no check goes, so that it
+doesn't apply everywhere. A `!` entry left with nothing to leave out goes too, so the parts that stay have
+no new errors. Patterns over names and bindings without a
+name stay. Source credentials remain until explicitly removed.
 
 ### Import from an install line
 
@@ -1530,8 +1537,9 @@ command success alone is not proof of a completed sign-in. Human-readable server
 metadata escape terminal control characters. JSON catalog output preserves the metadata values.
 
 Removing a config server deletes its credentials and reports dangling bindings. A source's server definitions are
-read-only to mcp remove. Removing a source keeps the binding entries that use it: each is reported, and stays an error
-until the user removes it. The command lists cleanup commands and keeps the source's credentials for explicit cleanup.
+read-only to mcp remove. Removing a source also removes the binding entries that use its servers, and the config's
+servers that `use` them (see Sources and trust). It prints the cleanup command and keeps the source's credentials for explicit
+cleanup.
 `mcp remove SOURCE:NAME` can delete leftover credentials once that
 identity is undeclared in the config. Existing sessions can still use those credentials until restarted.
 It is not provider-side grant revocation. Logout without a stored credential record only advances cancellation
@@ -1847,13 +1855,17 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   `gh` in the background, at most once per app run. Other screens start no background checks. Git and ssh
   never ask for input in the app terminal. Reviewing, checking and downloading a source
   use the network, each when the user asks.
-- Sources: a table of the config's sources (name, type, follows, accepted commit, state, last check) and a
-  card for the selected one: its commit, what its manifest gives, the bindings that use it and its update
-  or failed check, from the data `source list --json` has. The menu counts an update to review, a source
+- Sources: a table of the config's sources (name, follows, accepted commit, state, bindings, last check;
+  in a narrow terminal without follows and the commit) and a card for the selected one: its commit, what its
+  manifest gives, the bindings that use it and its update or failed check, from the data `source list
+  --json` has. The bindings are those that name the source, also through the config's skills, servers and
+  collections: the lookup that `source remove` uses. The table cuts them with `+N`; the card lists all. The menu counts an update to review, a source
   that needs a review before it is used, a failed fetch, a dir source to trust or trust again, and an
   accepted commit that isn't downloaded. `enter` or `r` reviews a repo source, `c` checks it now (not a rev
   source, nor one whose lock entry isn't what the config says), `t` trusts a dir source, `D` downloads the
-  accepted commit. The app doesn't add or remove sources.
+  accepted commit. `x` opens a dialog that lists what `source remove` takes out; confirming removes exactly
+  that, and when the config changed meanwhile it removes nothing and shows the new list. The app doesn't
+  add sources.
 - Review: the review of `source update` as data, the same items: the header and its notes, what the
   commit changes besides files, the files the bindings use with their warnings, the diff of the selected
   file with warnings under their lines, and the changed files no binding uses (`f`). The dialog takes the

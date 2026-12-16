@@ -15,6 +15,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
+	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/testenv"
 )
 
@@ -75,7 +76,7 @@ func TestMCPAddRecoversLostCredentialKey(t *testing.T) {
 	}
 }
 
-func TestSourceRemovalReportsRemainingReferences(t *testing.T) {
+func TestSourceRemovalTakesItsUses(t *testing.T) {
 	h := testenv.Home(t)
 	testenv.Write(t, filepath.Join(h, "context", "a.md"), "A")
 	testenv.Config(t, h, "schema: ctxtra/config/v1\nsources:\n  work: {dir: ~/context}\nbindings:\n  - name: mine\n    location: {dirs: ['~/work/**']}\n    mcp-servers: ['work:build']\n")
@@ -83,8 +84,11 @@ func TestSourceRemovalReportsRemainingReferences(t *testing.T) {
 	if n := Run([]string{"source", "remove", "work"}, IO{Out: &out, Err: &stderr}, "test"); n != 0 {
 		t.Fatalf("remove: %d, %s", n, &stderr)
 	}
-	if !strings.Contains(stderr.String(), "binding mine still uses work:build") || strings.Contains(stderr.String(), "~/work/**") {
-		t.Fatalf("remaining references: %s", &stderr)
+	if !strings.Contains(out.String(), "removed binding mine: nothing else is left in it") || stderr.Len() > 0 {
+		t.Fatalf("remove: %s%s", &out, &stderr)
+	}
+	if data, _ := os.ReadFile(paths.ConfigPath()); strings.Contains(string(data), "work") {
+		t.Fatalf("config:\n%s", data)
 	}
 }
 

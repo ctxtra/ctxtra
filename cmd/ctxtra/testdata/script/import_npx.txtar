@@ -112,13 +112,15 @@ stderr 'the name 127.0.0.1-skills-v1.0.0 is taken .*--name before npx'
 exec ctxtra import --dry-run --name tagged npx skills add $GITSRV/skills.git'#v1.0.0' --skill lint
 stdout '^Source:     tagged, new$'
 
-# A removed source whose binding stays: the import adds the source again and
-# keeps the binding.
+# A source removed by hand whose binding stays: the import adds the source
+# again and keeps the binding.
 gitrepo srv/solo.git
 stdin everywhere.txt
 exec ctxtra-tty import npx skills add $GITSRV/solo.git
 stdout '^added binding 127.0.0.1-solo-[a-z0-9]{6}: '
-exec ctxtra source remove 127.0.0.1-solo
+exec sh -c 'awk ''/^  127\.0\.0\.1-solo:/ {skip=1; next} skip && /^    / {next} {skip=0; print}'' .config/ctxtra/config.yaml > c.yaml && mv c.yaml .config/ctxtra/config.yaml'
+! grep '^  127.0.0.1-solo:' .config/ctxtra/config.yaml
+grep '127.0.0.1-solo:solo' .config/ctxtra/config.yaml
 stdin everywhere.txt
 exec ctxtra-tty import npx skills add $GITSRV/solo.git
 stdout '^added source 127.0.0.1-solo: '

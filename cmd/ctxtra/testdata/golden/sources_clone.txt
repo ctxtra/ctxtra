@@ -341,21 +341,16 @@ last hook runs here:
 $ ctxtra source remove team-ctx --dry-run
 [stdout]
 would remove source team-ctx from ~/.config/ctxtra/config.yaml
+would remove binding me: nothing else is left in it
+would remove binding team: nothing else is left in it
 nothing changed (--dry-run)
-[stderr]
-warning: binding me still uses team-ctx:jira-ticket.md; that entry is an error until you remove it
-warning: binding team still uses team-ctx:services-overview.md; that entry is an error until you remove it
 
 $ ctxtra source remove team-ctx
 [stdout]
 removed source team-ctx from ~/.config/ctxtra/config.yaml
-[stderr]
-warning: binding me still uses team-ctx:jira-ticket.md; that entry is an error until you remove it
-warning: binding team still uses team-ctx:services-overview.md; that entry is an error until you remove it
+removed binding me: nothing else is left in it
+removed binding team: nothing else is left in it
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 
 $ ctxtra context files notes
-[exit 1]
-[stderr]
-error: ~/.config/ctxtra/config.yaml: line 5: binding me: team-ctx:jira-ticket.md: the config has no source team-ctx; the entry is left out

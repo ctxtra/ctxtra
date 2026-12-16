@@ -30,6 +30,10 @@ type sourcesFake struct {
 	trusted                                                []string
 	// remotes, when set, are the remotes the trust dialog shows.
 	remotes []string
+	// usesMoved changes what removing a source takes out once while the
+	// remove dialog is open; removed are the sources removed.
+	usesMoved bool
+	removed   []string
 }
 
 // fakeSources is the previews' Sources.
@@ -39,7 +43,11 @@ func fakeSources() SourcesData {
 		{Name: "team-ctx", Location: NewLine("git@github.com:acme/team-ctx.git"), Follows: NewLine("branch main"), Accepted: NewLine("3f2a91c"),
 			State: SourceUpdate, Head: NewLine("8b01d77"), Checked: min4, CanCheck: true, Manifest: true,
 			Gives:  []Line{NewLine("collection essentials"), NewLine("repo set services"), NewLine("server jira")},
-			UsedBy: []Line{NewLine("go-repos"), NewLine("review")}},
+			UsedBy: []Line{NewLine("go-repos"), NewLine("review")},
+			Removal: SourceRemoval{Location: NewLine("git@github.com:acme/team-ctx.git"), Token: "team-ctx", Parts: []RemovalPart{
+				{What: NewLine("binding go-repos"), Entries: []Line{NewLine("collections team-ctx:essentials"), NewLine("instructions team-ctx:go/style.md")}},
+				{What: NewLine("binding review"), Why: NewLine("nothing else is left in it")},
+			}}},
 		{Name: "security-kit", Location: NewLine("https://github.com/acme/security-kit.git"), Follows: NewLine("tag v1.4.0"), Accepted: NewLine("9f8e7d6"),
 			State: SourceCheckFailed, Checked: now.Add(-26 * time.Hour), CheckFailed: now.Add(-time.Hour), CanCheck: true,
 			CheckErr: NewLine("git ls-remote: github.com unreachable"), UsedBy: []Line{NewLine("infra")}},
@@ -283,4 +291,20 @@ func (f *fake) setSource(name string, change func(*Source)) {
 		}
 	}
 	f.snap.Sources.Sources = ss
+}
+
+func (f *fake) RemoveSource(_ context.Context, name string, r *SourceRemoval) (*SourceRemoval, error) {
+	f.call("remove " + name)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.src.usesMoved {
+		f.src.usesMoved = false
+		fresh := *r
+		fresh.Parts = append(slices.Clone(r.Parts), RemovalPart{What: NewLine("binding infra"), Entries: []Line{NewLine("skills " + name + ":deploy")}})
+		fresh.Location, fresh.Dir, fresh.Token = NewLine("~/replacement"), true, "moved"
+		return &fresh, nil
+	}
+	f.src.removed = append(f.src.removed, name)
+	f.snap.Sources.Sources = slices.DeleteFunc(slices.Clone(f.snap.Sources.Sources), func(s Source) bool { return s.Name == name })
+	return nil, nil
 }

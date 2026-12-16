@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `ctxtra source remove` also removes every part of the config that names the source: binding and
+  collection entries from it, the config's skills and MCP servers in it, the entries that name those, and
+  bindings left with nothing. It prints each one, and `--dry-run` prints them without changing anything.
+  Before, those entries stayed in the config as errors.
+
+### Experimental
+
+- Sources in the app removes the selected source with `x`, after a dialog that lists what goes. The table
+  shows the bindings that use each source.
+
 ## v0.8.0
 
 - Install and upgrade the latest stable release on macOS and Linux with `https://ctxtra.dev/install.sh`.
