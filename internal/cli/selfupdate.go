@@ -53,14 +53,12 @@ func (a *app) selfUpdate() int {
 		fmt.Fprintf(a.Out, "ctxtra was installed with %s. To update it, run:\n  %s\n", installWords(m), command)
 		return 0
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	latest, err := latestVersion(ctx, a.version)
+	latest, err := newerRelease(context.Background(), a.version)
 	if err != nil {
-		fmt.Fprintf(a.Err, "ctxtra update: could not find the latest release: %v\n", err)
+		fmt.Fprintf(a.Err, "ctxtra update: %v\n", err)
 		return 1
 	}
-	if update.IsRelease(a.version) && !update.Newer(latest, a.version) {
+	if latest == "" {
 		fmt.Fprintf(a.Out, "ctxtra %s is up to date.\n", a.version)
 		return 0
 	}
@@ -70,6 +68,21 @@ func (a *app) selfUpdate() int {
 		return 1
 	}
 	return 0
+}
+
+// newerRelease is the latest release, or "" when version is that release
+// already. A build that isn't a release takes the latest release.
+func newerRelease(ctx context.Context, version string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	latest, err := latestVersion(ctx, version)
+	if err != nil {
+		return "", fmt.Errorf("could not find the latest release: %w", err)
+	}
+	if update.IsRelease(version) && !update.Newer(latest, version) {
+		return "", nil
+	}
+	return latest, nil
 }
 
 // installRelease runs the embedded install.sh for the release tag.

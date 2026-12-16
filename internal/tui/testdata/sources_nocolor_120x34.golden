@@ -1,14 +1,14 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m9 [m    [1mSources[m   5 sources · checked 4m ago                              checks run in the background   
-                                                                                                                        
- > Sources       3          [1mNAME[m           [1mFOLLOWS[m      [1mACCEPTED[m [1mSTATE[m                           [1mBINDINGS[m     [1mCHECKED[m   
-   Context             ──────────────────────────────────────────────────────────────────────────────────────────────   
-   Agents        [1m1 [m    [7m▌ ●  team-ctx       branch main  3f2a91c  new commit 8b01d77              go-repos +1  4m     [m   
-   MCP servers   [1m2 [m      [1m✕[m  [1msecurity-kit[m   tag v1.4.0   9f8e7d6  fetch failed                    infra        26h       
-                         [1m✓[m  [1mopenspec[m       branch main  1a2b3c4  update checks off                            4m        
-   Settings              [1m○[m  [1mdotfiles[m       live                  read live, no review            everywhere             
+ > Sources       3     [1mSources[m   5 sources · checked 4m ago                              checks run in the background   
+   Context                                                                                                              
+   MCP servers   [1m2 [m         [1mNAME[m           [1mFOLLOWS[m      [1mACCEPTED[m [1mSTATE[m                           [1mBINDINGS[m     [1mCHECKED[m   
+                       ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Settings      [1m1 [m    [7m▌ ●  team-ctx       branch main  3f2a91c  new commit 8b01d77              go-repos +1  4m     [m   
+   Doctor        [1m4 [m      [1m✕[m  [1msecurity-kit[m   tag v1.4.0   9f8e7d6  fetch failed                    infra        26h       
+   About         [1m↑ [m      [1m✓[m  [1mopenspec[m       branch main  1a2b3c4  update checks off                            4m        
+                         [1m○[m  [1mdotfiles[m       live                  read live, no review            everywhere             
                          [1m![m  [1mnotes[m          live                  remotes changed: trust it again                        
                                                                                                                         
                                                                                                                         

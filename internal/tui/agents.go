@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -11,19 +10,16 @@ import (
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
-// AgentsBackend is what Agents asks the backend for and does through it.
+// AgentsBackend sets up agents, for Settings.
 type AgentsBackend interface {
 	// SetupAgent sets up the agent name, or repairs its setup, as ctxtra
 	// setup --agent NAME does, and returns what setup says.
 	SetupAgent(ctx context.Context, name string) (Text, error)
 }
 
-// AgentsData is Agents' part of the snapshot: the agents found on this
-// machine.
+// AgentsData is the agents found on this machine, for Settings.
 type AgentsData struct {
 	Agents []Agent
-	// Binary is the ctxtra that setup makes the hooks run.
-	Binary Line
 }
 
 // AgentState is an agent's setup.
@@ -69,19 +65,13 @@ func (a Agent) note() string {
 	return n
 }
 
-// newAgents is Agents: the agents on this machine and their setup.
-func newAgents(a *app) Screen {
-	return &agents{app: a, errs: map[string]error{}, outs: map[string]Text{}}
-}
-
 // agentsAttention are the agents found since the last setup that aren't
-// set up.
+// set up, for Settings' count.
 func agentsAttention(s *Snapshot) []Item {
 	var out []Item
 	for _, a := range s.Agents.Agents {
 		if a.New && a.State == AgentNotSetUp {
-			out = append(out, Item{Screen: Agents, Title: NewLine("Set up " + a.Name.String()), Detail: NewLine("found since the last setup"),
-				Icon: "▣", Open: goTo(Agents, FixNone, a.ID)})
+			out = append(out, Item{Screen: Settings, Title: NewLine("Set up " + a.Name.String())})
 		}
 	}
 	return out
@@ -89,10 +79,11 @@ func agentsAttention(s *Snapshot) []Item {
 
 var keySetup = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "set up"))
 
-type agents struct {
+// agentsPart is the Agents section of Settings: the agents on this machine
+// and their setup. Settings keeps the selection.
+type agentsPart struct {
 	app  *app
 	data AgentsData
-	sel  int
 	// busy is the agent being set up, "" for none.
 	busy string
 	// errs are the errors of the last setup of each agent, until the next.
@@ -102,6 +93,10 @@ type agents struct {
 	outs map[string]Text
 }
 
+func newAgentsPart(a *app) *agentsPart {
+	return &agentsPart{app: a, errs: map[string]error{}, outs: map[string]Text{}}
+}
+
 // setupDoneMsg is the result of setting up an agent.
 type setupDoneMsg struct {
 	id  string
@@ -109,85 +104,56 @@ type setupDoneMsg struct {
 	err error
 }
 
-func (s *agents) Load(snap *Snapshot) {
-	s.data = snap.Agents
-	s.sel = max(min(s.sel, len(s.data.Agents)-1), 0)
-}
-
-func (s *agents) Keys() []key.Binding {
-	switch {
-	case len(s.data.Agents) == 0:
-		return nil
-	case s.data.Agents[s.sel].State == AgentPluginOff:
+func (s *agentsPart) keys(i int) []key.Binding {
+	if s.data.Agents[i].State == AgentPluginOff {
 		return []key.Binding{keyMove}
 	}
 	return []key.Binding{keyMove, keySetup}
 }
 
-func (s *agents) Status(p theme.Palette) (string, string) {
+// summary says how many of the agents are set up.
+func (s *agentsPart) summary() string {
 	set := 0
 	for _, a := range s.data.Agents {
 		if a.State == AgentSetUp || a.State == AgentBroken || a.State == AgentPluginOff {
 			set++
 		}
 	}
-	sub := fmt.Sprintf("%d of %d agents found here set up", set, len(s.data.Agents))
-	right := ""
-	if !s.data.Binary.Empty() {
-		right = theme.Paint("hooks run "+s.data.Binary.String(), p.Dim, p.Bg, false)
-	}
-	return theme.Paint(sub, p.Sub, p.Bg, false), right
+	return fmt.Sprintf("%d of %d found here set up", set, len(s.data.Agents))
 }
 
-func (s *agents) Update(msg tea.Msg) (tea.Cmd, bool) {
-	switch msg := msg.(type) {
-	case setupDoneMsg:
-		s.busy = ""
-		if msg.err != nil {
-			s.errs[msg.id] = msg.err
-		} else {
-			s.outs[msg.id] = msg.out
-		}
-		return reload, true
-	case goToMsg:
-		if i := slices.IndexFunc(s.data.Agents, func(a Agent) bool { return a.ID == msg.name }); i >= 0 {
-			s.sel = i
-		}
-		return nil, true
-	case tea.KeyPressMsg:
-		if len(s.data.Agents) == 0 {
-			return nil, false
-		}
-		switch {
-		case key.Matches(msg, keyDown):
-			s.sel = min(s.sel+1, len(s.data.Agents)-1)
-		case key.Matches(msg, keyUp):
-			s.sel = max(s.sel-1, 0)
-		case key.Matches(msg, keyOpen):
-			if s.busy != "" || s.data.Agents[s.sel].State == AgentPluginOff {
-				return nil, true
-			}
-			id := s.data.Agents[s.sel].ID
-			s.busy = id
-			delete(s.errs, id)
-			delete(s.outs, id)
-			b, ctx := s.app.backend, s.app.ctx
-			return s.app.write("setting up "+s.data.Agents[s.sel].Name.String(), func() tea.Msg {
-				out, err := b.SetupAgent(ctx, id)
-				return setupDoneMsg{id, out, err}
-			}), true
-		default:
-			return nil, false
-		}
-		return nil, true
+// done takes the result of a setup.
+func (s *agentsPart) done(msg setupDoneMsg) tea.Cmd {
+	s.busy = ""
+	if msg.err != nil {
+		s.errs[msg.id] = msg.err
+	} else {
+		s.outs[msg.id] = msg.out
 	}
-	return nil, false
+	return reload
 }
 
-func (s *agents) View(p theme.Palette, w, h int) []string {
-	bg := p.Bg
+// setUp sets up agent i, unless a setup runs.
+func (s *agentsPart) setUp(i int) tea.Cmd {
+	a := s.data.Agents[i]
+	if s.busy != "" || a.State == AgentPluginOff {
+		return nil
+	}
+	s.busy = a.ID
+	delete(s.errs, a.ID)
+	delete(s.outs, a.ID)
+	b, ctx := s.app.backend, s.app.ctx
+	return s.app.write("setting up "+a.Name.String(), func() tea.Msg {
+		out, err := b.SetupAgent(ctx, a.ID)
+		return setupDoneMsg{a.ID, out, err}
+	})
+}
+
+// table is the agents' table, with agent sel marked; sel below 0 marks
+// none.
+func (s *agentsPart) table(p theme.Palette, w, sel int) []string {
 	if len(s.data.Agents) == 0 {
-		return theme.Block([]string{theme.Row(w, bg, theme.Paint("  ctxtra finds no agents on this machine.", p.Dim, bg, false))}, w, h, bg)
+		return []string{theme.Row(w, p.Bg, theme.Paint("  ctxtra finds no agents on this machine.", p.Dim, p.Bg, false))}
 	}
 	var cells [][]theme.Cell
 	for _, a := range s.data.Agents {
@@ -221,26 +187,31 @@ func (s *agents) View(p theme.Palette, w, h int) []string {
 		}
 		cells = append(cells, []theme.Cell{{S: icon, C: ic, Bold: true}, {S: a.Name.String()}, {S: state, C: sc}, {S: a.MCP.String(), C: mc}, {S: note, C: nc}})
 	}
-	out := p.Table(w, []string{"", "AGENT", "SETUP", "MCP", "NOTE"}, []int{3, 16, 13, 6, 0}, cells, s.sel)
-	// The selected agent's note or error in full: a row cuts it.
-	a := s.data.Agents[s.sel]
+	return p.Table(w, []string{"", "AGENT", "SETUP", "MCP", "NOTE"}, []int{3, 16, 13, 6, 0}, cells, sel)
+}
+
+// about is agent i's note or error in full, as a row cuts it, and what its
+// last setup said.
+func (s *agentsPart) about(p theme.Palette, w, i int) []string {
+	bg := p.Bg
+	var out []string
+	a := s.data.Agents[i]
 	text, c := a.note(), p.Sub
 	if err := s.errs[a.ID]; err != nil {
 		text, c = NewLine(err.Error()).String(), p.Err
 	}
 	if text != "" {
-		out = append(out, theme.Space(w, bg))
 		for _, l := range theme.Wrap(a.Name.String()+": "+text, w-4) {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, c, bg, false)))
 		}
 	}
 	if res := s.outs[a.ID].Lines(); len(res) > 0 {
-		out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(2, bg), theme.Paint("Setup said:", p.Dim, bg, true)))
+		out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("Setup said:", p.Dim, bg, true)))
 		for _, r := range res {
 			for _, l := range theme.Wrap(r, w-4) {
 				out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Sub, bg, false)))
 			}
 		}
 	}
-	return theme.Block(out, w, h, bg)
+	return out
 }

@@ -167,7 +167,7 @@ const (
 	SourceLive
 	// SourceNotHere is a source that isn't on this machine.
 	SourceNotHere
-	// SourceBroken is a source with errors; Home shows them.
+	// SourceBroken is a source with errors; Doctor shows them.
 	SourceBroken
 	// SourceInactive is a source that isn't read for another reason; Why
 	// says it.
@@ -520,7 +520,7 @@ func (s *sourcesScreen) stateCells(p theme.Palette, r *Source) (icon, state them
 	case SourceNotHere:
 		return theme.Cell{S: "○", C: p.Dim, Bold: true}, theme.Cell{S: "not on this machine", C: p.Dim}
 	case SourceBroken:
-		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "errors: see Home", C: p.Err}
+		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "errors: see Doctor", C: p.Err}
 	case SourceInactive:
 		return warn("not read: see below")
 	}
@@ -693,51 +693,26 @@ func (s *sourcesScreen) noteLines(p theme.Palette, w int) []string {
 // trust, and accepted commits that aren't downloaded.
 func sourcesAttention(snap *Snapshot) []Item {
 	var out []Item
-	for i := range snap.Sources.Sources {
-		for _, it := range sourceItems(&snap.Sources.Sources[i]) {
-			out = append(out, it.item)
+	add := func(title string) { out = append(out, Item{Screen: Sources, Title: NewLine(title)}) }
+	for _, r := range snap.Sources.Sources {
+		switch {
+		case !r.Head.Empty():
+			add("Review update · " + r.Name)
+		case r.State == SourceToReview:
+			add("Review " + r.Name + " to use it")
 		}
-	}
-	return out
-}
-
-// sourceItem is a Sources item, with where enter on it opens: the review
-// of an update or of a source to review, the trust dialog, or the row
-// with its card, whose keys check now and download.
-type sourceItem struct {
-	item Item
-	open openSourceMsg
-}
-
-// sourceItems are the items of source r, in the order sourcesAttention
-// gives them.
-func sourceItems(r *Source) []sourceItem {
-	var out []sourceItem
-	add := func(it Item, target sourceTarget) {
-		open := openSourceMsg{r.Name, target}
-		it.Screen = Sources
-		it.Open = tea.Batch(goTo(Sources, FixNone, r.Name), func() tea.Msg { return open })
-		out = append(out, sourceItem{it, open})
-	}
-	switch {
-	case !r.Head.Empty():
-		add(Item{Title: NewLine("Review update · " + r.Name), Detail: NewLine(r.Accepted.String() + " → " + r.Head.String()),
-			Icon: "●", At: r.Checked, Source: r}, targetReview)
-	case r.State == SourceToReview:
-		add(Item{Title: NewLine("Review " + r.Name + " to use it"), Detail: NewLine("follows " + r.Follows.String()),
-			Icon: "●", Source: r}, targetReview)
-	}
-	if !r.CheckErr.Empty() {
-		add(Item{Title: NewLine("Fetch failed · " + r.Name), Detail: r.CheckErr, Icon: "✕", Err: true, At: r.CheckFailed}, targetRow)
-	}
-	switch r.State {
-	case SourceToTrust:
-		add(Item{Title: NewLine("Trust " + r.Name), Detail: NewLine("a dir source in a repository, never trusted here"), Icon: "!"}, targetTrust)
-	case SourceTrustAgain:
-		add(Item{Title: NewLine("Trust " + r.Name + " again"), Detail: NewLine("its remotes changed"), Icon: "!"}, targetTrust)
-	}
-	if r.Missing {
-		add(Item{Title: NewLine("Download " + r.Name), Detail: NewLine("commit " + r.Accepted.String() + " isn't on this machine"), Icon: "↓"}, targetRow)
+		if !r.CheckErr.Empty() {
+			add("Fetch failed · " + r.Name)
+		}
+		switch r.State {
+		case SourceToTrust:
+			add("Trust " + r.Name)
+		case SourceTrustAgain:
+			add("Trust " + r.Name + " again")
+		}
+		if r.Missing {
+			add("Download " + r.Name)
+		}
 	}
 	return out
 }

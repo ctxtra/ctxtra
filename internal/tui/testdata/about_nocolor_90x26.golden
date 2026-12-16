@@ -1,0 +1,26 @@
+                                                                                          
+   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam      v0.7.0  [1m↑ 0.7.1[m   
+                                                                                          
+   Sources       [1m3 [m    [1mAbout[m                                                              
+   Context                                                                                
+   MCP servers   [1m2 [m           ██           ██                                             
+                       ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄                             
+   Settings      [1m1 [m    ██     ██    ▄██▄   ██   ██     ▄█▀▀██                             
+   Doctor        [1m4 [m     ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄                       
+ > About         ↑                                                                        
+                       [1mctxtra v0.7.0[m   ctxtra.dev   github.com/ctxtra/ctxtra              
+                                                                                          
+                       [1m↑ ctxtra v0.7.1 is available[m                                       
+                       ## What's changed                                                  
+                       - source update lists renamed files once                           
+                       - doctor names each dropped file's binding                         
+                       - fixes for Windows paths in import                                
+                                                                                          
+                       Upgrade in your terminal: [1mbrew upgrade atelpis/tap/ctxtra[m          
+                                                                                          
+                       [1m☆ [m[1ms[m  Star ctxtra on GitHub: it helps other people find it.         
+                         [1mf[m  Feedback: an issue with your version and OS, nothing else.    
+                                                                                          
+                                                                                          
+                       [1my[m copy the command   [1mr[m release notes   [1ms[m star   [1m?[m keys   [1mq[m quit    
+                                                                                          

@@ -16,7 +16,6 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
-	sessionstatus "github.com/ctxtra/ctxtra/internal/mcp/status"
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/state"
@@ -260,7 +259,7 @@ func TestDiffLines(t *testing.T) {
 
 // The servers' rows: approval as mcp list says it, sign-in from state
 // files, "here" for the default agent with bound but unapproved servers
-// apart, and the last session's record.
+// apart.
 func TestMCPSnapshot(t *testing.T) {
 	h := testenv.Home(t)
 	for commit, url := range map[string]string{commitA: oldURL, commitB: newURL} {
@@ -298,10 +297,6 @@ bindings:
 	// says signed in.
 	testenv.Write(t, filepath.Join(stateDir, "github.json"), `{"version":1,"name":"github","signed_in":true,"issuer":"https://github.example","updated":"2026-11-01T12:00:00Z"}`)
 	for _, agent := range []string{"codex", "claude-code"} {
-		if err := sessionstatus.Write(sessionstatus.Record{Dir: dir, Agent: agent, Started: time.Now().UTC(), DeadlineMs: 10000, ListMs: 10000, ResolveMs: 40,
-			Servers: []sessionstatus.Server{{Name: "pg", State: sessionstatus.Late, Reason: "too slow for the first tool list", Ms: 15200}}}); err != nil {
-			t.Fatal(err)
-		}
 		testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl"), `{"ts":"`+time.Now().UTC().Format(time.RFC3339)+`","harness":"`+agent+`","event":"SessionStart","dir":"`+dir+`"}`+"\n")
 		d := snapshot(t, dir).MCP
 		rows := map[string]tui.MCPServer{}
@@ -336,10 +331,6 @@ bindings:
 		}
 		if r := rows["pg"]; r.Notes.String() != `dev\u000adb` {
 			t.Errorf("pg's notes %q", r.Notes)
-		}
-		ss := d.Session
-		if ss == nil || ss.Agent.String() != agent || ss.KeepsFirstList != (agent == "codex") || len(ss.Servers) != 1 || ss.Servers[0].State != tui.Late || ss.Servers[0].Ms != 15200 {
-			t.Errorf("%s session: %+v", agent, ss)
 		}
 		// Approval and sign-in say what mcp list says, but for a sign-in
 		// that no session has tried yet.
@@ -406,7 +397,7 @@ func TestDiffLinesBound(t *testing.T) {
 }
 
 // Revoked, then changed: the server isn't "changed since approved", and
-// isn't listed on Home.
+// isn't counted.
 func TestMCPRevokedThenChanged(t *testing.T) {
 	o := newObsSource(t, map[string]string{commitA: oldURL, commitB: newURL})
 	o.accept(commitA, "")

@@ -81,7 +81,8 @@ type OwnSkill struct {
 	Enabled, Installed bool
 }
 
-// settingsAbout and skillsAbout say what each setting and skill does.
+// settingsAbout and skillsAbout say what each setting and skill does;
+// settingsName names each setting.
 var (
 	settingsAbout = map[string]string{
 		"check-releases":                   "Checks GitHub for a new ctxtra release, at most hourly.",
@@ -89,18 +90,40 @@ var (
 		"session-message.max-instructions": "Instructions listed in the message at session start, per source; 0 hides the list.",
 		"session-message.max-skills":       "Skills listed in the message at session start, per source; 0 hides the list.",
 	}
+	settingsName = map[string]string{
+		"check-releases":                   "Check releases",
+		"max-ctx-chars":                    "Max ctx chars",
+		"session-message.max-instructions": "Message: max instructions",
+		"session-message.max-skills":       "Message: max skills",
+	}
 	skillsAbout = map[string]string{
 		"ctxtra":        "Teaches agents ctxtra's commands and safe config changes.",
 		"ctxtra-follow": "Gets your context for another folder the agent works in.",
 	}
 )
 
-// newSettings is Settings: program settings and ctxtra's own skills.
-func newSettings(a *app) Screen { return &settingsScreen{app: a} }
+// shown is the value that applies, in words.
+func (s Setting) shown() string {
+	v := s.value()
+	switch {
+	case s.Kind == SettingBool && v == "true":
+		return "yes"
+	case s.Kind == SettingBool && v == "false":
+		return "no"
+	case s.Key == "max-ctx-chars" && v == "0":
+		return "disabled"
+	}
+	return v
+}
 
-// settingsAttention is what needs the user on Settings: nothing. Home lists
-// doctor's issue for an enabled skill whose files are missing.
-func settingsAttention(*Snapshot) []Item { return nil }
+// newSettings is Settings: program settings, ctxtra's own skills and the
+// agents.
+func newSettings(a *app) Screen { return &settingsScreen{app: a, agents: newAgentsPart(a)} }
+
+// settingsAttention is what needs the user on Settings: agents found since
+// the last setup. Doctor lists the issue of an enabled skill whose files
+// are missing.
+func settingsAttention(s *Snapshot) []Item { return agentsAttention(s) }
 
 var (
 	keySettingChange = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "change"))
@@ -109,12 +132,13 @@ var (
 	keySkillView     = key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "view"))
 )
 
-// settingsScreen lists the settings and ctxtra's skills. One selection
-// moves over both lists: the settings first.
+// settingsScreen lists the settings and ctxtra's skills, then the agents.
+// One selection moves over them all: the settings first.
 type settingsScreen struct {
-	app  *app
-	data SettingsData
-	sel  int
+	app    *app
+	data   SettingsData
+	agents *agentsPart
+	sel    int
 	// busy is set while a change is written and until a snapshot taken
 	// after it, at wrote: one at a time, each on what the last one left.
 	busy  bool
@@ -140,16 +164,18 @@ type skillShownMsg struct {
 }
 
 func (s *settingsScreen) Load(snap *Snapshot) {
-	s.data = snap.Settings
+	s.data, s.agents.data = snap.Settings, snap.Agents
 	if s.busy && !s.wrote.IsZero() && !snap.Taken.Before(s.wrote) {
 		s.busy, s.wrote = false, time.Time{}
 	}
 	s.sel = max(min(s.sel, s.rows()-1), 0)
 }
 
-func (s *settingsScreen) rows() int { return len(s.data.Settings) + len(s.data.Skills) }
+func (s *settingsScreen) rows() int {
+	return len(s.data.Settings) + len(s.data.Skills) + len(s.agents.data.Agents)
+}
 
-// setting is the selected setting, nil when a skill is selected.
+// setting is the selected setting, nil when none is selected.
 func (s *settingsScreen) setting() *Setting {
 	if s.sel < len(s.data.Settings) {
 		return &s.data.Settings[s.sel]
@@ -157,12 +183,20 @@ func (s *settingsScreen) setting() *Setting {
 	return nil
 }
 
-// skill is the selected skill, nil when a setting is selected.
+// skill is the selected skill, nil when none is selected.
 func (s *settingsScreen) skill() *OwnSkill {
 	if i := s.sel - len(s.data.Settings); i >= 0 && i < len(s.data.Skills) {
 		return &s.data.Skills[i]
 	}
 	return nil
+}
+
+// agent is the index of the selected agent, -1 when none is selected.
+func (s *settingsScreen) agent() int {
+	if i := s.sel - len(s.data.Settings) - len(s.data.Skills); i >= 0 && i < len(s.agents.data.Agents) {
+		return i
+	}
+	return -1
 }
 
 // do runs a change in the background.
@@ -176,6 +210,8 @@ func (s *settingsScreen) do(did string, from *settingDialog, fn func(ctx context
 func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	b := s.app.backend
 	switch msg := msg.(type) {
+	case setupDoneMsg:
+		return s.agents.done(msg), true
 	case settingsDoneMsg:
 		switch {
 		case msg.err != nil && msg.from != nil:
@@ -198,12 +234,14 @@ func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		return openDialog(&skillDialog{name: msg.name, lines: msg.text.Lines()}), true
 	case tea.KeyPressMsg:
-		set, sk := s.setting(), s.skill()
+		set, sk, ag := s.setting(), s.skill(), s.agent()
 		switch {
 		case key.Matches(msg, keyUp):
 			s.sel = max(s.sel-1, 0)
 		case key.Matches(msg, keyDown):
 			s.sel = min(s.sel+1, max(s.rows()-1, 0))
+		case ag >= 0 && key.Matches(msg, keySetup):
+			return s.agents.setUp(ag), true
 		case sk != nil && key.Matches(msg, keySkillView):
 			name := sk.Name
 			return func() tea.Msg {
@@ -253,16 +291,16 @@ func (s *settingsScreen) Status(p theme.Palette) (string, string) {
 
 // Keys are the keys of the selected row.
 func (s *settingsScreen) Keys() []key.Binding {
-	switch set, sk := s.setting(), s.skill(); {
+	switch set, sk, ag := s.setting(), s.skill(), s.agent(); {
 	case set != nil:
 		change := keySettingChange
 		if set.Kind == SettingBool {
 			change.SetHelp("enter", "turn on or off")
 		}
 		if set.Value.Empty() {
-			return []key.Binding{change}
+			return []key.Binding{keyMove, change}
 		}
-		return []key.Binding{change, keySettingReset}
+		return []key.Binding{keyMove, change, keySettingReset}
 	case sk != nil:
 		toggle := keySkillToggle
 		switch {
@@ -273,7 +311,9 @@ func (s *settingsScreen) Keys() []key.Binding {
 		default:
 			toggle.SetHelp("space", "disable")
 		}
-		return []key.Binding{toggle, keySkillView}
+		return []key.Binding{keyMove, toggle, keySkillView}
+	case ag >= 0:
+		return s.agents.keys(ag)
 	}
 	return nil
 }
@@ -281,57 +321,59 @@ func (s *settingsScreen) Keys() []key.Binding {
 func (s *settingsScreen) View(p theme.Palette, w, h int) []string {
 	bg := p.Bg
 	var out []string
-	para := func(text string, fg color.Color, indent int) {
-		for _, l := range theme.Wrap(text, w-indent-2) {
-			out = append(out, theme.Row(w, bg, theme.Space(indent, bg), theme.Paint(l, fg, bg, false)))
+	para := func(text string, fg color.Color) {
+		for _, l := range theme.Wrap(text, w-4) {
+			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
 		}
 	}
-	if lines := s.note.Lines(); len(lines) > 0 {
+
+	// The settings and the skills: a name and a value each.
+	var rows [][]theme.Cell
+	value := func(v string, fg color.Color, def bool) theme.Cell {
+		c := theme.Cell{S: v, C: fg}
+		if def {
+			c.More = " (default)"
+		}
+		return c
+	}
+	for _, set := range s.data.Settings {
+		rows = append(rows, []theme.Cell{{S: settingsName[set.Key]}, value(set.shown(), p.Text, set.Value.Empty())})
+	}
+	for _, sk := range s.data.Skills {
+		v, fg := "disabled", p.Sub
+		switch {
+		case sk.Enabled && !sk.Installed:
+			v, fg = "enabled, files missing", p.Warn
+		case sk.Enabled:
+			v, fg = "enabled", p.Text
+		}
+		rows = append(rows, []theme.Cell{{S: sk.Name + " skill"}, value(v, fg, false)})
+	}
+	out = append(out, p.Table(w, nil, []int{30, 0}, rows, s.sel)...)
+
+	out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(2, bg), theme.Paint("AGENTS", p.Dim, bg, true),
+		theme.Paint("   "+s.agents.summary(), p.Dim, bg, false)))
+	out = append(out, s.agents.table(p, w, s.sel-len(rows))...)
+	out = append(out, theme.Space(w, bg))
+
+	// The last change's result, or what the selected row is.
+	switch set, sk, ag := s.setting(), s.skill(), s.agent(); {
+	case len(s.note.Lines()) > 0:
 		fg := p.Ok
 		if s.noteErr {
 			fg = p.Err
 		}
-		for _, l := range lines {
-			para(l, fg, 2)
+		for _, l := range s.note.Lines() {
+			para(l, fg)
 		}
-		out = append(out, theme.Space(w, bg))
-	}
-
-	rows := make([][]theme.Cell, len(s.data.Settings))
-	for i, set := range s.data.Settings {
-		value := theme.Cell{S: "default", C: p.Dim}
-		if !set.Value.Empty() {
-			value = theme.Cell{S: set.Value.String(), C: p.Detail, Bold: true}
-		}
-		rows[i] = []theme.Cell{{S: set.Key, Bold: i == s.sel}, value, {S: set.Default.String(), C: p.Dim}}
-	}
-	out = append(out, p.Table(w, []string{"SETTING", "VALUE", "DEFAULT"}, []int{36, 14, 0}, rows, s.sel)...)
-	out = append(out, theme.Space(w, bg))
-
-	out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("CTXTRA'S SKILLS", p.Dim, bg, true),
-		theme.Paint("   system-skills: enabled ones apply to every session", p.Dim, bg, false)))
-	rows = make([][]theme.Cell, len(s.data.Skills))
-	for i, sk := range s.data.Skills {
-		enabled, files := theme.Cell{S: "no", C: p.Dim}, theme.Cell{S: "not installed", C: p.Dim}
-		if sk.Enabled {
-			enabled = theme.Cell{S: "✓ yes", C: p.Ok, Bold: true}
-			files = theme.Cell{S: "! missing", C: p.Warn, Bold: true}
-		}
-		if sk.Installed {
-			files = theme.Cell{S: "installed", C: p.Sub}
-		}
-		rows[i] = []theme.Cell{{S: sk.Name, C: p.Skill, Bold: i == s.sel-len(s.data.Settings)}, enabled, files, {S: skillsAbout[sk.Name], C: p.Sub}}
-	}
-	out = append(out, p.Table(w, []string{"SKILL", "ENABLED", "FILES", "WHAT IT DOES"}, []int{18, 10, 15, 0}, rows, s.sel-len(s.data.Settings))...)
-	out = append(out, theme.Space(w, bg))
-
-	switch set, sk := s.setting(), s.skill(); {
 	case set != nil:
-		para(set.Key+": "+settingsAbout[set.Key], p.Sub, 2)
+		para(set.Key+": "+settingsAbout[set.Key], p.Sub)
 	case sk != nil && sk.Enabled && !sk.Installed:
-		para(sk.Name+" is in system-skills, but its files are missing: sessions don't get it. space installs them.", p.Warn, 2)
+		para(sk.Name+" is in system-skills, but its files are missing: sessions don't get it. space installs them.", p.Warn)
 	case sk != nil:
-		para(sk.Name+": "+skillsAbout[sk.Name]+" space changes system-skills in the config; a disabled skill's files stay.", p.Sub, 2)
+		para(sk.Name+": "+skillsAbout[sk.Name]+" space changes system-skills in the config; a disabled skill's files stay.", p.Sub)
+	case ag >= 0:
+		out = append(out, s.agents.about(p, w, ag)...)
 	}
 	return theme.Block(out, w, h, bg)
 }

@@ -41,17 +41,21 @@ type fake struct {
 	// changeErr fails the next one.
 	changes   []string
 	changeErr error
-	// aboutCalls are the star and feedback actions run, in order: star,
-	// later, never, feedback.
+	// aboutCalls are About's actions run, in order: star, later, never,
+	// feedback, website, github, update.
 	aboutCalls []string
 	// starRes and starErr are what Star returns.
 	starRes     Starred
 	starErr     error
 	starChecks  int
 	checkedStar bool
-	fileText    Text
-	fileErr     error
-	fileReads   []ContextEntry
+	// updated and updateErr are what SelfUpdate returns.
+	updated   Line
+	updateErr error
+	updating  chan struct{}
+	fileText  Text
+	fileErr   error
+	fileReads []ContextEntry
 }
 
 func (f *fake) ContextFile(_ context.Context, e ContextEntry) (FilePreview, error) {
@@ -116,10 +120,6 @@ func fakeDoctor() DoctorData {
 			{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/web"),
 				Error: NewLine("2 errors: binding infra: security-kit:infra.md not found")},
 		},
-		Log: NewLine("~/.local/state/ctxtra/log.jsonl"),
-		Folders: []Folder{{"config", NewLine("~/.config/ctxtra")}, {"data", NewLine("~/.local/share/ctxtra")},
-			{"state", NewLine("~/.local/state/ctxtra")}, {"cache", NewLine("~/.cache/ctxtra")}},
-		Config: NewLine("~/.config/ctxtra/config.yaml"),
 	}
 }
 
@@ -137,7 +137,6 @@ func fakeAgents() AgentsData {
 				Note: NewLine("~/.config/opencode/plugins/ctxtra.js is missing"), Repair: true},
 			set("pi", ""),
 		},
-		Binary: NewLine("/opt/homebrew/bin/ctxtra"),
 	}
 }
 
@@ -335,8 +334,6 @@ func (f *fake) ShowSkill(_ context.Context, name string) (Text, error) {
 func fakeAbout() AboutData {
 	return AboutData{
 		Version: NewLine("v0.7.0"),
-		Install: NewLine("Homebrew"),
-		Path:    NewLine("/opt/homebrew/bin/ctxtra"),
 		Release: &NewRelease{
 			Version: NewLine("v0.7.1"),
 			Notes:   NewText("## What's changed\n- source update lists renamed files once\n- doctor names each dropped file's binding\n- fixes for Windows paths in import\n"),
@@ -390,6 +387,23 @@ func (f *fake) Feedback(context.Context) error {
 	return nil
 }
 
+func (f *fake) OpenPage(_ context.Context, page Page) error {
+	f.aboutCall([]string{"website", "github"}[page])
+	return nil
+}
+
+// SelfUpdate waits for updating to close when it isn't nil, then returns
+// updated and updateErr.
+func (f *fake) SelfUpdate(context.Context) (Line, error) {
+	f.aboutCall("update")
+	if f.updating != nil {
+		<-f.updating
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.updated, f.updateErr
+}
+
 // bare is f without any screen's part: only the header.
 func (f *fake) bare() *fake {
 	f.snap = Snapshot{Header: f.snap.Header, Agent: f.snap.Agent, Taken: f.snap.Taken}
@@ -438,6 +452,23 @@ func testModel(f *fake, w, h int, noColor bool) *model {
 	return m
 }
 
+// open goes from the menu to screen id and gives it the keyboard.
+func open(m *model, id ScreenID) {
+	for range 20 {
+		if m.cur == id {
+			break
+		}
+		press(m, kDown)
+	}
+	for range 20 {
+		if m.cur == id {
+			break
+		}
+		press(m, kUp)
+	}
+	press(m, kTab)
+}
+
 // press sends keys to m, as Bubble Tea would, and runs the commands that
 // open and close dialogs.
 func press(m *model, keys ...tea.KeyPressMsg) {
@@ -457,7 +488,7 @@ func run(m *model, cmd tea.Cmd) {
 		for _, c := range msg {
 			run(m, c)
 		}
-	case tea.QuitMsg, nil:
+	case tea.QuitMsg, markTickMsg, nil:
 	default:
 		_, next := m.Update(msg)
 		run(m, next)

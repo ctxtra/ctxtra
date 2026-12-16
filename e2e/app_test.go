@@ -17,7 +17,7 @@ func TestApp(t *testing.T) {
 	t.Run("app", func(t *testing.T) {
 		x := startTUI(t, tmux, appScript(t, "xterm-256color", ""))
 		sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "Enable 2 skills") })
-		for _, want := range []string{"ctxtra_", "Get started", "Home", "MCP servers", "ctxtra finds no agents on this machine.", "q quit"} {
+		for _, want := range []string{"ctxtra_", "Get started", "Sources", "MCP servers", "Doctor", "ctxtra finds no agents on this machine.", "q quit"} {
 			if !strings.Contains(sc, want) {
 				t.Errorf("the app's screen has no %q:\n%s", want, sc)
 			}
@@ -36,14 +36,14 @@ func TestApp(t *testing.T) {
 			t.Errorf("the terminal isn't restored after q:\n%s", sc)
 		}
 	})
-	// A config that can't be used doesn't stop the app; Home, below Get
-	// started in the menu, lists the doctor error.
+	// A config that can't be used doesn't stop the app; Doctor lists the
+	// error.
 	t.Run("broken config", func(t *testing.T) {
 		x := startTUI(t, tmux, appScript(t, "xterm-256color", "bindings: [\n"))
 		until(t, x, func(sc string) bool { return strings.Contains(sc, "Enable 2 skills") })
 		x.keys("Tab")
-		x.keys("Down")
-		until(t, x, func(sc string) bool { return strings.Contains(sc, "Doctor finds 1 error") })
+		toScreen(t, x, "Doctor")
+		until(t, x, func(sc string) bool { return strings.Contains(sc, "YAML syntax: did not find expected node content") })
 		x.keys("q")
 		if sc := until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") }); !strings.Contains(sc, "exit=0") {
 			t.Errorf("q doesn't quit with exit code 0:\n%s", sc)
@@ -97,6 +97,20 @@ func appScript(t *testing.T, term, config string, args ...string) string {
 }
 
 // until returns the screen once ok holds for it.
+// toScreen moves down the menu, which has the keyboard, until it is on the
+// screen called title.
+func toScreen(t *testing.T, x *tui, title string) {
+	t.Helper()
+	for range 10 {
+		if strings.Contains(x.screen(), "▎ "+title+" ") {
+			return
+		}
+		x.keys("Down")
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("the menu doesn't get to %s:\n%s", title, x.screen())
+}
+
 func until(t *testing.T, x *tui, ok func(string) bool) string {
 	t.Helper()
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {

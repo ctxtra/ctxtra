@@ -9,13 +9,14 @@
 
 ### Experimental
 
-- The app's Home shows how ctxtra is doing on one page, and the menu no longer has Doctor and About. Home has
-  the version and a newer release with its notes, and a package manager's upgrade command; then doctor's
-  problems with their fixes on `enter`, hook runs that failed, and the other screens' items, errors first. A
-  short summary says what applies in the folder, the agents set up and the number of sources. The last line
-  has ctxtra's GitHub page, the star and feedback; `i` shows where ctxtra's files are. Source updates (new
-  commits, a moved tag) show only on Sources, and hook runs that worked aren't listed. With nothing wrong,
-  Home says "Everything is set up."
+- The app opens on Sources. The menu lists Sources, Context and MCP servers, then Settings, Doctor and
+  About, and counts what needs you on each screen. Settings lists its values in one table, marks defaults,
+  describes the selected row, and has the Agents screen as its second part. Doctor lists only the problems,
+  each with its fix on `enter`, including hook runs that failed; source updates show only on Sources. About
+  shows the version, links to ctxtra.dev and the GitHub repository, and a newer release. For the install
+  script, `u` updates ctxtra from the app; for a package manager, About shows the upgrade command. The star
+  is hidden once you starred ctxtra. MCP servers no longer shows the last session, and the header no longer
+  says when the state was read.
 - Sources in the app removes the selected source with `x`, after a dialog that lists what goes. The table
   shows the bindings that use each source.
 - Sources in the app lists the selected source's skills with `s`: each name and description, and why a

@@ -3,14 +3,14 @@
                                                                                           
  > Get started         [1mGet started[m                                                        
                                                                                           
-   Home                 [1mAgents[m                                                            
-                          ctxtra adds a session-start hook to each.                       
-   Sources                Nothing is written into your repositories.                      
-   Context                [1m[x][m claude-code      ✓ set up                                   
-   Agents                 [1m[x][m codex            ✓ set up · trust the hook once in /hooks   
-   MCP servers            [1m[x][m cursor           ✕ can't write ~/.cursor/hooks.json:        
-                                               permission denied                          
-   Settings                                                                               
+   Sources              [1mAgents[m                                                            
+   Context                ctxtra adds a session-start hook to each.                       
+   MCP servers            Nothing is written into your repositories.                      
+                          [1m[x][m claude-code      ✓ set up                                   
+   Settings               [1m[x][m codex            ✓ set up · trust the hook once in /hooks   
+   Doctor                 [1m[x][m cursor           ✕ can't write ~/.cursor/hooks.json:        
+   About                                       permission denied                          
+                                                                                          
                         [1mctxtra's skills[m                                                   
                           [1m[x][m ctxtra           ✓ enabled                                  
                           [1m[ ][m ctxtra-follow    get your instructions when work moves to   
@@ -18,9 +18,9 @@
                                                                                           
                           [enter  Set up 3 agents and 1 skill]                            
                                                                                           
-                          Some steps failed. Try again in Agents and Settings.            
-                          [1menter[m opens Home                                                
+                          Some steps failed. Try again in Settings.                       
+                          [1menter[m opens Sources                                             
                                                                                           
                                                                                           
-                       [1menter[m Home    [1mesc[m menu    [1m?[m keys    [1mq[m quit                         
+                       [1menter[m Sources    [1mesc[m menu    [1m?[m keys    [1mq[m quit                      
                                                                                           

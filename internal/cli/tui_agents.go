@@ -8,18 +8,14 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/agent"
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
-	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/setup"
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
 
 // agentsData is the agents found on this machine, with their setup as
-// doctor's report found it, for Agents.
+// doctor's report found it, for Settings.
 func agentsData(rep *doctorReport) tui.AgentsData {
 	var d tui.AgentsData
-	if bin := running(); bin != "" {
-		d.Binary = tui.NewLine(paths.Tilde(bin))
-	}
 	for _, h := range rep.hooks {
 		a, ok := registry.Get(h.Agent)
 		if !ok || !a.Detect() {
@@ -42,7 +38,7 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 		}
 		switch {
 		case !h.known && rep.setupsErr != nil:
-			ag.State, ag.Note = tui.AgentUnknown, tui.NewLine("setup.json can't be read: see Home")
+			ag.State, ag.Note = tui.AgentUnknown, tui.NewLine("setup.json can't be read: see Doctor")
 		case !h.known:
 			ag.State = tui.AgentNotSetUp
 			if rep.readable && !rep.records.Seen(h.Agent) {

@@ -98,11 +98,6 @@ func (f *fake) withMCP() *fake {
 			{Ref: "pg", ID: NewLine("pg"), Approval: ApprovalNotRequired, ApprovalText: NewLine("approval not required"),
 				SignIn: SignInNotNeeded, SignInText: NewLine("none needed"), Here: Served, Notes: NewLine("the dev database\nnot prod")},
 		},
-		Session: &MCPSession{Agent: NewLine("claude-code"), Started: now.Add(-4 * time.Minute), DeadlineMs: 1500, ListMs: 500, ResolveMs: 40,
-			Servers: []MCPSessionServer{
-				{Name: NewLine("linear"), State: Missing, Reason: NewLine("needs sign-in: the server rejected the sign-in")},
-				{Name: NewLine("pg"), State: Ready, Ms: 300},
-			}},
 	}
 	f.mcp.approval = map[string]*MCPApproval{"obs:grafana": {
 		ID: NewLine("obs:grafana"), Source: NewLine("obs"), Commit: NewLine("4c2e1aa"), State: ApprovalChanged, Fingerprint: "fp-new", Known: true,
@@ -120,7 +115,7 @@ func (f *fake) withMCP() *fake {
 }
 
 // toMCP moves from the menu to MCP servers' rows.
-var toMCP = []tea.KeyPressMsg{kDown, kDown, kDown, kDown, kEnter}
+var toMCP = []tea.KeyPressMsg{kDown, kDown, kEnter}
 
 var (
 	kV = tea.KeyPressMsg{Code: 'v', Text: "v"}
@@ -165,13 +160,13 @@ func TestMCPScreen(t *testing.T) {
 		"obs:grafana", "source obs", "approve again",
 		"approval needed: its definition changed since it was approved on this machine",
 		"needs sign-in · 2d", "not known yet", "none needed",
-		"LAST SESSION HERE  claude-code, 4m ago",
-		"first tool list after 0.5 s (waits up to 1.5 s) · ctxtra's own start 0.04 s",
-		"missing: needs sign-in: the server rejected the sign-in",
 	} {
 		if !strings.Contains(sc, want) {
 			t.Errorf("the screen has no %q:\n%s", want, sc)
 		}
+	}
+	if strings.Contains(sc, "LAST SESSION") || strings.Contains(sc, "tool list") {
+		t.Errorf("the screen shows the last session:\n%s", sc)
 	}
 	// A line break in the notes stays on its row.
 	press(m, kDown, kDown, kDown, kDown, kDown)
@@ -192,8 +187,8 @@ func TestMCPEmpty(t *testing.T) {
 	}
 }
 
-// Home lists servers to approve and sign-ins a state file says are needed;
-// a server whose sign-in isn't known yet isn't on Home.
+// MCP servers counts servers to approve and sign-ins a state file says are
+// needed; a server whose sign-in isn't known yet isn't counted.
 func TestMCPAttention(t *testing.T) {
 	s, _ := newFake().withMCP().Snapshot(context.Background())
 	var got []string
@@ -219,26 +214,6 @@ func TestMCPBoundButNotServed(t *testing.T) {
 	for _, want := range []string{"bound, unapproved", "bound here, but sessions don't get it until it is approved"} {
 		if !strings.Contains(sc, want) {
 			t.Errorf("no %q:\n%s", want, sc)
-		}
-	}
-}
-
-// A late server: in an agent that keeps the first tool list, the session
-// didn't get its tools; in one that takes list changes, they were added.
-func TestMCPLateServer(t *testing.T) {
-	for _, tc := range []struct {
-		agent string
-		keeps bool
-		want  string
-	}{{"codex", true, "this session didn't get its tools"}, {"claude-code", false, "added with a tool list change"}} {
-		f := newFake().withMCP()
-		f.snap.MCP.Session = &MCPSession{Agent: NewLine(tc.agent), Started: now, DeadlineMs: 10000, ListMs: 10000, ResolveMs: 50, KeepsFirstList: tc.keeps,
-			Servers: []MCPSessionServer{{Name: NewLine("pg"), State: Late, Reason: NewLine("too slow for the first tool list"), Ms: 15200}}}
-		m := testModel(f, 120, 34, false)
-		press(m, toMCP...)
-		want := "later: too slow for the first tool list, after 15.2 s; " + tc.want
-		if sc := strings.Join(strings.Fields(mcpScreenText(m)), " "); !strings.Contains(sc, want) {
-			t.Errorf("%s: no %q:\n%s", tc.agent, want, sc)
 		}
 	}
 }
@@ -437,15 +412,16 @@ func TestMCPKeys(t *testing.T) {
 }
 
 // At 90×26, down past the last row scrolls to every line of the last
-// session.
+// server's details.
 func TestMCPScrollBelow(t *testing.T) {
 	f := newFake().withMCP()
-	ss := f.snap.MCP.Session
-	var want []string
-	for i := range 16 {
-		ss.Servers = append(ss.Servers, MCPSessionServer{Name: NewLine(fmt.Sprintf("late%02d", i)), State: Late, Reason: NewLine("too slow"), Ms: 15000})
-		want = append(want, fmt.Sprintf("late%02d", i))
+	var want, notes []string
+	for i := range 120 {
+		notes = append(notes, fmt.Sprintf("note%03d", i))
 	}
+	want = []string{"note000", "note060", "note119"}
+	srv := f.snap.MCP.Servers
+	srv[len(srv)-1].Notes = NewLine(strings.Join(notes, " "))
 	m := testModel(f, 90, 26, false)
 	press(m, toMCP...)
 	seen := ""

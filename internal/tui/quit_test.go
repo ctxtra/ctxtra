@@ -34,7 +34,7 @@ func TestQuitWaitsForWrites(t *testing.T) {
 			f := newFake()
 			m := testModel(f, 120, 34, false)
 			m.quitWait = 0
-			open(m, Agents)
+			onAgent(t, m, "cursor")
 			_, setup := m.Update(kEnter)
 			press(m, kTab) // the menu has the keyboard: q quits there
 			_, cmd := m.Update(k)
@@ -64,7 +64,7 @@ func TestQuitWaitsForWrites(t *testing.T) {
 func TestQuitDeadline(t *testing.T) {
 	m := testModel(newFake(), 120, 34, false)
 	m.quitWait = 0
-	open(m, Agents)
+	onAgent(t, m, "cursor")
 	m.Update(kEnter) // the setup never ends
 	press(m, kTab)
 	// The wait is a timer: its command fires once.
@@ -80,7 +80,7 @@ func TestQuitDeadline(t *testing.T) {
 // Without writes, q quits at once; a write that ended no longer counts.
 func TestQuitWithoutWrites(t *testing.T) {
 	m := testModel(newFake(), 120, 34, false)
-	open(m, Agents)
+	onAgent(t, m, "cursor")
 	press(m, kEnter, kTab)
 	if _, cmd := m.Update(kQ); !quits(cmd) {
 		t.Error("q doesn't quit at once after the setup ended")
@@ -91,7 +91,7 @@ func TestQuitWithoutWrites(t *testing.T) {
 func TestQuitIgnoresQueuedKeys(t *testing.T) {
 	f := newFake()
 	m := testModel(f, 120, 34, false)
-	open(m, Agents)
+	onAgent(t, m, "cursor")
 	if _, cmd := m.Update(kCtrlC); !quits(cmd) {
 		t.Fatal("ctrl+c doesn't quit")
 	}
@@ -102,17 +102,16 @@ func TestQuitIgnoresQueuedKeys(t *testing.T) {
 }
 
 // Writes on two screens, the first of which fails: the app quits when the
-// last one ends. Home's fix counts after its dialog closed.
+// last one ends.
 func TestQuitWaitsForEveryWrite(t *testing.T) {
 	f := newFake()
 	f.setupErr = errors.New("permission denied")
 	m := testModel(f, 120, 34, false)
 	m.quitWait = 0
-	open(m, Home)
-	press(m, kEnter)
+	open(m, Doctor)
 	_, fix := m.Update(kEnter)
-	press(m, kEsc, kTab)
-	open(m, Agents)
+	press(m, kTab)
+	onAgent(t, m, "cursor")
 	_, setup := m.Update(kEnter)
 	if len(m.app.writes) != 2 {
 		t.Fatalf("%d writes run, want 2", len(m.app.writes))
@@ -136,7 +135,7 @@ func TestQuitWaitsForEveryWrite(t *testing.T) {
 func TestQuitTooSmall(t *testing.T) {
 	m := testModel(newFake(), 120, 34, false)
 	m.quitWait = 0
-	open(m, Agents)
+	onAgent(t, m, "cursor")
 	m.Update(kEnter)
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
 	m.Update(kCtrlC)

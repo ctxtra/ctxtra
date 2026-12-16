@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 	"slices"
-	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -14,15 +13,15 @@ import (
 // ScreenID names a screen of the menu.
 type ScreenID int
 
-// The screens, in the order of the menu.
+// The screens.
 const (
-	Home ScreenID = iota
-	Sources
+	Sources ScreenID = iota
 	Context
-	Agents
 	MCP
 	Profiles
 	Settings
+	Doctor
+	About
 	Start
 )
 
@@ -50,43 +49,28 @@ type screenDef struct {
 	id    ScreenID
 	title string
 	make  func(a *app) Screen
-	// attention is what needs the user on this screen, for Home and the
-	// menu's count.
+	// attention is what needs the user on this screen, for the menu's
+	// count.
 	attention func(s *Snapshot) []Item
 }
 
-// Item is something that needs the user. Each screen gives its own; Home
-// lists them all and the menu counts them.
+// Item is something that needs the user, which the menu counts on its
+// screen.
 type Item struct {
 	Screen ScreenID
 	Title  Line
-	// Detail says more in a few words, such as the commit found.
-	Detail Line
-	// Icon marks an item that needs attention, in the error color with
-	// Err; empty for news, such as a new release.
-	Icon string
-	Err  bool
-	// At is when it happened, for its age on Home; zero when not known.
-	At time.Time
-	// Open opens where the item is handled; nil opens its screen.
-	Open tea.Cmd
-	// Source is the source of an item whose review a opens, and whose
-	// shown commit d dismisses when it has a Head.
-	Source *Source
-	// Issue is the issue of a Home item, whose dialog enter opens.
-	Issue *Issue
 }
 
-// screens are every screen, in the order of the menu. Each lives in its own
-// file, with its part of the backend and of the snapshot.
+// screens are every screen. Each lives in its own file, with its part of
+// the backend and of the snapshot.
 var screens = []screenDef{
-	{Home, "Home", newHome, homeAttention},
 	{Sources, "Sources", newSources, sourcesAttention},
 	{Context, "Context", newContext, contextAttention},
-	{Agents, "Agents", newAgents, agentsAttention},
 	{MCP, "MCP servers", newMCP, mcpAttention},
 	{Profiles, "Profiles", newProfiles, profilesAttention},
 	{Settings, "Settings", newSettings, settingsAttention},
+	{Doctor, "Doctor", newDoctor, doctorAttention},
+	{About, "About", newAbout, aboutAttention},
 	{Start, "Get started", newStart, startAttention},
 }
 
@@ -102,23 +86,23 @@ func def(id ScreenID) screenDef {
 // separator is a gap between groups of the menu.
 const separator ScreenID = -1
 
-// Hidden screens stay out of the menu, Home and navigation. Get started
-// shows only in a run that saw no agent set up: the shell decides.
+// Hidden screens stay out of the menu and navigation. Get started shows
+// only in a run that saw no agent set up: the shell decides.
 var hidden = map[ScreenID]bool{Profiles: true}
 
 func screenVisible(id ScreenID) bool { return !hidden[id] }
 
-// menuOrder is the menu: Home, what sessions get, ctxtra's settings, with
-// Get started first when start is set.
+// menuOrder is the menu: what sessions get, then ctxtra itself, with Get
+// started first when start is set.
 func menuOrder(start bool) []ScreenID {
-	order := []ScreenID{Home, separator, Sources, Context, Agents, MCP, Profiles, separator, Settings}
+	order := []ScreenID{Sources, Context, MCP, Profiles, separator, Settings, Doctor, About}
 	if start {
 		order = append([]ScreenID{Start, separator}, order...)
 	}
 	return slices.DeleteFunc(order, func(id ScreenID) bool { return !screenVisible(id) })
 }
 
-// attention is every item that needs the user, in menu order.
+// attention is every item that needs the user, in the order of screens.
 func attention(s *Snapshot) []Item {
 	var out []Item
 	for _, d := range screens {
@@ -129,15 +113,23 @@ func attention(s *Snapshot) []Item {
 	return out
 }
 
-// counts are the menu's numbers: each screen's items, and on Home those
-// that Home lists.
+// counts are the menu's numbers: each screen's items.
 func counts(items []Item) map[ScreenID]int {
 	out := map[ScreenID]int{}
 	for _, it := range items {
 		out[it.Screen]++
-		if it.Screen != Home && onHome(it) {
-			out[Home]++
-		}
 	}
 	return out
+}
+
+// badge is what the menu shows beside screen id with n items: their
+// number, and an arrow on About for a newer release.
+func badge(id ScreenID, n int) string {
+	switch {
+	case n == 0:
+		return ""
+	case id == About:
+		return "↑"
+	}
+	return fmt.Sprint(n)
 }

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,7 +19,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
 
-// recentRuns is how many of the latest hook runs Home looks at for
+// recentRuns is how many of the latest hook runs Doctor looks at for
 // failures.
 const recentRuns = 20
 
@@ -29,7 +28,7 @@ const recentRuns = 20
 func (b tuiBackend) healthData(env *resolve.Env) (tui.DoctorData, tui.AgentsData) {
 	r := report{version: b.version, profiles: profile.Current()}
 	rep := r.doctorData(b.dir)
-	d := doctorData(env, rep)
+	d := doctorData(rep)
 	reported := map[string]bool{}
 	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
 		reported[it.Message] = true
@@ -39,22 +38,10 @@ func (b tuiBackend) healthData(env *resolve.Env) (tui.DoctorData, tui.AgentsData
 }
 
 // doctorData is what ctxtra doctor reports for the folder ctxtra started
-// in, for Home. Source updates to review are left out: Sources shows them,
-// with its own review.
-func doctorData(env *resolve.Env, rep *doctorReport) tui.DoctorData {
-	d := tui.DoctorData{
-		Log:    tui.NewLine(paths.Tilde(paths.LogPath())),
-		Config: tui.NewLine(paths.Tilde(env.Path)),
-		Folders: []tui.Folder{
-			{Name: "config", Path: tui.NewLine(paths.Tilde(paths.ConfigDir()))},
-			{Name: "data", Path: tui.NewLine(paths.Tilde(paths.DataDir()))},
-			{Name: "state", Path: tui.NewLine(paths.Tilde(paths.StateDir()))},
-			{Name: "cache", Path: tui.NewLine(paths.Tilde(paths.CacheDir()))},
-		},
-	}
-	if _, err := os.Stat(env.Path); err != nil {
-		d.ConfigMissing = true
-	}
+// in, for Doctor. Source updates to review are left out: Sources shows
+// them, with its own review.
+func doctorData(rep *doctorReport) tui.DoctorData {
+	var d tui.DoctorData
 	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
 		if it.Fix.Kind == fix.Review {
 			continue

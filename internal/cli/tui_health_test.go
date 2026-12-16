@@ -147,8 +147,7 @@ func profileIssues(t *testing.T, b tuiBackend) int {
 	return n
 }
 
-// Doctor's data: issues with their agents and fixes, the folders and the
-// config file.
+// Doctor's data: issues with their agents and fixes.
 func TestTUIDoctorData(t *testing.T) {
 	h := testenv.Home(t)
 	testenv.Config(t, h, `schema: ctxtra/config/v1
@@ -169,9 +168,6 @@ bindings:
 	}
 	if !missing || !skill {
 		t.Errorf("issues %+v", d.Issues)
-	}
-	if len(d.Folders) != 4 || d.Folders[0].Path.String() != "~/.config/ctxtra" || d.Config.String() != "~/.config/ctxtra/config.yaml" || d.ConfigMissing {
-		t.Errorf("folders %+v, config %v", d.Folders, d.Config)
 	}
 }
 
@@ -242,7 +238,7 @@ func TestTUIFailedRuns(t *testing.T) {
 	}
 }
 
-// In the folder ctxtra started in, Home gets a failed run whose error
+// In the folder ctxtra started in, Doctor gets a failed run whose error
 // doctor doesn't report, and not one whose errors doctor reports.
 func TestTUIFailedRunsHere(t *testing.T) {
 	h := testenv.Home(t)

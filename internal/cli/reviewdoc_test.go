@@ -478,7 +478,7 @@ func appReviewTeam(t *testing.T) (*prepared, *reviewDoc) {
 	return p, doc
 }
 
-// The app's review records its fetch as a check: Home showed B, the review
+// The app's review records its fetch as a check: Sources showed B, the review
 // fetched C. Accepting C leaves no update; dismissing C offers B no more.
 func TestAppReviewRecordsItsFetch(t *testing.T) {
 	for _, accept := range []bool{true, false} {

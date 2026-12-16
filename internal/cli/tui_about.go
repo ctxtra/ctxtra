@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -13,7 +15,6 @@ import (
 	"time"
 
 	"github.com/ctxtra/ctxtra/internal/hook"
-	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/setup"
 	"github.com/ctxtra/ctxtra/internal/state"
@@ -31,6 +32,7 @@ const (
 
 const (
 	repoURL = "https://github.com/ctxtra/ctxtra"
+	siteURL = "https://ctxtra.dev"
 	// ghStarred is the GitHub API path of the user's star of ctxtra.
 	ghStarred = "user/starred/ctxtra/ctxtra"
 )
@@ -55,16 +57,14 @@ func (r *starRun) isFirst() bool {
 	return r.first
 }
 
-// aboutData is the app's version, release and star, for Home.
+// aboutData is the app's version, release and star, for About.
 func (b tuiBackend) aboutData(env *resolve.Env) tui.AboutData {
-	d := tui.AboutData{Version: tui.NewLine(b.version)}
-	m, path := update.Installed()
-	d.Install, d.Path = tui.NewLine(installWords(m)), tui.NewLine(paths.Tilde(path))
+	d := tui.AboutData{Version: tui.NewLine(b.version), CanUpdate: installMethod() == update.CurlInstall}
 	cfg := update.FromConfig(env.Config, env.Lock)
 	st := state.Load()
 	if latest, command := update.Available(cfg, st, b.version); latest != "" {
 		// The app never tells the user to run a ctxtra command, such as
-		// ctxtra update for the curl installer: it shows the release only.
+		// ctxtra update for the curl installer: it updates that itself.
 		if strings.HasPrefix(command, "ctxtra ") {
 			command = ""
 		}
@@ -86,7 +86,7 @@ func (b tuiBackend) aboutData(env *resolve.Env) tui.AboutData {
 	return d
 }
 
-// installWords names an install method for Home.
+// installWords names an install method.
 func installWords(m update.Method) string {
 	switch m {
 	case update.Homebrew:
@@ -101,7 +101,7 @@ func installWords(m update.Method) string {
 	return ""
 }
 
-// starData is whether Home asks for a star. The first time the app sees a
+// starData is whether About asks for a star. The first time the app sees a
 // setup, it records when ctxtra was first set up: setup.json's time, or
 // now for a setup from an earlier version, which has none.
 func (b tuiBackend) starData(now time.Time) tui.StarData {
@@ -271,6 +271,39 @@ func (c *capped) Write(p []byte) (int, error) {
 }
 
 func (c *capped) String() string { return string(c.b) }
+
+// OpenPage opens ctxtra's website or its GitHub repository.
+func (b tuiBackend) OpenPage(_ context.Context, page tui.Page) error {
+	if page == tui.PageWebsite {
+		return openBrowser(siteURL)
+	}
+	return openBrowser(repoURL)
+}
+
+// SelfUpdate updates a ctxtra from the curl installer to the latest
+// release, as ctxtra update does. What the installer prints is left out,
+// but for its last line when it fails.
+func (b tuiBackend) SelfUpdate(ctx context.Context) (tui.Line, error) {
+	if installMethod() != update.CurlInstall {
+		return tui.Line{}, errors.New("this ctxtra isn't from the curl installer: update it the way you installed it")
+	}
+	latest, err := newerRelease(ctx, b.version)
+	if err != nil {
+		return tui.Line{}, err
+	}
+	if latest == "" {
+		return tui.Line{}, errors.New("this is the latest release")
+	}
+	var out bytes.Buffer
+	if err := runInstaller(latest, IO{In: strings.NewReader(""), Out: &out, Err: &out}); err != nil {
+		lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+		if last := lines[len(lines)-1]; last != "" {
+			return tui.Line{}, fmt.Errorf("the installer failed: %s", last)
+		}
+		return tui.Line{}, fmt.Errorf("the installer failed: %w", err)
+	}
+	return tui.NewLine(latest), nil
+}
 
 // Feedback opens a new GitHub issue with the version and the OS.
 func (b tuiBackend) Feedback(context.Context) error { return openBrowser(feedbackURL(b.version)) }

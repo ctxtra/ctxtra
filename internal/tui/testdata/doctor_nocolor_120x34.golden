@@ -1,18 +1,16 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m9 [m    [1mAgents[m   4 of 5 agents found here set up                    hooks run /opt/homebrew/bin/ctxtra   
-                                                                                                                        
-   Sources       [1m3 [m         [1mAGENT[m           [1mSETUP[m        [1mMCP[m   [1mNOTE[m                                                     
-   Context             ──────────────────────────────────────────────────────────────────────────────────────────────   
- > Agents        1     [7m▌ ▣  cursor          not set up   —     found since the last setup                            [m   
-   MCP servers   [1m2 [m      [1m✓[m  claude-code     set up       ✓                                                              
-                         [1m✓[m  codex           set up       ✓     Codex asks to trust the hooks once, in /hooks            
-   Settings              [1m✕[m  opencode        needs setup  ✓     ~/.config/opencode/plugins/ctxtra.js is missing; pre…    
-                         [1m✓[m  pi              set up       ✓                                                              
-                                                                                                                        
-                         cursor: found since the last setup                                                             
-                                                                                                                        
+   Sources       [1m3 [m    [1mDoctor[m                                                                                           
+   Context                                                                                                              
+   MCP servers   [1m2 [m    [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted c… download      [m   
+                         [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.codex/hooks.json)     set up codex     
+   Settings      [1m1 [m      [1m![m  skill ctxtra-follow: its files are missing; sessions don't get it          enable skill     
+ > Doctor        4       [1m✕[m  Hook run failed · codex in ~/dev/acme/web                                  1h               
+   About         [1m↑ [m                                                                                                     
+                         ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted commit 9f8e7d6 is      
+                         not downloaded on this machine; it is left out                                                 
+                         agents: claude-code, codex                                                                     
                                                                                                                         
                                                                                                                         
                                                                                                                         
@@ -30,5 +28,7 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                       [1m↑↓[m move    [1menter[m set up    [1mesc[m menu    [1m?[m keys    [1mq[m quit                                          
+                                                                                                                        
+                                                                                                                        
+                       [1m↑↓[m move    [1menter[m download    [1mesc[m menu    [1m?[m keys    [1mq[m quit                                        
                                                                                                                         

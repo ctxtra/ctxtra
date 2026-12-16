@@ -110,7 +110,7 @@ func TestStartNothingChecked(t *testing.T) {
 }
 
 // One agent fails: each row shows what it did, the controls go inactive,
-// the screen stays, and enter opens Home. As Bubble Tea runs the app.
+// the screen stays, and enter opens Sources. As Bubble Tea runs the app.
 func TestStartRun(t *testing.T) {
 	f := newFake().notUsed()
 	f.failSetup = map[string]error{"cursor": errors.New("can't write ~/.cursor/hooks.json: permission denied")}
@@ -118,7 +118,7 @@ func TestStartRun(t *testing.T) {
 		teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Set up 3 agents and 2 skills")) })
 	tm.Send(kEnter)
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("opens Home")) }, teatest.WithDuration(5*time.Second))
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("opens Sources")) }, teatest.WithDuration(5*time.Second))
 	tm.Send(kQ)
 	m := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second)).(*model)
 	// The screen as it was before q.
@@ -140,7 +140,7 @@ func TestStartRun(t *testing.T) {
 			t.Errorf("row %q, want %q", l, want)
 		}
 	}
-	if startLine(m, "Some steps failed. Try again in Agents and Settings.") == "" || startLine(m, "[enter  Set up 3 agents and 2 skills]") == "" {
+	if startLine(m, "Some steps failed. Try again in Settings.") == "" || startLine(m, "[enter  Set up 3 agents and 2 skills]") == "" {
 		t.Errorf("no help line or no inactive button:\n%s", startText(m))
 	}
 	if m.cur != Start || menuOrder(m.start)[0] != Start {
@@ -160,21 +160,21 @@ func TestStartDone(t *testing.T) {
 	f := newFake().notUsed()
 	m := testModel(f, 120, 34, false)
 	press(m, kEnter, kCtrlR)
-	if startLine(m, "Done. Change agents in Agents and skills in Settings.") == "" {
+	if startLine(m, "Done. Change agents and skills in Settings.") == "" {
 		t.Fatalf("no done line:\n%s", startText(m))
 	}
 	if startLine(m, "✓ enabled") == "" || len(m.app.writes) > 0 {
 		t.Errorf("rows lost their results after a reload, or writes are left (%d):\n%s", len(m.app.writes), startText(m))
 	}
-	// The checkboxes don't change, and enter opens Home.
+	// The checkboxes don't change, and enter opens Sources.
 	before := startText(m)
 	press(m, kDown, kSpace, kUp)
 	if after := startText(m); after != before {
 		t.Errorf("keys changed the done screen:\n%s", after)
 	}
 	press(m, kEnter)
-	if m.cur != Home {
-		t.Errorf("enter opened %s, want Home", def(m.cur).title)
+	if m.cur != Sources {
+		t.Errorf("enter opened %s, want Sources", def(m.cur).title)
 	}
 }
 
@@ -203,7 +203,7 @@ func TestStartProgress(t *testing.T) {
 // stays after setup.
 func TestStartVisible(t *testing.T) {
 	m := testModel(newFake(), 120, 34, false)
-	if slices.Contains(menuOrder(m.start), Start) || m.cur != Home {
+	if slices.Contains(menuOrder(m.start), Start) || m.cur != Sources {
 		t.Fatalf("an existing user gets Get started: menu %v, screen %s", menuOrder(m.start), def(m.cur).title)
 	}
 	m.Update(goToMsg{screen: Start})
@@ -216,7 +216,7 @@ func TestStartVisible(t *testing.T) {
 
 	f := newFake().notUsed()
 	m = testModel(f, 120, 34, false)
-	if order := menuOrder(m.start); order[0] != Start || order[1] != separator || order[2] != Home {
+	if order := menuOrder(m.start); order[0] != Start || order[1] != separator || order[2] != Sources {
 		t.Fatalf("menu %v, want Get started first", order)
 	}
 	f.snap.NoAgentSetUp = false
@@ -225,8 +225,8 @@ func TestStartVisible(t *testing.T) {
 		t.Fatal("Get started left the menu after setup")
 	}
 	press(m, kEsc, kDown)
-	if m.cur != Home {
-		t.Errorf("down from Get started is %s, want Home", def(m.cur).title)
+	if m.cur != Sources {
+		t.Errorf("down from Get started is %s, want Sources", def(m.cur).title)
 	}
 }
 
@@ -325,7 +325,7 @@ func TestStartScroll(t *testing.T) {
 		t.Fatalf("the selected last row or the button is cut:\n%s", startText(m))
 	}
 	press(m, kEnter)
-	if startLine(m, "Some steps failed.") == "" || startLine(m, "opens Home") == "" {
+	if startLine(m, "Some steps failed.") == "" || startLine(m, "opens Sources") == "" {
 		t.Fatalf("no help line after the run at 90×26:\n%s", startText(m))
 	}
 	if startLine(m, "antigravity") == "" {
@@ -334,7 +334,7 @@ func TestStartScroll(t *testing.T) {
 	for range 30 {
 		press(m, kDown)
 	}
-	if startLine(m, "✓ enabled") == "" || startLine(m, "opens Home") == "" {
+	if startLine(m, "✓ enabled") == "" || startLine(m, "opens Sources") == "" {
 		t.Errorf("↓ doesn't reach the last row:\n%s", startText(m))
 	}
 	checkFrame(t, m.render(), 90, 26)

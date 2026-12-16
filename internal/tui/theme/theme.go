@@ -27,6 +27,8 @@ type Palette struct {
 	Accent, Detail color.Color
 	// Skill is the cyan of skills, Server the lime of MCP servers.
 	Skill, Server color.Color
+	// Gradient is the wordmark's violet, cyan and lime, as on ctxtra.dev.
+	Gradient [3]color.Color
 	// States.
 	Warn, Err, Ok, Info color.Color
 	// Diff backgrounds, and text on an accent background.
@@ -50,7 +52,8 @@ func Dark() Palette {
 		Text: hex("#E7E5E4"), Sub: hex("#B0ABA4"), Dim: hex("#85807A"), Faint: hex("#33312E"),
 		Accent: hex("#A78BFA"), Detail: hex("#4F978A"),
 		Skill: hex("#67E8F9"), Server: hex("#BEF264"),
-		Warn: hex("#FCD34D"), Err: hex("#F87171"), Ok: hex("#4ADE80"), Info: hex("#22D3EE"),
+		Gradient: [3]color.Color{hex("#A78BFA"), hex("#22D3EE"), hex("#A3E635")},
+		Warn:     hex("#FCD34D"), Err: hex("#F87171"), Ok: hex("#4ADE80"), Info: hex("#22D3EE"),
 		AddBg: hex("#1C2A20"), DelBg: hex("#2E1D1C"), OnAccent: hex("#1A1918"),
 		Scrim: hex("#000000"), scrim: 0.35,
 	}
@@ -64,7 +67,8 @@ func Light() Palette {
 		Text: hex("#292524"), Sub: hex("#57534E"), Dim: hex("#78716C"), Faint: hex("#E2DFDC"),
 		Accent: hex("#7C3AED"), Detail: hex("#2E7D72"),
 		Skill: hex("#0E7490"), Server: hex("#4D7C0F"),
-		Warn: hex("#B45309"), Err: hex("#DC2626"), Ok: hex("#15803D"), Info: hex("#0891B2"),
+		Gradient: [3]color.Color{hex("#7C3AED"), hex("#0891B2"), hex("#4D7C0F")},
+		Warn:     hex("#B45309"), Err: hex("#DC2626"), Ok: hex("#15803D"), Info: hex("#0891B2"),
 		AddBg: hex("#E8F3E4"), DelBg: hex("#FBE9E6"), OnAccent: hex("#FFFFFF"),
 		Scrim: hex("#1C1917"), scrim: 0.1,
 	}
@@ -87,7 +91,7 @@ func (p Palette) Under() Palette {
 	for _, c := range []*color.Color{&q.Bg, &q.Panel, &q.Raised, &q.Sunken, &q.Chip, &q.Sel, &q.AddBg, &q.DelBg} {
 		*c = mix(*c, p.Scrim, p.scrim)
 	}
-	for _, c := range []*color.Color{&q.Text, &q.Sub, &q.Dim, &q.Faint, &q.Accent, &q.Detail, &q.Skill, &q.Server, &q.Warn, &q.Err, &q.Ok, &q.Info} {
+	for _, c := range []*color.Color{&q.Text, &q.Sub, &q.Dim, &q.Faint, &q.Accent, &q.Detail, &q.Skill, &q.Server, &q.Warn, &q.Err, &q.Ok, &q.Info, &q.Gradient[0], &q.Gradient[1], &q.Gradient[2]} {
 		*c = mix(*c, q.Bg, 0.6)
 	}
 	q.OnAccent = q.Bg
