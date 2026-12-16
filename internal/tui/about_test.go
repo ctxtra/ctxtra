@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
@@ -42,10 +44,14 @@ func TestAboutFrames(t *testing.T) {
 		light, plain bool
 		set          func(f *fake)
 		keys         []tea.KeyPressMsg
+		// at is the wordmark's time; the frames are at its start.
+		at time.Duration
 	}{
 		{name: "about_dark_120x34", w: 120, h: 34},
 		{name: "about_dark_90x26", w: 90, h: 26},
 		{name: "about_light_120x34", w: 120, h: 34, light: true},
+		{name: "about_fade_dark_120x34", w: 120, h: 34, at: 2700 * time.Millisecond},
+		{name: "about_plainx_light_90x26", w: 90, h: 26, light: true, at: 3700 * time.Millisecond},
 		{name: "about_nocolor_120x34", w: 120, h: 34, plain: true},
 		{name: "about_nocolor_90x26", w: 90, h: 26, plain: true},
 		{name: "about_starred_dark_120x34", w: 120, h: 34, set: func(f *fake) { f.snap.About.Star.Starred = true }},
@@ -69,6 +75,7 @@ func TestAboutFrames(t *testing.T) {
 				m.Update(tea.BackgroundColorMsg{Color: theme.Light().Bg})
 			}
 			open(m, About)
+			m.screens[About].(*about).markAt = tc.at
 			if f.updating != nil {
 				// The update stays running: its command isn't run.
 				m.Update(tc.keys[0])
@@ -199,6 +206,36 @@ func TestAboutUpdate(t *testing.T) {
 	}
 }
 
+// A long update error keeps the keys in view: the card shows its start,
+// and e shows all of it.
+func TestAboutLongUpdateError(t *testing.T) {
+	long := "the installer failed: " + strings.Repeat("a very long line of what the installer said ", 12) + "THE END"
+	for _, size := range [][2]int{{120, 34}, {90, 26}} {
+		f := curlInstall(newFake())
+		f.updateErr = errors.New(long)
+		m := testModel(f, size[0], size[1], false)
+		open(m, About)
+		press(m, kU)
+		frame := m.render()
+		checkFrame(t, frame, size[0], size[1])
+		s := ansi.Strip(frame)
+		if !strings.Contains(s, "… e shows all of it") || !strings.Contains(s, "e the whole error") || strings.Contains(s, "THE END") {
+			t.Errorf("%v: the error isn't cut with its key:\n%s", size, s)
+		}
+		if size[0] == 120 && !strings.Contains(s, "u  Try again") {
+			t.Errorf("the card's keys are cut:\n%s", s)
+		}
+		press(m, tea.KeyPressMsg{Code: 'e', Text: "e"})
+		if len(m.dialogs) != 1 {
+			t.Fatal("e opens no dialog")
+		}
+		press(m, kEnd)
+		if s := strings.Join(strings.Fields(dialogText(m)), " "); !strings.Contains(s, "THE END") {
+			t.Errorf("%v: the dialog doesn't show the whole error:\n%s", size, s)
+		}
+	}
+}
+
 // A newer release puts an arrow on About in the menu; with none, About has
 // no badge.
 func TestAboutBadge(t *testing.T) {
@@ -246,13 +283,15 @@ func TestAboutTick(t *testing.T) {
 	if m.cur != About || !hasTick(cmd) || !m.ticking {
 		t.Fatal("About doesn't start the tick")
 	}
+	start := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	m.Update(markTickMsg{start})
 	before := m.render()
-	_, next := m.Update(markTickMsg{})
-	if next == nil || m.screens[About].(*about).frame != 1 {
-		t.Fatal("the tick doesn't go on while About is shown")
+	_, next := m.Update(markTickMsg{start.Add(3 * time.Second)})
+	if a := m.screens[About].(*about); next == nil || a.markAt != 3*time.Second {
+		t.Fatalf("the tick doesn't go on while About is shown: at %v", a.markAt)
 	}
 	if m.render() == before {
-		t.Error("the x keeps its color")
+		t.Error("the wordmark doesn't change")
 	}
 	// Back on About before the pending tick: no second tick.
 	press(m, kUp)
@@ -260,8 +299,8 @@ func TestAboutTick(t *testing.T) {
 		t.Error("a second tick started while one is pending")
 	}
 	m.Update(kUp)
-	if _, next := m.Update(markTickMsg{}); next != nil || m.ticking {
-		t.Error("the tick goes on after About was left")
+	if _, next := m.Update(markTickMsg{start.Add(4 * time.Second)}); next != nil || m.ticking || m.screens[About].(*about).markAt != 0 {
+		t.Error("the tick goes on after About was left, or the wordmark doesn't start again")
 	}
 	if _, cmd := m.Update(kDown); !hasTick(cmd) {
 		t.Error("About doesn't start the tick again")
@@ -278,19 +317,73 @@ func TestAboutTick(t *testing.T) {
 	}
 }
 
-// The x goes along the gradient and back.
-func TestMarkColor(t *testing.T) {
-	p := theme.Dark()
-	period := 2 * (markSteps - 1)
-	if markColor(p, 0) != markColor(p, period) || markColor(p, 1) != markColor(p, period-1) {
-		t.Error("the colors don't come back")
+// The wordmark runs as on the hero image: the x is in the gradient for
+// 2.4 s, fades to the plain color over 0.6 s, stays plain for 2.4 s and fades
+// back; the cursor shows for 0.55 s of every 1.1 s.
+func TestMarkTiming(t *testing.T) {
+	ms := func(n int) time.Duration { return time.Duration(n) * time.Millisecond }
+	for _, tc := range []struct {
+		at   time.Duration
+		want float64
+	}{{0, 1}, {ms(2400), 1}, {ms(2700), 0.5}, {ms(3000), 0}, {ms(5399), 0}, {ms(5700), 0.5}, {ms(6000), 1}, {ms(8700), 0.5}} {
+		if got := xGradient(tc.at); got < tc.want-0.01 || got > tc.want+0.01 {
+			t.Errorf("x at %v: %.2f of the gradient, want %.2f", tc.at, got, tc.want)
+		}
 	}
-	if markColor(p, 0) == markColor(p, markSteps-1) {
-		t.Error("the colors don't change")
+	for _, tc := range []struct {
+		at time.Duration
+		on bool
+	}{{0, true}, {ms(549), true}, {ms(550), false}, {ms(1099), false}, {ms(1100), true}, {ms(1700), false}} {
+		if cursorOn(tc.at) != tc.on {
+			t.Errorf("cursor at %v: on %v, want %v", tc.at, !tc.on, tc.on)
+		}
 	}
-	r, g, b, _ := markColor(p, 0).RGBA()
-	if r>>8 != 0xA7 || g>>8 != 0x8B || b>>8 != 0xFA {
-		t.Errorf("first color %x %x %x, want #A78BFA", r>>8, g>>8, b>>8)
+}
+
+// ct takes the gradient across the whole wordmark, tra the plain color, and
+// the x its gradient colors blended into the plain color.
+func TestMarkColors(t *testing.T) {
+	rgb := func(c color.Color) string {
+		r, g, b, _ := c.RGBA()
+		return fmt.Sprintf("#%02X%02X%02X", r>>8, g>>8, b>>8)
+	}
+	for _, tc := range []struct {
+		p                theme.Palette
+		first, text, mid string
+	}{{theme.Dark(), "#A78BFA", "#E6EDF3", "#22D3EE"}, {theme.Light(), "#7C3AED", "#1F2328", "#0E7490"}} {
+		if got := rgb(tc.p.GradientAt(0)); got != tc.first {
+			t.Errorf("gradient starts at %s, want %s", got, tc.first)
+		}
+		if got := rgb(tc.p.GradientAt(0.5)); got != tc.mid {
+			t.Errorf("gradient middle %s, want %s", got, tc.mid)
+		}
+		if got := rgb(tc.p.MarkText); got != tc.text {
+			t.Errorf("plain letters %s, want %s", got, tc.text)
+		}
+		if got := rgb(tc.p.MarkCursor); got != tc.mid {
+			t.Errorf("cursor %s, want %s", got, tc.mid)
+		}
+		at := func(d time.Duration) string { return strings.Join(bigMark(tc.p, tc.p.Bg, d), "\n") }
+		gradient, plain, faded := at(0), at(3*time.Second), at(2700*time.Millisecond)
+		fg := func(c color.Color) string {
+			r, g, b, _ := c.RGBA()
+			return fmt.Sprintf("38;2;%d;%d;%d", r>>8, g>>8, b>>8)
+		}
+		// The first cell of the x is at column 12 of 44.
+		xc := tc.p.GradientAt(12.0 / 43)
+		if !strings.Contains(gradient, fg(xc)) || strings.Contains(plain, fg(xc)) || !strings.Contains(faded, fg(theme.Mix(tc.p.MarkText, xc, 0.5))) {
+			t.Errorf("the x isn't in its gradient color at 0 s, blended at 2.7 s, and plain at 3 s")
+		}
+		if !strings.Contains(plain, fg(tc.p.MarkText)) || !strings.Contains(plain, fg(tc.p.GradientAt(0))) {
+			t.Error("tra isn't plain, or c doesn't start the gradient")
+		}
+		if !strings.Contains(gradient, fg(tc.p.MarkCursor)) || strings.Contains(at(600*time.Millisecond), fg(tc.p.MarkCursor)) {
+			t.Error("the cursor doesn't blink")
+		}
+	}
+	plain := theme.Plain()
+	if a, b := bigMark(plain, nil, 0), bigMark(plain, nil, 3*time.Second+600*time.Millisecond); !slices.Equal(a, b) || strings.Contains(strings.Join(a, ""), "38;") {
+		t.Error("the plain wordmark has colors or changes")
 	}
 }
 

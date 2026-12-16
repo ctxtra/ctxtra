@@ -37,8 +37,6 @@ type SettingsBackend interface {
 
 // SettingsData is Settings' part of the snapshot.
 type SettingsData struct {
-	// File is the config file, with ~.
-	File     Line
 	Settings []Setting
 	// Skills are ctxtra's own skills.
 	Skills []OwnSkill
@@ -64,6 +62,10 @@ type Setting struct {
 	// Default is the value that applies when it isn't set.
 	Default Line
 }
+
+// isDefault is whether the default applies: the config doesn't set the
+// setting, or sets it to its default.
+func (s Setting) isDefault() bool { return s.value() == s.Default.String() }
 
 // value is the value that applies.
 func (s Setting) value() string {
@@ -232,14 +234,19 @@ func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.note, s.noteErr = NewText("Can't show "+msg.name+": "+msg.err.Error()), true
 			return nil, true
 		}
-		return openDialog(&skillDialog{name: msg.name, lines: msg.text.Lines()}), true
+		return openDialog(&textDialog{title: "Skill " + msg.name, lines: msg.text.Lines()}), true
 	case tea.KeyPressMsg:
 		set, sk, ag := s.setting(), s.skill(), s.agent()
 		switch {
-		case key.Matches(msg, keyUp):
-			s.sel = max(s.sel-1, 0)
-		case key.Matches(msg, keyDown):
-			s.sel = min(s.sel+1, max(s.rows()-1, 0))
+		case key.Matches(msg, keyUp, keyDown):
+			sel := max(s.sel-1, 0)
+			if key.Matches(msg, keyDown) {
+				sel = min(s.sel+1, max(s.rows()-1, 0))
+			}
+			// The last change's result gives way to the next row's details.
+			if sel != s.sel {
+				s.sel, s.note = sel, Text{}
+			}
 		case ag >= 0 && key.Matches(msg, keySetup):
 			return s.agents.setUp(ag), true
 		case sk != nil && key.Matches(msg, keySkillView):
@@ -283,10 +290,7 @@ func (s *settingsScreen) Status(p theme.Palette) (string, string) {
 	if s.busy {
 		right = theme.Paint("saving…", p.Dim, p.Bg, false)
 	}
-	if s.data.File.Empty() {
-		return "", right
-	}
-	return theme.Paint("in "+s.data.File.String(), p.Dim, p.Bg, false), right
+	return "", right
 }
 
 // Keys are the keys of the selected row.
@@ -320,13 +324,6 @@ func (s *settingsScreen) Keys() []key.Binding {
 
 func (s *settingsScreen) View(p theme.Palette, w, h int) []string {
 	bg := p.Bg
-	var out []string
-	para := func(text string, fg color.Color) {
-		for _, l := range theme.Wrap(text, w-4) {
-			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
-		}
-	}
-
 	// The settings and the skills: a name and a value each.
 	var rows [][]theme.Cell
 	value := func(v string, fg color.Color, def bool) theme.Cell {
@@ -337,7 +334,7 @@ func (s *settingsScreen) View(p theme.Palette, w, h int) []string {
 		return c
 	}
 	for _, set := range s.data.Settings {
-		rows = append(rows, []theme.Cell{{S: settingsName[set.Key]}, value(set.shown(), p.Text, set.Value.Empty())})
+		rows = append(rows, []theme.Cell{{S: settingsName[set.Key]}, value(set.shown(), p.Text, set.isDefault())})
 	}
 	for _, sk := range s.data.Skills {
 		v, fg := "disabled", p.Sub
@@ -349,14 +346,41 @@ func (s *settingsScreen) View(p theme.Palette, w, h int) []string {
 		}
 		rows = append(rows, []theme.Cell{{S: sk.Name + " skill"}, value(v, fg, false)})
 	}
-	out = append(out, p.Table(w, nil, []int{30, 0}, rows, s.sel)...)
-
-	out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(2, bg), theme.Paint("AGENTS", p.Dim, bg, true),
+	list := p.Table(w, nil, []int{30, 0}, rows, s.sel)
+	list = append(list, theme.Space(w, bg), theme.Row(w, bg, theme.Space(2, bg), theme.Paint("AGENTS", p.Dim, bg, true),
 		theme.Paint("   "+s.agents.summary(), p.Dim, bg, false)))
-	out = append(out, s.agents.table(p, w, s.sel-len(rows))...)
-	out = append(out, theme.Space(w, bg))
+	selLine := s.sel
+	if s.sel >= len(rows) {
+		// Past the blank line, the title and the table's header and rule.
+		selLine = s.sel + 4
+	}
+	list = append(list, s.agents.table(p, w, s.sel-len(rows))...)
 
-	// The last change's result, or what the selected row is.
+	below := s.below(p, w)
+	// The details get what the list leaves, and at least a third of the
+	// screen; the list scrolls to keep the selected row in view.
+	if len(below) > 0 {
+		n := min(len(below), max(h-len(list)-1, h/3))
+		if n < len(below) {
+			below = append(below[:n-1:n-1], theme.Row(w, bg, theme.Space(2, bg), theme.Paint("…", p.Dim, bg, false)))
+		}
+		below = append([]string{theme.Space(w, bg)}, below...)
+	}
+	room := max(h-len(below), 1)
+	top := max(min(selLine-room+1, len(list)-room), 0)
+	list = list[top:min(top+room, len(list))]
+	return theme.Block(append(list, below...), w, h, bg)
+}
+
+// below is the last change's result, or what the selected row is.
+func (s *settingsScreen) below(p theme.Palette, w int) []string {
+	bg := p.Bg
+	var out []string
+	para := func(text string, fg color.Color) {
+		for _, l := range theme.Wrap(text, w-4) {
+			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
+		}
+	}
 	switch set, sk, ag := s.setting(), s.skill(), s.agent(); {
 	case len(s.note.Lines()) > 0:
 		fg := p.Ok
@@ -375,7 +399,7 @@ func (s *settingsScreen) View(p theme.Palette, w, h int) []string {
 	case ag >= 0:
 		out = append(out, s.agents.about(p, w, ag)...)
 	}
-	return theme.Block(out, w, h, bg)
+	return out
 }
 
 // settingDialog changes a setting that takes a number: it shows the
@@ -498,10 +522,10 @@ func (d *settingDialog) View(p theme.Palette, w, h int) []string {
 	return out
 }
 
-// skillDialog shows a skill as ctxtra skill show prints it, in a pane that
-// scrolls.
-type skillDialog struct {
-	name  string
+// textDialog shows text, such as a skill as ctxtra skill show prints it, in
+// a pane that scrolls.
+type textDialog struct {
+	title string
 	lines []string
 	top   int
 	// page is the height of the pane at the last View.
@@ -514,13 +538,13 @@ var (
 	keyScrollEnds  = key.NewBinding(key.WithKeys("home", "end", "g", "G"), key.WithHelp("home/end", "top or end"))
 )
 
-func (d *skillDialog) Title() string   { return "Skill " + d.name }
-func (d *skillDialog) Width(w int) int { return min(w-8, 100) }
-func (d *skillDialog) Keys() []key.Binding {
+func (d *textDialog) Title() string   { return d.title }
+func (d *textDialog) Width(w int) int { return min(w-8, 100) }
+func (d *textDialog) Keys() []key.Binding {
 	return []key.Binding{keyScrollLines, keyScrollPage, keyScrollEnds}
 }
 
-func (d *skillDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
+func (d *textDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return nil, false
@@ -547,7 +571,7 @@ func (d *skillDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	return nil, true
 }
 
-func (d *skillDialog) View(p theme.Palette, w, h int) []string {
+func (d *textDialog) View(p theme.Palette, w, h int) []string {
 	bg := p.Panel
 	var wrapped []string
 	for _, l := range d.lines {

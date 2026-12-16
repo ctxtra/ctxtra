@@ -1915,11 +1915,12 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   the build isn't a release. The app never shows a ctxtra command.
 - Upgrade on About: for the curl installer, `u` runs the update of `ctxtra update` in the app as a write,
   shows that it runs, then its result: that the new version runs the next time ctxtra starts, or the error
-  with the installer's last line. For a package manager, About shows its upgrade command, and `y` copies it
+  with the installer's last line; `e` shows an error that the screen cuts. For a package manager, About shows its upgrade command, and `y` copies it
   through the terminal's clipboard sequence (OSC 52) and leaves it on screen. For an unknown install method,
   it says to upgrade the way ctxtra was installed.
-- The wordmark's `x` cycles through ctxtra.dev's gradient and back while About is shown, on a tick that
-  runs only then. With `NO_COLOR` it doesn't change.
+- The wordmark animates as on the README's hero image while About is shown, on a tick that runs only
+  then: `ct` in the gradient, `tra` plain, the `x` fading between its gradient colors and plain on a 6 s
+  loop, and a cursor that blinks every 1.1 s. With `NO_COLOR` it is plain and still.
 - MCP servers: every server that `ctxtra mcp list` knows, with where it comes from, its approval state, its
   sign-in state and whether a session here gets it. "Here" uses the default agent (the latest hook run in the
   folder, else the first set-up agent) and the active profiles; a bound server that isn't approved shows as
@@ -1942,7 +1943,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   again when it ends, whatever its exit code. `ctrl+c` there ends the sign-in, not the app, and an
   approval it saved before stays. The app ignores SIGINT: in the app `ctrl+c` is a key.
 - Settings: `check-releases`, `max-ctx-chars`, `session-message.max-instructions` and
-  `session-message.max-skills`, each with its value, marked as the default when the config doesn't set it.
+  `session-message.max-skills`, each with its value, marked as the default when the config doesn't set it or sets the default.
   A line at the bottom describes the selected row. `enter` turns
   `check-releases` on or off, or opens a field for a count, and writes the value as `config set` does; `u`
   writes as `config unset` does. A value that `config set` refuses shows its error and changes nothing. Then

@@ -10,7 +10,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
@@ -135,6 +135,7 @@ var (
 	keyFeedback = key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "feedback"))
 	keyWebsite  = key.NewBinding(key.WithKeys("w"), key.WithHelp("w", "website"))
 	keyGitHub   = key.NewBinding(key.WithKeys("g"), key.WithHelp("g", "GitHub"))
+	keyUpdErr   = key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "the whole error"))
 	keyLater    = key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "not now"))
 	keyNever    = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "don't ask again"))
 )
@@ -206,8 +207,10 @@ type about struct {
 	updated Line
 	updErr  string
 	notes   wrapped
-	// frame is the wordmark's animation step.
-	frame int
+	// markStart is when the wordmark's tick started, and markAt how long
+	// it has run.
+	markStart time.Time
+	markAt    time.Duration
 }
 
 func (s *about) Load(snap *Snapshot) { s.data, s.notes = snap.About, wrapped{} }
@@ -237,6 +240,9 @@ func (s *about) Keys() []key.Binding {
 	if r := s.data.Release; r != nil {
 		if s.canUpdate() {
 			ks = append(ks, keyUpdate)
+		}
+		if s.update == updateFailed {
+			ks = append(ks, keyUpdErr)
 		}
 		if !r.Command.Empty() {
 			ks = append(ks, keyCopy)
@@ -318,6 +324,8 @@ func (s *about) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			v, err := b.SelfUpdate(ctx)
 			return selfUpdatedMsg{v, err}
 		}), true
+	case key.Matches(k, keyUpdErr) && s.update == updateFailed:
+		return openDialog(&textDialog{title: "Can't update ctxtra", lines: []string{s.updErr}}), true
 	case key.Matches(k, keyCopy) && r != nil && !r.Command.Empty():
 		s.note = note{"Sent to the clipboard. If your terminal doesn't take it, select the command above.", false}
 		return tea.SetClipboard(r.Command.String()), true
@@ -357,7 +365,7 @@ func (s *about) View(p theme.Palette, w, h int) []string {
 	bg := p.Bg
 	d := s.data
 	var out []string
-	mark := bigMark(p, bg, s.frame)
+	mark := bigMark(p, bg, s.markAt)
 	// The version and ctxtra's pages beside the wordmark when they fit
 	// there; else below it.
 	version := theme.Paint("ctxtra "+d.Version.String(), p.Text, bg, true)
@@ -468,7 +476,15 @@ func (s *about) upgrade(p theme.Palette, bg color.Color, iw int, raised bool) []
 			}
 			para("✓ Updated to "+s.updated.String()+". The new version runs the next time ctxtra starts.", p.Ok)
 		case updateFailed:
-			para("✕ Can't update: "+s.updErr, p.Err)
+			// Two lines at most, so that the keys stay in view; e shows
+			// the rest.
+			lines := theme.Wrap("✕ Can't update: "+s.updErr, iw)
+			if len(lines) > 2 {
+				lines = []string{lines[0], ansi.Truncate(lines[1], iw-20, "") + "… e shows all of it"}
+			}
+			for _, l := range lines {
+				out = append(out, theme.Paint(l, p.Err, bg, false))
+			}
 			bs = append(bs, p.Button("u", "Try again", true, bg))
 		default:
 			bs = append(bs, p.Button("u", "Update now", true, bg))
@@ -675,30 +691,52 @@ func (d *notesDialog) View(p theme.Palette, w, h int) []string {
 	return append(out, theme.Row(w, bg, theme.Paint(where, p.Dim, bg, false)))
 }
 
-// The x of the big wordmark goes along the website's gradient and back:
-// markSteps colors each way, one each markTick.
+// The wordmark animates as on ctxtra.dev's hero image: the x fades from the
+// gradient to the plain color and back every markLoop, and the cursor
+// blinks every markBlink. markTick is often enough for the fades.
 const (
-	markSteps = 40
-	markTick  = 70 * time.Millisecond
+	markTick  = 100 * time.Millisecond
+	markLoop  = 6 * time.Second
+	markBlink = 1100 * time.Millisecond
 )
 
-// markTickMsg moves the wordmark's x to its next color.
-type markTickMsg struct{}
+// markTickMsg redraws the wordmark at its time.
+type markTickMsg struct{ at time.Time }
 
 func markTickCmd() tea.Cmd {
-	return tea.Tick(markTick, func(time.Time) tea.Msg { return markTickMsg{} })
+	return tea.Tick(markTick, func(t time.Time) tea.Msg { return markTickMsg{t} })
 }
 
-// markColor is the color of the wordmark's x at frame: the gradient's
-// colors forth and back.
-func markColor(p theme.Palette, frame int) color.Color {
-	g := lipgloss.Blend1D(markSteps, p.Gradient[:]...)
-	i := frame % (2 * (markSteps - 1))
-	if i >= markSteps {
-		i = 2*(markSteps-1) - i
+// tick moves the wordmark to the time of msg; the first tick starts it.
+func (s *about) tick(msg markTickMsg) {
+	if s.markStart.IsZero() {
+		s.markStart = msg.at
 	}
-	return g[i]
+	s.markAt = msg.at.Sub(s.markStart)
 }
+
+// stopMark resets the wordmark, so that it starts again when About is
+// shown again.
+func (s *about) stopMark() { s.markStart, s.markAt = time.Time{}, 0 }
+
+// xGradient is how much of the gradient the x has at d, from 1 to 0: the
+// hero's opacity values 1;1;0;0;1 at key times 0;0.4;0.5;0.9;1.
+func xGradient(d time.Duration) float64 {
+	t := float64(d%markLoop) / float64(markLoop)
+	switch {
+	case t < 0.4:
+		return 1
+	case t < 0.5:
+		return 1 - (t-0.4)/0.1
+	case t < 0.9:
+		return 0
+	default:
+		return (t - 0.9) / 0.1
+	}
+}
+
+// cursorOn is whether the cursor shows at d: the first half of each blink.
+func cursorOn(d time.Duration) bool { return d%markBlink < markBlink/2 }
 
 // glyphs are the big wordmark's letters, 8 rows each: # is a filled cell.
 var glyphs = map[rune][]string{
@@ -710,45 +748,50 @@ var glyphs = map[rune][]string{
 	'_': {".....", ".....", ".....", ".....", ".....", ".....", ".....", "#####"},
 }
 
-// bigMark is the ctxtra_ wordmark in half blocks, 4 lines: ct in the
-// violet to cyan gradient, the x in the color of frame, a cyan underscore.
-func bigMark(p theme.Palette, bg color.Color, frame int) []string {
+// bigMark is the ctxtra_ wordmark in half blocks, 4 lines, at d into its
+// animation: ct in the gradient across the whole wordmark, tra in the plain
+// color, the x blended between its gradient colors and the plain color, and
+// a blinking cursor. Without colors it is plain and still.
+func bigMark(p theme.Palette, bg color.Color, d time.Duration) []string {
 	const rows = 8
 	type cell struct {
 		on bool
 		c  color.Color
 	}
 	word := []rune("ctxtra_")
-	var grad []color.Color
-	var xc color.Color
-	if !p.Plain {
-		grad = lipgloss.Blend1D(19, p.Accent, p.Info)
-		xc = markColor(p, frame)
+	width := len(word) - 1
+	for _, r := range word {
+		width += len(glyphs[r][0])
 	}
+	xg, cursor := xGradient(d), cursorOn(d)
 	grid := make([][]cell, rows)
 	col := 0
 	for i, r := range word {
 		g := glyphs[r]
 		for x := range len(g[0]) {
-			c := p.Text
+			c, on := p.MarkText, true
+			at := float64(col) / float64(width-1)
 			switch {
 			case p.Plain:
-			case r == 'x':
-				c = xc
+				c = p.Text
 			case i < 2:
-				c = grad[min(col, len(grad)-1)]
+				c = p.GradientAt(at)
+			case r == 'x':
+				c = theme.Mix(p.MarkText, p.GradientAt(at), xg)
 			case r == '_':
-				c = p.Info
+				c, on = p.MarkCursor, cursor
 			}
 			for y := range rows {
-				grid[y] = append(grid[y], cell{g[y][x] == '#', c})
+				grid[y] = append(grid[y], cell{on && g[y][x] == '#', c})
 			}
 			col++
 		}
-		for y := range rows {
-			grid[y] = append(grid[y], cell{})
+		if i < len(word)-1 {
+			for y := range rows {
+				grid[y] = append(grid[y], cell{})
+			}
+			col++
 		}
-		col++
 	}
 	var out []string
 	for y := 0; y < rows; y += 2 {

@@ -774,7 +774,7 @@ or sign in to on MCP servers, agents found since the last setup on Settings, and
 has an arrow when a newer release is out.
 
 **Settings** lists the program settings that `ctxtra config set` changes, then ctxtra's own skills. A value
-marked "(default)" isn't set in the config. The line at the bottom describes the selected row. `enter`
+marked "(default)" is the default. The line at the bottom describes the selected row. `enter`
 changes the selected setting: it turns `check-releases` on or off, and opens a field for a count. The app
 writes the value as `ctxtra config set` does. A value the command refuses shows its error and changes
 nothing. `u` removes a setting from the config, so its default applies.
@@ -807,7 +807,8 @@ servers. The app shows messages without the CLI commands that fix them.
 **About** shows the version, ctxtra's website and its GitHub repository. Press `w` to open the website and
 `g` to open the repository in your browser. When the last release check found a newer release, About shows
 it with the start of its notes; `r` shows all of them. For the install script, press `u` to update: the app
-runs the same update as `ctxtra update`, shows its progress, and says when it's done. The new version runs
+runs the same update as `ctxtra update`, shows its progress, and says when it's done. When it fails, `e` shows
+the whole error. The new version runs
 the next time ctxtra starts. For a package manager such as Homebrew, About shows the command that upgrades
 ctxtra. Press `y` to copy it: the app sends it to the clipboard through the terminal, and the command stays
 on screen for terminals that don't support that. When ctxtra can't tell how it was installed, upgrade it the

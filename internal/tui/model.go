@@ -117,11 +117,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tick()
 	case markTickMsg:
 		// The tick ends once About isn't shown.
+		a := m.screens[About].(*about)
 		if m.cur != About || m.plain {
 			m.ticking = false
+			a.stopMark()
 			return m, nil
 		}
-		m.screens[About].(*about).frame++
+		a.tick(msg)
 		return m, markTickCmd()
 	case writeDoneMsg:
 		delete(m.app.writes, msg.id)

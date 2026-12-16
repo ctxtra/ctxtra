@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/ctxtra/ctxtra"
-	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
@@ -32,7 +31,6 @@ func (b tuiBackend) settingsData(env *resolve.Env) tui.SettingsData {
 		releases.Value = tui.NewLine(strconv.FormatBool(*c.CheckReleases))
 	}
 	d := tui.SettingsData{
-		File: tui.NewLine(paths.Tilde(paths.ConfigPath())),
 		Settings: []tui.Setting{
 			releases,
 			count("max-ctx-chars", c.MaxCtxChars, 0),

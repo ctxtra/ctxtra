@@ -1,9 +1,9 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Sources       [1m3 [m    [1mSettings[m   in ~/.config/ctxtra/config.yaml                                                       
+   Sources       [1m3 [m    [1mSettings[m                                                                                         
    Context                                                                                                              
-   MCP servers   [1m2 [m      Check releases                yes                                                              
+   MCP servers   [1m2 [m      Check releases                yes (default)                                                    
                          Max ctx chars                 40000                                                            
  > Settings      1       Message: max instructions     30 (default)                                                     
    Doctor        [1m4 [m      Message: max skills           30 (default)                                                     

@@ -253,7 +253,6 @@ func (f *fake) SetProfiles(_ context.Context, names []string) error {
 // default, and both skills enabled.
 func sampleSettings() SettingsData {
 	return SettingsData{
-		File: NewLine("~/.config/ctxtra/config.yaml"),
 		Settings: []Setting{
 			{Key: "check-releases", Kind: SettingBool, Value: NewLine("true"), Default: NewLine("true")},
 			{Key: "max-ctx-chars", Value: NewLine("40000"), Default: NewLine("0")},
