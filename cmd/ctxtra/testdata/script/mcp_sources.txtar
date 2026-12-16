@@ -135,7 +135,8 @@ exec ctxtra source remove work
 stdout 'MCP credentials for work:secure remain'
 stdout 'ctxtra mcp remove work:secure'
 exists .local/state/ctxtra/mcp/credentials/work%3Asecure.v1.age
-! exec ctxtra doctor
+stdout '^removed binding work: nothing else is left in it$'
+exec ctxtra doctor
 stdout 'MCP credentials for work:secure are not declared in this config'
 exec ctxtra mcp remove work:secure
 stdout 'deleted leftover credentials of work:secure'

@@ -398,6 +398,26 @@ Checks never accept them. Remote checks use your git credentials; keys needing a
 Use `--check-updates=false` when adding such a source, or set `check-updates: false` on it later.
 `ctxtra check-updates` checks now. `ctxtra source list` and `ctxtra source show NAME` show source state.
 
+### Remove a source
+
+```bash
+ctxtra source remove team-ctx --dry-run
+ctxtra source remove team-ctx
+```
+
+`source remove` removes the source, its lock entry and every part of the config that names it:
+
+- binding and collection entries from the source, such as `team-ctx:go/*.md`, also `!` entries and repo sets
+  in `location`;
+- the config's skills whose folder is in the source, MCP servers that use one of its servers, and the
+  entries that name them;
+- a binding or collection left with nothing, and a binding whose location had only the source's repo sets:
+  it applied only there. A binding that also has `dirs` keeps them and still applies in those folders.
+
+It prints each part and entry it removes, and `--dry-run` prints them and changes nothing. A `!` entry left
+with nothing to leave out goes too. Patterns over names, such as `skills: ['team-*']`, stay as written.
+Credentials of the source's MCP servers stay until you run the `ctxtra mcp remove` line it prints.
+
 ### Skills by name
 
 A binding names a source's skills in `skills`, as `SOURCE:NAME`, and folders in `skill-dirs`. You don't need
@@ -865,9 +885,11 @@ isn't left half made. After 10 seconds it quits anyway, in case the change is st
 
 ### Sources in the app
 
-Sources lists your sources: name, type, what it follows, the accepted commit, its state and when it was
-last checked. The card under the list shows the selected source: its commit, what its manifest gives, the
-bindings that use it, and an update or a failed check. The menu counts what needs you: an update to
+Sources lists your sources: name, what it follows, the accepted commit, its state, the bindings that use it
+and when it was last checked. In a narrow terminal the table leaves out what it follows and the commit.
+When the bindings don't fit, the table shows the first ones and `+N`. The card under the list shows the
+selected source: its commit, what its manifest gives, every binding that uses it, and an update or a failed
+check. The menu counts what needs you: an update to
 review, a source to review before it is used, a failed fetch, a dir source to trust or trust again, and an
 accepted commit that isn't downloaded.
 
@@ -877,10 +899,18 @@ accepted commit that isn't downloaded.
 | `c` | Check now: look for a new commit of the selected source, also with `check-updates: false` |
 | `t` | Trust the selected dir source, or trust it again after its remotes changed |
 | `D` | Download the accepted commit, as `ctxtra source download NAME` does |
+| `s` | List the selected source's skills, as `ctxtra source skills NAME` does |
+| `x` | Remove the selected source, as `ctxtra source remove NAME` does |
 
 `c` works for a repo source whose accepted commit matches the config. A source at a `rev` has nothing to
-check: it changes only when you edit `rev`. The app doesn't add or remove sources: run `ctxtra source add`
-and `ctxtra source remove`.
+check: it changes only when you edit `rev`. `x` first lists what goes: the source, each entry that goes from
+a binding or another part of the config, and each part that goes whole. Nothing changes until you press `x`
+again. If the config changed meanwhile, it removes nothing and shows the new list. The app doesn't add
+sources: run `ctxtra source add`.
+
+`s` lists each skill's name and description, at the accepted commit or live from a dir source's folder.
+Under the list, a notice or warning says why a skill takes no name. `s` works for a source that ctxtra
+reads on this machine.
 
 The review shows what `ctxtra source update` shows: the commits, what the commit changes besides files,
 the changed files you use with their warnings, and each file's diff with warnings under their lines. Tabs

@@ -140,8 +140,8 @@ ctxtra source remove team-ctx --dry-run
 ctxtra source remove team-ctx
 ```
 
-Removing a source removes its lock entry and reports bindings that still reference it.
-It does not remove those bindings or source credentials. Use the cleanup commands it prints.
+Removing a source removes its lock entry and every part of the config that names it, and prints each.
+A binding left with nothing goes too. Source credentials stay: use the cleanup command it prints.
 `ctxtra setup --remove` removes ctxtra's agent setup while keeping other hooks and settings.
 
 ## A team's README

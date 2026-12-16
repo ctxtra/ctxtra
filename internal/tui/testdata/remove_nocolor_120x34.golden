@@ -1,0 +1,34 @@
+                                                                                                                        
+   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
+                                                                                                                        
+   Home          [1m9 [m    [1mSources[m   5 sources · checked 4m ago                              checks run in the background   
+                                                                                                                        
+ > Sources       3          [1mNAME[m           [1mFOLLOWS[m      [1mACCEPTED[m [1mSTATE[m                           [1mBINDINGS[m     [1mCHECKED[m   
+   Context             ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Agents        [1m1 [m    [7m▌ ●  team-ctx       branch main  3f2a91c  new commit 8b01d77              go-repos +1  4m     [m   
+   MCP servers   [1m2 [m      [1m✕[m  [1msecurity-kit[m   tag v1.4.0   9f8e7d6  fetch failed                    infra        26h       
+                      [1m[m[1m[m╭─ [1mRemove team-ctx[m ────────────────────────────────────────────────────────╮  [1m[m[1m[m          4m        
+   Settings           [1m[m[1m[m│ Removing team-ctx takes these out of the config:                         │  [1m[m[1m[mrywhere             
+                      [1m[m[1m[m│                                                                          │  [1m[m[1m[m                    
+                      │ [1m✕ [msource team-ctx   git@github.com:acme/team-ctx.git                     │                      
+                      │ [1m− [mbinding go-repos  collections team-ctx:essentials                      │                      
+                      [1m[m│                     instructions team-ctx:go/style.md                    │  [1m[m                    
+                      │ [1m✕ [mbinding review    nothing else is left in it                           │                      
+                      │                                                                          │                      
+                      │ Its accepted commit goes from ctxtra.lock. Other parts of the config     │                      
+                      │ stay as they are.                                                        │                      
+                      │                                                                          │  it                  
+                      │                                               [esc  Cancel]  [7m x  Remove [m │                      
+                      [7m[m│ ──────────────────────────────────────────────────────────────────────── │  [7m[m                    
+                      │ [1m↑↓[m scroll   [1mx[m remove   [1mesc[m close                                         │                      
+                      ╰──────────────────────────────────────────────────────────────────────────╯                      
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        

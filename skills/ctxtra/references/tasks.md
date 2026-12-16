@@ -104,8 +104,9 @@ an install line" in `import.md` instead. For a plugin's skills, such as a guide'
 
 ## Remove something
 
-- `ctxtra source remove NAME` removes a source and its lock entry, and reports bindings that still use it.
-  Fix those references with the user.
+- `ctxtra source remove NAME` removes a source, its lock entry and every part of the config that names it:
+  entries from the source, the config's skills and MCP servers in it, and bindings left with nothing. Run
+  it with `--dry-run` first and show the user what goes.
 - `ctxtra binding remove NAME`, `ctxtra collection remove NAME`, `ctxtra repo-set remove NAME` and
   `ctxtra mcp remove NAME` remove one entry of the config. `ctxtra profile clear` empties the stored
   profile selection.

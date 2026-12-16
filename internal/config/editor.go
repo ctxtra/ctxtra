@@ -25,6 +25,8 @@ const (
 	Collections Section = "collections"
 	RepoSets    Section = "repo-sets"
 	Bindings    Section = "bindings"
+	// Skills is the config's skills map: names for skill folders.
+	Skills Section = "skills"
 )
 
 // Kind is what the user calls one entry of the section.
@@ -40,6 +42,8 @@ func (s Section) Kind() string {
 		return "repo set"
 	case Bindings:
 		return "binding"
+	case Skills:
+		return "skill"
 	}
 	return string(s)
 }

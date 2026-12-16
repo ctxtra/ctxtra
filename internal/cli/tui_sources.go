@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/edit"
 	"github.com/ctxtra/ctxtra/internal/lock"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
@@ -21,6 +23,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/trust"
 	"github.com/ctxtra/ctxtra/internal/tui"
 	"github.com/ctxtra/ctxtra/internal/update"
+	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
 // sourcesData is the app's Sources part of the snapshot: each source of
@@ -33,9 +36,15 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 	for _, cs := range env.Catalog.Sources() {
 		src := cs.Source
 		// A name the config can't use is kept as written: escaped.
-		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(withoutCommand(cs.Why)), UsedBy: usedBy(env, src.Name)}
+		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(withoutCommand(cs.Why))}
+		u := env.Config.SourceUses(src.Name)
+		r.Removal = removal(src, u)
+		for _, b := range u.Bindings {
+			r.UsedBy = append(r.UsedBy, tui.NewLine(b))
+		}
 		if cs.State == catalog.Active {
 			r.Manifest, r.Gives = gives(env, cs)
+			r.Readable = true
 		}
 		switch cs.State {
 		case catalog.Broken:
@@ -63,6 +72,7 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 			r.Accepted = tui.NewLine(source.Short(e.Commit))
 			missing = !source.Has(resolve.RemoteOf(&config.Source{Repo: e.Repo}), config.CleanSubdir(e.Subdir), e.Commit)
 		}
+		r.Readable = r.Readable && !missing
 		switch {
 		case cs.State == catalog.Broken || cs.State == catalog.NotHere:
 		case same && missing:
@@ -153,47 +163,82 @@ func gives(env *resolve.Env, cs *catalog.Source) (ok bool, out []tui.Line) {
 	return true, out
 }
 
-// usedBy are the bindings of env that take something from source name,
-// whatever their conditions: files, skills or collections after their !
-// entries, also through the config's own collections, an MCP server
-// after their ! entries, as sessions select it, or a repo set.
-func usedBy(env *resolve.Env, name string) []tui.Line {
-	var out []tui.Line
-	for _, b := range env.Config.Bindings {
-		if b.Broken() {
-			continue
+// removal is u as the app shows it.
+func removal(src *config.Source, u *config.SourceUses) tui.SourceRemoval {
+	def := *src
+	def.Pos, def.Errs = yamlx.Pos{}, nil
+	r := tui.SourceRemoval{Location: tui.NewLine(src.Repo + src.Dir), Dir: src.Dir != "", Token: removalToken{def, u}}
+	for _, p := range u.Parts {
+		part := tui.RemovalPart{What: tui.NewLine(p.Section.Kind() + " " + p.Name), Why: tui.NewLine(p.Why)}
+		for _, e := range p.Entries {
+			part.Entries = append(part.Entries, tui.NewLine(e.Key+" "+e.Text))
 		}
-		ref := env.Referenced(b, name)
-		uses := len(ref.Files)+len(ref.Skills)+len(ref.Used) > 0 || usesServer(env, b, name)
-		if b.Location != nil {
-			uses = uses || slices.ContainsFunc(b.Location.RepoSets, func(e config.Entry) bool {
-				return e.Err == nil && !e.Not && e.InSource && e.Source == name
-			})
-		}
-		if uses {
-			out = append(out, tui.NewLine(b.Name))
-		}
+		r.Parts = append(r.Parts, part)
 	}
-	return out
+	return r
 }
 
-// usesServer reports whether binding b's mcp-servers select a server of
-// source name that its ! entries don't leave out.
-func usesServer(env *resolve.Env, b *config.Binding, name string) bool {
-	for _, e := range b.MCPServers {
-		if e.Err != nil || e.Not {
-			continue
+// removalToken is what a remove from the app checks again under the
+// config's lock: the source as the config defines it, and its uses.
+type removalToken struct {
+	src  config.Source
+	uses *config.SourceUses
+}
+
+// errRemovalChanged stops a remove whose source or uses changed since the
+// app showed them.
+var errRemovalChanged = errors.New("the source or what removing it takes out changed")
+
+// RemoveSource removes source name and its uses, as source remove does,
+// when the source and its uses under the config's lock are still those of
+// r; otherwise it removes nothing and returns them. Then it cleans the
+// store.
+func (b tuiBackend) RemoveSource(_ context.Context, name string, r *tui.SourceRemoval) (*tui.SourceRemoval, error) {
+	var out bytes.Buffer
+	s := newSources(IO{In: strings.NewReader(""), Out: &out, Err: &out})
+	var fresh *tui.SourceRemoval
+	err := s.write(func(tx *edit.Tx) error {
+		c := config.Parse(tx.Config.Bytes(), s.files.Options)
+		src := c.Source(name)
+		if src == nil {
+			return fmt.Errorf("the config has no source %s", name)
 		}
-		found, _ := env.Catalog.Servers(e)
-		for _, s := range found {
-			if s.Source == name && !slices.ContainsFunc(b.MCPServers, func(x config.Entry) bool {
-				return x.Not && x.Err == nil && catalog.ServerExcluded(x, s)
-			}) {
-				return true
-			}
+		if now := removal(src, c.SourceUses(name)); !reflect.DeepEqual(now.Token, r.Token) {
+			f := now
+			fresh = &f
+			return errRemovalChanged
 		}
+		_, err := removeUses(tx, s.files.Options, name)
+		return err
+	})
+	switch {
+	case fresh != nil:
+		return fresh, nil
+	case err != nil:
+		return nil, err
 	}
-	return false
+	s.cleanStore()
+	return nil, nil
+}
+
+// SourceSkills is what source skills NAME lists.
+func (b tuiBackend) SourceSkills(_ context.Context, name string) (*tui.SourceOffer, error) {
+	env := loadEnv()
+	if err := env.Fatal(); err != nil {
+		return nil, err
+	}
+	skills, diags, err := sourceSkills(env, name)
+	if err != nil {
+		return nil, errors.New(withoutCommand(err.Error()))
+	}
+	out := &tui.SourceOffer{}
+	for _, sk := range skills {
+		out.Skills = append(out.Skills, tui.OfferedSkill{Name: tui.NewLine(sk.Name), Description: tui.NewLine(sk.Description)})
+	}
+	for _, d := range diags {
+		out.Notes = append(out.Notes, tui.OfferNote{Severity: severities[d.Severity], Text: tui.NewLine(withoutCommand(d.Message))})
+	}
+	return out, nil
 }
 
 // Review fetches source name and reviews it; see appReview.

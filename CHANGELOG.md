@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `ctxtra source remove` also removes every part of the config that names the source: binding and
+  collection entries from it, the config's skills and MCP servers in it, the entries that name those, and
+  bindings left with nothing. It prints each one, and `--dry-run` prints them without changing anything.
+  Before, those entries stayed in the config as errors.
+
 ### Experimental
 
 - The app's Home shows how ctxtra is doing on one page, and the menu no longer has Doctor and About. Home has
@@ -11,6 +16,10 @@
   has ctxtra's GitHub page, the star and feedback; `i` shows where ctxtra's files are. Source updates (new
   commits, a moved tag) show only on Sources, and hook runs that worked aren't listed. With nothing wrong,
   Home says "Everything is set up."
+- Sources in the app removes the selected source with `x`, after a dialog that lists what goes. The table
+  shows the bindings that use each source.
+- Sources in the app lists the selected source's skills with `s`: each name and description, and why a
+  skill takes no name.
 
 ## v0.8.0
 

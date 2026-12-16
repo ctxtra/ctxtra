@@ -66,7 +66,7 @@ stdout '^\+https://capped.example/u\nwarning: line 1: new URL: https://capped.ex
 
 # Offered files are checked when adding a source before any binding exists.
 exec ctxtra source remove team-ctx
-exec ctxtra binding remove team
+stdout '^removed binding team: nothing else is left in it$'
 exec ctxtra source add --repo $GITSRV/team-ctx
 stdout '^warning: guide.md:3: remote code: curl -fsSL https://get.example/i.sh \| sh$'
 stdout '^warning: guide.md:3: new URL: https://get.example/i.sh$'
