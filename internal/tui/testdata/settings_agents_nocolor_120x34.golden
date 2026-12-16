@@ -1,25 +1,25 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m8 [m    [1mAgents[m   4 of 5 agents found here set up                    hooks run /opt/homebrew/bin/ctxtra   
-   Doctor        [1m1 [m                                                                                                     
+   Sources       [1m3 [m    [1mSettings[m                                                                                         
+   Context                                                                                                              
+   MCP servers   [1m2 [m      Check releases                yes (default)                                                    
+                         Max ctx chars                 40000                                                            
+ > Settings      1       Message: max instructions     30 (default)                                                     
+   Doctor        [1m4 [m      Message: max skills           30 (default)                                                     
+   About         [1m↑ [m      ctxtra skill                  enabled                                                          
+                         ctxtra-follow skill           enabled                                                          
+                                                                                                                        
+                         [1mAGENTS[m   4 of 5 found here set up                                                              
                             [1mAGENT[m           [1mSETUP[m        [1mMCP[m   [1mNOTE[m                                                     
-   Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
-   Context             [7m▌ ▣  cursor          not set up   —     found since the last setup                            [m   
- > Agents        1       [1m✓[m  claude-code     set up       ✓                                                              
-   MCP servers   [1m2 [m      [1m✓[m  codex           set up       ✓     Codex asks to trust the hooks once, in /hooks            
+                       ──────────────────────────────────────────────────────────────────────────────────────────────   
+                       [7m▌ ▣  cursor          not set up   —     found since the last setup                            [m   
+                         [1m✓[m  claude-code     set up       ✓                                                              
+                         [1m✓[m  codex           set up       ✓     Codex asks to trust the hooks once, in /hooks            
                          [1m✕[m  opencode        needs setup  ✓     ~/.config/opencode/plugins/ctxtra.js is missing; pre…    
-   Settings              [1m✓[m  pi              set up       ✓                                                              
-   About         [1m1 [m                                                                                                     
+                         [1m✓[m  pi              set up       ✓                                                              
+                                                                                                                        
                          cursor: found since the last setup                                                             
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
                                                                                                                         
                                                                                                                         
                                                                                                                         

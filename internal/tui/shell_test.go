@@ -65,13 +65,13 @@ func TestHiddenScreens(t *testing.T) {
 	for _, id := range []ScreenID{Profiles} {
 		for _, start := range []bool{false, true} {
 			order := menuOrder(start)
-			if slices.Contains(order, id) || (order[0] != Home) != start {
-				t.Fatalf("menu %v includes %s or doesn't start with Home", order, def(id).title)
+			if slices.Contains(order, id) || (order[0] != Sources) != start {
+				t.Fatalf("menu %v includes %s or doesn't start with Sources", order, def(id).title)
 			}
 		}
 		m := testModel(newFake(), 120, 34, true)
 		m.Update(goToMsg{screen: id})
-		if m.cur != Home {
+		if m.cur != Sources {
 			t.Fatalf("a link opened %s", def(m.cur).title)
 		}
 		i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == id })
@@ -81,8 +81,8 @@ func TestHiddenScreens(t *testing.T) {
 		}
 		m = testModel(newFake(), 120, 34, true)
 		screens[i].attention = old
-		if m.counts[id] != 0 || slices.ContainsFunc(m.screens[Home].(*home).items, func(it Item) bool { return it.Screen == id }) {
-			t.Fatalf("Home includes an item from %s", def(id).title)
+		if m.counts[id] != 0 {
+			t.Fatalf("the menu counts an item of %s", def(id).title)
 		}
 	}
 }
@@ -94,11 +94,11 @@ func TestGoldenFrames(t *testing.T) {
 		light, plain bool
 		keys         []tea.KeyPressMsg
 	}{
-		{name: "home_dark_120x34", w: 120, h: 34},
-		{name: "home_light_120x34", w: 120, h: 34, light: true},
-		{name: "home_nocolor_120x34", w: 120, h: 34, plain: true},
-		{name: "home_dark_90x26", w: 90, h: 26},
-		{name: "sources_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kDown, kDown}},
+		{name: "menu_dark_120x34", w: 120, h: 34},
+		{name: "menu_light_120x34", w: 120, h: 34, light: true},
+		{name: "menu_nocolor_120x34", w: 120, h: 34, plain: true},
+		{name: "menu_dark_90x26", w: 90, h: 26},
+		{name: "menu_nocolor_90x26", w: 90, h: 26, plain: true},
 		{name: "keys_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kHelp}},
 		{name: "keys_light_90x26", w: 90, h: 26, light: true, keys: []tea.KeyPressMsg{kHelp}},
 		{name: "keys_nocolor_90x26", w: 90, h: 26, plain: true, keys: []tea.KeyPressMsg{kHelp}},
@@ -132,7 +132,7 @@ func TestPalette(t *testing.T) {
 	if strings.Contains(frame, "38;") || strings.Contains(frame, "48;") {
 		t.Errorf("NO_COLOR frame has color codes:\n%q", frame)
 	}
-	if !strings.Contains(frame, "\x1b[7m▎ Home") {
+	if !strings.Contains(frame, "\x1b[7m▎ Sources") {
 		t.Errorf("NO_COLOR frame doesn't mark the selection in reverse video:\n%q", frame)
 	}
 }
@@ -141,7 +141,7 @@ func TestFirstScreen(t *testing.T) {
 	menu := func(m *model) []string {
 		var out []string
 		for _, l := range strings.Split(ansi.Strip(m.render()), "\n")[3:] {
-			if name := strings.TrimRight(strings.Trim(string([]rune(l)[:menuWidth]), " ▎"), " 0123456789"); name != "" {
+			if name := strings.TrimRight(strings.Trim(string([]rune(l)[:menuWidth]), " ▎"), " 0123456789↑"); name != "" {
 				out = append(out, name)
 			}
 		}
@@ -152,17 +152,17 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Start {
 			t.Errorf("opened %s, want Get started", def(m.cur).title)
 		}
-		want := []string{"Get started", "Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About"}
+		want := []string{"Get started", "Sources", "Context", "MCP servers", "Settings", "Doctor", "About"}
 		if got := menu(m); !slices.Equal(got, want) {
 			t.Errorf("menu %q, want %q", got, want)
 		}
 	})
 	t.Run("existing user", func(t *testing.T) {
 		m := testModel(newFake(), 120, 34, false)
-		if m.cur != Home {
-			t.Errorf("opened %s, want Home", def(m.cur).title)
+		if m.cur != Sources {
+			t.Errorf("opened %s, want Sources", def(m.cur).title)
 		}
-		want := []string{"Home", "Doctor", "Sources", "Context", "Agents", "MCP servers", "Settings", "About"}
+		want := []string{"Sources", "Context", "MCP servers", "Settings", "Doctor", "About"}
 		if got := menu(m); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("menu %q, want %q", got, want)
 		}
@@ -170,11 +170,11 @@ func TestFirstScreen(t *testing.T) {
 	t.Run("reload keeps the screen", func(t *testing.T) {
 		f := newFake().notUsed()
 		m := testModel(f, 120, 34, false)
-		press(m, kEsc, kDown, kDown)
+		press(m, kEsc, kDown)
 		f.snap.NoAgentSetUp = false
 		press(m, kCtrlR)
-		if m.cur != Doctor {
-			t.Errorf("after a reload, the screen is %s, want Doctor", def(m.cur).title)
+		if m.cur != Sources {
+			t.Errorf("after a reload, the screen is %s, want Sources", def(m.cur).title)
 		}
 		if got := menu(m); got[0] != "Get started" {
 			t.Errorf("menu %q after setup, want Get started first", got)
@@ -182,23 +182,34 @@ func TestFirstScreen(t *testing.T) {
 	})
 }
 
-// Each screen counts its items in the menu; Home counts them all.
+// Each screen counts its items in the menu; About shows an arrow for a
+// newer release.
 func TestCounts(t *testing.T) {
-	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Sources })
-	old := screens[i].attention
-	screens[i].attention = func(*Snapshot) []Item {
-		return []Item{{Screen: Sources, Title: NewLine("Review update · team-ctx")}, {Screen: Sources, Title: NewLine("Fetch failed · security-kit")}}
-	}
-	t.Cleanup(func() { screens[i].attention = old })
-	m := testModel(newFake().bare(), 120, 34, false)
-	if m.counts[Sources] != 2 || m.counts[Home] != 2 || m.counts[Doctor] != 0 {
-		t.Errorf("counts %v, want 2 on Sources and Home", m.counts)
-	}
-	lines := strings.Split(ansi.Strip(m.render()), "\n")
-	for _, want := range []string{" ▎ Home          2 ", "   Sources       2 ", "   Doctor          "} {
+	menuLines := func(m *model) []string { return strings.Split(ansi.Strip(m.render()), "\n") }
+	has := func(t *testing.T, lines []string, want string) {
+		t.Helper()
 		if !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, want) }) {
 			t.Errorf("no menu line %q:\n%s", want, strings.Join(lines, "\n"))
 		}
+	}
+	m := testModel(newFake(), 120, 34, false)
+	// Doctor's own problems: the issues that no other screen counts, and
+	// the failed hook run.
+	if m.counts[Doctor] != 4 || m.counts[Settings] != 1 || m.counts[MCP] != 2 || m.counts[About] != 1 {
+		t.Errorf("counts %v", m.counts)
+	}
+	lines := menuLines(m)
+	for _, want := range []string{"   Doctor        4 ", "   Settings      1 ", "   MCP servers   2 ", "   About         ↑ "} {
+		has(t, lines, want)
+	}
+
+	f := newFake()
+	f.snap.About.Release, f.snap.Header.Release = nil, Line{}
+	f.snap.Doctor = DoctorData{}
+	m = testModel(f, 120, 34, false)
+	lines = menuLines(m)
+	for _, want := range []string{"   Doctor          ", "   About           "} {
+		has(t, lines, want)
 	}
 }
 
@@ -207,7 +218,7 @@ func TestFirstScreenRun(t *testing.T) {
 	for _, tc := range []struct {
 		f    *fake
 		want string
-	}{{newFake().notUsed(), "Set up 3 agents and 2 skills"}, {newFake(), "things need you"}} {
+	}{{newFake().notUsed(), "Set up 3 agents and 2 skills"}, {newFake(), "5 sources"}} {
 		tm := teatest.NewTestModel(t, newModel(&app{backend: tc.f, ctx: t.Context(), now: time.Now}, true),
 			teatest.WithInitialTermSize(120, 34))
 		teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte(tc.want)) })
@@ -227,7 +238,7 @@ func TestTooSmall(t *testing.T) {
 	}
 	// Keys change nothing unseen; q still quits.
 	press(m, kDown, kHelp, kTab)
-	if m.cur != Home || m.onScreen || len(m.dialogs) > 0 {
+	if m.cur != Sources || m.onScreen || len(m.dialogs) > 0 {
 		t.Errorf("keys work while too small: screen %v, on screen %v, %d dialogs", m.cur, m.onScreen, len(m.dialogs))
 	}
 	if _, cmd := m.Update(kQ); cmd == nil || cmd() != tea.Quit() {
@@ -275,18 +286,17 @@ func TestLongHeader(t *testing.T) {
 func TestResize(t *testing.T) {
 	tm := teatest.NewTestModel(t, newModel(&app{backend: newFake(), ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
 	tm.Send(kDown)
-	tm.Send(kDown)
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Sources")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Context")) })
 	tm.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("make the window at least 90×26")) })
 	tm.Send(tea.WindowSizeMsg{Width: 120, Height: 34})
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Context")) })
 	tm.Send(kQ)
 	m := tm.FinalModel(t, teatest.WithFinalTimeout(5*time.Second)).(*model)
-	if m.cur != Sources {
-		t.Errorf("after the resize, the screen is %s, want Sources", def(m.cur).title)
+	if m.cur != Context {
+		t.Errorf("after the resize, the screen is %s, want Context", def(m.cur).title)
 	}
 }
 
@@ -295,7 +305,7 @@ func TestQuit(t *testing.T) {
 		t.Run(k.String(), func(t *testing.T) {
 			tm := teatest.NewTestModel(t, newModel(&app{backend: newFake(), ctx: t.Context(), now: time.Now}, true),
 				teatest.WithInitialTermSize(120, 34))
-			teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
+			teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
 			tm.Send(k)
 			tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 		})
@@ -350,19 +360,19 @@ func (r *rows) Update(msg tea.Msg) (tea.Cmd, bool) {
 // withRows makes Sources the rows screen for one test.
 func withRows(t *testing.T) *rows {
 	r := &rows{}
-	i := 2
+	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Sources })
 	old := screens[i].make
 	screens[i].make = func(*app) Screen { return r }
 	t.Cleanup(func() { screens[i].make = old })
 	return r
 }
 
-// Keyboard only, at 90×26: from Home to the second row of Sources, its
-// card, and back to the menu.
+// Keyboard only, at 90×26: from the menu to the second row of Sources,
+// its card, and back to the menu.
 func TestKeyboardOnly(t *testing.T) {
 	r := withRows(t)
 	m := testModel(newFake(), 90, 26, false)
-	press(m, kDown, kJ, kTab, kDown, kEnter)
+	press(m, kTab, kDown, kEnter)
 	if m.cur != Sources || r.sel != 1 || !r.card {
 		t.Fatalf("screen %s, row %d, card %v; want Sources, row 2 and its card", def(m.cur).title, r.sel+1, r.card)
 	}
@@ -380,12 +390,12 @@ func TestKeyboardOnly(t *testing.T) {
 	if m.onScreen {
 		t.Error("esc doesn't return to the menu")
 	}
-	press(m, kK, kUp)
-	if m.cur != Home {
-		t.Errorf("up from Sources twice opens %s, want Home", def(m.cur).title)
+	press(m, kJ, kK)
+	if m.cur != Sources {
+		t.Errorf("j and k from Sources open %s, want Sources", def(m.cur).title)
 	}
 	press(m, kUp)
-	if m.cur != Home {
+	if m.cur != Sources {
 		t.Errorf("up on the first item opens %s", def(m.cur).title)
 	}
 }
@@ -394,7 +404,7 @@ func TestKeyboardOnly(t *testing.T) {
 func TestQuitWhileTyping(t *testing.T) {
 	r := withRows(t)
 	m := testModel(newFake(), 120, 34, false)
-	press(m, kDown, kDown, kEnter)
+	press(m, kEnter)
 	r.typing = true
 	if _, cmd := m.Update(kQ); cmd != nil {
 		t.Error("q quits while typing")
@@ -419,7 +429,7 @@ func TestDialog(t *testing.T) {
 	d := &closing{}
 	run(m, openDialog(d))
 	press(m, kDown)
-	if m.cur != Home {
+	if m.cur != Sources {
 		t.Error("a key under a dialog moved the menu")
 	}
 	press(m, kEsc)
@@ -494,20 +504,17 @@ func TestReload(t *testing.T) {
 	press(m, kCtrlR)
 	frame := m.render()
 	checkFrame(t, frame, 120, 34)
-	if s := ansi.Strip(frame); !strings.Contains(s, `Can't read ctxtra's state: state.json: permission denied\u001b[2J`) || !strings.Contains(s, "things need you") {
+	if s := ansi.Strip(frame); !strings.Contains(s, `Can't read ctxtra's state: state.json: permission denied\u001b[2J`) || !strings.Contains(s, "5 sources") {
 		t.Errorf("a failed reload isn't shown over the last state:\n%s", s)
 	}
 }
 
-func TestAge(t *testing.T) {
-	f := newFake()
-	m := testModel(f, 120, 34, false)
-	if strings.Contains(ansi.Strip(m.render()), "read ") {
-		t.Error("a fresh snapshot shows its age")
-	}
+// The header doesn't show the snapshot's age.
+func TestNoAge(t *testing.T) {
+	m := testModel(newFake(), 120, 34, false)
 	m.app.now = func() time.Time { return now.Add(5*time.Minute + time.Second) }
-	if !strings.Contains(ansi.Strip(m.render()), "read 5m ago   v0.7.0") {
-		t.Errorf("the header doesn't show the snapshot's age:\n%s", ansi.Strip(m.render()))
+	if header := strings.Split(ansi.Strip(m.render()), "\n")[1]; strings.Contains(header, "ago") || !strings.HasSuffix(strings.TrimRight(header, " "), "v0.7.0  ↑ 0.7.1") {
+		t.Errorf("header %q", header)
 	}
 }
 
@@ -544,15 +551,15 @@ func TestOutsideText(t *testing.T) {
 // With NO_COLOR, the current screen keeps its count when it has the
 // keyboard.
 func TestPlainCount(t *testing.T) {
-	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Home })
+	i := slices.IndexFunc(screens, func(d screenDef) bool { return d.id == Sources })
 	old := screens[i].attention
 	screens[i].attention = func(*Snapshot) []Item {
-		return []Item{{Screen: Home, Title: NewLine("one")}, {Screen: Home, Title: NewLine("two")}}
+		return []Item{{Screen: Sources, Title: NewLine("one")}, {Screen: Sources, Title: NewLine("two")}}
 	}
 	t.Cleanup(func() { screens[i].attention = old })
 	m := testModel(newFake().bare(), 120, 34, true)
 	press(m, kTab)
-	if s := ansi.Strip(m.render()); !strings.Contains(s, " > Home          2 ") {
+	if s := ansi.Strip(m.render()); !strings.Contains(s, " > Sources       2 ") {
 		t.Errorf("no count on the current screen:\n%s", s)
 	}
 }

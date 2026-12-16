@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,36 +19,39 @@ import (
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
 
-// recentRuns is how many hook runs Doctor gets.
+// recentRuns is how many of the latest hook runs Doctor looks at for
+// failures.
 const recentRuns = 20
 
-// healthData is the app's Doctor and Agents parts of the snapshot, from
-// one doctor report: each agent's setup is checked once.
+// healthData is the snapshot's Doctor and Agents parts, from one doctor
+// report: each agent's setup is checked once.
 func (b tuiBackend) healthData(env *resolve.Env) (tui.DoctorData, tui.AgentsData) {
 	r := report{version: b.version, profiles: profile.Current()}
 	rep := r.doctorData(b.dir)
-	return doctorData(env, rep), agentsData(rep)
+	d := doctorData(rep)
+	reported := map[string]bool{}
+	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
+		reported[it.Message] = true
+	}
+	d.Failed = failedRuns(b.dir, reported)
+	return d, agentsData(rep)
 }
 
-// doctorData is what ctxtra doctor reports for the folder ctxtra started
-// in, for Doctor.
-func doctorData(env *resolve.Env, rep *doctorReport) tui.DoctorData {
-	d := tui.DoctorData{
-		Log:    tui.NewLine(paths.Tilde(paths.LogPath())),
-		Config: tui.NewLine(paths.Tilde(env.Path)),
-		Folders: []tui.Folder{
-			{Name: "config", Path: tui.NewLine(paths.Tilde(paths.ConfigDir()))},
-			{Name: "data", Path: tui.NewLine(paths.Tilde(paths.DataDir()))},
-			{Name: "state", Path: tui.NewLine(paths.Tilde(paths.StateDir()))},
-			{Name: "cache", Path: tui.NewLine(paths.Tilde(paths.CacheDir()))},
-		},
-		Runs: hookRuns(),
-	}
-	if _, err := os.Stat(env.Path); err != nil {
-		d.ConfigMissing = true
-	}
+// doctorData is the problems that ctxtra doctor reports for the folder
+// ctxtra started in, for Doctor: its errors, the warnings of agents whose
+// setup works, and the notices that have a fix the app runs or opens.
+// Other notices, such as two skills of the same name, aren't problems.
+// Source updates to review are left out: Sources shows them, with its own
+// review.
+func doctorData(rep *doctorReport) tui.DoctorData {
+	var d tui.DoctorData
 	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
-		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(withoutCommand(it.Message)), Fix: tuiFix(it.Fix)}
+		f := tuiFix(it.Fix)
+		warning := slices.ContainsFunc(rep.warnings, func(w issue) bool { return w.Message == it.Message })
+		if it.Fix.Kind == fix.Review || it.Severity != "error" && !warning && f.Action == tui.FixNone {
+			continue
+		}
+		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(withoutCommand(it.Message)), Fix: f}
 		for _, a := range it.Agents {
 			ti.Agents = append(ti.Agents, tui.NewLine(a))
 		}
@@ -77,8 +79,6 @@ func tuiFix(f fix.Fix) tui.Fix {
 		t.Action, t.Label = tui.FixRun, tui.NewLine("enable skill")
 	case fix.ProfileClear:
 		t.Action, t.Label = tui.FixRun, tui.NewLine("clear profiles")
-	case fix.Review:
-		t.Action, t.Label = tui.FixReview, tui.NewLine("review")
 	case fix.Trust:
 		t.Action, t.Label = tui.FixTrust, tui.NewLine("trust")
 	case fix.Approve:
@@ -196,8 +196,11 @@ func commandResult(out string, code int) (tui.Text, error) {
 	return tui.NewText(strings.Join(lines[:len(lines)-1], "\n")), errors.New(last)
 }
 
-// hookRuns are the latest hook runs in any folder, the latest first.
-func hookRuns() []tui.HookRun {
+// failedRuns are the hook runs that failed, the latest first: of the latest
+// recentRuns runs, the latest of each agent in each folder, when it failed.
+// A run in dir is left out when doctor reports each of its errors, as
+// reported has them: doctor checks the folder as it is now.
+func failedRuns(dir string, reported map[string]bool) []tui.HookRun {
 	var last []hook.Entry
 	hook.Runs("", func(e hook.Entry) {
 		if last = append(last, e); len(last) > recentRuns {
@@ -207,27 +210,46 @@ func hookRuns() []tui.HookRun {
 	// Hooks log a run when it ends: the latest started first.
 	slices.Reverse(last)
 	slices.SortStableFunc(last, func(a, b hook.Entry) int { return strings.Compare(startedAt(b), startedAt(a)) })
-	out := make([]tui.HookRun, 0, len(last))
+	// The hook logs the folder without symlinks.
+	here := paths.Real(dir)
+	seen := map[[2]string]bool{}
+	var out []tui.HookRun
 	for _, e := range last {
+		k := [2]string{e.Harness, e.Dir}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		errs := runErrors(e)
+		if len(errs) == 0 || e.Dir == here && allReported(e, reported) {
+			continue
+		}
 		when, _ := time.Parse(time.RFC3339, e.Ts)
 		r := tui.HookRun{When: when, Agent: tui.NewLine(e.Harness), Event: tui.NewLine(e.Event), Folder: tui.NewLine(paths.Tilde(e.Dir))}
-		switch {
-		case e.Skipped != "":
-			r.Result = tui.NewLine("skipped: " + e.Skipped)
-		case e.Error != "":
-			r.Result, r.Failed = tui.NewLine(withoutCommand(e.Error)), true
-		case len(e.Errors) == 1:
-			r.Result, r.Failed = tui.NewLine(withoutCommand(e.Errors[0])), true
-		case len(e.Errors) > 1:
-			r.Result, r.Failed = tui.NewLine(fmt.Sprintf("%d errors: %s", len(e.Errors), withoutCommand(e.Errors[0]))), true
-		case len(e.Files)+len(e.Skills) == 0:
-			r.Result = tui.NewLine("nothing added")
-		default:
-			r.Result = tui.NewLine(added(len(e.Files), len(e.Skills)))
+		for _, m := range errs {
+			r.Errors = append(r.Errors, tui.NewLine(withoutCommand(m)))
 		}
 		out = append(out, r)
 	}
 	return out
+}
+
+// allReported reports whether doctor reports each error of hook run e.
+func allReported(e hook.Entry, reported map[string]bool) bool {
+	for _, m := range runErrors(e) {
+		if !reported[m] {
+			return false
+		}
+	}
+	return true
+}
+
+// runErrors are the errors of hook run e, none when it didn't fail.
+func runErrors(e hook.Entry) []string {
+	if e.Error != "" {
+		return append(slices.Clip(e.Errors), e.Error)
+	}
+	return e.Errors
 }
 
 // startedAt is when e started, comparable as text; "" when the log doesn't
@@ -238,23 +260,4 @@ func startedAt(e hook.Entry) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339Nano)
-}
-
-// added is what a session got: files and skills.
-func added(files, skills int) string {
-	var parts []string
-	if files > 0 {
-		parts = append(parts, countOf(files, "file", "files"))
-	}
-	if skills > 0 {
-		parts = append(parts, countOf(skills, "skill", "skills"))
-	}
-	return strings.Join(parts, ", ")
-}
-
-func countOf(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
 }

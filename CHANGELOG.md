@@ -9,6 +9,14 @@
 
 ### Experimental
 
+- The app opens on Sources. The menu lists Sources, Context and MCP servers, then Settings, Doctor and
+  About, and counts what needs you on each screen. Settings lists its values in one table, marks defaults,
+  describes the selected row, and has the Agents screen as its second part. Doctor lists only the problems,
+  each with its fix on `enter`, including hook runs that failed; source updates show only on Sources. About
+  shows the version, links to ctxtra.dev and the GitHub repository, and a newer release. For the install
+  script, `u` updates ctxtra from the app; for a package manager, About shows the upgrade command. The star
+  is hidden once you starred ctxtra. MCP servers no longer shows the last session, and the header no longer
+  says when the state was read.
 - Sources in the app removes the selected source with `x`, after a dialog that lists what goes. The table
   shows the bindings that use each source.
 - Sources in the app lists the selected source's skills with `s`: each name and description, and why a

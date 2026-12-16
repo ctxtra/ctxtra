@@ -37,8 +37,6 @@ type SettingsBackend interface {
 
 // SettingsData is Settings' part of the snapshot.
 type SettingsData struct {
-	// File is the config file, with ~.
-	File     Line
 	Settings []Setting
 	// Skills are ctxtra's own skills.
 	Skills []OwnSkill
@@ -65,6 +63,10 @@ type Setting struct {
 	Default Line
 }
 
+// isDefault is whether the default applies: the config doesn't set the
+// setting, or sets it to its default.
+func (s Setting) isDefault() bool { return s.value() == s.Default.String() }
+
 // value is the value that applies.
 func (s Setting) value() string {
 	if s.Value.Empty() {
@@ -81,7 +83,8 @@ type OwnSkill struct {
 	Enabled, Installed bool
 }
 
-// settingsAbout and skillsAbout say what each setting and skill does.
+// settingsAbout and skillsAbout say what each setting and skill does;
+// settingsName names each setting.
 var (
 	settingsAbout = map[string]string{
 		"check-releases":                   "Checks GitHub for a new ctxtra release, at most hourly.",
@@ -89,18 +92,40 @@ var (
 		"session-message.max-instructions": "Instructions listed in the message at session start, per source; 0 hides the list.",
 		"session-message.max-skills":       "Skills listed in the message at session start, per source; 0 hides the list.",
 	}
+	settingsName = map[string]string{
+		"check-releases":                   "Check releases",
+		"max-ctx-chars":                    "Max ctx chars",
+		"session-message.max-instructions": "Message: max instructions",
+		"session-message.max-skills":       "Message: max skills",
+	}
 	skillsAbout = map[string]string{
 		"ctxtra":        "Teaches agents ctxtra's commands and safe config changes.",
 		"ctxtra-follow": "Gets your context for another folder the agent works in.",
 	}
 )
 
-// newSettings is Settings: program settings and ctxtra's own skills.
-func newSettings(a *app) Screen { return &settingsScreen{app: a} }
+// shown is the value that applies, in words.
+func (s Setting) shown() string {
+	v := s.value()
+	switch {
+	case s.Kind == SettingBool && v == "true":
+		return "yes"
+	case s.Kind == SettingBool && v == "false":
+		return "no"
+	case s.Key == "max-ctx-chars" && v == "0":
+		return "disabled"
+	}
+	return v
+}
 
-// settingsAttention is what needs the user on Settings: nothing. Doctor
-// reports an enabled skill whose files are missing.
-func settingsAttention(*Snapshot) []Item { return nil }
+// newSettings is Settings: program settings, ctxtra's own skills and the
+// agents.
+func newSettings(a *app) Screen { return &settingsScreen{app: a, agents: newAgentsPart(a)} }
+
+// settingsAttention is what needs the user on Settings: agents found since
+// the last setup. Doctor lists the issue of an enabled skill whose files
+// are missing.
+func settingsAttention(s *Snapshot) []Item { return agentsAttention(s) }
 
 var (
 	keySettingChange = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "change"))
@@ -109,12 +134,13 @@ var (
 	keySkillView     = key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "view"))
 )
 
-// settingsScreen lists the settings and ctxtra's skills. One selection
-// moves over both lists: the settings first.
+// settingsScreen lists the settings and ctxtra's skills, then the agents.
+// One selection moves over them all: the settings first.
 type settingsScreen struct {
-	app  *app
-	data SettingsData
-	sel  int
+	app    *app
+	data   SettingsData
+	agents *agentsPart
+	sel    int
 	// busy is set while a change is written and until a snapshot taken
 	// after it, at wrote: one at a time, each on what the last one left.
 	busy  bool
@@ -140,16 +166,18 @@ type skillShownMsg struct {
 }
 
 func (s *settingsScreen) Load(snap *Snapshot) {
-	s.data = snap.Settings
+	s.data, s.agents.data = snap.Settings, snap.Agents
 	if s.busy && !s.wrote.IsZero() && !snap.Taken.Before(s.wrote) {
 		s.busy, s.wrote = false, time.Time{}
 	}
 	s.sel = max(min(s.sel, s.rows()-1), 0)
 }
 
-func (s *settingsScreen) rows() int { return len(s.data.Settings) + len(s.data.Skills) }
+func (s *settingsScreen) rows() int {
+	return len(s.data.Settings) + len(s.data.Skills) + len(s.agents.data.Agents)
+}
 
-// setting is the selected setting, nil when a skill is selected.
+// setting is the selected setting, nil when none is selected.
 func (s *settingsScreen) setting() *Setting {
 	if s.sel < len(s.data.Settings) {
 		return &s.data.Settings[s.sel]
@@ -157,12 +185,20 @@ func (s *settingsScreen) setting() *Setting {
 	return nil
 }
 
-// skill is the selected skill, nil when a setting is selected.
+// skill is the selected skill, nil when none is selected.
 func (s *settingsScreen) skill() *OwnSkill {
 	if i := s.sel - len(s.data.Settings); i >= 0 && i < len(s.data.Skills) {
 		return &s.data.Skills[i]
 	}
 	return nil
+}
+
+// agent is the index of the selected agent, -1 when none is selected.
+func (s *settingsScreen) agent() int {
+	if i := s.sel - len(s.data.Settings) - len(s.data.Skills); i >= 0 && i < len(s.agents.data.Agents) {
+		return i
+	}
+	return -1
 }
 
 // do runs a change in the background.
@@ -176,6 +212,8 @@ func (s *settingsScreen) do(did string, from *settingDialog, fn func(ctx context
 func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	b := s.app.backend
 	switch msg := msg.(type) {
+	case setupDoneMsg:
+		return s.agents.done(msg), true
 	case settingsDoneMsg:
 		switch {
 		case msg.err != nil && msg.from != nil:
@@ -196,14 +234,21 @@ func (s *settingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			s.note, s.noteErr = NewText("Can't show "+msg.name+": "+msg.err.Error()), true
 			return nil, true
 		}
-		return openDialog(&skillDialog{name: msg.name, lines: msg.text.Lines()}), true
+		return openDialog(&textDialog{title: "Skill " + msg.name, lines: msg.text.Lines()}), true
 	case tea.KeyPressMsg:
-		set, sk := s.setting(), s.skill()
+		set, sk, ag := s.setting(), s.skill(), s.agent()
 		switch {
-		case key.Matches(msg, keyUp):
-			s.sel = max(s.sel-1, 0)
-		case key.Matches(msg, keyDown):
-			s.sel = min(s.sel+1, max(s.rows()-1, 0))
+		case key.Matches(msg, keyUp, keyDown):
+			sel := max(s.sel-1, 0)
+			if key.Matches(msg, keyDown) {
+				sel = min(s.sel+1, max(s.rows()-1, 0))
+			}
+			// The last change's result gives way to the next row's details.
+			if sel != s.sel {
+				s.sel, s.note = sel, Text{}
+			}
+		case ag >= 0 && key.Matches(msg, keySetup):
+			return s.agents.setUp(ag), true
 		case sk != nil && key.Matches(msg, keySkillView):
 			name := sk.Name
 			return func() tea.Msg {
@@ -245,24 +290,21 @@ func (s *settingsScreen) Status(p theme.Palette) (string, string) {
 	if s.busy {
 		right = theme.Paint("saving…", p.Dim, p.Bg, false)
 	}
-	if s.data.File.Empty() {
-		return "", right
-	}
-	return theme.Paint("in "+s.data.File.String(), p.Dim, p.Bg, false), right
+	return "", right
 }
 
 // Keys are the keys of the selected row.
 func (s *settingsScreen) Keys() []key.Binding {
-	switch set, sk := s.setting(), s.skill(); {
+	switch set, sk, ag := s.setting(), s.skill(), s.agent(); {
 	case set != nil:
 		change := keySettingChange
 		if set.Kind == SettingBool {
 			change.SetHelp("enter", "turn on or off")
 		}
 		if set.Value.Empty() {
-			return []key.Binding{change}
+			return []key.Binding{keyMove, change}
 		}
-		return []key.Binding{change, keySettingReset}
+		return []key.Binding{keyMove, change, keySettingReset}
 	case sk != nil:
 		toggle := keySkillToggle
 		switch {
@@ -273,67 +315,91 @@ func (s *settingsScreen) Keys() []key.Binding {
 		default:
 			toggle.SetHelp("space", "disable")
 		}
-		return []key.Binding{toggle, keySkillView}
+		return []key.Binding{keyMove, toggle, keySkillView}
+	case ag >= 0:
+		return s.agents.keys(ag)
 	}
 	return nil
 }
 
 func (s *settingsScreen) View(p theme.Palette, w, h int) []string {
 	bg := p.Bg
+	// The settings and the skills: a name and a value each.
+	var rows [][]theme.Cell
+	value := func(v string, fg color.Color, def bool) theme.Cell {
+		c := theme.Cell{S: v, C: fg}
+		if def {
+			c.More = " (default)"
+		}
+		return c
+	}
+	for _, set := range s.data.Settings {
+		rows = append(rows, []theme.Cell{{S: settingsName[set.Key]}, value(set.shown(), p.Text, set.isDefault())})
+	}
+	for _, sk := range s.data.Skills {
+		v, fg := "disabled", p.Sub
+		switch {
+		case sk.Enabled && !sk.Installed:
+			v, fg = "enabled, files missing", p.Warn
+		case sk.Enabled:
+			v, fg = "enabled", p.Text
+		}
+		rows = append(rows, []theme.Cell{{S: sk.Name + " skill"}, value(v, fg, false)})
+	}
+	list := p.Table(w, nil, []int{30, 0}, rows, s.sel)
+	list = append(list, theme.Space(w, bg), theme.Row(w, bg, theme.Space(2, bg), theme.Paint("AGENTS", p.Dim, bg, true),
+		theme.Paint("   "+s.agents.summary(), p.Dim, bg, false)))
+	selLine := s.sel
+	if s.sel >= len(rows) {
+		// Past the blank line, the title and the table's header and rule.
+		selLine = s.sel + 4
+	}
+	list = append(list, s.agents.table(p, w, s.sel-len(rows))...)
+
+	below := s.below(p, w)
+	// The details get what the list leaves, and at least a third of the
+	// screen; the list scrolls to keep the selected row in view.
+	if len(below) > 0 {
+		n := min(len(below), max(h-len(list)-1, h/3))
+		if n < len(below) {
+			below = append(below[:n-1:n-1], theme.Row(w, bg, theme.Space(2, bg), theme.Paint("…", p.Dim, bg, false)))
+		}
+		below = append([]string{theme.Space(w, bg)}, below...)
+	}
+	room := max(h-len(below), 1)
+	top := max(min(selLine-room+1, len(list)-room), 0)
+	list = list[top:min(top+room, len(list))]
+	return theme.Block(append(list, below...), w, h, bg)
+}
+
+// below is the last change's result, or what the selected row is.
+func (s *settingsScreen) below(p theme.Palette, w int) []string {
+	bg := p.Bg
 	var out []string
-	para := func(text string, fg color.Color, indent int) {
-		for _, l := range theme.Wrap(text, w-indent-2) {
-			out = append(out, theme.Row(w, bg, theme.Space(indent, bg), theme.Paint(l, fg, bg, false)))
+	para := func(text string, fg color.Color) {
+		for _, l := range theme.Wrap(text, w-4) {
+			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
 		}
 	}
-	if lines := s.note.Lines(); len(lines) > 0 {
+	switch set, sk, ag := s.setting(), s.skill(), s.agent(); {
+	case len(s.note.Lines()) > 0:
 		fg := p.Ok
 		if s.noteErr {
 			fg = p.Err
 		}
-		for _, l := range lines {
-			para(l, fg, 2)
+		for _, l := range s.note.Lines() {
+			para(l, fg)
 		}
-		out = append(out, theme.Space(w, bg))
-	}
-
-	rows := make([][]theme.Cell, len(s.data.Settings))
-	for i, set := range s.data.Settings {
-		value := theme.Cell{S: "default", C: p.Dim}
-		if !set.Value.Empty() {
-			value = theme.Cell{S: set.Value.String(), C: p.Detail, Bold: true}
-		}
-		rows[i] = []theme.Cell{{S: set.Key, Bold: i == s.sel}, value, {S: set.Default.String(), C: p.Dim}}
-	}
-	out = append(out, p.Table(w, []string{"SETTING", "VALUE", "DEFAULT"}, []int{36, 14, 0}, rows, s.sel)...)
-	out = append(out, theme.Space(w, bg))
-
-	out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("CTXTRA'S SKILLS", p.Dim, bg, true),
-		theme.Paint("   system-skills: enabled ones apply to every session", p.Dim, bg, false)))
-	rows = make([][]theme.Cell, len(s.data.Skills))
-	for i, sk := range s.data.Skills {
-		enabled, files := theme.Cell{S: "no", C: p.Dim}, theme.Cell{S: "not installed", C: p.Dim}
-		if sk.Enabled {
-			enabled = theme.Cell{S: "✓ yes", C: p.Ok, Bold: true}
-			files = theme.Cell{S: "! missing", C: p.Warn, Bold: true}
-		}
-		if sk.Installed {
-			files = theme.Cell{S: "installed", C: p.Sub}
-		}
-		rows[i] = []theme.Cell{{S: sk.Name, C: p.Skill, Bold: i == s.sel-len(s.data.Settings)}, enabled, files, {S: skillsAbout[sk.Name], C: p.Sub}}
-	}
-	out = append(out, p.Table(w, []string{"SKILL", "ENABLED", "FILES", "WHAT IT DOES"}, []int{18, 10, 15, 0}, rows, s.sel-len(s.data.Settings))...)
-	out = append(out, theme.Space(w, bg))
-
-	switch set, sk := s.setting(), s.skill(); {
 	case set != nil:
-		para(set.Key+": "+settingsAbout[set.Key], p.Sub, 2)
+		para(set.Key+": "+settingsAbout[set.Key], p.Sub)
 	case sk != nil && sk.Enabled && !sk.Installed:
-		para(sk.Name+" is in system-skills, but its files are missing: sessions don't get it. space installs them.", p.Warn, 2)
+		para(sk.Name+" is in system-skills, but its files are missing: sessions don't get it. space installs them.", p.Warn)
 	case sk != nil:
-		para(sk.Name+": "+skillsAbout[sk.Name]+" space changes system-skills in the config; a disabled skill's files stay.", p.Sub, 2)
+		para(sk.Name+": "+skillsAbout[sk.Name]+" space changes system-skills in the config; a disabled skill's files stay.", p.Sub)
+	case ag >= 0:
+		out = append(out, s.agents.about(p, w, ag)...)
 	}
-	return theme.Block(out, w, h, bg)
+	return out
 }
 
 // settingDialog changes a setting that takes a number: it shows the
@@ -456,10 +522,10 @@ func (d *settingDialog) View(p theme.Palette, w, h int) []string {
 	return out
 }
 
-// skillDialog shows a skill as ctxtra skill show prints it, in a pane that
-// scrolls.
-type skillDialog struct {
-	name  string
+// textDialog shows text, such as a skill as ctxtra skill show prints it, in
+// a pane that scrolls.
+type textDialog struct {
+	title string
 	lines []string
 	top   int
 	// page is the height of the pane at the last View.
@@ -472,13 +538,13 @@ var (
 	keyScrollEnds  = key.NewBinding(key.WithKeys("home", "end", "g", "G"), key.WithHelp("home/end", "top or end"))
 )
 
-func (d *skillDialog) Title() string   { return "Skill " + d.name }
-func (d *skillDialog) Width(w int) int { return min(w-8, 100) }
-func (d *skillDialog) Keys() []key.Binding {
+func (d *textDialog) Title() string   { return d.title }
+func (d *textDialog) Width(w int) int { return min(w-8, 100) }
+func (d *textDialog) Keys() []key.Binding {
 	return []key.Binding{keyScrollLines, keyScrollPage, keyScrollEnds}
 }
 
-func (d *skillDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
+func (d *textDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return nil, false
@@ -505,7 +571,7 @@ func (d *skillDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	return nil, true
 }
 
-func (d *skillDialog) View(p theme.Palette, w, h int) []string {
+func (d *textDialog) View(p theme.Palette, w, h int) []string {
 	bg := p.Panel
 	var wrapped []string
 	for _, l := range d.lines {

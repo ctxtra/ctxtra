@@ -182,6 +182,14 @@ func TestTUIOutsideText(t *testing.T) {
 // through the whole menu and then keys, and returns what it wrote.
 func runApp(t *testing.T, dir, keys string) string {
 	t.Helper()
+	// About's star check runs gh in the background; a real gh would write
+	// its state into the test's home after the test.
+	bin := t.TempDir()
+	testenv.Write(t, filepath.Join(bin, "gh"), "#!/bin/sh\nexit 1\n")
+	if err := os.Chmod(filepath.Join(bin, "gh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	in, typed := io.Pipe()
 	out := &syncBuffer{}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -190,14 +198,14 @@ func runApp(t *testing.T, dir, keys string) string {
 	go func() {
 		done <- tui.Run(ctx, tuiBackend{version: "v0.7.0", dir: dir, star: &starRun{}}, tui.Options{In: in, Out: out, NoColor: true, Width: 200, Height: 34})
 	}()
-	// Home is drawn, or Get started while no agent is set up.
-	for s := out.String(); !strings.Contains(s, "need") && !strings.Contains(s, "ctxtra's skills"); s = out.String() {
+	// Sources is drawn, or Get started while no agent is set up.
+	for s := out.String(); !strings.Contains(s, "checks run in the background") && !strings.Contains(s, "No sources in the config.") && !strings.Contains(s, "ctxtra's skills"); s = out.String() {
 		if ctx.Err() != nil {
 			t.Fatalf("the app didn't start:\n%q", out.String())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if !strings.Contains(out.String(), "need") {
+	if strings.Contains(out.String(), "ctxtra's skills") {
 		// Get started has the keyboard: tab gives it to the menu.
 		io.WriteString(typed, "\t")
 	}

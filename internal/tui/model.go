@@ -48,6 +48,8 @@ type model struct {
 	// they end, or after quitWait.
 	quitting bool
 	quitWait time.Duration
+	// ticking is set while the About wordmark's tick runs.
+	ticking bool
 }
 
 // quitWait is how long quitting waits for writes, in case one is stuck.
@@ -64,7 +66,7 @@ func newModel(a *app, noColor bool) *model {
 	return m
 }
 
-// tickMsg redraws the header's age of the snapshot.
+// tickMsg redraws the ages that screens show.
 type tickMsg struct{}
 
 func tick() tea.Cmd { return tea.Tick(time.Minute, func(time.Time) tea.Msg { return tickMsg{} }) }
@@ -113,6 +115,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.app.load()
 	case tickMsg:
 		return m, tick()
+	case markTickMsg:
+		// The tick ends once About isn't shown.
+		a := m.screens[About].(*about)
+		if m.cur != About || m.plain {
+			m.ticking = false
+			a.stopMark()
+			return m, nil
+		}
+		a.tick(msg)
+		return m, markTickCmd()
 	case writeDoneMsg:
 		delete(m.app.writes, msg.id)
 		_, cmd := m.Update(msg.msg)
@@ -176,7 +188,7 @@ func (m *model) loaded(msg snapshotMsg) tea.Cmd {
 	m.start = m.start || m.snap.NoAgentSetUp
 	if !m.started {
 		m.started = true
-		m.cur = Home
+		m.cur = Sources
 		if m.start {
 			// Get started's keys work at once.
 			m.cur, m.onScreen = Start, true
@@ -258,11 +270,18 @@ func (m *model) key(k tea.KeyPressMsg) tea.Cmd {
 // opener is a screen with a background read when it becomes visible.
 type opener interface{ Open() tea.Cmd }
 
+// opened starts what the screen just shown needs: its background read, and
+// on About the wordmark's tick.
 func (m *model) opened() tea.Cmd {
+	var cmd tea.Cmd
 	if s, ok := m.screens[m.cur].(opener); ok {
-		return s.Open()
+		cmd = s.Open()
 	}
-	return nil
+	if m.cur == About && !m.plain && !m.ticking {
+		m.ticking = true
+		cmd = tea.Batch(cmd, markTickCmd())
+	}
+	return cmd
 }
 
 // quit ends the app, once the writes in flight end: a write cut off can
@@ -364,18 +383,14 @@ func (m *model) failed(p theme.Palette, w int) []string {
 }
 
 // header is the folder, its repository and the active profiles at the
-// left; the snapshot's age, the version and a newer release at the right.
+// left; the version and a newer release at the right.
 func (m *model) header(p theme.Palette, w int) string {
 	bg := p.Bg
 	if m.snap == nil {
 		return theme.Space(w, bg)
 	}
 	h := m.snap.Header
-	right := ""
-	if age := m.app.now().Sub(m.snap.Taken); !m.snap.Taken.IsZero() && age >= time.Minute {
-		right = theme.Paint("read "+ago(age)+" ago", p.Dim, bg, false) + theme.Space(3, bg)
-	}
-	right += theme.Paint(h.Version.String(), p.Dim, bg, false)
+	right := theme.Paint(h.Version.String(), p.Dim, bg, false)
 	if !h.Release.Empty() {
 		right += theme.Space(2, bg) + theme.Paint("↑ "+h.Release.String(), p.Detail, bg, true)
 	}
@@ -448,9 +463,9 @@ func (m *model) menu(p theme.Palette) []string {
 				out = append(out, theme.Space(w, bg))
 				continue
 			}
-			name, badge := def(id).title, ""
-			if n := m.counts[id]; n > 0 {
-				badge = fmt.Sprint(n) + " "
+			name, badge := def(id).title, badge(id, m.counts[id])
+			if badge != "" {
+				badge += " "
 			}
 			if id != m.cur {
 				out = append(out, theme.Space(1, bg)+theme.Split(theme.Paint("  "+name, p.Sub, bg, false), theme.Paint(badge, p.Detail, bg, true), w-2, bg)+theme.Space(1, bg))
@@ -473,6 +488,10 @@ func (m *model) menu(p theme.Palette) []string {
 	return theme.Block(out, w, m.h, bg)
 }
 
+// barKeyer is a screen whose key bar has fewer keys than its key help:
+// it shows the others beside what they are for.
+type barKeyer interface{ BarKeys() []key.Binding }
+
 // keyBar is the keys of what has the keyboard: the menu or the screen.
 // When they don't fit in w cells, the gaps between them get narrower; when
 // they still don't fit, keys give way, the least needed first: ↑↓ move,
@@ -482,7 +501,12 @@ func (m *model) keyBar(p theme.Palette, w int) string {
 	if !m.onScreen || !m.started {
 		return keyBar(p, w, []key.Binding{keyMove, keyOpen, keyHelp, keyQuit}, 4)
 	}
-	ks := append(slices.Clone(m.screens[m.cur].Keys()), key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")), keyHelp, keyQuit)
+	s := m.screens[m.cur]
+	ks := s.Keys()
+	if b, ok := s.(barKeyer); ok {
+		ks = b.BarKeys()
+	}
+	ks = append(slices.Clone(ks), key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "menu")), keyHelp, keyQuit)
 	for {
 		for gap := 4; gap >= 3; gap-- {
 			if keyBarWidth(ks, gap) <= w {

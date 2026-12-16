@@ -205,11 +205,13 @@ func (p Palette) Card(w int, lines ...string) []string {
 	return append(out, Space(w, r))
 }
 
-// Cell is one table cell; a nil color is the text color.
+// Cell is one table cell; a nil color is the text color. More follows S
+// in the dim color.
 type Cell struct {
 	S    string
 	C    color.Color
 	Bold bool
+	More string
 }
 
 // Table is a header and zebra rows, w cells wide, with row sel marked. A
@@ -254,7 +256,11 @@ func (p Palette) Table(w int, heads []string, widths []int, rows [][]Cell, sel i
 			if fg == nil {
 				fg = p.Text
 			}
-			parts = append(parts, Fit(Paint(c.S, fg, b, c.Bold), ws[j]-1, b)+Space(1, b))
+			cell := Paint(c.S, fg, b, c.Bold)
+			if c.More != "" {
+				cell += Paint(c.More, p.Dim, b, false)
+			}
+			parts = append(parts, Fit(cell, ws[j]-1, b)+Space(1, b))
 		}
 		row := Row(w, b, parts...)
 		if p.Plain && i == sel {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,6 +20,7 @@ import (
 
 // The app runs setup, download, enabling a skill and profile clear;
 // decisions open their dialog or the sign-in; each says what enter does.
+// A review is Sources' own, so it has none.
 func TestTUIFixKinds(t *testing.T) {
 	for _, tc := range []struct {
 		fix   fix.Fix
@@ -30,7 +32,7 @@ func TestTUIFixKinds(t *testing.T) {
 		{fix.Fix{Kind: fix.Download}, tui.FixRun, "download"},
 		{fix.Fix{Kind: fix.SkillInstall, Arg: "ctxtra"}, tui.FixRun, "enable skill"},
 		{fix.Fix{Kind: fix.ProfileClear}, tui.FixRun, "clear profiles"},
-		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixReview, "review"},
+		{fix.Fix{Kind: fix.Review, Arg: "team"}, tui.FixNone, ""},
 		{fix.Fix{Kind: fix.Trust, Arg: "notes"}, tui.FixTrust, "trust"},
 		{fix.Fix{Kind: fix.Approve, Arg: "obs:grafana"}, tui.FixApprove, "approve"},
 		{fix.Fix{Kind: fix.SignIn, Arg: "obs:grafana"}, tui.FixSignIn, "sign in"},
@@ -145,8 +147,7 @@ func profileIssues(t *testing.T, b tuiBackend) int {
 	return n
 }
 
-// Doctor's data: issues with their agents and fixes, the folders and the
-// config file.
+// Doctor's data: issues with their agents and fixes.
 func TestTUIDoctorData(t *testing.T) {
 	h := testenv.Home(t)
 	testenv.Config(t, h, `schema: ctxtra/config/v1
@@ -168,36 +169,116 @@ bindings:
 	if !missing || !skill {
 		t.Errorf("issues %+v", d.Issues)
 	}
-	if len(d.Folders) != 4 || d.Folders[0].Path.String() != "~/.config/ctxtra" || d.Config.String() != "~/.config/ctxtra/config.yaml" || d.ConfigMissing {
-		t.Errorf("folders %+v, config %v", d.Folders, d.Config)
+}
+
+// A source to review is Sources' own item, with its review: the app's
+// doctor data leaves out the issues whose fix is a review.
+func TestTUIDoctorLeavesOutReviews(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+sources:
+  team:
+    repo: https://github.com/acme/team-ctx
+    branch: main
+bindings:
+  - name: all
+    instructions: [team:a.md]
+`)
+	r := report{version: "test"}
+	rep := r.doctorData(h)
+	reviews := 0
+	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
+		if it.Fix.Kind == fix.Review {
+			reviews++
+		}
+	}
+	if reviews == 0 {
+		t.Fatal("doctor reports no review: the test doesn't test anything")
+	}
+	if d := doctor(tuiBackend{version: "test", dir: h}); len(d.Issues) != 0 {
+		t.Errorf("issues %+v, want none", d.Issues)
+	}
+	s := snapshot(t, h)
+	if len(s.Sources.Sources) != 1 || s.Sources.Sources[0].State != tui.SourceToReview {
+		t.Errorf("Sources %+v, want team to review", s.Sources.Sources)
 	}
 }
 
-// Recent runs: the rotated log first, the latest run first, broken lines
-// and other records skipped, every folder.
-func TestTUIHookRuns(t *testing.T) {
+// Failed runs: of the latest run of each agent in each folder, those that
+// failed, the latest first; the rotated log is read, broken lines and other
+// records skipped. In the folder ctxtra started in, a run whose errors
+// doctor reports is left out; one with an error doctor doesn't report, such
+// as the update check's, stays.
+func TestTUIFailedRuns(t *testing.T) {
 	h := testenv.Home(t)
 	log := paths.LogPath()
 	line := func(e hook.Entry) string { b, _ := json.Marshal(e); return string(b) + "\n" }
-	testenv.Write(t, log+".1", line(hook.Entry{Ts: "2026-12-07T10:00:00Z", Harness: "pi", Event: "SessionStart", Dir: filepath.Join(h, "a"), Files: []string{"x"}})+"{broken\n")
-	testenv.Write(t, log, line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "codex", Event: "SessionStart", Dir: filepath.Join(h, "b"), Errors: []string{"binding x: gone", "y"}})+
-		`{"ts":"2026-12-07T11:30:00Z","kind":"mcp","harness":"codex"}`+"\n"+
-		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: filepath.Join(h, "a"), Error: "can't read the config"})+
+	dir := func(name string) string { return filepath.Join(h, name) }
+	testenv.Write(t, log+".1", line(hook.Entry{Ts: "2026-12-07T10:00:00Z", Harness: "pi", Event: "SessionStart", Dir: dir("a"), Files: []string{"x"}})+
+		line(hook.Entry{Ts: "2026-12-07T09:30:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("d"), Error: "fixed since"})+"{broken\n")
+	testenv.Write(t, log, line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("b"), Errors: []string{"binding x: gone; run `ctxtra source download`", "y"}})+
+		`{"ts":"2026-12-07T11:30:00Z","kind":"mcp","harness":"codex","error":"proxy"}`+"\n"+
+		line(hook.Entry{Ts: "2026-12-07T10:30:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("d")})+
+		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "claude-code", Event: "SubagentStart", Dir: dir("c"), Error: "can't read the config"})+
+		line(hook.Entry{Ts: "2026-12-07T12:30:00Z", Harness: "claude-code", Event: "SessionStart", Dir: dir("here"), Errors: []string{"doctor reports it"}})+
+		line(hook.Entry{Ts: "2026-12-07T12:40:00Z", Harness: "codex", Event: "SessionStart", Dir: dir("here"), Error: "can't start the update check: permission denied"})+
 		// A slow run that started first and ended last.
-		line(hook.Entry{Ts: "2026-12-07T09:00:00Z", Harness: "muse", Event: "SessionStart", Dir: filepath.Join(h, "c"), Skipped: "resume"}))
-	runs := hookRuns()
+		line(hook.Entry{Ts: "2026-12-07T09:00:00Z", Harness: "muse", Event: "SessionStart", Dir: dir("c"), Skipped: "resume"}))
 	var got []string
-	for _, r := range runs {
-		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), r.Result.String()}, " | "))
+	for _, r := range failedRuns(dir("here"), map[string]bool{"doctor reports it": true}) {
+		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), joinErrors(r)}, " | "))
 	}
 	want := []string{
-		"12:00 | claude-code | SubagentStart | ~/a | can't read the config",
-		"11:00 | codex | SessionStart | ~/b | 2 errors: binding x: gone",
-		"10:00 | pi | SessionStart | ~/a | 1 file",
-		"09:00 | muse | SessionStart | ~/c | skipped: resume",
+		"12:40 | codex | SessionStart | ~/here | can't start the update check: permission denied",
+		"12:00 | claude-code | SubagentStart | ~/c | can't read the config",
+		"11:00 | codex | SessionStart | ~/b | binding x: gone / y",
 	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") || !runs[0].Failed || runs[2].Failed {
-		t.Errorf("runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("failed runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// joinErrors is every error of r, on one line.
+func joinErrors(r tui.HookRun) string {
+	var out []string
+	for _, e := range r.Errors {
+		out = append(out, e.String())
+	}
+	return strings.Join(out, " / ")
+}
+
+// In the folder ctxtra started in, Doctor gets a failed run whose error
+// doctor doesn't report, and not one whose errors doctor reports. A run
+// with a reported error and one that isn't keeps both.
+func TestTUIFailedRunsHere(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+bindings:
+  - name: infra
+    instructions: [~/infra.md]
+`)
+	b := tuiBackend{version: "test", dir: h}
+	var msg string
+	for _, it := range doctor(b).Issues {
+		if strings.Contains(it.Message.String(), "~/infra.md is not a file") {
+			msg = it.Message.String()
+		}
+	}
+	if msg == "" {
+		t.Fatal("doctor reports no missing file")
+	}
+	line := func(e hook.Entry) string { b, _ := json.Marshal(e); return string(b) + "\n" }
+	testenv.Write(t, paths.LogPath(), line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "claude-code", Event: "SessionStart", Dir: paths.Real(h), Errors: []string{msg}})+
+		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "codex", Event: "SessionStart", Dir: paths.Real(h), Error: "can't start the update check: permission denied"}))
+	d := doctor(b)
+	if len(d.Failed) != 1 || d.Failed[0].Agent.String() != "codex" || joinErrors(d.Failed[0]) != "can't start the update check: permission denied" {
+		t.Errorf("failed runs %+v", d.Failed)
+	}
+	testenv.Write(t, paths.LogPath(), line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "claude-code", Event: "SessionStart", Dir: paths.Real(h),
+		Errors: []string{msg}, Error: "can't start the update check: permission denied"}))
+	d = doctor(b)
+	if want := withoutCommand(msg) + " / can't start the update check: permission denied"; len(d.Failed) != 1 || joinErrors(d.Failed[0]) != want {
+		t.Errorf("failed runs %+v, want one with %q", d.Failed, want)
 	}
 }
 
@@ -374,5 +455,29 @@ func TestTUIAgentsPluginOff(t *testing.T) {
 	testenv.Write(t, filepath.Join(h, ".hermes", "config.yaml"), "plugins:\n  enabled: [ctxtra]\n")
 	if a := hermes(); a.State != tui.AgentSetUp {
 		t.Errorf("hermes-agent with the plugin on: %+v", a)
+	}
+}
+
+// Doctor lists only problems: notices without a fix the app runs, such as
+// two skills of the same name or the old ~/.ctxtra folder, are left out,
+// and ctxtra doctor still reports them.
+func TestTUIDoctorLeavesOutNotices(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, "schema: ctxtra/config/v1\nbindings:\n  - name: local\n    skill-dirs: [~/a, ~/b]\n")
+	testenv.Write(t, filepath.Join(h, "a/SKILL.md"), "---\nname: sample\ndescription: A skill.\n---\nSkill A\n")
+	testenv.Write(t, filepath.Join(h, "b/SKILL.md"), "---\nname: sample\ndescription: A skill.\n---\nSkill B\n")
+	testenv.Write(t, filepath.Join(h, ".ctxtra/old"), "x")
+	var notices []string
+	for _, it := range (report{version: "test"}).doctorData(h).issues() {
+		if it.Severity == "notice" {
+			notices = append(notices, it.Message)
+		}
+	}
+	if !slices.ContainsFunc(notices, func(m string) bool { return strings.Contains(m, "two skills are named sample") }) ||
+		!slices.ContainsFunc(notices, func(m string) bool { return strings.Contains(m, "~/.ctxtra can be deleted") }) {
+		t.Fatalf("doctor's notices %q: the test doesn't test anything", notices)
+	}
+	if d := doctor(tuiBackend{version: "test", dir: h}); len(d.Issues) != 0 {
+		t.Errorf("Doctor lists notices: %+v", d.Issues)
 	}
 }

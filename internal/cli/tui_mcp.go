@@ -14,7 +14,6 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
-	sessionstatus "github.com/ctxtra/ctxtra/internal/mcp/status"
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/profile"
@@ -68,20 +67,6 @@ func (b tuiBackend) mcpData(env *resolve.Env, snap *tui.Snapshot) tui.MCPData {
 		d.Credentials = tui.NewLine("encrypted, the key in the OS keychain")
 	default:
 		d.Credentials, d.KeyFile = tui.NewLine("encrypted, the key in "+paths.Tilde(loc)), true
-	}
-	if rec, ok, err := sessionstatus.Read(b.dir); err == nil && ok {
-		ss := &tui.MCPSession{Agent: tui.NewLine(rec.Agent), Started: rec.Started, DeadlineMs: rec.DeadlineMs, ListMs: rec.ListMs, ResolveMs: rec.ResolveMs, KeepsFirstList: keepsFirstList(rec.Agent)}
-		for _, s := range rec.Servers {
-			st := tui.Missing
-			switch s.State {
-			case sessionstatus.Ready:
-				st = tui.Ready
-			case sessionstatus.Late:
-				st = tui.Late
-			}
-			ss.Servers = append(ss.Servers, tui.MCPSessionServer{Name: tui.NewLine(s.Name), State: st, Reason: tui.NewLine(s.Reason), Ms: s.Ms, CredMs: s.CredMs})
-		}
-		d.Session = ss
 	}
 	return d
 }

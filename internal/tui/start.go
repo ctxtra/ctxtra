@@ -14,7 +14,7 @@ import (
 )
 
 // StartBackend is what Get started asks the backend for and does through
-// it: it sets up agents as Agents does and enables skills as Settings does.
+// it: it sets up agents and enables skills as Settings does.
 type StartBackend interface{}
 
 // StartData is Get started's part of the snapshot.
@@ -41,7 +41,7 @@ func startAttention(*Snapshot) []Item { return nil }
 var (
 	keyStartCheck = key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "check"))
 	keyStartRun   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "set up"))
-	keyStartHome  = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "Home"))
+	keyStartDone  = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "Sources"))
 	keyStartMore  = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "more"))
 )
 
@@ -156,9 +156,9 @@ func (s *start) label() string {
 func (s *start) Keys() []key.Binding {
 	switch {
 	case s.done && s.maxTop > 0:
-		return []key.Binding{keyStartMore, keyStartHome}
+		return []key.Binding{keyStartMore, keyStartDone}
 	case s.done:
-		return []key.Binding{keyStartHome}
+		return []key.Binding{keyStartDone}
 	case s.running || len(s.rows) == 0:
 		return nil
 	}
@@ -209,8 +209,8 @@ func (s *start) Update(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, !key.Matches(msg, keyBack, keySwitch, keyQuit, keyHelp, keyReload)
 		case s.done:
 			switch {
-			case key.Matches(msg, keyStartHome):
-				return goTo(Home, FixNone, ""), true
+			case key.Matches(msg, keyStartDone):
+				return goTo(Sources, FixNone, ""), true
 			case key.Matches(msg, keyUp):
 				s.top = max(min(s.top, s.maxTop)-1, 0)
 			case key.Matches(msg, keyDown):
@@ -313,16 +313,16 @@ func (s *start) View(p theme.Palette, w, h int) []string {
 	button := startButton(p, s.label(), active)
 	var bottom []string
 	if s.done {
-		msg := "Done. Change agents in Agents and skills in Settings."
+		msg := "Done. Change agents and skills in Settings."
 		for _, r := range s.rows {
 			if r.err != nil {
-				msg = "Some steps failed. Try again in Agents and Settings."
+				msg = "Some steps failed. Try again in Settings."
 				break
 			}
 		}
 		bottom = append(bottom, theme.Space(w, bg),
 			theme.Row(w, bg, theme.Space(3, bg), theme.Paint(msg, p.Sub, bg, false)),
-			theme.Row(w, bg, theme.Space(3, bg), theme.Paint("enter", p.Detail, bg, true), theme.Paint(" opens Home", p.Sub, bg, false)))
+			theme.Row(w, bg, theme.Space(3, bg), theme.Paint("enter", p.Detail, bg, true), theme.Paint(" opens Sources", p.Sub, bg, false)))
 	}
 	// The button and what follows it always show: the rows above them
 	// scroll, with the selection, or with ↑↓ once done.

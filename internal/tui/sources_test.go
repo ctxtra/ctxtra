@@ -27,7 +27,7 @@ func srcKey(s string) tea.KeyPressMsg {
 // keyboard on it.
 func onSources(f *fake, w, h int, noColor bool) *model {
 	m := testModel(f, w, h, noColor)
-	press(m, kDown, kDown, kTab)
+	press(m, kTab)
 	return m
 }
 
@@ -75,6 +75,7 @@ func TestSourcesGoldenFrames(t *testing.T) {
 		keys  []tea.KeyPressMsg
 	}{
 		{name: "sources_dark_120x34", w: 120, h: 34},
+		{name: "sources_dark_90x26", w: 90, h: 26},
 		{name: "sources_nocolor_120x34", w: 120, h: 34, plain: true},
 		{name: "sources_trust_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kDown, kDown, kDown, kDown}},
 		{name: "review_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kEnter}},
@@ -178,19 +179,19 @@ func TestSourcesAttention(t *testing.T) {
 	}
 }
 
-// enter on a Home item opens where it is handled: the review of an
-// update, the trust dialog, or the row of a failed check.
+// A link to a source opens what it is for: the review of an update, the
+// trust dialog, or the source's row.
 func TestSourcesItemTargets(t *testing.T) {
 	f := newFake()
 	f.snap.Sources.Sources[0].Missing = true
 	for _, tc := range []struct {
-		row, item int
-		dialog    string
-	}{{0, 0, "Review team-ctx"}, {0, 1, ""}, {1, 0, ""}, {4, 0, "Trust notes"}} {
+		row    int
+		target sourceTarget
+		dialog string
+	}{{0, targetReview, "Review team-ctx"}, {0, targetRow, ""}, {1, targetRow, ""}, {4, targetTrust, "Trust notes"}} {
 		m := testModel(f, 120, 34, false)
 		r := f.snap.Sources.Sources[tc.row]
-		msg := sourceItems(&r)[tc.item].open
-		_, cmd := m.Update(msg)
+		_, cmd := m.Update(openSourceMsg{r.Name, tc.target})
 		run(m, cmd)
 		s := m.screens[Sources].(*sourcesScreen)
 		if got := s.row().Name; got != r.Name {
@@ -677,13 +678,14 @@ func TestReviewHeaderNotes(t *testing.T) {
 	}
 }
 
-// c checks the selected source; a moved tag shows on its row and adds a
-// Home item.
+// c checks the selected source; a moved tag shows on its row, and Sources
+// counts it.
 func TestSourcesCheckNow(t *testing.T) {
 	f := newFake()
 	f.src.found = NewLine("c94e2a0")
 	f.snap.Sources.Sources[1].State, f.snap.Sources.Sources[1].CheckErr = SourceUpToDate, Line{}
 	m := onSources(f, 120, 34, false)
+	before := m.counts
 	press(m, kDown, srcKey("c"))
 	if got := f.calls(); !slices.Equal(got, []string{"check security-kit"}) {
 		t.Errorf("calls %q", got)
@@ -692,8 +694,9 @@ func TestSourcesCheckNow(t *testing.T) {
 	if !strings.Contains(s, "the tag moved to c94e2a0") || !strings.Contains(s, "checked security-kit: its newest commit is c94e2a0") {
 		t.Errorf("after the check:\n%s", s)
 	}
-	if !slices.ContainsFunc(attention(m.snap), func(it Item) bool { return it.Title.String() == "Review update · security-kit" }) {
-		t.Error("no Home item for the moved tag")
+	moved := func(it Item) bool { return it.Title.String() == "Review update · security-kit" }
+	if !slices.ContainsFunc(attention(m.snap), moved) || m.counts[Sources] != before[Sources]+1 {
+		t.Errorf("counts %v, before the check %v", m.counts, before)
 	}
 
 	// No check for a rev source: its row says why.
@@ -793,9 +796,7 @@ func TestReviewRun(t *testing.T) {
 	f := newFake()
 	m := newModel(&app{backend: f, ctx: context.Background(), now: func() time.Time { return now }}, true)
 	tm := teatest.NewTestModel(t, m, teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return strings.Contains(string(b), "Sources") }, teatest.WithDuration(5*time.Second))
-	tm.Send(kDown)
-	tm.Send(kDown)
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return strings.Contains(string(b), "5 sources") }, teatest.WithDuration(5*time.Second))
 	tm.Send(kTab)
 	tm.Send(kEnter)
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return strings.Contains(string(b), "Accept commit") }, teatest.WithDuration(5*time.Second))

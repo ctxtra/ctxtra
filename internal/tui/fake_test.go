@@ -28,7 +28,9 @@ type fake struct {
 	// fixErr and setupErr are what RunFix and SetupAgent return; failSetup
 	// fails the setup of the agents it names.
 	fixErr, setupErr error
-	failSetup        map[string]error
+	// fixOut is what a failed RunFix printed.
+	fixOut    Text
+	failSetup map[string]error
 
 	// contexts are the agent and profiles of each Context read.
 	contexts [][]string
@@ -41,17 +43,23 @@ type fake struct {
 	// changeErr fails the next one.
 	changes   []string
 	changeErr error
-	// aboutCalls are the About actions run, in order: star, later, never,
-	// feedback.
+	// aboutCalls are About's actions run, in order: star, later, never,
+	// feedback, website, github, update.
 	aboutCalls []string
 	// starRes and starErr are what Star returns.
 	starRes     Starred
 	starErr     error
 	starChecks  int
 	checkedStar bool
-	fileText    Text
-	fileErr     error
-	fileReads   []ContextEntry
+	// recordErr fails RecordStar, and then the snapshot has no star.
+	recordErr error
+	// updated and updateErr are what SelfUpdate returns.
+	updated   Line
+	updateErr error
+	updating  chan struct{}
+	fileText  Text
+	fileErr   error
+	fileReads []ContextEntry
 }
 
 func (f *fake) ContextFile(_ context.Context, e ContextEntry) (FilePreview, error) {
@@ -65,10 +73,18 @@ func (f *fake) CheckStar(context.Context) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.starChecks++
-	if f.checkedStar {
-		f.snap.About.Star = StarData{Starred: true}
-	}
 	return f.checkedStar, nil
+}
+
+func (f *fake) RecordStar(context.Context) error {
+	f.aboutCall("record")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.recordErr != nil {
+		return f.recordErr
+	}
+	f.snap.About.Star = StarData{Starred: true}
+	return nil
 }
 
 func newFake() *fake {
@@ -93,7 +109,7 @@ func newFake() *fake {
 	return f.withMCP()
 }
 
-// fakeDoctor is the previews' Doctor.
+// fakeDoctor is the previews' doctor report and failed hook runs.
 func fakeDoctor() DoctorData {
 	return DoctorData{
 		Issues: []Issue{
@@ -103,20 +119,14 @@ func fakeDoctor() DoctorData {
 				Details: []Line{NewLine("~/.codex/hooks.json: SessionStart has 3 of the 40 ctxtra hooks")},
 				Fix:     Fix{Action: FixRun, Kind: "setup", Name: "codex", Label: NewLine("set up codex")}},
 			{Error: true, Message: NewLine("~/.config/ctxtra/config.yaml: binding x: MCP server obs:grafana: it isn't approved on this machine; it is left out"),
-				Agents: []Line{NewLine("claude-code")}},
-			{Message: NewLine("team-ctx has new commits on main"),
-				Fix: Fix{Action: FixReview, Kind: "source-update", Name: "team-ctx", Label: NewLine("review")}},
+				Agents: []Line{NewLine("claude-code")}, Fix: Fix{Action: FixApprove, Kind: "mcp-approve", Name: "obs:grafana", Label: NewLine("approve")}},
+			{Message: NewLine("skill ctxtra-follow: its files are missing; sessions don't get it"),
+				Fix: Fix{Action: FixRun, Kind: "skill-install", Name: "ctxtra-follow", Label: NewLine("enable skill")}},
 		},
-		Runs: []HookRun{
-			{When: now.Add(-4 * time.Minute), Agent: NewLine("claude-code"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/api"), Result: NewLine("4 files, 3 skills")},
-			{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/api"), Result: NewLine("2 errors: binding infra: security-kit:infra.md not found"), Failed: true},
-			{When: now.Add(-3 * time.Hour), Agent: NewLine("pi"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/dotfiles"), Result: NewLine("1 file")},
-			{When: now.Add(-26 * time.Hour), Agent: NewLine("claude-code"), Event: NewLine("SubagentStart"), Folder: NewLine("~/dev/acme/web"), Result: NewLine("3 files, 2 skills")},
+		Failed: []HookRun{
+			{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/web"),
+				Errors: []Line{NewLine("binding infra: security-kit:infra.md not found"), NewLine("binding infra: security-kit:ops.md not found")}},
 		},
-		Log: NewLine("~/.local/state/ctxtra/log.jsonl"),
-		Folders: []Folder{{"config", NewLine("~/.config/ctxtra")}, {"data", NewLine("~/.local/share/ctxtra")},
-			{"state", NewLine("~/.local/state/ctxtra")}, {"cache", NewLine("~/.cache/ctxtra")}},
-		Config: NewLine("~/.config/ctxtra/config.yaml"),
 	}
 }
 
@@ -134,7 +144,6 @@ func fakeAgents() AgentsData {
 				Note: NewLine("~/.config/opencode/plugins/ctxtra.js is missing"), Repair: true},
 			set("pi", ""),
 		},
-		Binary: NewLine("/opt/homebrew/bin/ctxtra"),
 	}
 }
 
@@ -143,7 +152,7 @@ func (f *fake) RunFix(_ context.Context, fx Fix) (Text, error) {
 	defer f.mu.Unlock()
 	f.fixes = append(f.fixes, fx)
 	if f.fixErr != nil {
-		return Text{}, f.fixErr
+		return f.fixOut, f.fixErr
 	}
 	f.snap.Doctor.Issues = slices.DeleteFunc(slices.Clone(f.snap.Doctor.Issues), func(it Issue) bool { return it.Fix == fx })
 	return NewText("ran " + fx.Label.String()), nil
@@ -251,7 +260,6 @@ func (f *fake) SetProfiles(_ context.Context, names []string) error {
 // default, and both skills enabled.
 func sampleSettings() SettingsData {
 	return SettingsData{
-		File: NewLine("~/.config/ctxtra/config.yaml"),
 		Settings: []Setting{
 			{Key: "check-releases", Kind: SettingBool, Value: NewLine("true"), Default: NewLine("true")},
 			{Key: "max-ctx-chars", Value: NewLine("40000"), Default: NewLine("0")},
@@ -328,12 +336,10 @@ func (f *fake) ShowSkill(_ context.Context, name string) (Text, error) {
 	return NewText(b.String()), nil
 }
 
-// fakeAbout is the previews' About.
+// fakeAbout is the previews' version, release and star.
 func fakeAbout() AboutData {
 	return AboutData{
 		Version: NewLine("v0.7.0"),
-		Install: NewLine("Homebrew"),
-		Path:    NewLine("/opt/homebrew/bin/ctxtra"),
 		Release: &NewRelease{
 			Version: NewLine("v0.7.1"),
 			Notes:   NewText("## What's changed\n- source update lists renamed files once\n- doctor names each dropped file's binding\n- fixes for Windows paths in import\n"),
@@ -360,7 +366,7 @@ func (f *fake) Star(context.Context) (Starred, error) {
 	f.aboutCall("star")
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.starErr == nil && f.starRes != StarOpened {
+	if f.starErr == nil && f.starRes != StarOpened && f.recordErr == nil {
 		f.snap.About.Star = StarData{Starred: true}
 	}
 	return f.starRes, f.starErr
@@ -385,6 +391,23 @@ func (f *fake) StarNever(context.Context) error {
 func (f *fake) Feedback(context.Context) error {
 	f.aboutCall("feedback")
 	return nil
+}
+
+func (f *fake) OpenPage(_ context.Context, page Page) error {
+	f.aboutCall([]string{"website", "github"}[page])
+	return nil
+}
+
+// SelfUpdate waits for updating to close when it isn't nil, then returns
+// updated and updateErr.
+func (f *fake) SelfUpdate(context.Context) (Line, error) {
+	f.aboutCall("update")
+	if f.updating != nil {
+		<-f.updating
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.updated, f.updateErr
 }
 
 // bare is f without any screen's part: only the header.
@@ -435,6 +458,23 @@ func testModel(f *fake, w, h int, noColor bool) *model {
 	return m
 }
 
+// open goes from the menu to screen id and gives it the keyboard.
+func open(m *model, id ScreenID) {
+	for range 20 {
+		if m.cur == id {
+			break
+		}
+		press(m, kDown)
+	}
+	for range 20 {
+		if m.cur == id {
+			break
+		}
+		press(m, kUp)
+	}
+	press(m, kTab)
+}
+
 // press sends keys to m, as Bubble Tea would, and runs the commands that
 // open and close dialogs.
 func press(m *model, keys ...tea.KeyPressMsg) {
@@ -454,7 +494,7 @@ func run(m *model, cmd tea.Cmd) {
 		for _, c := range msg {
 			run(m, c)
 		}
-	case tea.QuitMsg, nil:
+	case tea.QuitMsg, markTickMsg, nil:
 	default:
 		_, next := m.Update(msg)
 		run(m, next)

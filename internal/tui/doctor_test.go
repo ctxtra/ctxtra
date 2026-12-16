@@ -1,25 +1,48 @@
 package tui
 
 import (
-	"bytes"
 	"errors"
+	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/exp/teatest/v2"
 )
 
-// open goes from Home to screen id in the menu and gives it the keyboard.
-func open(m *model, id ScreenID) {
-	for m.cur != id {
-		press(m, kDown)
+// The fake's doctor issues and failed run, as Doctor's rows start.
+const (
+	downloadIssue = "~/.config/ctxtra/config.yaml: line 9: source security-kit"
+	setupIssue    = "codex: SessionStart has 3 of the 40 ctxtra hooks"
+	skillIssue    = "skill ctxtra-follow: its files are missing"
+	failedRun     = "Hook run failed · codex in ~/dev/acme/web"
+)
+
+// doctorTitles are Doctor's rows, in order.
+func doctorTitles(m *model) []string {
+	var out []string
+	for _, pr := range m.screens[Doctor].(*doctor).rows {
+		out = append(out, pr.issue.Message.String())
 	}
-	press(m, kTab)
+	return out
+}
+
+// onProblem opens Doctor and selects the problem whose message starts
+// with title.
+func onProblem(t *testing.T, m *model, title string) {
+	t.Helper()
+	if m.cur != Doctor || !m.onScreen {
+		open(m, Doctor)
+	}
+	i := slices.IndexFunc(doctorTitles(m), func(s string) bool { return strings.HasPrefix(s, title) })
+	if i < 0 {
+		t.Fatalf("Doctor doesn't list %q:\n%s", title, plainFrame(m))
+	}
+	m.screens[Doctor].(*doctor).sel = i
 }
 
 func TestDoctorFrames(t *testing.T) {
@@ -27,18 +50,22 @@ func TestDoctorFrames(t *testing.T) {
 		name  string
 		w, h  int
 		plain bool
-		keys  []tea.KeyPressMsg
+		none  bool
 	}{
 		{name: "doctor_dark_120x34", w: 120, h: 34},
 		{name: "doctor_dark_90x26", w: 90, h: 26},
 		{name: "doctor_nocolor_120x34", w: 120, h: 34, plain: true},
-		{name: "doctor_details_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, kEnter}},
-		{name: "doctor_details_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kEnter}},
+		{name: "doctor_none_dark_120x34", w: 120, h: 34, none: true},
+		{name: "doctor_none_dark_90x26", w: 90, h: 26, none: true},
+		{name: "doctor_none_nocolor_90x26", w: 90, h: 26, plain: true, none: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := testModel(newFake(), tc.w, tc.h, tc.plain)
+			f := newFake()
+			if tc.none {
+				f.snap.Doctor = DoctorData{}
+			}
+			m := testModel(f, tc.w, tc.h, tc.plain)
 			open(m, Doctor)
-			press(m, tc.keys...)
 			frame := m.render()
 			checkFrame(t, frame, tc.w, tc.h)
 			golden(t, tc.name, frame)
@@ -46,92 +73,151 @@ func TestDoctorFrames(t *testing.T) {
 	}
 }
 
-// issue is the Doctor issue whose fix is kind.
-func issueOf(t *testing.T, f *fake, kind string) int {
-	t.Helper()
-	for i, it := range f.snap.Doctor.Issues {
-		if it.Fix.Kind == kind {
-			return i
+// Doctor lists doctor's issues, errors first, and the failed hook runs;
+// an issue that another screen counts with its own fix is left out. It
+// shows no hook-run list, no paths of ctxtra's files and no command.
+func TestDoctorRows(t *testing.T) {
+	m := testModel(newFake(), 120, 34, false)
+	open(m, Doctor)
+	got := doctorTitles(m)
+	want := []string{downloadIssue, setupIssue, skillIssue, failedRun}
+	if len(got) != len(want) {
+		t.Fatalf("rows %q, want %q", got, want)
+	}
+	for i := range want {
+		if !strings.HasPrefix(got[i], want[i]) {
+			t.Errorf("row %d %q, want %q", i, got[i], want[i])
 		}
 	}
-	t.Fatalf("no issue with a fix of kind %s", kind)
-	return 0
+	s := plainFrame(m)
+	for _, noise := range []string{"RECENT HOOK RUNS", "log.jsonl", "FOLDERS", "~/.cache/ctxtra", "ctxtra doctor", "details"} {
+		if strings.Contains(s, noise) {
+			t.Errorf("Doctor shows %q:\n%s", noise, s)
+		}
+	}
+	// The selected problem in full, with its agents.
+	if !strings.Contains(s, "not downloaded on this machine; it is left out") || !strings.Contains(s, "agents: claude-code, codex") {
+		t.Errorf("the selected problem isn't shown in full:\n%s", s)
+	}
+	f := newFake()
+	f.snap.Doctor = DoctorData{}
+	m = testModel(f, 120, 34, false)
+	open(m, Doctor)
+	if s := plainFrame(m); !strings.Contains(s, "✓ Everything looks good.") || m.counts[Doctor] != 0 {
+		t.Errorf("no problems:\n%s", s)
+	}
 }
 
-// Setup fix: enter in the details of codex's setup issue sets up codex
-// again, and the issue leaves the list.
+// An issue whose fix another screen offers as its own item is left out;
+// without the item, Doctor lists the issue.
+func TestDoctorLeavesOutHandled(t *testing.T) {
+	issue := func(f Fix) Issue { return Issue{Error: true, Message: NewLine("issue " + f.Name), Fix: f} }
+	f := newFake()
+	f.snap.Sources.Sources[1].Missing = true
+	f.snap.Doctor.Failed = nil
+	f.snap.Doctor.Issues = []Issue{
+		issue(Fix{Action: FixTrust, Name: "notes"}),
+		issue(Fix{Action: FixTrust, Name: "team-ctx"}),
+		issue(Fix{Action: FixApprove, Name: "obs:grafana"}),
+		issue(Fix{Action: FixSignIn, Name: "linear"}),
+		issue(Fix{Action: FixSignIn, Name: "obs:grafana"}),
+		issue(Fix{Action: FixRun, Kind: "source-download", Name: ""}),
+		issue(Fix{Action: FixRun, Kind: "setup", Name: "codex"}),
+	}
+	m := testModel(f, 120, 34, false)
+	open(m, Doctor)
+	if got, want := doctorTitles(m), []string{"issue team-ctx", "issue obs:grafana", "issue codex"}; !slices.Equal(got, want) {
+		t.Errorf("rows %q, want %q", got, want)
+	}
+	if m.counts[Doctor] != 3 {
+		t.Errorf("Doctor's count %d, want 3", m.counts[Doctor])
+	}
+}
+
+// enter runs a fix that needs no decision, in the background, and shows
+// what it said; the fixed problem leaves the list. A fix that fails shows
+// its error.
 func TestDoctorRunsFix(t *testing.T) {
 	f := newFake()
 	m := testModel(f, 120, 34, false)
-	open(m, Doctor)
-	for range issueOf(t, f, "setup") {
-		press(m, kDown)
+	onProblem(t, m, setupIssue)
+	_, cmd := m.Update(kEnter)
+	if len(f.fixes) != 0 || len(m.app.writes) != 1 {
+		t.Fatalf("the fix didn't stay in a write: %d fixes, %d writes", len(f.fixes), len(m.app.writes))
 	}
-	press(m, kEnter, kEnter)
+	if s := plainFrame(m); !strings.Contains(s, "Fixing: set up codex…") || !strings.Contains(s, "fixing…") {
+		t.Errorf("the fix's progress isn't shown:\n%s", s)
+	}
+	run(m, cmd)
 	if len(f.fixes) != 1 || f.fixes[0].Name != "codex" || f.fixes[0].Kind != "setup" {
 		t.Fatalf("fixes run: %+v", f.fixes)
 	}
-	s := ansi.Strip(m.render())
-	if !strings.Contains(s, "ran set up codex") || !strings.Contains(s, "✓ Done.") {
-		t.Errorf("the dialog doesn't show the result:\n%s", s)
+	s := plainFrame(m)
+	if !strings.Contains(s, "ran set up codex") || !strings.Contains(s, "✓ Done: set up codex.") {
+		t.Errorf("the result isn't shown:\n%s", s)
 	}
-	if strings.Contains(strings.Join(strings.Split(s, "\n")[6:12], "\n"), "codex: SessionStart") && len(m.snap.Doctor.Issues) != 3 {
-		t.Errorf("the issue is still listed: %d issues", len(m.snap.Doctor.Issues))
+	if slices.ContainsFunc(doctorTitles(m), func(s string) bool { return strings.HasPrefix(s, setupIssue) }) {
+		t.Error("the fixed issue is still listed")
 	}
-	// enter closes the dialog once the fix ran; it runs nothing again.
-	press(m, kEnter)
-	if len(m.dialogs) != 0 || len(f.fixes) != 1 {
-		t.Errorf("%d dialogs, %d fixes", len(m.dialogs), len(f.fixes))
-	}
-	if strings.Contains(ansi.Strip(m.render()), "codex: SessionStart") {
-		t.Error("the fixed issue is still on Doctor")
-	}
-
-	// A fix that fails shows its error.
 	f.fixErr = errors.New("ctxtra source download: fetch failed\x1b[2J")
-	press(m, kUp, kUp, kUp, kEnter, kEnter)
-	if s := ansi.Strip(m.render()); !strings.Contains(s, `fetch failed\u001b[2J`) || strings.Contains(s, "✓ Done.") {
+	onProblem(t, m, downloadIssue)
+	press(m, kEnter)
+	if s := plainFrame(m); !strings.Contains(s, `✕ ctxtra source download: fetch failed\u001b[2J`) || strings.Contains(s, "✓ Done") {
 		t.Errorf("the error isn't shown:\n%s", s)
 	}
 }
 
-// Decisions open their dialog on the screen where they are made.
-func TestDoctorRoutesFix(t *testing.T) {
-	for _, tc := range []struct {
-		action FixAction
-		kind   string
-		open   func(dialog) bool
-	}{
-		{FixReview, "source-update", func(d dialog) bool { _, ok := d.(*reviewDialog); return ok }},
-		{FixTrust, "source-trust", func(d dialog) bool { _, ok := d.(*trustDialog); return ok }},
-	} {
-		t.Run(tc.kind, func(t *testing.T) {
-			f := newFake()
-			name := f.snap.Sources.Sources[0].Name
-			f.snap.Doctor.Issues = []Issue{{Message: NewLine(name + " needs a decision"), Fix: Fix{Action: tc.action, Kind: tc.kind, Name: name, Label: NewLine("decide")}}}
-			m := testModel(f, 120, 34, false)
-			open(m, Doctor)
-			press(m, kEnter)
-			if s := ansi.Strip(m.render()); !strings.Contains(s, "enter  Decide") {
-				t.Errorf("the dialog doesn't offer the fix:\n%s", s)
-			}
-			press(m, kEnter)
-			if len(f.fixes) != 0 {
-				t.Errorf("a decision ran: %+v", f.fixes)
-			}
-			if m.cur != Sources || !m.onScreen || len(m.dialogs) != 1 || !tc.open(m.dialogs[0]) {
-				t.Errorf("screen %s, on screen %v, dialogs %T", def(m.cur).title, m.onScreen, m.dialogs)
-			}
-		})
+// One fix runs at a time, each on the state the last one left: the next
+// waits until Doctor read the state after the fix ended.
+func TestDoctorFixWaitsForReload(t *testing.T) {
+	f := newFake()
+	m := testModel(f, 120, 34, false)
+	onProblem(t, m, downloadIssue)
+	_, fixCmd := m.Update(kEnter)
+	// A snapshot read while the fix runs doesn't end the wait.
+	_, read := m.Update(reload())
+	run(m, read)
+	onProblem(t, m, setupIssue)
+	if _, cmd := m.Update(kEnter); cmd != nil || len(m.app.writes) != 1 {
+		t.Fatalf("a second fix started while one runs: %d writes", len(m.app.writes))
 	}
-	// Approve and sign-in open on MCP servers, for the server they name.
+	m.Update(fixCmd()) // the reload it returns doesn't run
+	onProblem(t, m, setupIssue)
+	if _, cmd := m.Update(kEnter); cmd != nil {
+		t.Fatal("a fix can run before Doctor read the state again")
+	}
+	_, read = m.Update(reload())
+	run(m, read)
+	onProblem(t, m, setupIssue)
+	if _, cmd := m.Update(kEnter); cmd == nil {
+		t.Error("after the reload, no fix can run")
+	}
+}
+
+// Decisions open on the screen where they are made: trust on Sources,
+// approve and sign-in on MCP servers. A problem without a fix runs
+// nothing.
+func TestDoctorRoutesFix(t *testing.T) {
+	t.Run("trust", func(t *testing.T) {
+		f := newFake()
+		name := f.snap.Sources.Sources[0].Name
+		f.snap.Doctor.Issues = []Issue{{Message: NewLine(name + " needs a decision"), Fix: Fix{Action: FixTrust, Kind: "source-trust", Name: name, Label: NewLine("trust")}}}
+		m := testModel(f, 120, 34, false)
+		onProblem(t, m, name+" needs a decision")
+		press(m, kEnter)
+		if len(f.fixes) != 0 {
+			t.Errorf("a decision ran: %+v", f.fixes)
+		}
+		if _, ok := m.dialogs[len(m.dialogs)-1].(*trustDialog); m.cur != Sources || !m.onScreen || len(m.dialogs) != 1 || !ok {
+			t.Errorf("screen %s, on screen %v, dialogs %T", def(m.cur).title, m.onScreen, m.dialogs)
+		}
+	})
 	for _, tc := range []struct {
 		action FixAction
 		ref    string
 	}{{FixApprove, "obs:grafana"}, {FixSignIn, "linear"}} {
 		t.Run(tc.ref, func(t *testing.T) {
 			f := newFake().withMCP()
-			f.snap.Doctor.Issues = []Issue{{Message: NewLine(tc.ref + " needs you"), Fix: Fix{Action: tc.action, Name: tc.ref, Label: NewLine("decide")}}}
 			var ran []string
 			execProcess = func(c *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
 				ran = append(ran, strings.Join(c.Args, " "))
@@ -140,7 +226,7 @@ func TestDoctorRoutesFix(t *testing.T) {
 			t.Cleanup(func() { execProcess = tea.ExecProcess })
 			m := testModel(f, 120, 34, false)
 			open(m, Doctor)
-			press(m, kEnter, kEnter)
+			run(m, m.screens[Doctor].(*doctor).open(Fix{Action: tc.action, Name: tc.ref, Label: NewLine("decide")}))
 			if m.cur != MCP || !m.onScreen {
 				t.Fatalf("screen %s, on screen %v", def(m.cur).title, m.onScreen)
 			}
@@ -149,11 +235,8 @@ func TestDoctorRoutesFix(t *testing.T) {
 			}
 			switch tc.action {
 			case FixApprove:
-				if len(m.dialogs) != 1 {
-					t.Fatalf("dialogs %T", m.dialogs)
-				}
-				if _, ok := m.dialogs[0].(*approveDialog); !ok {
-					t.Errorf("dialog %T", m.dialogs[0])
+				if _, ok := m.dialogs[0].(*approveDialog); len(m.dialogs) != 1 || !ok {
+					t.Errorf("dialogs %T", m.dialogs)
 				}
 			case FixSignIn:
 				if !slices.Equal(ran, []string{"ctxtra mcp login linear"}) {
@@ -164,53 +247,31 @@ func TestDoctorRoutesFix(t *testing.T) {
 	}
 	t.Run("none", func(t *testing.T) {
 		f := newFake()
-		f.snap.Doctor.Issues = []Issue{{Error: true, Message: NewLine("binding infra: ~/infra.md is not a file")}}
 		m := testModel(f, 120, 34, false)
-		open(m, Doctor)
-		press(m, kEnter, kEnter)
-		if s := ansi.Strip(m.render()); len(f.fixes) != 0 || len(m.dialogs) != 1 || strings.Contains(s, "Fix:") || strings.Contains(s, "ctxtra ") {
-			t.Errorf("no fix: %d fixes, %d dialogs\n%s", len(f.fixes), len(m.dialogs), s)
+		onProblem(t, m, failedRun)
+		if _, cmd := m.Update(kEnter); cmd != nil || len(m.dialogs) != 0 {
+			t.Errorf("enter on a failed run does something: %d dialogs", len(m.dialogs))
+		}
+		if slices.ContainsFunc(m.screens[Doctor].Keys(), func(k key.Binding) bool { return k.Help().Key == "enter" }) {
+			t.Error("the key bar offers enter on a failed run")
 		}
 	})
 }
 
-// Missing file: the error with the binding, the file and line, and the
-// agents; Home counts doctor's errors as one item.
-func TestDoctorIssue(t *testing.T) {
+// A failed hook run shows its agent, folder, age and error; outside text
+// keeps its rows.
+func TestDoctorFailedRun(t *testing.T) {
 	f := newFake()
-	f.snap.Doctor.Issues = []Issue{{Error: true, Message: NewLine("~/.config/ctxtra/config.yaml: line 13: binding infra: ~/infra.md is not a file; the entry is left out"),
-		Agents: []Line{NewLine("claude-code"), NewLine("codex")}}}
-	m := testModel(f, 120, 34, false)
-	if got := doctorAttention(m.snap); len(got) != 1 || got[0].Title.String() != "Doctor finds 1 error" {
-		t.Errorf("Home items %+v", got)
-	}
-	open(m, Doctor)
-	press(m, kEnter)
-	s := ansi.Strip(m.render())
-	for _, want := range []string{"line 13: binding infra: ~/infra.md is not a file", "Agents: claude-code, codex"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("no %q:\n%s", want, s)
-		}
-	}
-	f.snap.Doctor.Issues[0].Error = false
-	if got := doctorAttention(&f.snap); len(got) != 0 {
-		t.Errorf("a notice is a Home item: %+v", got)
-	}
-}
-
-// A failed hook run: Doctor shows it with its error. Outside text keeps
-// its rows.
-func TestDoctorRuns(t *testing.T) {
-	f := newFake()
-	f.snap.Doctor.Runs = []HookRun{{When: now.Add(-time.Minute), Agent: NewLine("codex"), Event: NewLine("SessionStart"),
-		Folder: NewLine("~/dev/x\n\x1b[31m"), Result: NewLine("can't read the config\nsecond row"), Failed: true}}
+	f.snap.Doctor.Failed = []HookRun{{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"),
+		Folder: NewLine("~/dev/x\n\x1b[31m"), Errors: []Line{NewLine("can't read the config\nsecond row"), NewLine("can't start the update check")}}}
 	f.snap.Doctor.Issues[0].Message = NewLine("evil\nrow\x1b]8;;x\x07")
 	m := testModel(f, 200, 34, false)
-	open(m, Doctor)
+	onProblem(t, m, "Hook run failed")
 	frame := m.render()
 	checkFrame(t, frame, 200, 34)
 	s := ansi.Strip(frame)
-	for _, want := range []string{`1m     codex         SessionStart   ~/dev/x\u000a\u001b[31m`, `can't read the config\u000asecond row`, `evil\u000arow\u001b]8;;x\u0007`} {
+	for _, want := range []string{`✕  Hook run failed · codex in ~/dev/x\u000a\u001b[31m`, `codex SessionStart in ~/dev/x\u000a\u001b[31m, 1h ago:`,
+		`can't read the config\u000asecond row`, "can't start the update check", `evil\u000arow\u001b]8;;x\u0007`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q:\n%s", want, s)
 		}
@@ -222,97 +283,43 @@ func TestDoctorRuns(t *testing.T) {
 	}
 }
 
-// Doctor as Bubble Tea runs it: the issues, then the details of one.
-func TestDoctorRun(t *testing.T) {
-	tm := teatest.NewTestModel(t, newModel(&app{backend: newFake(), ctx: t.Context(), now: func() time.Time { return now }}, true),
-		teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
-	tm.Send(kDown)
-	tm.Send(kTab)
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("RECENT HOOK RUNS")) })
-	tm.Send(kEnter)
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("enter  Download")) })
-	tm.Send(kEsc)
-	tm.Send(kEsc)
-	tm.Send(kQ)
-	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
-}
-
-// esc while a fix runs closes its dialog; the fix's end still reads the
-// state again, and no other fix starts meanwhile.
-func TestDoctorCloseRunningFix(t *testing.T) {
-	f := newFake()
-	m := testModel(f, 120, 34, false)
-	open(m, Doctor)
-	_, cmd := m.Update(kEnter)
-	run(m, cmd)
-	_, fixCmd := m.Update(kEnter)
-	if fixCmd == nil {
-		t.Fatal("enter runs no fix")
-	}
-	press(m, kEsc)
-	if len(m.dialogs) != 0 {
-		t.Fatal("esc doesn't close the dialog")
-	}
-	// The same fix again while it runs: the dialog offers no enter.
-	press(m, kEnter, kEnter)
-	if len(f.fixes) != 0 || !strings.Contains(ansi.Strip(m.render()), "Another fix is running") {
-		t.Errorf("a second fix while one runs: %d fixes run\n%s", len(f.fixes), ansi.Strip(m.render()))
-	}
-	press(m, kEsc)
-	reads := f.readCount()
-	run(m, fixCmd)
-	if len(f.fixes) != 1 || f.readCount() != reads+1 {
-		t.Errorf("%d fixes, %d reads after the fix ended, want 1 and %d", len(f.fixes), f.readCount(), reads+1)
-	}
-	if strings.Contains(ansi.Strip(m.render()), "~/.config/ctxtra/config.yaml: line 9") {
-		t.Error("the fixed issue is still listed")
-	}
-	press(m, kEnter)
-	if s := ansi.Strip(m.render()); strings.Contains(s, "Another fix is running") || !strings.Contains(s, "enter  Set up codex") {
-		t.Errorf("after the fix ended, the next one can't run:\n%s", s)
-	}
-}
-
-// A dialog opened while a fix runs doesn't run its fix after Doctor read
-// the state again: the issue may be fixed.
-func TestDoctorStaleDialog(t *testing.T) {
-	f := newFake()
-	m := testModel(f, 120, 34, false)
-	open(m, Doctor)
-	press(m, kEnter)
-	_, fixCmd := m.Update(kEnter)
-	press(m, kEsc, kEnter)
-	run(m, fixCmd)
-	press(m, kEnter)
-	if s := ansi.Strip(m.render()); len(f.fixes) != 1 || !strings.Contains(s, "open the issue again") || strings.Contains(s, "enter  Download") {
-		t.Errorf("%d fixes run; the stale dialog:\n%s", len(f.fixes), s)
-	}
-	press(m, kEsc, kEnter)
-	if s := ansi.Strip(m.render()); !strings.Contains(s, "enter  Set up codex") {
-		t.Errorf("a dialog opened after the reload can't run its fix:\n%s", s)
-	}
-}
-
-// A fix that ended keeps the next one waiting until Doctor read the state
-// again: until then, an open issue may be fixed already.
-func TestDoctorFixWaitsForReload(t *testing.T) {
-	f := newFake()
-	m := testModel(f, 120, 34, false)
-	open(m, Doctor)
-	press(m, kEnter)
-	_, fixCmd := m.Update(kEnter)
-	press(m, kEsc)
-	m.Update(fixCmd()) // the reload it returns doesn't run
-	press(m, kEnter)
-	if s := ansi.Strip(m.render()); strings.Contains(s, "enter  Download") {
-		t.Errorf("a fix can run before Doctor read the state again:\n%s", s)
-	}
-	press(m, kEsc)
-	_, read := m.Update(reload())
-	run(m, read)
-	press(m, kEnter)
-	if s := ansi.Strip(m.render()); !strings.Contains(s, "enter  Set up codex") {
-		t.Errorf("after the reload, no fix can run:\n%s", s)
+// A fix's long output keeps its outcome in view, and a long problem is cut;
+// e shows all of both.
+func TestDoctorLongText(t *testing.T) {
+	for _, size := range [][2]int{{90, 26}, {120, 34}} {
+		f := newFake()
+		f.snap.Doctor = DoctorData{Issues: []Issue{{Error: true, Message: NewLine("An agent needs setup"), Fix: Fix{Action: FixRun, Kind: "setup-all", Label: NewLine("set up agents")}}}}
+		for i := range 12 {
+			f.snap.Doctor.Issues = append(f.snap.Doctor.Issues, Issue{Error: true, Message: NewLine(fmt.Sprintf("Problem %d", i))})
+		}
+		f.snap.Doctor.Issues[0].Details = []Line{NewLine(strings.Repeat("The instruction file is unavailable and has a long source and binding name. ", 30) + "END OF PROBLEM")}
+		f.fixOut = NewText(strings.Repeat("Set up an agent and changed its hooks file.\n", 30) + "LAST OUTPUT")
+		f.fixErr = errors.New("FINAL FAILURE: permission denied while writing setup.json")
+		m := testModel(f, size[0], size[1], false)
+		open(m, Doctor)
+		press(m, kEnter)
+		frame := m.render()
+		checkFrame(t, frame, size[0], size[1])
+		s := ansi.Strip(frame)
+		if !strings.Contains(s, "✕ FINAL FAILURE") || !strings.Contains(s, "… e shows all of it") || !strings.Contains(s, "e the whole text") {
+			t.Errorf("%v: the outcome isn't in view, or the cut isn't marked:\n%s", size, s)
+		}
+		if strings.Contains(s, "END OF PROBLEM") || strings.Contains(s, "LAST OUTPUT") {
+			t.Errorf("%v: nothing is cut:\n%s", size, s)
+		}
+		press(m, tea.KeyPressMsg{Code: 'e', Text: "e"})
+		if len(m.dialogs) != 1 {
+			t.Fatal("e opens no dialog")
+		}
+		var text string
+		for range 100 {
+			text += strings.Join(strings.Fields(dialogText(m)), " ")
+			press(m, kDown)
+		}
+		for _, want := range []string{"An agent needs setup", "END OF PROBLEM", "LAST OUTPUT", "FINAL FAILURE: permission denied while writing setup.json"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%v: the dialog has no %q:\n%s", size, want, text)
+			}
+		}
 	}
 }

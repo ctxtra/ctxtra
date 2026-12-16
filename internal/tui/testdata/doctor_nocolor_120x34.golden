@@ -1,27 +1,16 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m8 [m    [1mDoctor[m   3 errors · 1 notice                   checks every binding, for each agent you set up   
- > Doctor        1                                                                                                      
-                            [1mISSUE[m                                                    [1mAGENTS[m            [1mFIX[m              
-   Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
-   Context             [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-k… claude-code, cod… download      [m   
-   Agents        [1m1 [m      [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.co…                   set up codex     
-   MCP servers   [1m2 [m      [1m✕[m  ~/.config/ctxtra/config.yaml: binding x: MCP server obs… claude-code                        
-                         [1m![m  team-ctx has new commits on main                                           review           
-   Settings                                                                                                             
-   About         [1m1 [m      [1mRECENT HOOK RUNS[m  ~/.local/state/ctxtra/log.jsonl                                              
-                         [1mWHEN[m   [1mAGENT[m         [1mEVENT[m          [1mFOLDER[m                 [1mRESULT[m                              
-                       ──────────────────────────────────────────────────────────────────────────────────────────────   
-                         4m     claude-code   SessionStart   ~/dev/acme/api         4 files, 3 skills                   
-                         1h     codex         SessionStart   ~/dev/acme/api         2 errors: binding infra: securi…    
-                         3h     pi            SessionStart   ~/dev/dotfiles         1 file                              
-                         26h    claude-code   SubagentStart  ~/dev/acme/web         3 files, 2 skills                   
-                                                                                                                        
-                         [1mFOLDERS[m                                                                                        
-                         config  ~/.config/ctxtra                      data    ~/.local/share/ctxtra                    
-                         state   ~/.local/state/ctxtra                 cache   ~/.cache/ctxtra                          
-                         file    ~/.config/ctxtra/config.yaml                                                           
+   Sources       [1m3 [m    [1mDoctor[m                                                                                           
+   Context                                                                                                              
+   MCP servers   [1m2 [m    [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted c… download      [m   
+                         [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.codex/hooks.json)     set up codex     
+   Settings      [1m1 [m      [1m![m  skill ctxtra-follow: its files are missing; sessions don't get it          enable skill     
+ > Doctor        4       [1m✕[m  Hook run failed · codex in ~/dev/acme/web                                  1h               
+   About         [1m↑ [m                                                                                                     
+                         ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted commit 9f8e7d6 is      
+                         not downloaded on this machine; it is left out                                                 
+                         agents: claude-code, codex                                                                     
                                                                                                                         
                                                                                                                         
                                                                                                                         
@@ -30,5 +19,16 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                       [1m↑↓[m move    [1menter[m details    [1mesc[m menu    [1m?[m keys    [1mq[m quit                                         
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                       [1m↑↓[m move    [1menter[m download    [1mesc[m menu    [1m?[m keys    [1mq[m quit                                        
                                                                                                                         

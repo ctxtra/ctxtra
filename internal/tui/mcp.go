@@ -44,9 +44,6 @@ type MCPData struct {
 	// when it is in a file, which any process of the user's can read.
 	Credentials Line
 	KeyFile     bool
-	// Session is what the last session here got; nil when no session has
-	// started here with ctxtra's MCP proxy.
-	Session *MCPSession
 }
 
 // MCPServer is one row of MCP servers.
@@ -125,40 +122,6 @@ const (
 	BoundUnapproved
 )
 
-// MCPSession is what the last session here got, as ctxtra mcp status
-// shows it.
-type MCPSession struct {
-	Agent   Line
-	Started time.Time
-	// DeadlineMs is how long the proxy waits for the first tool list;
-	// ListMs when it answered it, ResolveMs when ctxtra's own start ended,
-	// both 0 when not known.
-	DeadlineMs, ListMs, ResolveMs int64
-	// KeepsFirstList is set for an agent that keeps the first tool list:
-	// a later server's tools don't reach the session.
-	KeepsFirstList bool
-	Servers        []MCPSessionServer
-}
-
-// MCPSessionServer is what happened to one server in the last session.
-type MCPSessionServer struct {
-	Name   Line
-	State  SessionState
-	Reason Line
-	// Ms is how long it took to answer; CredMs the part spent reading its
-	// credentials.
-	Ms, CredMs int64
-}
-
-// SessionState is what a server gave the last session.
-type SessionState int
-
-const (
-	Ready SessionState = iota
-	Late
-	Missing
-)
-
 // MCPApproval is what the approve dialog shows.
 type MCPApproval struct {
 	ID             Line
@@ -193,8 +156,7 @@ var (
 	keyRevoke  = key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "revoke"))
 )
 
-// mcpScreen is MCP servers: approval and sign-in of each server, and what
-// the last session here got.
+// mcpScreen is MCP servers: approval and sign-in of each server.
 type mcpScreen struct {
 	a    *app
 	data MCPData
@@ -570,8 +532,7 @@ func (s *mcpScreen) details(p theme.Palette, w int) []string {
 	return out
 }
 
-// below are the last action's note, the key file's warning and the last
-// session here.
+// below are the last action's note and where the credentials' key is.
 func (s *mcpScreen) below(p theme.Palette, w int) []string {
 	bg := p.Bg
 	var out []string
@@ -596,64 +557,7 @@ func (s *mcpScreen) below(p theme.Palette, w int) []string {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
 		}
 	}
-	out = append(out, theme.Space(w, bg))
-	ss := s.data.Session
-	if ss == nil {
-		return append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("LAST SESSION HERE", p.Dim, bg, true), theme.Paint("  none yet with ctxtra's MCP proxy", p.Dim, bg, false)))
-	}
-	age := ""
-	if !ss.Started.IsZero() {
-		age = ", " + ago(max(s.a.now().Sub(ss.Started), 0)) + " ago"
-	}
-	out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint("LAST SESSION HERE", p.Dim, bg, true), theme.Paint("  "+ss.Agent.String()+age, p.Sub, bg, false)))
-	own := fmt.Sprintf(" · ctxtra's own start %.2f s", float64(ss.ResolveMs)/1000)
-	var times string
-	switch {
-	case ss.ListMs > 0:
-		times = fmt.Sprintf("first tool list after %s (waits up to %s)%s", seconds(ss.ListMs), seconds(ss.DeadlineMs), own)
-	case ss.ResolveMs > 0:
-		times = fmt.Sprintf("no tool list answered yet (waits up to %s)%s", seconds(ss.DeadlineMs), own)
-	default:
-		times = "first tool list waits up to " + seconds(ss.DeadlineMs)
-	}
-	for _, l := range theme.Wrap(times, w-4) {
-		out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Sub, bg, false)))
-	}
-	late := "added with a tool list change"
-	if ss.KeepsFirstList {
-		late = "this session didn't get its tools"
-	}
-	for _, sv := range ss.Servers {
-		var t string
-		fg := p.Sub
-		switch sv.State {
-		case Ready:
-			t = "ready after " + seconds(sv.Ms) + credTime(sv)
-		case Late:
-			t = "later: " + sv.Reason.String() + ", after " + seconds(sv.Ms) + credTime(sv) + "; " + late
-			fg = p.Warn
-		default:
-			t = "missing: " + sv.Reason.String() + credTime(sv)
-			fg = p.Warn
-		}
-		for i, l := range theme.Wrap(t, w-18) {
-			name := ""
-			if i == 0 {
-				name = sv.Name.String()
-			}
-			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Fit(theme.Paint(name, p.Text, bg, false), 14, bg), theme.Paint(l, fg, bg, false)))
-		}
-	}
 	return out
-}
-
-func seconds(ms int64) string { return fmt.Sprintf("%.1f s", float64(ms)/1000) }
-
-func credTime(s MCPSessionServer) string {
-	if s.CredMs < 10 {
-		return ""
-	}
-	return fmt.Sprintf(" (reading its credentials: %.2f s)", float64(s.CredMs)/1000)
 }
 
 // mcpAttention is what needs the user on MCP servers: servers to approve,
@@ -662,12 +566,10 @@ func mcpAttention(s *Snapshot) []Item {
 	var out []Item
 	for _, r := range s.MCP.Servers {
 		if r.Approval.toApprove() {
-			out = append(out, Item{Screen: MCP, Title: NewLine("Approve " + r.ID.String()), Detail: r.ApprovalText, Icon: "◇",
-				Open: goTo(MCP, FixApprove, r.Ref)})
+			out = append(out, Item{Screen: MCP, Title: NewLine("Approve " + r.ID.String())})
 		}
 		if r.SignIn == SignInNeeded {
-			out = append(out, Item{Screen: MCP, Title: NewLine("Sign in to " + r.ID.String()), Detail: r.SignInText, Icon: "◇",
-				At: r.SignInAt, Open: goTo(MCP, FixNone, r.Ref)})
+			out = append(out, Item{Screen: MCP, Title: NewLine("Sign in to " + r.ID.String())})
 		}
 	}
 	return out

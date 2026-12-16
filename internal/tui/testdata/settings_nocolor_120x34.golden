@@ -1,20 +1,23 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Home          [1m8 [m    [1mSettings[m   in ~/.config/ctxtra/config.yaml                                                       
-   Doctor        [1m1 [m                                                                                                     
-                         [1mSETTING[m                             [1mVALUE[m         [1mDEFAULT[m                                      
-   Sources       [1m3 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
-   Context               check-releases                      [1mtrue[m          true                                         
-   Agents        [1m1 [m      max-ctx-chars                       [1m40000[m         0                                            
-   MCP servers   [1m2 [m      session-message.max-instructions    default       30                                           
-                       [7m▌ session-message.max-skills          default       30                                        [m   
- > Settings                                                                                                             
-   About         [1m1 [m      [1mCTXTRA'S SKILLS[m   system-skills: enabled ones apply to every session                           
-                         [1mSKILL[m             [1mENABLED[m   [1mFILES[m          [1mWHAT IT DOES[m                                        
+   Sources       [1m3 [m    [1mSettings[m                                                                                         
+   Context                                                                                                              
+   MCP servers   [1m2 [m      Check releases                yes (default)                                                    
+                         Max ctx chars                 40000                                                            
+ > Settings      1       Message: max instructions     30 (default)                                                     
+   Doctor        [1m4 [m    [7m▌ Message: max skills           30 (default)                                                  [m   
+   About         [1m↑ [m      ctxtra skill                  enabled                                                          
+                         ctxtra-follow skill           enabled                                                          
+                                                                                                                        
+                         [1mAGENTS[m   4 of 5 found here set up                                                              
+                            [1mAGENT[m           [1mSETUP[m        [1mMCP[m   [1mNOTE[m                                                     
                        ──────────────────────────────────────────────────────────────────────────────────────────────   
-                         ctxtra            [1m✓ yes[m     installed      Teaches agents ctxtra's commands and safe confi…    
-                         ctxtra-follow     [1m✓ yes[m     installed      Gets your context for another folder the agent …    
+                         [1m▣[m  cursor          not set up   —     found since the last setup                               
+                         [1m✓[m  claude-code     set up       ✓                                                              
+                         [1m✓[m  codex           set up       ✓     Codex asks to trust the hooks once, in /hooks            
+                         [1m✕[m  opencode        needs setup  ✓     ~/.config/opencode/plugins/ctxtra.js is missing; pre…    
+                         [1m✓[m  pi              set up       ✓                                                              
                                                                                                                         
                          session-message.max-skills: Skills listed in the message at session start, per source; 0       
                          hides the list.                                                                                
@@ -27,8 +30,5 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                       [1menter[m change    [1mesc[m menu    [1m?[m keys    [1mq[m quit                                                     
+                       [1m↑↓[m move    [1menter[m change    [1mesc[m menu    [1m?[m keys    [1mq[m quit                                          
                                                                                                                         

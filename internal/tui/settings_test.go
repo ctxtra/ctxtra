@@ -3,6 +3,7 @@ package tui
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -35,10 +36,7 @@ func typed(s string) []tea.KeyPressMsg {
 // on the screen and row selected.
 func settingsModel(f *fake, w, h int, plain bool, row int) *model {
 	m := testModel(f, w, h, plain)
-	for range 6 {
-		press(m, kDown)
-	}
-	press(m, kTab)
+	open(m, Settings)
 	for range row {
 		press(m, kDown)
 	}
@@ -72,6 +70,10 @@ func TestSettingsFrames(t *testing.T) {
 		{name: "settings_light_120x34", w: 120, h: 34, light: true, row: rowCtxtra,
 			f: func(f *fake) { f.snap.Settings.Skills[0].Enabled = false }},
 		{name: "settings_nocolor_120x34", w: 120, h: 34, plain: true, row: rowMaxSkills},
+		{name: "settings_agents_dark_120x34", w: 120, h: 34, row: rowFollow + 4},
+		{name: "settings_agents_dark_90x26", w: 90, h: 26, row: rowFollow + 4},
+		{name: "settings_agents_nocolor_120x34", w: 120, h: 34, plain: true, row: rowFollow + 1},
+		{name: "settings_many_dark_90x26", w: 90, h: 26, row: rowFollow + 13, f: eightMoreAgents},
 		{name: "settings_change_dark_90x26", w: 90, h: 26, row: rowMaxSkills, keys: append(append([]tea.KeyPressMsg{kEnter, kCtrlU}, typed("-5")...), kEnter)},
 		{name: "settings_skill_dark_120x34", w: 120, h: 34, row: rowFollow, keys: []tea.KeyPressMsg{typed("v")[0], kDown}},
 		{name: "settings_skill_dark_90x26", w: 90, h: 26, row: rowCtxtra, keys: []tea.KeyPressMsg{typed("v")[0], kEnd}},
@@ -155,14 +157,65 @@ func TestSettingsToggleAndReset(t *testing.T) {
 	press(m, kEnter, kEnter)
 	press(m, kDown)
 	press(m, typed("u")...)
+	if got := screen(m); !strings.Contains(got, "Removed max-ctx-chars from the config: its default applies.") {
+		t.Errorf("no note of the reset:\n%s", got)
+	}
 	press(m, kDown)
 	press(m, typed("u")...)
 	want := []string{"set check-releases false", "set check-releases true", "unset max-ctx-chars"}
 	if !slices.Equal(f.changes, want) {
 		t.Fatalf("changes %q, want %q", f.changes, want)
 	}
-	if got := screen(m); !strings.Contains(got, "Removed max-ctx-chars from the config: its default applies.") {
-		t.Errorf("no note of the reset:\n%s", got)
+	// The next row's description takes the note's place.
+	if got := screen(m); strings.Contains(got, "Removed max-ctx-chars") || !strings.Contains(got, "session-message.max-instructions: Instructions listed") {
+		t.Errorf("the note stays after a move:\n%s", got)
+	}
+}
+
+// A value is the default when the config doesn't set it or sets it to the
+// default. Settings shows no path.
+func TestSettingsDefault(t *testing.T) {
+	f := newFake()
+	f.snap.Settings.Settings[2].Value = f.snap.Settings.Settings[2].Default
+	m := settingsModel(f, 120, 34, false, rowReleases)
+	got := screen(m)
+	for _, want := range []string{"Message: max instructions     30 (default)", "Message: max skills           30 (default)", "Max ctx chars                 40000 "} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "40000 (default)") || strings.Contains(got, "config.yaml") {
+		t.Errorf("a set value is marked as the default, or a path shows:\n%s", got)
+	}
+}
+
+// eightMoreAgents adds 8 agents to f, the last with a note.
+func eightMoreAgents(f *fake) {
+	for i := range 8 {
+		f.snap.Agents.Agents = append(f.snap.Agents.Agents, Agent{ID: fmt.Sprintf("agent-%d", i), Name: NewLine(fmt.Sprintf("agent-%d", i)), State: AgentNotSetUp})
+	}
+	f.snap.Agents.Agents[len(f.snap.Agents.Agents)-1].Note = NewLine("the last agent's note")
+}
+
+// With many agents the list scrolls: the selected agent stays in view, and
+// so does its description.
+func TestSettingsScroll(t *testing.T) {
+	f := newFake()
+	eightMoreAgents(f)
+	m := settingsModel(f, 90, 26, false, rowFollow+len(f.snap.Agents.Agents))
+	got := screen(m)
+	if !strings.Contains(got, "▌ ○  agent-7") || !strings.Contains(got, "agent-7: the last agent's note") {
+		t.Errorf("the last agent isn't in view with its note:\n%s", got)
+	}
+	press(m, kEnter)
+	if got := screen(m); !strings.Contains(got, "▌ ✓  agent-7") || !strings.Contains(got, "ctxtra is set up for agent-7") {
+		t.Errorf("the setup's result isn't in view:\n%s", got)
+	}
+	for range 20 {
+		press(m, kUp)
+	}
+	if got := screen(m); !strings.Contains(got, "▌ Check releases") {
+		t.Errorf("the first row isn't in view at the top:\n%s", got)
 	}
 }
 
@@ -173,7 +226,7 @@ func TestSettingsSkills(t *testing.T) {
 	m := settingsModel(f, 120, 34, false, rowCtxtra)
 	press(m, kSpace)
 	if got := screen(m); !strings.Contains(got, "Disabled ctxtra: removed it from system-skills. Its files stay.") ||
-		!strings.Contains(got, "no        installed") {
+		!strings.Contains(got, "ctxtra skill                  disabled") {
 		t.Errorf("after disabling:\n%s", got)
 	}
 	press(m, kSpace)
@@ -191,7 +244,7 @@ func TestSettingsFilesMissing(t *testing.T) {
 	f.snap.Settings.Skills[0].Installed = false
 	m := settingsModel(f, 120, 34, false, rowCtxtra)
 	got := screen(m)
-	if !strings.Contains(got, "! missing") || !strings.Contains(got, "space install files") {
+	if !strings.Contains(got, "ctxtra skill                  enabled, files missing") || !strings.Contains(got, "space install files") {
 		t.Fatalf("the row doesn't say that the files are missing:\n%s", got)
 	}
 	press(m, kSpace)
@@ -251,12 +304,12 @@ func TestSettingsRun(t *testing.T) {
 	f.snap.Settings.Skills[1].Enabled = false
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("things need you")) })
-	for range 6 {
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
+	for range 3 {
 		tm.Send(kDown)
 	}
 	tm.Send(kTab)
-	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("CTXTRA'S SKILLS")) })
+	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("AGENTS")) })
 	for range rowFollow {
 		tm.Send(kDown)
 	}

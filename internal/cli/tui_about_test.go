@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +17,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
 	"github.com/ctxtra/ctxtra/internal/tui"
+	"github.com/ctxtra/ctxtra/internal/update"
 )
 
 // About shows the release that the last check found, with the notes that
@@ -26,7 +30,7 @@ func TestAboutRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := snapshot(t, h).About
-	if d.Version.String() != "v0.7.0" || d.Path.Empty() || d.Checks != tui.ChecksOn || !d.Checked.Equal(time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)) {
+	if d.Version.String() != "v0.7.0" || d.CanUpdate || d.Checks != tui.ChecksOn || !d.Checked.Equal(time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)) {
 		t.Errorf("about %+v", d)
 	}
 	r := d.Release
@@ -381,11 +385,15 @@ func TestCheckStar(t *testing.T) {
 			if strings.Contains(strings.Join(calls(), "|"), "PUT") {
 				t.Fatal("check added a star")
 			}
+			// The lookup writes nothing: RecordStar records what it found.
 			r, err := state.LoadStarRequest()
-			if err != nil || r.Starred != starred {
-				t.Fatalf("recorded %+v, %v", r, err)
+			if err != nil || r.Starred {
+				t.Fatalf("the lookup recorded %+v, %v", r, err)
 			}
 			if gh == "yes" {
+				if err := b.RecordStar(t.Context()); err != nil {
+					t.Fatal(err)
+				}
 				before := strings.Join(calls(), "|")
 				if starred, err := b.CheckStar(t.Context()); !starred || err != nil {
 					t.Fatal(starred, err)
@@ -398,5 +406,52 @@ func TestCheckStar(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// SelfUpdate runs the installer for the latest release, only for a ctxtra
+// from the curl installer, and says why it failed in the installer's last
+// line.
+func TestTUISelfUpdate(t *testing.T) {
+	testenv.Home(t)
+	oldMethod, oldLatest, oldRun := installMethod, latestVersion, runInstaller
+	t.Cleanup(func() { installMethod, latestVersion, runInstaller = oldMethod, oldLatest, oldRun })
+	method := update.CurlInstall
+	installMethod = func() update.Method { return method }
+	latest, lookup := "v0.8.0", error(nil)
+	latestVersion = func(context.Context, string) (string, error) { return latest, lookup }
+	var installed []string
+	var fail error
+	runInstaller = func(tag string, io IO) error {
+		installed = append(installed, tag)
+		if fail != nil {
+			fmt.Fprintln(io.Out, "downloading ctxtra "+tag)
+			fmt.Fprintln(io.Err, "checksum mismatch")
+		}
+		return fail
+	}
+	b := tuiBackend{version: "v0.7.0"}
+
+	if got, err := b.SelfUpdate(t.Context()); err != nil || got.String() != "v0.8.0" || !slices.Equal(installed, []string{"v0.8.0"}) {
+		t.Errorf("update: %q, %v, installed %q", got, err, installed)
+	}
+	if d := snapshot(t, testenv.Home(t)).About; !d.CanUpdate {
+		t.Error("a curl install can't update from the app")
+	}
+	fail = errors.New("exit status 1")
+	if _, err := b.SelfUpdate(t.Context()); err == nil || err.Error() != "the installer failed: checksum mismatch" {
+		t.Errorf("failed install: %v", err)
+	}
+	fail, lookup = nil, errors.New("HTTP 503")
+	if _, err := b.SelfUpdate(t.Context()); err == nil || !strings.Contains(err.Error(), "HTTP 503") {
+		t.Errorf("failed lookup: %v", err)
+	}
+	lookup, latest = nil, "v0.7.0"
+	if _, err := b.SelfUpdate(t.Context()); err == nil {
+		t.Error("an update to the running release")
+	}
+	installed, method, latest = nil, update.Homebrew, "v0.8.0"
+	if _, err := b.SelfUpdate(t.Context()); err == nil || len(installed) != 0 {
+		t.Errorf("Homebrew: %v, installed %q", err, installed)
 	}
 }

@@ -1825,16 +1825,19 @@ terminals, `--no-input` isn't set and `TERM` isn't `dumb`. Otherwise it prints t
 ctxtra doesn't look for agents in the environment: agents run `ctxtra help`. A config or lock that can't be
 used doesn't stop the app. The app prints no setup notices when it exits.
 
-- First screen: Get started while setup set up no agent, with a config or without; Home otherwise.
+- First screen: Get started while setup set up no agent, with a config or without; Sources otherwise.
 - Shell: a header with the folder ctxtra started in, its repository (its main remote), the active profiles,
-  the version and a newer release that the last check found. A menu in the order Home, Doctor · Sources,
-  Context, Agents, MCP servers · Settings, About. Get started is first, above Home, in a run that opened on it
-  or read a state with no agent set up, until the app quits; otherwise it isn't in the menu. Profiles is
-  hidden from the menu, Home's items and navigation. A key bar shows the keys of what has the keyboard.
+  the version and a newer release that the last check found. A menu in the order Sources, Context, MCP
+  servers · Settings, Doctor, About. Get started is first, above Sources, in a run that opened on it or read
+  a state with no agent set up, until the app quits; otherwise it isn't in the menu. Profiles is hidden from
+  the menu and navigation. A key bar shows the keys of what has the keyboard.
+- The menu counts what needs the user on each screen: Sources' and MCP servers' items, the agents found
+  since the last setup on Settings, and the problems on Doctor. About has an arrow when the last check found
+  a newer release.
 - Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
   back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read
   at a time), `q` quits. `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
-- Quitting while the app writes (setting up an agent, running a fix, any change a screen makes) waits for
+- Quitting while the app writes (setting up an agent, running a fix, updating ctxtra, any change a screen makes) waits for
   the write: the app shows what it is finishing, ignores keys, and exits when the writes end, or after 10
   seconds if one is stuck. Keys after a quit start nothing. When the app ends, it cancels background reads
   and checks.
@@ -1853,8 +1856,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   breaks and tabs are escaped too.
 - Network: opening the app reads only local files. About checks for an existing GitHub star through signed-in
   `gh` in the background, at most once per app run. Other screens start no background checks. Git and ssh
-  never ask for input in the app terminal. Reviewing, checking and downloading a source
-  use the network, each when the user asks.
+  never ask for input in the app terminal. Reviewing, checking and downloading a source, updating ctxtra and
+  starring it use the network, each when the user asks.
 - Sources: a table of the config's sources (name, follows, accepted commit, state, bindings, last check;
   in a narrow terminal without follows and the commit) and a card for the selected one: its commit, what its
   manifest gives, the bindings that use it and its update or failed check, from the data `source list
@@ -1886,29 +1889,48 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Trust: the dialog shows the folder and the remotes of its repository, and trusting records exactly
   those, once all of them were shown: when they don't fit, `t` shows the rest first. When they changed since the dialog opened, nothing is recorded and the dialog shows the new ones.
 - The app saves no UI state between runs: no screen, selection, size or order.
-- Home: every screen's items in one list, in menu order, without kinds or filters: doctor's errors as one item
-  with their count, the items of Sources, agents found since the last setup that aren't set up, servers to
-  approve or sign in to, and a newer release. An item that needs attention has an icon; a newer release has
-  none. Each item has a short detail, and its age when a state time is known: the last check for an update,
-  the failed check for a fetch, the state file's time for a sign-in, the last release check for a release. A
-  summary of one line says what is fine, with the parts that fit, in this order of priority: the instructions,
-  skills and MCP servers a session here gets, the sources with nothing to do (by name, or by count), and the
-  agents set up of those found. With no items, Home says that nothing needs the user and shows
-  the summary. Home's count in the menu is the number of items.
-- Home's keys: `enter` opens where an item is handled: the review of an update or of a source to review, the
-  source's row for a failed check or a missing download, the trust dialog, the approve dialog, the server's
-  row for a sign-in, the agent's row, Doctor, or About. `a` on an update or a source to review opens its
-  review and never accepts. `d` on an update dismisses the commit Home shows, as answering no in
-  `source update` does, under the config's lock. It dismisses nothing when the source's lock entry or what it
-  follows changed since, or a check found a newer commit, and says so; Home then reads the state again. A
-  source without an accepted commit of what the config says has no `d`.
+- Doctor lists the problems, errors first: the errors that `ctxtra doctor` reports for the folder ctxtra
+  started in, the warnings of agents whose setup works, and its notices that have a fix the app runs or
+  opens; then the hook runs that failed. Other notices aren't listed or counted; `ctxtra doctor` still
+  prints them. A failed run is the latest run of an agent in a folder, among the latest 20 runs
+  of the current and the rotated log; a run in the folder ctxtra started in is left out when doctor reports
+  each of its errors. Doctor's issues whose fix is a review aren't listed: Sources shows the update or the
+  source to review. An issue whose fix another screen's item offers (a source to trust, a commit to
+  download, a server to approve or sign in to, an agent to set up) is left out: that screen counts it. Each
+  row has an icon and its fix, or its age for a failed run. Below the list, the selected problem in full,
+  with the agents it affects, then the last fix's output and outcome. The outcome stays in view; what
+  doesn't fit is cut, and `e` shows all of it in a dialog. With no problems, one line says that everything looks good. Doctor shows no
+  paths, no hook-run log and no ctxtra command.
+- Doctor's `enter` runs the selected fix when it is `ctxtra setup --agent NAME`, `ctxtra setup`, `ctxtra
+  source download`, `ctxtra skill install NAME` or `ctxtra profile clear`, with the code of that command, as a
+  write, and shows what it printed. One fix runs at a time, and the next waits until the app read the state
+  after the last one ended. Doctor gives each fix as a kind with its name, and the app chooses by the kind,
+  never by the text. A fix that is a decision opens where it is made: trusting a source opens Sources,
+  approving a server or signing in opens MCP servers. Fixes the app cannot run have no action. Advice to run
+  ctxtra commands is omitted from issue text. The warnings of an agent whose setup works, such as an old
+  Codex, are warnings. Doctor gives `ctxtra profile clear` for a stored profile that no binding uses, not for
+  one in `CTXTRA_PROFILES`. It gives `ctxtra setup --agent NAME` for an agent whose setup checks say to run
+  it; Codex's trust of its hooks is the user's to give in Codex.
+- About shows the version, ctxtra.dev and github.com/ctxtra/ctxtra; `w` and `g` open them in the browser.
+  It shows a newer release that the last check found, chosen as for the session notice, with the start of
+  its notes; `r` shows the release's stored notes as cleaned plain text, and notes stored for another
+  version aren't shown. Without a newer release, it says when the last check ran, or that checks are off or
+  the build isn't a release. The app never shows a ctxtra command.
+- Upgrade on About: for the curl installer, `u` runs the update of `ctxtra update` in the app as a write,
+  shows that it runs, then its result: that the new version runs the next time ctxtra starts, or the error
+  with the installer's last line; when the screen cuts the error, `e` shows all of it. For a package manager, About shows its upgrade command, and `y` copies it
+  through the terminal's clipboard sequence (OSC 52) and leaves it on screen. For an unknown install method,
+  it says to upgrade the way ctxtra was installed.
+- The wordmark animates as on the README's hero image while About is shown, on a tick that runs only
+  then: `ct` in the gradient, `tra` plain, the `x` fading between its gradient colors and plain on a 6 s
+  loop, and a cursor that blinks every 1.1 s. With `NO_COLOR` it is plain and still.
 - MCP servers: every server that `ctxtra mcp list` knows, with where it comes from, its approval state, its
   sign-in state and whether a session here gets it. "Here" uses the default agent (the latest hook run in the
   folder, else the first set-up agent) and the active profiles; a bound server that isn't approved shows as
   bound but not served. The sign-in state comes from the server's state file only. A remote server without
   one is "not known yet". A state file that says the server needs sign-in shows the reason and its age. An
   access token that expired but can be refreshed doesn't count. The screen shows where the key of the
-  credentials is, and the last session here as `ctxtra mcp status` shows it.
+  credentials is.
 - What needs the user on MCP servers: the source servers that need approval (never approved, or changed
   since they were approved), and the servers whose state file says they need sign-in. A declined or revoked
   server isn't counted until its definition changes.
@@ -1924,33 +1946,31 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   again when it ends, whatever its exit code. `ctrl+c` there ends the sign-in, not the app, and an
   approval it saved before stays. The app ignores SIGINT: in the app `ctrl+c` is a key.
 - Settings: `check-releases`, `max-ctx-chars`, `session-message.max-instructions` and
-  `session-message.max-skills`, each with its value in the config and its default. `enter` turns
+  `session-message.max-skills`, each with its value, marked as the default when the config doesn't set it or sets the default.
+  A line at the bottom describes the selected row. `enter` turns
   `check-releases` on or off, or opens a field for a count, and writes the value as `config set` does; `u`
   writes as `config unset` does. A value that `config set` refuses shows its error and changes nothing. Then
   ctxtra's skills, each with whether `system-skills` has its name and whether its files are installed. `space`
   on a skill that isn't in `system-skills` runs `skill install NAME`. On one that is, it removes the name from
   `system-skills` in the same config transaction as `config unset`, with the rest of the file as written, and
   leaves the files; when the files are missing, it installs them and leaves the list. `v` shows the skill as
-  `skill show NAME` prints it. Settings adds nothing to Home: Doctor reports an enabled skill without its files.
+  `skill show NAME` prints it. Doctor reports an enabled skill without its files.
+- Settings' second part is Agents, with its keys while the selection is in it.
 
-- About: the version, the install method (Homebrew, the `ctxtra-rc` formula, `go install`, or another way) and
-  the binary's path. A newer release that the last check found, chosen as for the session
-  notice, with its stored notes as cleaned plain text and the upgrade command; for an install without one, it
-  says to upgrade the way ctxtra was installed. Notes stored for another version aren't shown. `y` copies the
-  command through the terminal's clipboard sequence (OSC 52) and leaves it on screen. The app never fetches the
-  release and never runs the upgrade. A newer release is an item of About and of Home.
-- Star request: Home shows it as a dim line when ctxtra was first set up at least 7 days ago, the log and the
+- Star request: About asks for a star when ctxtra was first set up at least 7 days ago, the log and the
   rotated log have at least 20 hook runs of any agent together, the user didn't answer "don't ask again" (`x`)
   or star ctxtra through `gh`, and "not now" (`n`) is unset or at least 30 days old. Setup records the time of
   its first agent setup as `first` in `setup.json`. The app copies it to `star-request.json` in the state
   folder the first time it sees a setup; for a setup from an earlier version, which has no `first`, that time
   stands in. The run that copies it never asks. The answers live in `star-request.json`, which older versions
   don't rewrite. A broken file never asks and stays as it is.
-- Star (`s` on the request or on About): when `gh` is on `PATH` and `gh auth token --hostname github.com`
+- Star (`s` on About): when `gh` is on `PATH` and `gh auth token --hostname github.com`
   succeeds, with its output discarded, `gh api --hostname github.com user/starred/ctxtra/ctxtra` tells whether
   ctxtra is starred, and the same address with `--method PUT` stars it. Adding a star runs only on the key.
-  About also checks for an existing star when it opens, at most once per app run, and records one it finds.
-  A recorded star hides the star action and key. After a star
+  The app also checks for an existing star when it starts, at most once per app run, and records one it finds. A star found in a run stays found for that run
+  even when it can't be recorded.
+  Quitting doesn't wait for the check; it waits for the record, a short write of the state file.
+  A recorded star hides the star and its key. After a star
   through `gh`, or an existing one, the request doesn't show again. Otherwise the app opens
   `https://github.com/ctxtra/ctxtra` with `$BROWSER`, `open` or `xdg-open`.
 - Feedback (`f` on About) opens `https://github.com/ctxtra/ctxtra/issues/new` with a body of the version and
@@ -1964,30 +1984,18 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   agents as `setup --agent NAME` does and enables the checked skills as `skill install NAME` does, one at a
   time, as writes that quitting waits for; the row in progress says so. Then each row shows `✓` or `✕` with
   the error, the checkboxes and the button are inactive, a line says where to change agents and skills, and
-  `enter` opens Home. The screen stays, and the app reads the state again. Get started doesn't import the
+  `enter` opens Sources. The screen stays, and the app reads the state again. Get started doesn't import the
   agents' own instructions.
-- Doctor shows what `ctxtra doctor` reports for the folder ctxtra started in: its errors and notices, each with
-  the agents it affects and its fix; the latest hook runs in any folder, from the current and the rotated log;
-  and the config, data, state and cache folders with the config file. The warnings of an agent whose setup
-  works, such as an old Codex, are notices. Doctor's errors are one item for Home, with their count. `enter` shows an issue in full. There, `enter` runs the fix when it is `ctxtra setup --agent
-  NAME`, `ctxtra source download`, `ctxtra skill install NAME` or `ctxtra profile clear`, with the code of that
-  command, and shows what it printed. Doctor gives each fix as a kind with its name, and the app chooses by the
-  kind, never by the text. A fix that is a decision opens where it is made: reviewing and accepting a commit or
-  trusting a source opens Sources, approving a server or signing in opens MCP servers. Fixes the app cannot
-  run have no action. Advice to run ctxtra commands is omitted from issue text. Doctor gives
-  `ctxtra profile clear` for a stored profile that no binding uses, not for one in `CTXTRA_PROFILES`. It gives
-  `ctxtra setup --agent NAME` for an agent whose setup checks say to run it; Codex's trust of its hooks is
-  the user's to give in Codex.
-- Agents lists the agents found on this machine, each with its setup (`set up`, `not set up`, `needs setup`
+- Agents, in Settings, lists the agents found on this machine, each with its setup (`set up`, `not set up`, `needs setup`
   when setup's checks find something, `plugin off` when the only thing setup's checks find is that Hermes doesn't
   enable ctxtra's plugin, or `unknown` while `setup.json` can't be read), its MCP entry and a note: found since the
   last setup, what is wrong, the command that enables the plugin, or that Codex will ask to trust the hooks.
   It doesn't show what setup writes. `enter` sets the agent up, or repairs its setup, as `ctxtra setup --agent
   NAME` does, with no dialog. It does nothing on `plugin off`: only the user enables the plugin, in Hermes.
   The row shows the error, and what setup said shows below the list until the next setup of that agent, such
-  as that Codex asks to review the changed hooks. The agents found since the last setup that aren't set up are
-  items for Home. The app doesn't record them as found, as the setup notices do. One snapshot checks each
-  agent's setup once, for Doctor and Agents.
+  as that Codex asks to review the changed hooks. The menu counts the agents found since the last setup that
+  aren't set up. The app doesn't record them as found, as the setup notices do. One snapshot checks each
+  agent's setup once.
 - Context: what a new session in the folder ctxtra started in gets, as `context explain --agent ID --profile
   NAME...` shows it: each instruction file, skill and MCP server with its source and binding, and the characters
   of each file and of each skill's entry in the list of skills. A bar shows the characters of the whole text,
