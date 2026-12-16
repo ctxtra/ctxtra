@@ -28,7 +28,9 @@ type fake struct {
 	// fixErr and setupErr are what RunFix and SetupAgent return; failSetup
 	// fails the setup of the agents it names.
 	fixErr, setupErr error
-	failSetup        map[string]error
+	// fixOut is what a failed RunFix printed.
+	fixOut    Text
+	failSetup map[string]error
 
 	// contexts are the agent and profiles of each Context read.
 	contexts [][]string
@@ -49,6 +51,8 @@ type fake struct {
 	starErr     error
 	starChecks  int
 	checkedStar bool
+	// recordErr fails RecordStar, and then the snapshot has no star.
+	recordErr error
 	// updated and updateErr are what SelfUpdate returns.
 	updated   Line
 	updateErr error
@@ -76,6 +80,9 @@ func (f *fake) RecordStar(context.Context) error {
 	f.aboutCall("record")
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.recordErr != nil {
+		return f.recordErr
+	}
 	f.snap.About.Star = StarData{Starred: true}
 	return nil
 }
@@ -145,7 +152,7 @@ func (f *fake) RunFix(_ context.Context, fx Fix) (Text, error) {
 	defer f.mu.Unlock()
 	f.fixes = append(f.fixes, fx)
 	if f.fixErr != nil {
-		return Text{}, f.fixErr
+		return f.fixOut, f.fixErr
 	}
 	f.snap.Doctor.Issues = slices.DeleteFunc(slices.Clone(f.snap.Doctor.Issues), func(it Issue) bool { return it.Fix == fx })
 	return NewText("ran " + fx.Label.String()), nil
@@ -359,7 +366,7 @@ func (f *fake) Star(context.Context) (Starred, error) {
 	f.aboutCall("star")
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.starErr == nil && f.starRes != StarOpened {
+	if f.starErr == nil && f.starRes != StarOpened && f.recordErr == nil {
 		f.snap.About.Star = StarData{Starred: true}
 	}
 	return f.starRes, f.starErr

@@ -422,6 +422,25 @@ func TestAboutExistingStar(t *testing.T) {
 	}
 }
 
+// A star found in this run stays found when ctxtra can't record it: the
+// next snapshot, which has no star, doesn't bring the star back.
+func TestAboutStarNotRecorded(t *testing.T) {
+	for _, found := range []func(m *model, f *fake){
+		func(m *model, f *fake) { run(m, func() tea.Msg { return starCheckedMsg{starred: true} }) },
+		func(m *model, f *fake) { f.starRes = StarAlready; open(m, About); press(m, kS) },
+	} {
+		f := newFake()
+		f.recordErr = errors.New("permission denied")
+		m := testModel(f, 120, 34, false)
+		found(m, f)
+		press(m, kCtrlR)
+		open(m, About)
+		if s := plainFrame(m); strings.Contains(s, "Star ctxtra on GitHub") || f.snap.About.Star.Starred {
+			t.Errorf("the star shows again after a failed record:\n%s", s)
+		}
+	}
+}
+
 // Recording a star that the lookup found is a write: quitting waits for
 // it.
 func TestAboutStarRecordIsWrite(t *testing.T) {
@@ -457,9 +476,12 @@ func TestAboutKeys(t *testing.T) {
 	if s := plainFrame(m); !strings.Contains(s, "Starred ctxtra through gh. Thank you!") || strings.Contains(s, "Star ctxtra on GitHub") {
 		t.Errorf("no result of the star through gh:\n%s", s)
 	}
+	// A new run, in which gh fails.
 	f.starErr = errors.New("gh: HTTP 500\x1b[31m")
 	f.snap.About.Star = StarData{}
-	press(m, kCtrlR, kS)
+	m = testModel(f, 120, 34, false)
+	open(m, About)
+	press(m, kS)
 	if s := m.render(); !strings.Contains(s, `Can't star ctxtra: gh: HTTP 500\u001b[31m`) {
 		t.Errorf("no error of the star:\n%s", ansi.Strip(s))
 	}

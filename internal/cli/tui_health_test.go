@@ -441,3 +441,27 @@ func TestTUIAgentsPluginOff(t *testing.T) {
 		t.Errorf("hermes-agent with the plugin on: %+v", a)
 	}
 }
+
+// Doctor lists only problems: notices without a fix the app runs, such as
+// two skills of the same name or the old ~/.ctxtra folder, are left out,
+// and ctxtra doctor still reports them.
+func TestTUIDoctorLeavesOutNotices(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Config(t, h, "schema: ctxtra/config/v1\nbindings:\n  - name: local\n    skill-dirs: [~/a, ~/b]\n")
+	testenv.Write(t, filepath.Join(h, "a/SKILL.md"), "---\nname: sample\ndescription: A skill.\n---\nSkill A\n")
+	testenv.Write(t, filepath.Join(h, "b/SKILL.md"), "---\nname: sample\ndescription: A skill.\n---\nSkill B\n")
+	testenv.Write(t, filepath.Join(h, ".ctxtra/old"), "x")
+	var notices []string
+	for _, it := range (report{version: "test"}).doctorData(h).issues() {
+		if it.Severity == "notice" {
+			notices = append(notices, it.Message)
+		}
+	}
+	if !slices.ContainsFunc(notices, func(m string) bool { return strings.Contains(m, "two skills are named sample") }) ||
+		!slices.ContainsFunc(notices, func(m string) bool { return strings.Contains(m, "~/.ctxtra can be deleted") }) {
+		t.Fatalf("doctor's notices %q: the test doesn't test anything", notices)
+	}
+	if d := doctor(tuiBackend{version: "test", dir: h}); len(d.Issues) != 0 {
+		t.Errorf("Doctor lists notices: %+v", d.Issues)
+	}
+}

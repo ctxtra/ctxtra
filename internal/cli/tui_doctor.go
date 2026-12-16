@@ -37,16 +37,21 @@ func (b tuiBackend) healthData(env *resolve.Env) (tui.DoctorData, tui.AgentsData
 	return d, agentsData(rep)
 }
 
-// doctorData is what ctxtra doctor reports for the folder ctxtra started
-// in, for Doctor. Source updates to review are left out: Sources shows
-// them, with its own review.
+// doctorData is the problems that ctxtra doctor reports for the folder
+// ctxtra started in, for Doctor: its errors, the warnings of agents whose
+// setup works, and the notices that have a fix the app runs or opens.
+// Other notices, such as two skills of the same name, aren't problems.
+// Source updates to review are left out: Sources shows them, with its own
+// review.
 func doctorData(rep *doctorReport) tui.DoctorData {
 	var d tui.DoctorData
 	for _, it := range slices.Concat(rep.issues(), rep.warnings) {
-		if it.Fix.Kind == fix.Review {
+		f := tuiFix(it.Fix)
+		warning := slices.ContainsFunc(rep.warnings, func(w issue) bool { return w.Message == it.Message })
+		if it.Fix.Kind == fix.Review || it.Severity != "error" && !warning && f.Action == tui.FixNone {
 			continue
 		}
-		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(withoutCommand(it.Message)), Fix: tuiFix(it.Fix)}
+		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(withoutCommand(it.Message)), Fix: f}
 		for _, a := range it.Agents {
 			ti.Agents = append(ti.Agents, tui.NewLine(a))
 		}

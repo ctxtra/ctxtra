@@ -171,6 +171,9 @@ type doctor struct {
 	done  bool
 	out   Text
 	err   error
+	// cut is set when the last view cut the selected problem or the fix's
+	// result: e then shows all of it.
+	cut bool
 }
 
 func (d *doctor) Load(snap *Snapshot) {
@@ -209,13 +212,18 @@ func (d *doctor) fix() *Fix {
 	return &pr.issue.Fix
 }
 
+var keyDoctorAll = key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "the whole text"))
+
 func (d *doctor) Keys() []key.Binding {
-	if len(d.rows) == 0 {
-		return nil
+	var ks []key.Binding
+	if len(d.rows) > 0 {
+		ks = append(ks, keyMove)
+		if f := d.fix(); f != nil {
+			ks = append(ks, key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", f.Label.String())))
+		}
 	}
-	ks := []key.Binding{keyMove}
-	if f := d.fix(); f != nil {
-		ks = append(ks, key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", f.Label.String())))
+	if d.cut {
+		ks = append(ks, keyDoctorAll)
 	}
 	return ks
 }
@@ -233,6 +241,9 @@ func (d *doctor) Update(msg tea.Msg) (tea.Cmd, bool) {
 		d.fixed, d.done, d.out, d.err = d.app.now(), true, msg.out, msg.err
 		return reload, true
 	case tea.KeyPressMsg:
+		if key.Matches(msg, keyDoctorAll) && d.cut {
+			return openDialog(&textDialog{title: "Doctor", lines: d.all()}), true
+		}
 		if len(d.rows) == 0 {
 			return nil, false
 		}
@@ -272,12 +283,15 @@ func (d *doctor) open(f Fix) tea.Cmd {
 
 func (d *doctor) View(p theme.Palette, w, h int) []string {
 	bg := p.Bg
-	var out []string
-	para := func(text string, fg color.Color) {
+	d.cut = false
+	rows := func(text string, fg color.Color) []string {
+		var out []string
 		for _, l := range theme.Wrap(text, w-4) {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
 		}
+		return out
 	}
+	var out []string
 	if len(d.rows) == 0 {
 		out = append(out, theme.Row(w, bg, theme.Paint("  ✓ ", p.Ok, bg, true), theme.Paint("Everything looks good.", p.Text, bg, false)))
 	} else {
@@ -305,39 +319,141 @@ func (d *doctor) View(p theme.Palette, w, h int) []string {
 			table = table[first : first+n]
 		}
 		out = append(out, table...)
-		// The selected problem in full: a row cuts it.
-		out = append(out, theme.Space(w, bg))
-		pr := d.rows[d.sel]
-		if pr.run != nil {
-			para(pr.run.Agent.String()+" "+pr.run.Event.String()+" in "+pr.run.Folder.String()+", "+ago(max(d.app.now().Sub(pr.run.When), 0))+" ago:", p.Sub)
-			para(pr.run.Error.String(), p.Text)
-		} else {
-			para(pr.issue.Message.String(), p.Text)
-			if len(pr.issue.Agents) > 0 {
-				para("agents: "+joinLines(pr.issue.Agents), p.Sub)
-			}
-			for _, l := range pr.issue.Details {
-				para(l.String(), p.Sub)
-			}
-		}
+	}
+
+	// The selected problem in full, as a row cuts it, then the last fix's
+	// output and its outcome. The outcome always shows; what doesn't fit
+	// is cut, and e shows all of it.
+	var detail, output, outcome []string
+	for _, t := range d.detail() {
+		detail = append(detail, rows(t.text, t.fg(p))...)
 	}
 	if d.label != "" {
-		out = append(out, theme.Space(w, bg))
-		switch {
-		case !d.done:
-			para("Fixing: "+d.label+"…", p.Sub)
-		default:
-			for _, l := range d.out.Lines() {
-				para(l, p.Sub)
-			}
-			if d.err != nil {
-				para("✕ "+NewLine(d.err.Error()).String(), p.Err)
+		for _, t := range d.result() {
+			if t.outcome {
+				outcome = append(outcome, rows(t.text, t.fg(p))...)
 			} else {
-				para("✓ Done: "+d.label+".", p.Ok)
+				output = append(output, rows(t.text, t.fg(p))...)
 			}
 		}
+		d.cut = len(outcome) > 2
+		outcome = cutLines(p, w, outcome, 2)
+	}
+	room := h - len(out)
+	if len(detail) > 0 {
+		room--
+	}
+	if d.label != "" {
+		room -= 1 + len(outcome)
+	}
+	room = max(room, 0)
+	if len(detail)+len(output) > room {
+		d.cut = true
+		n := min(len(detail), max(room/2, room-len(output)))
+		detail, output = cutLines(p, w, detail, n), cutLines(p, w, output, room-n)
+	}
+	if len(detail) > 0 {
+		out = append(append(out, theme.Space(w, bg)), detail...)
+	}
+	if d.label != "" {
+		out = append(append(append(out, theme.Space(w, bg)), output...), outcome...)
 	}
 	return theme.Block(out, w, h, bg)
+}
+
+// cutLines is lines in at most n lines: when they don't fit, the last says
+// that e shows all of them.
+func cutLines(p theme.Palette, w int, lines []string, n int) []string {
+	if len(lines) <= n {
+		return lines
+	}
+	if n <= 0 {
+		return nil
+	}
+	return append(lines[:n-1:n-1], theme.Row(w, p.Bg, theme.Space(2, p.Bg), theme.Paint("… e shows all of it", p.Dim, p.Bg, false)))
+}
+
+// doctorText is a paragraph of the selected problem or of a fix's result.
+type doctorText struct {
+	text string
+	kind int
+	// outcome is set on the line that says how a fix ended.
+	outcome bool
+}
+
+// The kinds of doctorText, by color.
+const (
+	textMain = iota
+	textSub
+	textErr
+	textOk
+)
+
+func (t doctorText) fg(p theme.Palette) color.Color {
+	switch t.kind {
+	case textSub:
+		return p.Sub
+	case textErr:
+		return p.Err
+	case textOk:
+		return p.Ok
+	}
+	return p.Text
+}
+
+// detail is the selected problem in full.
+func (d *doctor) detail() []doctorText {
+	if len(d.rows) == 0 {
+		return nil
+	}
+	pr := d.rows[d.sel]
+	if pr.run != nil {
+		return []doctorText{
+			{text: pr.run.Agent.String() + " " + pr.run.Event.String() + " in " + pr.run.Folder.String() + ", " + ago(max(d.app.now().Sub(pr.run.When), 0)) + " ago:", kind: textSub},
+			{text: pr.run.Error.String()},
+		}
+	}
+	out := []doctorText{{text: pr.issue.Message.String()}}
+	if len(pr.issue.Agents) > 0 {
+		out = append(out, doctorText{text: "agents: " + joinLines(pr.issue.Agents), kind: textSub})
+	}
+	for _, l := range pr.issue.Details {
+		out = append(out, doctorText{text: l.String(), kind: textSub})
+	}
+	return out
+}
+
+// result is the last fix's output and how it ended, or that it runs.
+func (d *doctor) result() []doctorText {
+	if !d.done {
+		return []doctorText{{text: "Fixing: " + d.label + "…", kind: textSub, outcome: true}}
+	}
+	var out []doctorText
+	for _, l := range d.out.Lines() {
+		out = append(out, doctorText{text: l, kind: textSub})
+	}
+	if d.err != nil {
+		return append(out, doctorText{text: "✕ " + NewLine(d.err.Error()).String(), kind: textErr, outcome: true})
+	}
+	return append(out, doctorText{text: "✓ Done: " + d.label + ".", kind: textOk, outcome: true})
+}
+
+// all is the text that e shows: the selected problem and the last fix's
+// result, in full.
+func (d *doctor) all() []string {
+	var out []string
+	for _, t := range d.detail() {
+		out = append(out, t.text)
+	}
+	if d.label != "" {
+		if len(out) > 0 {
+			out = append(out, "")
+		}
+		for _, t := range d.result() {
+			out = append(out, t.text)
+		}
+	}
+	return out
 }
 
 // end is what a row shows at its end: the fix of an issue, or the age of a

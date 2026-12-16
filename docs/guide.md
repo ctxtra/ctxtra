@@ -791,12 +791,15 @@ entry and a note. Press `enter` on an agent to set it up, or to repair its setup
 dialog: the row shows the result. Codex then asks you to trust the hooks once, in Codex. An agent marked
 `plugin off` needs a step only you can take: the note gives the Hermes command that enables ctxtra's plugin.
 
-**Doctor** lists the problems, errors first: what `ctxtra doctor` finds for the folder you started the app
-in, and hook runs that failed. A failed hook run shows when it was the latest run of that agent in that
+**Doctor** lists the problems, errors first: the errors and warnings that `ctxtra doctor` finds for the
+folder you started the app in, and hook runs that failed. Notices, such as two skills with the same name,
+aren't problems: Doctor lists one only when the app can fix it. A failed hook run shows when it was the latest run of that agent in that
 folder; runs that worked aren't listed. A failed run whose errors doctor already reports isn't listed again.
 Problems that another screen counts, such as a source to trust or a server to approve, are on that screen.
 Updates of sources aren't problems either: they are on Sources, with their review. Below the list is the
 selected problem in full, with the agents it affects. When nothing is wrong, Doctor says so.
+When the problem or a fix's output doesn't fit, the screen cuts it and the fix's outcome stays in view;
+`e` shows all of it.
 
 Press `enter` on a problem to fix it. The app runs fixes that need no decision itself, one at a time, and
 shows what they said: `set up NAME` and `set up agents` set up agents as `ctxtra setup` does, `download`
@@ -807,8 +810,8 @@ servers. The app shows messages without the CLI commands that fix them.
 **About** shows the version, ctxtra's website and its GitHub repository. Press `w` to open the website and
 `g` to open the repository in your browser. When the last release check found a newer release, About shows
 it with the start of its notes; `r` shows all of them. For the install script, press `u` to update: the app
-runs the same update as `ctxtra update`, shows its progress, and says when it's done. When it fails, `e` shows
-the whole error. The new version runs
+runs the same update as `ctxtra update`, shows its progress, and says when it's done. When its error doesn't fit,
+`e` shows all of it. The new version runs
 the next time ctxtra starts. For a package manager such as Homebrew, About shows the command that upgrades
 ctxtra. Press `y` to copy it: the app sends it to the clipboard through the terminal, and the command stays
 on screen for terminals that don't support that. When ctxtra can't tell how it was installed, upgrade it the

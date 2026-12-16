@@ -1889,14 +1889,17 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Trust: the dialog shows the folder and the remotes of its repository, and trusting records exactly
   those, once all of them were shown: when they don't fit, `t` shows the rest first. When they changed since the dialog opened, nothing is recorded and the dialog shows the new ones.
 - The app saves no UI state between runs: no screen, selection, size or order.
-- Doctor lists the problems, errors first: what `ctxtra doctor` reports for the folder ctxtra started in, then
-  the hook runs that failed. A failed run is the latest run of an agent in a folder, among the latest 20 runs
+- Doctor lists the problems, errors first: the errors that `ctxtra doctor` reports for the folder ctxtra
+  started in, the warnings of agents whose setup works, and its notices that have a fix the app runs or
+  opens; then the hook runs that failed. Other notices aren't listed or counted; `ctxtra doctor` still
+  prints them. A failed run is the latest run of an agent in a folder, among the latest 20 runs
   of the current and the rotated log; a run in the folder ctxtra started in is left out when doctor reports
   each of its errors. Doctor's issues whose fix is a review aren't listed: Sources shows the update or the
   source to review. An issue whose fix another screen's item offers (a source to trust, a commit to
   download, a server to approve or sign in to, an agent to set up) is left out: that screen counts it. Each
   row has an icon and its fix, or its age for a failed run. Below the list, the selected problem in full,
-  with the agents it affects. With no problems, one line says that everything looks good. Doctor shows no
+  with the agents it affects, then the last fix's output and outcome. The outcome stays in view; what
+  doesn't fit is cut, and `e` shows all of it in a dialog. With no problems, one line says that everything looks good. Doctor shows no
   paths, no hook-run log and no ctxtra command.
 - Doctor's `enter` runs the selected fix when it is `ctxtra setup --agent NAME`, `ctxtra setup`, `ctxtra
   source download`, `ctxtra skill install NAME` or `ctxtra profile clear`, with the code of that command, as a
@@ -1905,7 +1908,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   never by the text. A fix that is a decision opens where it is made: trusting a source opens Sources,
   approving a server or signing in opens MCP servers. Fixes the app cannot run have no action. Advice to run
   ctxtra commands is omitted from issue text. The warnings of an agent whose setup works, such as an old
-  Codex, are notices. Doctor gives `ctxtra profile clear` for a stored profile that no binding uses, not for
+  Codex, are warnings. Doctor gives `ctxtra profile clear` for a stored profile that no binding uses, not for
   one in `CTXTRA_PROFILES`. It gives `ctxtra setup --agent NAME` for an agent whose setup checks say to run
   it; Codex's trust of its hooks is the user's to give in Codex.
 - About shows the version, ctxtra.dev and github.com/ctxtra/ctxtra; `w` and `g` open them in the browser.
@@ -1915,7 +1918,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   the build isn't a release. The app never shows a ctxtra command.
 - Upgrade on About: for the curl installer, `u` runs the update of `ctxtra update` in the app as a write,
   shows that it runs, then its result: that the new version runs the next time ctxtra starts, or the error
-  with the installer's last line; `e` shows an error that the screen cuts. For a package manager, About shows its upgrade command, and `y` copies it
+  with the installer's last line; when the screen cuts the error, `e` shows all of it. For a package manager, About shows its upgrade command, and `y` copies it
   through the terminal's clipboard sequence (OSC 52) and leaves it on screen. For an unknown install method,
   it says to upgrade the way ctxtra was installed.
 - The wordmark animates as on the README's hero image while About is shown, on a tick that runs only
@@ -1964,7 +1967,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Star (`s` on About): when `gh` is on `PATH` and `gh auth token --hostname github.com`
   succeeds, with its output discarded, `gh api --hostname github.com user/starred/ctxtra/ctxtra` tells whether
   ctxtra is starred, and the same address with `--method PUT` stars it. Adding a star runs only on the key.
-  The app also checks for an existing star when it starts, at most once per app run, and records one it finds.
+  The app also checks for an existing star when it starts, at most once per app run, and records one it finds. A star found in a run stays found for that run
+  even when it can't be recorded.
   Quitting doesn't wait for the check; it waits for the record, a short write of the state file.
   A recorded star hides the star and its key. After a star
   through `gh`, or an existing one, the request doesn't show again. Otherwise the app opens

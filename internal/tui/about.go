@@ -207,13 +207,24 @@ type about struct {
 	updated Line
 	updErr  string
 	notes   wrapped
+	// errCut is set when the last view cut the update's error: e then
+	// shows all of it.
+	errCut bool
+	// starFound is set once gh starred ctxtra or found it starred in this
+	// run, also when ctxtra can't record that.
+	starFound bool
 	// markStart is when the wordmark's tick started, and markAt how long
 	// it has run.
 	markStart time.Time
 	markAt    time.Duration
 }
 
-func (s *about) Load(snap *Snapshot) { s.data, s.notes = snap.About, wrapped{} }
+func (s *about) Load(snap *Snapshot) {
+	s.data, s.notes = snap.About, wrapped{}
+	if s.starFound {
+		s.data.Star = StarData{Starred: true}
+	}
+}
 
 // Refresh looks up an existing star once a run, in the background, so that
 // About doesn't ask for one. The lookup isn't a write: quitting doesn't
@@ -241,7 +252,7 @@ func (s *about) Keys() []key.Binding {
 		if s.canUpdate() {
 			ks = append(ks, keyUpdate)
 		}
-		if s.update == updateFailed {
+		if s.update == updateFailed && s.errCut {
 			ks = append(ks, keyUpdErr)
 		}
 		if !r.Command.Empty() {
@@ -274,7 +285,7 @@ func (s *about) Update(msg tea.Msg) (tea.Cmd, bool) {
 		if !msg.starred {
 			return nil, true
 		}
-		s.data.Star = StarData{Starred: true}
+		s.starFound, s.data.Star = true, StarData{Starred: true}
 		return s.app.write("recording your star", func() tea.Msg {
 			_ = b.RecordStar(ctx)
 			return starRecordedMsg{}
@@ -283,6 +294,9 @@ func (s *about) Update(msg tea.Msg) (tea.Cmd, bool) {
 		return reload, true
 	case starDoneMsg:
 		s.starring, s.note = false, starNote(msg)
+		if msg.err == nil && msg.res != StarOpened {
+			s.starFound = true
+		}
 		return reload, true
 	case starAnsweredMsg:
 		if msg.err != nil {
@@ -324,7 +338,7 @@ func (s *about) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			v, err := b.SelfUpdate(ctx)
 			return selfUpdatedMsg{v, err}
 		}), true
-	case key.Matches(k, keyUpdErr) && s.update == updateFailed:
+	case key.Matches(k, keyUpdErr) && s.update == updateFailed && s.errCut:
 		return openDialog(&textDialog{title: "Can't update ctxtra", lines: []string{s.updErr}}), true
 	case key.Matches(k, keyCopy) && r != nil && !r.Command.Empty():
 		s.note = note{"Sent to the clipboard. If your terminal doesn't take it, select the command above.", false}
@@ -479,7 +493,8 @@ func (s *about) upgrade(p theme.Palette, bg color.Color, iw int, raised bool) []
 			// Two lines at most, so that the keys stay in view; e shows
 			// the rest.
 			lines := theme.Wrap("✕ Can't update: "+s.updErr, iw)
-			if len(lines) > 2 {
+			s.errCut = len(lines) > 2
+			if s.errCut {
 				lines = []string{lines[0], ansi.Truncate(lines[1], iw-20, "") + "… e shows all of it"}
 			}
 			for _, l := range lines {
