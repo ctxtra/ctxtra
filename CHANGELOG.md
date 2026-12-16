@@ -16,9 +16,9 @@
   describes the selected row, and has the Agents screen as its second part. Doctor lists only the problems,
   each with its fix on `enter`, including hook runs that failed; source updates show only on Sources. About
   shows the version, links to ctxtra.dev and the GitHub repository, and a newer release. For the install
-  script, `u` updates ctxtra from the app; for a package manager, About shows the upgrade command. The star
-  is hidden once you starred ctxtra. MCP servers no longer shows the last session, and the header no longer
-  says when the state was read.
+  script, `u` updates ctxtra from the app; for a package manager, About shows the upgrade command. The app
+  checks for an existing star through signed-in `gh` at startup and hides the star once it finds one.
+  MCP servers no longer shows the last session, and the header no longer says when the state was read.
 - About animates the ctxtra wordmark, except with `NO_COLOR`. The key bar keeps its main action, help and
   quit keys visible in narrow terminals; `?` lists every key.
 - The app's Sources screen removes the selected source with `x`, after a dialog that lists what goes.
