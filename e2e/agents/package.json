@@ -14,6 +14,7 @@
     "cross-spawn": "7.1.2",
     "fflate": "0.8.3",
     "minimatch": "11.0.10",
+    "semver": "7.8.6",
     "undici": "8.12.2",
     "zod": "4.6.7"
   }
