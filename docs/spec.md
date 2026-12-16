@@ -1863,7 +1863,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   that needs a review before it is used, a failed fetch, a dir source to trust or trust again, and an
   accepted commit that isn't downloaded. `enter` or `r` reviews a repo source, `c` checks it now (not a rev
   source, nor one whose lock entry isn't what the config says), `t` trusts a dir source, `D` downloads the
-  accepted commit. `x` opens a dialog that lists what `source remove` takes out; confirming removes exactly
+  accepted commit, `s` lists the source's skills with their descriptions and the notices and warnings of
+  `source skills`, read from local files only. `x` opens a dialog that lists what `source remove` takes out; confirming removes exactly
   that, and when the config changed meanwhile it removes nothing and shows the new list. The app doesn't
   add sources.
 - Review: the review of `source update` as data, the same items: the header and its notes, what the

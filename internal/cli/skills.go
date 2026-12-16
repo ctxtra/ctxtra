@@ -8,6 +8,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/manifest"
+	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
 )
 
@@ -47,27 +48,9 @@ func (s *sources) skills(name string, asJSON bool) int {
 	if err != nil {
 		return failEnv(s.IO, cmd, asJSON, err)
 	}
-	cs := env.Catalog.Source(name)
-	if cs == nil {
-		return failEnv(s.IO, cmd, asJSON, errors.New("no source named "+name))
-	}
-	if cs.State != catalog.Active {
-		return failEnv(s.IO, cmd, asJSON, fmt.Errorf("source %s: %s", name, cs.Why))
-	}
-	m, err := env.Catalog.SkillMap(cs)
+	skills, diags, err := sourceSkills(env, name)
 	if err != nil {
 		return failEnv(s.IO, cmd, asJSON, err)
-	}
-	var diags []diagnostic
-	if m.Declared {
-		diags = append(diags, diagnostic{Severity: skillmap.Notice, Message: manifest.FileName + " lists the skills; the source isn't searched"})
-	}
-	for _, d := range m.Diagnostics {
-		diags = append(diags, diagnostic{Severity: d.Severity, Message: d.String()})
-	}
-	skills := []sourceSkill{}
-	for _, sk := range m.Skills {
-		skills = append(skills, sourceSkill{sk.Name, sk.Dir, sk.Description})
 	}
 	if asJSON {
 		writeJSON(s.Out, skills, diags)
@@ -85,4 +68,32 @@ func (s *sources) skills(name string, asJSON bool) int {
 		fmt.Fprintf(s.Err, "%s: %s\n", d.Severity, d.Message)
 	}
 	return 0
+}
+
+// sourceSkills are the skills of source name, as source skills lists
+// them, and its notices and warnings about them.
+func sourceSkills(env *resolve.Env, name string) ([]sourceSkill, []diagnostic, error) {
+	cs := env.Catalog.Source(name)
+	if cs == nil {
+		return nil, nil, errors.New("no source named " + name)
+	}
+	if cs.State != catalog.Active {
+		return nil, nil, fmt.Errorf("source %s: %s", name, cs.Why)
+	}
+	m, err := env.Catalog.SkillMap(cs)
+	if err != nil {
+		return nil, nil, err
+	}
+	var diags []diagnostic
+	if m.Declared {
+		diags = append(diags, diagnostic{Severity: skillmap.Notice, Message: manifest.FileName + " lists the skills; the source isn't searched"})
+	}
+	for _, d := range m.Diagnostics {
+		diags = append(diags, diagnostic{Severity: d.Severity, Message: d.String()})
+	}
+	skills := []sourceSkill{}
+	for _, sk := range m.Skills {
+		skills = append(skills, sourceSkill{sk.Name, sk.Dir, sk.Description})
+	}
+	return skills, diags, nil
 }

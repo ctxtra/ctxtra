@@ -44,6 +44,7 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 		}
 		if cs.State == catalog.Active {
 			r.Manifest, r.Gives = gives(env, cs)
+			r.Readable = true
 		}
 		switch cs.State {
 		case catalog.Broken:
@@ -71,6 +72,7 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 			r.Accepted = tui.NewLine(source.Short(e.Commit))
 			missing = !source.Has(resolve.RemoteOf(&config.Source{Repo: e.Repo}), config.CleanSubdir(e.Subdir), e.Commit)
 		}
+		r.Readable = r.Readable && !missing
 		switch {
 		case cs.State == catalog.Broken || cs.State == catalog.NotHere:
 		case same && missing:
@@ -218,6 +220,26 @@ func (b tuiBackend) RemoveSource(_ context.Context, name string, r *tui.SourceRe
 	}
 	s.cleanStore()
 	return nil, nil
+}
+
+// SourceSkills is what source skills NAME lists.
+func (b tuiBackend) SourceSkills(_ context.Context, name string) (*tui.SourceOffer, error) {
+	env := loadEnv()
+	if err := env.Fatal(); err != nil {
+		return nil, err
+	}
+	skills, diags, err := sourceSkills(env, name)
+	if err != nil {
+		return nil, errors.New(withoutCommand(err.Error()))
+	}
+	out := &tui.SourceOffer{}
+	for _, sk := range skills {
+		out.Skills = append(out.Skills, tui.OfferedSkill{Name: tui.NewLine(sk.Name), Description: tui.NewLine(sk.Description)})
+	}
+	for _, d := range diags {
+		out.Notes = append(out.Notes, tui.OfferNote{Severity: severities[d.Severity], Text: tui.NewLine(withoutCommand(d.Message))})
+	}
+	return out, nil
 }
 
 // Review fetches source name and reviews it; see appReview.

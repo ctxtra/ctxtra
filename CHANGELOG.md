@@ -11,6 +11,8 @@
 
 - Sources in the app removes the selected source with `x`, after a dialog that lists what goes. The table
   shows the bindings that use each source.
+- Sources in the app lists the selected source's skills with `s`: each name and description, and why a
+  skill takes no name.
 
 ## v0.8.0
 
