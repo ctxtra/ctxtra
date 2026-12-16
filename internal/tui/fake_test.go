@@ -125,7 +125,7 @@ func fakeDoctor() DoctorData {
 		},
 		Failed: []HookRun{
 			{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"), Folder: NewLine("~/dev/acme/web"),
-				Error: NewLine("2 errors: binding infra: security-kit:infra.md not found")},
+				Errors: []Line{NewLine("binding infra: security-kit:infra.md not found"), NewLine("binding infra: security-kit:ops.md not found")}},
 		},
 	}
 }

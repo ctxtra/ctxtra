@@ -73,7 +73,8 @@ type Fix struct {
 type HookRun struct {
 	When                 time.Time
 	Agent, Event, Folder Line
-	Error                Line
+	// Errors are every error of the run.
+	Errors []Line
 }
 
 // goToMsg opens screen, with what action needs for name when the screen
@@ -408,10 +409,13 @@ func (d *doctor) detail() []doctorText {
 	}
 	pr := d.rows[d.sel]
 	if pr.run != nil {
-		return []doctorText{
+		out := []doctorText{
 			{text: pr.run.Agent.String() + " " + pr.run.Event.String() + " in " + pr.run.Folder.String() + ", " + ago(max(d.app.now().Sub(pr.run.When), 0)) + " ago:", kind: textSub},
-			{text: pr.run.Error.String()},
 		}
+		for _, e := range pr.run.Errors {
+			out = append(out, doctorText{text: e.String()})
+		}
+		return out
 	}
 	out := []doctorText{{text: pr.issue.Message.String()}}
 	if len(pr.issue.Agents) > 0 {

@@ -226,20 +226,30 @@ func TestTUIFailedRuns(t *testing.T) {
 		line(hook.Entry{Ts: "2026-12-07T09:00:00Z", Harness: "muse", Event: "SessionStart", Dir: dir("c"), Skipped: "resume"}))
 	var got []string
 	for _, r := range failedRuns(dir("here"), map[string]bool{"doctor reports it": true}) {
-		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), r.Error.String()}, " | "))
+		got = append(got, strings.Join([]string{r.When.Format("15:04"), r.Agent.String(), r.Event.String(), r.Folder.String(), joinErrors(r)}, " | "))
 	}
 	want := []string{
 		"12:40 | codex | SessionStart | ~/here | can't start the update check: permission denied",
 		"12:00 | claude-code | SubagentStart | ~/c | can't read the config",
-		"11:00 | codex | SessionStart | ~/b | 2 errors: binding x: gone",
+		"11:00 | codex | SessionStart | ~/b | binding x: gone / y",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("failed runs:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
+// joinErrors is every error of r, on one line.
+func joinErrors(r tui.HookRun) string {
+	var out []string
+	for _, e := range r.Errors {
+		out = append(out, e.String())
+	}
+	return strings.Join(out, " / ")
+}
+
 // In the folder ctxtra started in, Doctor gets a failed run whose error
-// doctor doesn't report, and not one whose errors doctor reports.
+// doctor doesn't report, and not one whose errors doctor reports. A run
+// with a reported error and one that isn't keeps both.
 func TestTUIFailedRunsHere(t *testing.T) {
 	h := testenv.Home(t)
 	testenv.Config(t, h, `schema: ctxtra/config/v1
@@ -261,8 +271,14 @@ bindings:
 	testenv.Write(t, paths.LogPath(), line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "claude-code", Event: "SessionStart", Dir: paths.Real(h), Errors: []string{msg}})+
 		line(hook.Entry{Ts: "2026-12-07T12:00:00Z", Harness: "codex", Event: "SessionStart", Dir: paths.Real(h), Error: "can't start the update check: permission denied"}))
 	d := doctor(b)
-	if len(d.Failed) != 1 || d.Failed[0].Agent.String() != "codex" || d.Failed[0].Error.String() != "can't start the update check: permission denied" {
+	if len(d.Failed) != 1 || d.Failed[0].Agent.String() != "codex" || joinErrors(d.Failed[0]) != "can't start the update check: permission denied" {
 		t.Errorf("failed runs %+v", d.Failed)
+	}
+	testenv.Write(t, paths.LogPath(), line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "claude-code", Event: "SessionStart", Dir: paths.Real(h),
+		Errors: []string{msg}, Error: "can't start the update check: permission denied"}))
+	d = doctor(b)
+	if want := withoutCommand(msg) + " / can't start the update check: permission denied"; len(d.Failed) != 1 || joinErrors(d.Failed[0]) != want {
+		t.Errorf("failed runs %+v, want one with %q", d.Failed, want)
 	}
 }
 

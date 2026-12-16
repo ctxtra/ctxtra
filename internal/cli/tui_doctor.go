@@ -220,24 +220,23 @@ func failedRuns(dir string, reported map[string]bool) []tui.HookRun {
 			continue
 		}
 		seen[k] = true
-		msg := runError(e)
-		if msg == "" || e.Dir == here && allReported(e, reported) {
+		errs := runErrors(e)
+		if len(errs) == 0 || e.Dir == here && allReported(e, reported) {
 			continue
 		}
 		when, _ := time.Parse(time.RFC3339, e.Ts)
-		out = append(out, tui.HookRun{When: when, Agent: tui.NewLine(e.Harness), Event: tui.NewLine(e.Event),
-			Folder: tui.NewLine(paths.Tilde(e.Dir)), Error: tui.NewLine(msg)})
+		r := tui.HookRun{When: when, Agent: tui.NewLine(e.Harness), Event: tui.NewLine(e.Event), Folder: tui.NewLine(paths.Tilde(e.Dir))}
+		for _, m := range errs {
+			r.Errors = append(r.Errors, tui.NewLine(withoutCommand(m)))
+		}
+		out = append(out, r)
 	}
 	return out
 }
 
 // allReported reports whether doctor reports each error of hook run e.
 func allReported(e hook.Entry, reported map[string]bool) bool {
-	errs := e.Errors
-	if e.Error != "" {
-		errs = append(slices.Clip(errs), e.Error)
-	}
-	for _, m := range errs {
+	for _, m := range runErrors(e) {
 		if !reported[m] {
 			return false
 		}
@@ -245,17 +244,12 @@ func allReported(e hook.Entry, reported map[string]bool) bool {
 	return true
 }
 
-// runError is the error of hook run e, "" when it didn't fail.
-func runError(e hook.Entry) string {
-	switch {
-	case e.Error != "":
-		return withoutCommand(e.Error)
-	case len(e.Errors) == 1:
-		return withoutCommand(e.Errors[0])
-	case len(e.Errors) > 1:
-		return fmt.Sprintf("%d errors: %s", len(e.Errors), withoutCommand(e.Errors[0]))
+// runErrors are the errors of hook run e, none when it didn't fail.
+func runErrors(e hook.Entry) []string {
+	if e.Error != "" {
+		return append(slices.Clip(e.Errors), e.Error)
 	}
-	return ""
+	return e.Errors
 }
 
 // startedAt is when e started, comparable as text; "" when the log doesn't

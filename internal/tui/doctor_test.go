@@ -263,7 +263,7 @@ func TestDoctorRoutesFix(t *testing.T) {
 func TestDoctorFailedRun(t *testing.T) {
 	f := newFake()
 	f.snap.Doctor.Failed = []HookRun{{When: now.Add(-time.Hour), Agent: NewLine("codex"), Event: NewLine("SessionStart"),
-		Folder: NewLine("~/dev/x\n\x1b[31m"), Error: NewLine("can't read the config\nsecond row")}}
+		Folder: NewLine("~/dev/x\n\x1b[31m"), Errors: []Line{NewLine("can't read the config\nsecond row"), NewLine("can't start the update check")}}}
 	f.snap.Doctor.Issues[0].Message = NewLine("evil\nrow\x1b]8;;x\x07")
 	m := testModel(f, 200, 34, false)
 	onProblem(t, m, "Hook run failed")
@@ -271,7 +271,7 @@ func TestDoctorFailedRun(t *testing.T) {
 	checkFrame(t, frame, 200, 34)
 	s := ansi.Strip(frame)
 	for _, want := range []string{`✕  Hook run failed · codex in ~/dev/x\u000a\u001b[31m`, `codex SessionStart in ~/dev/x\u000a\u001b[31m, 1h ago:`,
-		`can't read the config\u000asecond row`, `evil\u000arow\u001b]8;;x\u0007`} {
+		`can't read the config\u000asecond row`, "can't start the update check", `evil\u000arow\u001b]8;;x\u0007`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q:\n%s", want, s)
 		}
