@@ -2,10 +2,12 @@
 
 ## Unreleased
 
+## v0.8.1
+
 - `ctxtra source remove` also removes every part of the config that names the source: binding and
   collection entries from it, the config's skills and MCP servers in it, the entries that name those, and
-  bindings left with nothing. It prints each one, and `--dry-run` prints them without changing anything.
-  Before, those entries stayed in the config as errors.
+  bindings and collections left with nothing. It prints each one, and `--dry-run` prints them without
+  changing anything. Before, those entries stayed in the config as errors.
 
 ### Experimental
 
@@ -14,12 +16,14 @@
   describes the selected row, and has the Agents screen as its second part. Doctor lists only the problems,
   each with its fix on `enter`, including hook runs that failed; source updates show only on Sources. About
   shows the version, links to ctxtra.dev and the GitHub repository, and a newer release. For the install
-  script, `u` updates ctxtra from the app; for a package manager, About shows the upgrade command. The star
-  is hidden once you starred ctxtra. MCP servers no longer shows the last session, and the header no longer
-  says when the state was read.
-- Sources in the app removes the selected source with `x`, after a dialog that lists what goes. The table
-  shows the bindings that use each source.
-- Sources in the app lists the selected source's skills with `s`: each name and description, and why a
+  script, `u` updates ctxtra from the app; for a package manager, About shows the upgrade command. The app
+  checks for an existing star through signed-in `gh` at startup and hides the star once it finds one.
+  MCP servers no longer shows the last session, and the header no longer says when the state was read.
+- About animates the ctxtra wordmark, except with `NO_COLOR`. The key bar keeps its main action, help and
+  quit keys visible in narrow terminals; `?` lists every key.
+- The app's Sources screen removes the selected source with `x`, after a dialog that lists what goes.
+  The table shows the bindings that use each source.
+- The app's Sources screen lists the selected source's skills with `s`: each name and description, and why a
   skill takes no name.
 
 ## v0.8.0
