@@ -111,14 +111,13 @@ func TestSourcesGoldenFrames(t *testing.T) {
 	}
 }
 
-// The table and the card: a repo source with an update says so, and its
-// card names the new commit and when it was found; a dir source whose
-// remotes changed says to trust it again with t, and no command.
+// The table and the card: each row's icon is its state, and the card names
+// a new commit and when it was found; a dir source whose remotes changed
+// says to trust it again with t, and no command.
 func TestSourcesTable(t *testing.T) {
 	m := onSources(newFake(), 120, 34, false)
 	s := plainFrame(m)
-	for _, want := range []string{"team-ctx", "new commit 8b01d77", "3f2a91c → 8b01d77 · found 4m ago", "fetch failed", "read live, no review",
-		"remotes changed: trust it again", "update checks off", "bindings go-repos, review", "collection essentials · repo set services · server jira",
+	for _, want := range []string{"▌ ●  team-ctx", "✕  security-kit", "✓  openspec", "○  dotfiles", "!  notes", "3f2a91c → 8b01d77 · found 4m ago", "bindings go-repos, review", "collection essentials · repo set services · server jira",
 		"5 sources · checked 4m ago"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Sources doesn't show %q:\n%s", want, s)
@@ -562,7 +561,7 @@ func TestReviewAccept(t *testing.T) {
 		t.Errorf("calls %q", got)
 	}
 	s := plainFrame(m)
-	if !strings.Contains(s, "accepted team-ctx 8b01d77") || !strings.Contains(s, "8b01d77  up to date") {
+	if !strings.Contains(s, "accepted team-ctx 8b01d77") || !strings.Contains(s, "accepted 8b01d77") {
 		t.Errorf("Sources doesn't show the accept:\n%s", s)
 	}
 }
@@ -678,7 +677,7 @@ func TestReviewHeaderNotes(t *testing.T) {
 	}
 }
 
-// c checks the selected source; a moved tag shows on its row, and Sources
+// c checks the selected source; a moved tag shows on its card, and Sources
 // counts it.
 func TestSourcesCheckNow(t *testing.T) {
 	f := newFake()
@@ -691,7 +690,7 @@ func TestSourcesCheckNow(t *testing.T) {
 		t.Errorf("calls %q", got)
 	}
 	s := plainFrame(m)
-	if !strings.Contains(s, "the tag moved to c94e2a0") || !strings.Contains(s, "checked security-kit: its newest commit is c94e2a0") {
+	if !strings.Contains(s, "→ c94e2a0") || !strings.Contains(s, "checked security-kit: its newest commit is c94e2a0") {
 		t.Errorf("after the check:\n%s", s)
 	}
 	moved := func(it Item) bool { return it.Title.String() == "Review update · security-kit" }
@@ -1068,7 +1067,7 @@ func TestSourcesDialogEdges(t *testing.T) {
 func TestSourcesBindings(t *testing.T) {
 	m := onSources(newFake(), 120, 34, false)
 	s := plainFrame(m)
-	for _, want := range []string{"BINDINGS", "go-repos +1", "infra", "everywhere", "used by   bindings go-repos, review"} {
+	for _, want := range []string{"BINDINGS", "go-repos, review", "infra", "everywhere", "used by   bindings go-repos, review"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Sources doesn't show %q:\n%s", want, s)
 		}

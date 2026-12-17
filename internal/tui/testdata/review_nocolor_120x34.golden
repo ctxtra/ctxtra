@@ -3,7 +3,7 @@
    │ [1m▸ Files[m                   3 files  [1m  Overview[m                                                                  │   
  > [1m[m│ [7m▌ Overview                       [m  [1mteam-ctx[m  3f2a91c → 8b01d77                                                 │  [1m[m 
    │   [1mM [mgo/style.md          [1m⚠ [m+12 −3  branch main · git@github.com:acme/team-ctx.git                              │   
-   [1m[m[1m[m[1m[m[1m[m[1m[m[1m[m[1m[m│   [1mA [mskills/deploy/SKILL.md  [1m⚠ [m+40                                                                              │  [1m[m[1m[m[1m[m[1m[m[1m[m[1m[m[1m[m 
+   [1m[m[1m[m[1m[m│   [1mA [mskills/deploy/SKILL.md  [1m⚠ [m+40                                                                              │  [1m[m[1m[m[1m[m 
    │   [1mA [mskills/deploy/sync.sh   [1m⚠ [m+18  [1mWhat it changes[m                                                             │   
    [1m[m[7m[m│   + 5 files you don't use          [1m+ [mcollection essentials newly adds skill skills/deploy; binding go-repos    │  [1m[m[7m[m 
    [1m[m[1m[m[1m[m│                                    [1m  [muses it                                                                   │  [1m[m[1m[m[1m[m 

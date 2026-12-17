@@ -881,11 +881,11 @@ that the change isn't left half made. After 10 seconds it quits anyway, in case 
 
 ### Sources in the app
 
-Sources lists your sources: name, what it follows, the accepted commit, its state, the bindings that use it
-and when it was last checked. In a narrow terminal the table leaves out what it follows and the commit.
-When the bindings don't fit, the table shows the first ones and `+N`. The card under the list shows the
-selected source: its commit, what its manifest gives, every binding that uses it, and an update or a failed
-check. The menu counts what needs you: an update to
+Sources lists your sources: an icon for the state, the name and the bindings that use it. `●` is an update
+to review, `!` needs you, `✕` is a failed fetch or an error, `○` is a source read live or not on this
+machine, and `✓` is up to date. When the bindings don't fit, the table shows the first ones and `+N`. The
+card under the list shows the selected source: its commit, what its manifest gives, every binding that uses
+it, and its state, update or failed check. The menu counts what needs you: an update to
 review, a source to review before it is used, a failed fetch, a dir source to trust or trust again, and an
 accepted commit that isn't downloaded.
 

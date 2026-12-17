@@ -3,11 +3,11 @@
              │ [1mThis screen[m                                                  │             
  [7m▎ Sources   [m[1m[m│ [1m↑↓[m        move                                               │  [7m[m[1m[m           
    Context   │ [1menter[m     review                                             │             
-   MCP server[1m[m[1m[m[1m[m[1m[m[1m[m│ [1mc[m         check now                                          │  [1m[m[1m[m[1m[m[1m[m [1mCHECKED[m   
+   MCP server[1m[m[1m[m[1m[m│ [1mc[m         check now                                          │  [1m[m[1m[m[1m[m           
              │ [1ms[m         skills                                             │  ────────   
-   Settings  [1m[m[7m[m│ [1mx[m         remove                                             │  [1m[m[7m 4m     [m   
-   Doctor    [1m[m[1m[m[1m[m│                                                              │  [1m[m[1m[m[1m[m 26h       
-   About     [1m[m[1m[m[1m[m│ [1mEverywhere[m                                                   │  [1m[m[1m[m[1m[m 4m        
+   Settings  [1m[m[7m[m│ [1mx[m         remove                                             │  [1m[m[7m        [m   
+   Doctor    [1m[m[1m[m[1m[m│                                                              │  [1m[m[1m[m[1m[m           
+   About     [1m[m[1m[m[1m[m│ [1mEverywhere[m                                                   │  [1m[m[1m[m[1m[m           
              │ [1m↑/k[m       up                                                 │             
              │ [1m↓/j[m       down                                               │             
              [1m[m│ [1menter/→/l[m open                                               │  [1m[m           

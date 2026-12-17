@@ -440,33 +440,22 @@ func (s *sourcesScreen) View(p theme.Palette, w, h int) []string {
 	return theme.Block(append(s.table(p, w, top, n), below...), w, h, bg)
 }
 
-// table is the sources' table, with rows top to top+n.
+// table is the sources' table, with rows top to top+n. The icon is the
+// state; the card below says the rest.
 func (s *sourcesScreen) table(p theme.Palette, w, top, n int) []string {
-	heads := []string{"", "NAME", "FOLLOWS", "ACCEPTED", "STATE", "BINDINGS", "CHECKED"}
-	widths := []int{3, 15, 13, 9, 0, bindingsWidth, 7}
-	wide := w >= 90
-	if !wide {
-		heads = []string{"", "NAME", "STATE", "BINDINGS", "CHECKED"}
-		widths = []int{3, 15, 0, bindingsWidth, 7}
+	name := theme.Width("NAME")
+	for _, r := range s.data.Sources {
+		name = max(name, theme.Width(r.Name))
 	}
+	// The names keep at most a third of the line; the bindings take the rest.
+	name = min(name+2, max(w/3, 15))
+	bindings := max(w-2-3-name, 1)
 	var rows [][]theme.Cell
 	for _, r := range s.data.Sources[top:min(top+n, len(s.data.Sources))] {
-		icon, state := s.stateCells(p, &r)
-		checked := theme.Cell{C: p.Dim}
-		if !r.Checked.IsZero() {
-			checked.S = s.age(r.Checked)
-		}
-		row := []theme.Cell{icon, {S: r.Name, C: p.Text, Bold: true}}
-		if wide {
-			row = append(row, theme.Cell{S: r.Follows.String(), C: p.Sub}, theme.Cell{S: r.Accepted.String(), C: p.Detail})
-		}
-		rows = append(rows, append(row, state, theme.Cell{S: bindingsCell(r.UsedBy, bindingsWidth-1), C: p.Sub}, checked))
+		rows = append(rows, []theme.Cell{s.icon(p, &r), {S: r.Name, C: p.Text, Bold: true}, {S: bindingsCell(r.UsedBy, bindings-1), C: p.Sub}})
 	}
-	return p.Table(w, heads, widths, rows, s.sel-top)
+	return p.Table(w, []string{"", "NAME", "BINDINGS"}, []int{3, name, 0}, rows, s.sel-top)
 }
-
-// bindingsWidth is the width of the table's BINDINGS column.
-const bindingsWidth = 13
 
 // bindingsCell is the names joined with commas in at most w cells: the
 // names that fit, then +N for the others. The card lists them all.
@@ -490,50 +479,22 @@ func bindingsCell(names []Line, w int) string {
 	return ansi.Truncate(names[0].String(), max(w-theme.Width(more), 1), "…") + more
 }
 
-// stateCells are the icon and the state of a row.
-func (s *sourcesScreen) stateCells(p theme.Palette, r *Source) (icon, state theme.Cell) {
-	warn := func(t string) (theme.Cell, theme.Cell) {
-		return theme.Cell{S: "!", C: p.Warn, Bold: true}, theme.Cell{S: t, C: p.Warn}
-	}
+// icon is a row's state.
+func (s *sourcesScreen) icon(p theme.Palette, r *Source) theme.Cell {
 	if s.checking == r.Name {
-		return theme.Cell{S: "…", C: p.Dim}, theme.Cell{S: "checking…", C: p.Dim}
+		return theme.Cell{S: "…", C: p.Dim}
 	}
 	switch r.State {
 	case SourceUpdate:
-		t := "new commit " + r.Head.String()
-		if strings.HasPrefix(r.Follows.String(), "tag ") {
-			t = "the tag moved to " + r.Head.String()
-		}
-		return theme.Cell{S: "●", C: p.Detail, Bold: true}, theme.Cell{S: t, C: p.Detail}
-	case SourceToReview:
-		return warn("review it to use it")
-	case SourceCheckFailed:
-		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "fetch failed", C: p.Err}
-	case SourceNotDownloaded:
-		return warn("not downloaded")
-	case SourceToTrust:
-		return warn("not trusted: trust it to read it")
-	case SourceTrustAgain:
-		return warn("remotes changed: trust it again")
-	case SourceLive:
-		return theme.Cell{S: "○", C: p.Dim, Bold: true}, theme.Cell{S: "read live, no review", C: p.Dim}
-	case SourceNotHere:
-		return theme.Cell{S: "○", C: p.Dim, Bold: true}, theme.Cell{S: "not on this machine", C: p.Dim}
-	case SourceBroken:
-		return theme.Cell{S: "✕", C: p.Err, Bold: true}, theme.Cell{S: "errors: see Doctor", C: p.Err}
-	case SourceInactive:
-		return warn("not read: see below")
+		return theme.Cell{S: "●", C: p.Detail, Bold: true}
+	case SourceToReview, SourceNotDownloaded, SourceToTrust, SourceTrustAgain, SourceInactive:
+		return theme.Cell{S: "!", C: p.Warn, Bold: true}
+	case SourceCheckFailed, SourceBroken:
+		return theme.Cell{S: "✕", C: p.Err, Bold: true}
+	case SourceLive, SourceNotHere:
+		return theme.Cell{S: "○", C: p.Dim, Bold: true}
 	}
-	ok := theme.Cell{S: "✓", C: p.Ok, Bold: true}
-	switch {
-	case r.Rev:
-		return ok, theme.Cell{S: "changes only when you edit rev", C: p.Dim}
-	case r.ChecksOff:
-		return ok, theme.Cell{S: "update checks off", C: p.Dim}
-	case !r.Dismissed.Empty():
-		return ok, theme.Cell{S: "up to date · " + r.Dismissed.String() + " dismissed", C: p.Dim}
-	}
-	return ok, theme.Cell{S: "up to date", C: p.Dim}
+	return theme.Cell{S: "✓", C: p.Ok, Bold: true}
 }
 
 // card is the selected source in full: where it is, what it gives, who

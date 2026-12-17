@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Experimental
+
+- The app's Sources table shows only an icon for the state, the name and the bindings, so long names and
+  binding lists fit. The card under it shows the rest.
+
 ## v0.8.1
 
 - `ctxtra source remove` also removes every part of the config that names the source: binding and
