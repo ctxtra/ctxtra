@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.8.2
+
 ### Experimental
 
 - The app's Sources table shows only an icon for the state, the name and the bindings, so long names and
