@@ -1858,8 +1858,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   `gh` in the background, at most once per app run. Other screens start no background checks. Git and ssh
   never ask for input in the app terminal. Reviewing, checking and downloading a source, updating ctxtra and
   starring it use the network, each when the user asks.
-- Sources: a table of the config's sources (name, follows, accepted commit, state, bindings, last check;
-  in a narrow terminal without follows and the commit) and a card for the selected one: its commit, what its
+- Sources: a table of the config's sources (an icon for the state, the name and the bindings) and a card for the selected one: its commit, what its
   manifest gives, the bindings that use it and its update or failed check, from the data `source list
   --json` has. The bindings are those that name the source, also through the config's skills, servers and
   collections: the lookup that `source remove` uses. The table cuts them with `+N`; the card lists all. The menu counts an update to review, a source
