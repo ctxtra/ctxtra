@@ -391,9 +391,11 @@ func bindingCard(p theme.Palette, b *Binding, w int) []string {
 				theme.Paint(ansi.Truncate(from, max(w-lw-nw, 1), "…"), p.Dim, c, false))
 		}
 	}
-	items("files", p.Instruction(), b.Files)
-	items("skills", p.Skill, b.Skills)
-	items("servers", p.Server, b.Servers)
+	if !b.Broken {
+		items("files", p.Instruction(), b.Files)
+		items("skills", p.Skill, b.Skills)
+		items("servers", p.Server, b.Servers)
+	}
 	return out
 }
 

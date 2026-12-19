@@ -286,6 +286,7 @@ The command keeps existing comments and writes only when the binding works. It s
 where it applies, and the files, skills and servers a session there gets. `--dry-run` shows the same without
 writing. The same binding again changes nothing; a different binding with that name is an error.
 `ctxtra binding list` lists bindings and `ctxtra binding remove NAME` removes one.
+`ctxtra binding rename NAME NEW-NAME` renames one; the rest of the config stays as written.
 
 ### Your live folder
 
@@ -965,7 +966,7 @@ The card under the list shows the selected binding:
 | Key | Does |
 |---|---|
 | `pgup` `pgdn` | Scroll the card |
-| `r` | Rename the selected binding |
+| `r` | Rename the selected binding, as `ctxtra binding rename NAME NEW-NAME` does |
 | `x` | Remove the selected binding, as `ctxtra binding remove NAME` does |
 
 `r` asks for the new name and changes only the name in the config; the rest of the file stays as written.

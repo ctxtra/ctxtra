@@ -8,6 +8,8 @@
   also works for such a name: it removes the parts that still name it.
 - The ctxtra skill tells agents to show such bindings to the user, and to change or remove them only with
   the user's OK.
+- `ctxtra binding rename NAME NEW-NAME` renames a binding. Only the name changes: the binding's entries, its
+  comments and the rest of the config stay as written.
 
 ### Experimental
 

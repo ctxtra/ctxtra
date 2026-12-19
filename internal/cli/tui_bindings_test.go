@@ -2,6 +2,7 @@ package cli
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -169,17 +170,28 @@ func TestTUIBindingLeftOutAndWarnings(t *testing.T) {
 check-releases: false
 sources:
   iam: {dir: ~/iam}
+  off: {dir: ~/not-here}
 mcp-servers:
   jira: {command: [jira]}
 bindings:
   - name: left-out
     location: {dirs: ['~/**'], repo-sets: ['!missing']}
     instructions: [~/me.md]
+  - name: not-here
+    location: {dirs: ['~/**'], repo-sets: ['!off:services']}
+    instructions: [~/me.md]
   - name: servers
     mcp-servers: [jira, 'iam:jira']
 `)
-	if r := bindingRow(t, "left-out"); !r.Broken {
-		t.Errorf("left-out isn't broken: %+v", r)
+	if r := bindingRow(t, "left-out"); !r.Broken || len(r.Files) != 0 {
+		t.Errorf("left-out isn't left out: %+v", r)
+	}
+	// A ! set of a source that isn't on this machine leaves out the binding
+	// without an error of its own.
+	if r := bindingRow(t, "not-here"); !r.Broken || len(r.Files) != 0 || !slices.ContainsFunc(r.Errors, func(l tui.Line) bool {
+		return strings.Contains(l.String(), "the binding is left out: repo-sets !off:services can't be read")
+	}) {
+		t.Errorf("not-here isn't left out: %+v", r)
 	}
 	if r := bindingRow(t, "servers"); len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0].String(), "iam:jira") {
 		t.Errorf("servers' warnings: %v", r.Warnings)

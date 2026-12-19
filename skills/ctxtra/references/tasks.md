@@ -53,7 +53,8 @@ Read and follow `import.md` in this folder.
    For a shape the flags can't write, give the binding in YAML with `--file FILE`; `--replace` changes an
    existing binding in its place. Read `ctxtra help config` first.
 5. Run `ctxtra context explain DIR` in a folder that should match, and in one that shouldn't.
-6. To remove a binding of the config: `ctxtra binding remove NAME`.
+6. To remove a binding of the config: `ctxtra binding remove NAME`. To rename one:
+   `ctxtra binding rename NAME NEW-NAME`.
 
 ## Add a source repository
 

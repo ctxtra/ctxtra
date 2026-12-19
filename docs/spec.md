@@ -130,7 +130,9 @@ It then prints the binding as written, where it applies (every session, or which
 profiles), and the files, skills and MCP servers a session there gets. Files and skills of a repo source that
 no other binding used get content warnings, as `source add` shows them. `--dry-run` checks and shows the
 binding and writes nothing. `ctxtra binding list` shows the entries as written; `ctxtra binding remove NAME`
-removes one.
+removes one. `ctxtra binding rename NAME NEW-NAME` changes only the name's text: it refuses an invalid name, a
+name another binding has, and a name written with escapes, and changes nothing then. `--dry-run` shows the
+change and writes nothing.
 
 Writers keep text they do not change, including comments and order. A layout they cannot edit safely,
 such as a flow-style root, is refused with an explanation. Write that part in block style or edit it by hand.
@@ -1888,8 +1890,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   nothing. A file that `max-ctx-chars` leaves out is listed and is an error. `pgup` and `pgdn` scroll the
   card. `x` opens a dialog with the binding's text; confirming removes it as `binding remove` does, and when
   its text changed meanwhile it removes nothing and shows the new text. `r` opens a field with the name;
-  `enter` checks the name as `binding add` does and changes only the name's text in the config, and a name in
-  use or written with escapes is an error that changes nothing. A binding whose text can't be found in the
+  `enter` renames the binding as `binding rename` does, and its error keeps the dialog open. A binding whose text can't be found in the
   config, such as one in a flow-style list, has neither key. The menu counts nothing on Bindings: Doctor
   counts the errors.
 - Review: the review of `source update` as data, the same items: the header and its notes, what the

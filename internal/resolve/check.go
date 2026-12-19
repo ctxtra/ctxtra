@@ -13,7 +13,8 @@ import (
 // Alone is what binding b adds by itself, as a session whose conditions
 // all hold would get it, with its errors: for a command that writes a
 // binding, and for doctor, which checks every binding. It reads with its
-// own limits: the limits are per session.
+// own limits: the limits are per session. When a ! repo set that can't be
+// read leaves out b in every session, the trace's Reason says so.
 func (env *Env) Alone(b *config.Binding, in Input) *Result {
 	r := &session{env: env, in: in, dir: in.Dir, repoKnown: true,
 		rd:    env.reader(),
@@ -23,7 +24,7 @@ func (env *Env) Alone(b *config.Binding, in Input) *Result {
 	t := Trace{Origin: b.Name, Matched: true}
 	if !b.Broken() {
 		if b.Location != nil {
-			r.repoSets(b, &t)
+			_, t.Reason = r.repoSets(b, &t)
 		}
 		r.add(b, &t)
 	}

@@ -1,0 +1,57 @@
+# binding rename changes only the binding's name: its comments, its entries
+# and the rest of the config stay as written. A name in use, an invalid
+# name or a binding that isn't there changes nothing.
+
+exec ctxtra binding rename work work-repos --dry-run
+stdout '^would rename binding work to work-repos in ~/.config/ctxtra/config.yaml$'
+stdout '^nothing changed \(--dry-run\)$'
+cmp .config/ctxtra/config.yaml before.yaml
+
+exec ctxtra binding rename work work-repos
+stdout '^renamed binding work to work-repos in ~/.config/ctxtra/config.yaml$'
+cmp .config/ctxtra/config.yaml after.yaml
+exec ctxtra binding list
+stdout '^work-repos: '
+
+exec ctxtra binding rename me me
+stdout '^binding me already has that name; nothing changed$'
+
+! exec ctxtra binding rename me work-repos
+stderr '^ctxtra binding rename: a binding named work-repos already exists'
+! exec ctxtra binding rename me 'my notes'
+stderr 'names are 1 to 64 letters, digits, .'
+! exec ctxtra binding rename nope other
+stderr 'no binding named nope'
+! exec ctxtra binding rename me
+stderr 'expected NEW-NAME'
+cmp .config/ctxtra/config.yaml after.yaml
+
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+bindings:
+  - name: me
+    instructions: [~/me.md]
+  # Work repositories.
+  - name: work   # the main one
+    location: {dirs: ['~/dev/**']}
+    instructions: [~/me.md]
+-- before.yaml --
+schema: ctxtra/config/v1
+bindings:
+  - name: me
+    instructions: [~/me.md]
+  # Work repositories.
+  - name: work   # the main one
+    location: {dirs: ['~/dev/**']}
+    instructions: [~/me.md]
+-- after.yaml --
+schema: ctxtra/config/v1
+bindings:
+  - name: me
+    instructions: [~/me.md]
+  # Work repositories.
+  - name: work-repos   # the main one
+    location: {dirs: ['~/dev/**']}
+    instructions: [~/me.md]
+-- me.md --
+me

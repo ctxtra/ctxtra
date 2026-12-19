@@ -56,6 +56,10 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 			}
 		}
 		for _, t := range res.Trace {
+			if t.Reason != "" {
+				r.Broken = true
+				errs = append(errs, "the binding is left out: "+t.Reason)
+			}
 			for _, u := range t.Unavailable {
 				errs = append(errs, fmt.Sprintf("source %s can't be used here: %s", u, env.Catalog.Source(u).Why))
 			}
@@ -68,6 +72,10 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 			if !slices.Contains(r.Errors, l) {
 				r.Errors = append(r.Errors, l)
 			}
+		}
+		if r.Broken {
+			// A binding that an error leaves out adds nothing.
+			res.Files, res.Dropped, res.Skills, res.MCPServers, res.MCPConflicts = nil, nil, nil, nil, nil
 		}
 		for _, c := range res.MCPConflicts {
 			r.Warnings = append(r.Warnings, tui.NewLine(c.Notice()))
@@ -180,13 +188,9 @@ func (b tuiBackend) RemoveBinding(_ context.Context, name string, r *tui.Binding
 	return nil, err
 }
 
-// RenameBinding gives binding name the name to, as the config editor
-// writes it: only the name's text changes.
+// RenameBinding gives binding name the name to, as binding rename does.
 func (b tuiBackend) RenameBinding(_ context.Context, name, to string) error {
-	if err := config.CheckName(to); err != nil {
-		return err
-	}
 	var out bytes.Buffer
 	s := newSources(IO{In: strings.NewReader(""), Out: &out, Err: &out})
-	return s.write(func(tx *edit.Tx) error { return tx.Config.Rename(config.Bindings, name, to) })
+	return s.write(func(tx *edit.Tx) error { return renameBinding(tx.Config, name, to) })
 }
