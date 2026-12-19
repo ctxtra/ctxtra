@@ -429,10 +429,10 @@ func (s *sourcesScreen) View(p theme.Palette, w, h int) []string {
 	}
 	if len(s.data.Sources) == 0 {
 		out := text("No sources in the config.", p.Sub)
-		return theme.Block(append(out, s.noteLines(p, w)...), w, h, bg)
+		return theme.Block(append(out, noteLines(p, w, s.note, s.failed)...), w, h, bg)
 	}
 	below := append([]string{theme.Space(w, bg)}, s.card(p, w)...)
-	below = append(below, s.noteLines(p, w)...)
+	below = append(below, noteLines(p, w, s.note, s.failed)...)
 	// The table keeps at least three rows; what is below it gives way.
 	below = below[:min(len(below), max(h-2-min(len(s.data.Sources), 3), 0))]
 	n := max(h-2-len(below), 1)
@@ -627,26 +627,6 @@ func joinSep(ls []Line, sep string) string {
 		ss[i] = l.String()
 	}
 	return strings.Join(ss, sep)
-}
-
-// noteLines are the last action's note.
-func (s *sourcesScreen) noteLines(p theme.Palette, w int) []string {
-	if s.note == "" {
-		return nil
-	}
-	bg := p.Bg
-	icon, fg := "✓ ", p.Ok
-	if s.failed {
-		icon, fg = "✕ ", p.Err
-	}
-	out := []string{theme.Space(w, bg)}
-	for i, l := range theme.Wrap(NewLine(s.note).String(), w-6) {
-		if i > 0 {
-			icon = "  "
-		}
-		out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(icon, fg, bg, true), theme.Paint(l, fg, bg, false)))
-	}
-	return out
 }
 
 // sourcesAttention is what needs the user on Sources: updates to review,

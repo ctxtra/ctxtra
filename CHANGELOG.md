@@ -8,11 +8,16 @@
   also works for such a name: it removes the parts that still name it.
 - The ctxtra skill tells agents to show such bindings to the user, and to change or remove them only with
   the user's OK.
+- `ctxtra binding rename NAME NEW-NAME` renames a binding. Only the name changes: the binding's entries, its
+  comments and the rest of the config stay as written.
 
 ### Experimental
 
 - The app's Sources table shows the checkmark of an up-to-date source in gray, like other sources that need
   nothing, so it no longer looks like the green update dot.
+- The app has a Bindings screen, after Sources. It lists the config's bindings with the sources each uses
+  and how many files, skills and MCP servers it adds. The card shows the binding's raw YAML, its targets,
+  the context it adds, and its errors and warnings. `r` renames a binding and `x` removes one.
 
 ## v0.8.2
 

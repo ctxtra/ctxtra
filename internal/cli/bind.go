@@ -686,6 +686,45 @@ func bindingRemove(stdio IO, name string, dryRun bool) int {
 	return 0
 }
 
+// bindingRename is binding rename: it changes the name of one of the
+// config's bindings, and only the name's text.
+func bindingRename(stdio IO, name, to string, dryRun bool) int {
+	s := newSources(stdio)
+	if dryRun || name == to {
+		data, err := readConfig(s.file)
+		if err != nil {
+			return s.fail("binding rename", err)
+		}
+		ed, err := config.NewEditor(data)
+		if err == nil {
+			err = renameBinding(ed, name, to)
+		}
+		switch {
+		case err != nil:
+			return s.fail("binding rename", err)
+		case name == to:
+			fmt.Fprintf(s.Out, "binding %s already has that name; nothing changed\n", name)
+		default:
+			fmt.Fprintf(s.Out, "would rename binding %s to %s in %s\nnothing changed (--dry-run)\n", name, to, paths.Tilde(s.file))
+		}
+		return 0
+	}
+	if err := s.write(func(tx *edit.Tx) error { return renameBinding(tx.Config, name, to) }); err != nil {
+		return s.fail("binding rename", err)
+	}
+	fmt.Fprintf(s.Out, "renamed binding %s to %s in %s\n", name, to, paths.Tilde(s.file))
+	return 0
+}
+
+// renameBinding gives binding name of ed's config the name to, once to is
+// a name the config takes.
+func renameBinding(ed *config.Editor, name, to string) error {
+	if err := config.CheckName(to); err != nil {
+		return err
+	}
+	return ed.Rename(config.Bindings, name, to)
+}
+
 func (a *app) bindingCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:                   "binding",
@@ -777,6 +816,20 @@ in its place, and adds it when there is none.`,
 		}),
 	}
 	remove.Flags().BoolVar(&removeDry, "dry-run", false, "show the change; change nothing")
-	c.AddCommand(add, list, remove)
+	var renameDry bool
+	rename := &cobra.Command{
+		Use:   "rename NAME NEW-NAME",
+		Short: "Rename a binding",
+		Long: `Rename changes only the binding's name in the config: its entries, its comments
+and the rest of the file stay as written. A name that another binding has is
+refused.`,
+		Example: `  ctxtra binding rename work work-repos`,
+		Args:    exactly("NAME", "NEW-NAME"),
+		RunE: a.run(func(_ *cobra.Command, args []string) error {
+			return code(bindingRename(a.IO, args[0], args[1], renameDry))
+		}),
+	}
+	rename.Flags().BoolVar(&renameDry, "dry-run", false, "show the change; change nothing")
+	c.AddCommand(add, list, remove, rename)
 	return c
 }

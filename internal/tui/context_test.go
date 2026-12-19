@@ -212,7 +212,7 @@ func TestContextRun(t *testing.T) {
 	f := newFake()
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: time.Now}, true), teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) }, teatest.WithDuration(10*time.Second))
-	for _, k := range []tea.KeyPressMsg{kDown, kEnter, kP, kDown, kDown, kSpace, kEnter} {
+	for _, k := range []tea.KeyPressMsg{kDown, kDown, kEnter, kP, kDown, kDown, kSpace, kEnter} {
 		tm.Send(k)
 	}
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("oncall.md")) }, teatest.WithDuration(10*time.Second))

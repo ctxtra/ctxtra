@@ -535,7 +535,7 @@ func TestAboutCopy(t *testing.T) {
 	tm := teatest.NewTestModel(t, newModel(&app{backend: f, ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
-	for range 5 {
+	for range 6 {
 		tm.Send(kDown)
 	}
 	tm.Send(kEnter)

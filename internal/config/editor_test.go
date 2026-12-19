@@ -745,3 +745,82 @@ func TestEditorAppendTo(t *testing.T) {
 		})
 	}
 }
+
+// Text is a binding as written: its comments above it and inside it, at
+// the indentation of a binding of its own. A flow list has no text.
+func TestEditorText(t *testing.T) {
+	data := `schema: ctxtra/config/v1
+sources:
+  team: {repo: github.com/acme/team}
+bindings:
+  - name: me
+    instructions: [~/me.md]
+
+  # Go repositories only.
+  - name: go
+    location:
+      repos: [github.com/acme/*]   # all of them
+    # The style guide.
+    instructions: ['team:go.md']
+  # trailing comment
+`
+	e := editor(t, data)
+	got, err := e.Text(Bindings, "go")
+	want := "# Go repositories only.\n- name: go\n  location:\n    repos: [github.com/acme/*]   # all of them\n  # The style guide.\n  instructions: ['team:go.md']\n"
+	if err != nil || got != want {
+		t.Errorf("Text(go) = %q, %v; want %q", got, err, want)
+	}
+	if got, err := e.Text(Bindings, "me"); err != nil || got != "- name: me\n  instructions: [~/me.md]\n" {
+		t.Errorf("Text(me) = %q, %v", got, err)
+	}
+	var nf *NotFoundError
+	if _, err := e.Text(Bindings, "nope"); !errors.As(err, &nf) {
+		t.Errorf("Text(nope) = %v, want NotFoundError", err)
+	}
+	if _, err := editor(t, "schema: ctxtra/config/v1\nbindings: [{name: me, instructions: [a.md]}]\n").Text(Bindings, "me"); err == nil {
+		t.Error("Text of a flow list has no error")
+	}
+}
+
+// Rename changes only the text of the name: comments, layout and the other
+// bindings stay. A name that needs quotes gets them; a name in use, or one
+// written with escapes, is an error and changes nothing.
+func TestEditorRename(t *testing.T) {
+	data := `schema: ctxtra/config/v1
+bindings:
+  # Go repositories only.
+  - name: go   # the main one
+    instructions: [~/go.md]
+  - {name: 'me', instructions: [~/me.md]}
+  - name: "esc\x61ped"
+    instructions: [~/x.md]
+`
+	e := editor(t, data)
+	if err := e.Rename(Bindings, "go", "go-repos"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Rename(Bindings, "me", "1.5"); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(strings.Replace(data, "name: go   #", "name: go-repos   #", 1), "{name: 'me',", "{name: '1.5',", 1)
+	if got := string(e.Bytes()); got != want {
+		t.Errorf("after the renames:\n%s\nwant:\n%s", got, want)
+	}
+	if got := bindingNames(t, e); !slices.Equal(got, []string{"go-repos", "1.5", "escaped"}) {
+		t.Errorf("names %q", got)
+	}
+	var exists *ExistsError
+	if err := e.Rename(Bindings, "go-repos", "1.5"); !errors.As(err, &exists) {
+		t.Errorf("rename to a name in use: %v", err)
+	}
+	if err := e.Rename(Bindings, "escaped", "plain"); err == nil {
+		t.Error("rename of a name written with escapes has no error")
+	}
+	var nf *NotFoundError
+	if err := e.Rename(Bindings, "nope", "x"); !errors.As(err, &nf) {
+		t.Errorf("rename of a missing binding: %v", err)
+	}
+	if string(e.Bytes()) != want {
+		t.Errorf("a failed rename changed the text:\n%s", e.Bytes())
+	}
+}

@@ -94,6 +94,7 @@ func (b tuiBackend) Snapshot(ctx context.Context) (*tui.Snapshot, error) {
 
 	s.Doctor, s.Agents = b.healthData(env)
 	s.Sources = b.sourcesData(env)
+	s.Bindings = b.bindingsData(env)
 	s.Context = b.contextData(env, agent, active)
 	s.MCP = b.mcpData(env, s)
 	s.Profiles = b.profilesData(env, active)

@@ -286,6 +286,7 @@ The command keeps existing comments and writes only when the binding works. It s
 where it applies, and the files, skills and servers a session there gets. `--dry-run` shows the same without
 writing. The same binding again changes nothing; a different binding with that name is an error.
 `ctxtra binding list` lists bindings and `ctxtra binding remove NAME` removes one.
+`ctxtra binding rename NAME NEW-NAME` renames one; the rest of the config stays as written.
 
 ### Your live folder
 
@@ -767,7 +768,7 @@ error.
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 When the last release check found a newer release, an arrow and the release follow the version.
-The app opens Sources. The menu lists Sources, Context and MCP servers, then Settings, Doctor and About.
+The app opens Sources. The menu lists Sources, Bindings, Context and MCP servers, then Settings, Doctor and About.
 
 **Get started** opens instead while no agent is set up, and is first in the menu until you quit the app. It
 lists the agents found on this machine and ctxtra's skills, each checked. Press `space` to uncheck one, and
@@ -945,6 +946,34 @@ the review can't be accepted or dismissed until `r` reviews it again.
 `t` opens a dialog with the folder and the remotes of its repository. Trusting records exactly those.
 When they don't all fit, `t` shows the rest first. When they changed while the dialog was open, nothing is
 trusted and the dialog shows the new ones.
+
+### Bindings in the app
+
+Bindings lists the bindings of your config in their order, which is the order of their text in a session.
+Each row has an icon, the name, how many files, skills and MCP servers the binding adds, and the sources it
+uses. `✕` is a binding that an error leaves out, `!` one with an error or a warning, and `✓` one without
+either.
+
+The card under the list shows the selected binding:
+
+- Its errors and warnings, such as an MCP server that another server of the binding hides.
+- Raw YAML: the binding as written in the config, with its comments.
+- Targets: its folders, repositories, profiles and agents. A repo set shows its entries. `except` marks a
+  `!` entry. A binding without conditions applies in every session.
+- Context: its files, skills and MCP servers, after collections, patterns and `!` entries, each with its
+  source. This is what a session gets where the binding applies, wherever you started the app.
+
+| Key | Does |
+|---|---|
+| `pgup` `pgdn` | Scroll the card |
+| `r` | Rename the selected binding, as `ctxtra binding rename NAME NEW-NAME` does |
+| `x` | Remove the selected binding, as `ctxtra binding remove NAME` does |
+
+`r` asks for the new name and changes only the name in the config; the rest of the file stays as written.
+`x` first shows the binding that goes. Nothing changes until you press `x` again. If the binding changed
+meanwhile, it removes nothing and shows it as it is now. The binding's sources and files stay. A binding
+whose text the app can't find in the config, such as one in a list written in flow style (`[...]`), can't
+be renamed or removed in the app.
 
 The app reads only local files when it opens and when you move between screens. It uses the network
 only when you review, check or download a source, update ctxtra, or star it, and for the star check
