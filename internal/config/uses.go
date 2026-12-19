@@ -9,6 +9,9 @@ import (
 // the source takes out of the config so that nothing names it any more.
 type SourceUses struct {
 	Source string
+	// Missing is set when the config has no source of that name: only the
+	// parts that still name it go.
+	Missing bool
 	// Parts are the parts that lose entries or go, by section in file
 	// order: skills, mcp-servers, collections, bindings.
 	Parts []UsePart
@@ -46,7 +49,12 @@ type UseEntry struct {
 // location has no dirs and no positive repository entry but the source's
 // repo sets: it applied only there. Patterns over names stay, and so do bindings without a name.
 func (c *Config) SourceUses(name string) *SourceUses {
-	u := &SourceUses{Source: name}
+	u := &SourceUses{Source: name, Missing: c.Source(name) == nil}
+	if u.Missing && CheckName(name) != nil {
+		// No entry can name it, and "" would match the MCP servers that use
+		// no source.
+		return u
+	}
 	of := func(e Entry) bool { return e.InSource && e.Source == name }
 	skills, servers, colls := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, s := range c.Skills {
@@ -244,7 +252,8 @@ func locationUses(l *Location, of func(Entry) bool) (why string, gone bool, out 
 	return "", false, out
 }
 
-// Remove takes the source and its uses out of the config that ed edits.
+// Remove takes the source, unless it is missing, and its uses out of the
+// config that ed edits.
 func (u *SourceUses) Remove(ed *Editor) error {
 	for _, p := range u.Parts {
 		if p.Gone {
@@ -267,5 +276,49 @@ func (u *SourceUses) Remove(ed *Editor) error {
 			}
 		}
 	}
+	if u.Missing {
+		return nil
+	}
 	return ed.Remove(Sources, u.Source)
+}
+
+// MissingSources are the valid source names, sorted, that SOURCE:VALUE
+// entries and MCP servers of the config use but that no source of the
+// config has.
+func (c *Config) MissingSources() []string {
+	var out []string
+	add := func(name string) {
+		if CheckName(name) == nil && c.Source(name) == nil && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	entries := func(list []Entry) {
+		for _, e := range list {
+			if e.InSource {
+				add(e.Source)
+			}
+		}
+	}
+	content := func(ct Content) {
+		for _, l := range [][]Entry{ct.Collections, ct.Instructions, ct.Skills, ct.SkillDirs, ct.MCPServers} {
+			entries(l)
+		}
+	}
+	for _, s := range c.Skills {
+		entries([]Entry{s.Folder})
+	}
+	for _, s := range c.MCPServers {
+		add(s.UseSource)
+	}
+	for _, col := range c.Collections {
+		content(col.Content)
+	}
+	for _, b := range c.Bindings {
+		content(b.Content)
+		if b.Location != nil {
+			entries(b.Location.RepoSets)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

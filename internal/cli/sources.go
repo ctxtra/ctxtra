@@ -965,16 +965,17 @@ func trustTarget(env *resolve.Env, name string) (src *config.Source, real string
 
 // removeSource is source remove: the source, its lock entry and every
 // part of the config that names it go, in one write; see
-// config.SourceUses.
+// config.SourceUses. A name that the config has no source of but still
+// names loses only those parts.
 func (s *sources) removeSource(name string, dryRun bool) error {
 	env, err := s.load()
 	if err != nil {
 		return err
 	}
-	if env.Config.Source(name) == nil {
+	u := env.Config.SourceUses(name)
+	if u.Missing && len(u.Parts) == 0 {
 		return fmt.Errorf("no source named %s in %s", name, paths.Tilde(s.file))
 	}
-	u := env.Config.SourceUses(name)
 	verb := "would remove"
 	if !dryRun {
 		verb = "removed"
@@ -985,7 +986,9 @@ func (s *sources) removeSource(name string, dryRun bool) error {
 			return err
 		}
 	}
-	fmt.Fprintf(s.Out, "%s source %s from %s\n", verb, name, paths.Tilde(s.file))
+	if !u.Missing {
+		fmt.Fprintf(s.Out, "%s source %s from %s\n", verb, name, paths.Tilde(s.file))
+	}
 	for _, l := range usesLines(u) {
 		fmt.Fprintf(s.Out, "%s %s\n", verb, l)
 	}
@@ -1002,14 +1005,15 @@ func (s *sources) removeSource(name string, dryRun bool) error {
 	return nil
 }
 
-// removeUses takes source name and its uses out of the config of tx, as
-// the config is under the write's lock, and returns the uses.
+// removeUses takes source name, if the config has it, and its uses out of
+// the config of tx, as the config is under the write's lock, and returns
+// the uses.
 func removeUses(tx *edit.Tx, opts config.Options, name string) (*config.SourceUses, error) {
 	c := config.Parse(tx.Config.Bytes(), opts)
-	if c.Source(name) == nil {
+	u := c.SourceUses(name)
+	if u.Missing && len(u.Parts) == 0 {
 		return nil, fmt.Errorf("the config has no source %s", name)
 	}
-	u := c.SourceUses(name)
 	return u, u.Remove(tx.Config)
 }
 

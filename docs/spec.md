@@ -285,7 +285,7 @@ lock entry have not changed during the review; otherwise it stops and asks the u
 | `ctxtra source update --dry-run [NAME]...` | Review without accepting or dismissing; writes only to the cache. Takes `--json` and `--full`. |
 | `ctxtra source download [NAME]...` | Download exactly the lock's commits. |
 | `ctxtra source trust NAME` | Record a dir source's remotes for live reading. |
-| `ctxtra source remove NAME` | Remove the source, its lock entry and every part of the config that names it; print each. |
+| `ctxtra source remove NAME` | Remove the source, its lock entry and every part of the config that names it; print each. For a name the config has no source of, remove only the parts that still name it. |
 | `ctxtra source validate DIR` | Validate the one manifest at DIR, without config, trust or network. |
 
 `source add`, `source remove` and `source trust` take `--dry-run`. A source removal is one write of the
@@ -297,6 +297,12 @@ either check can make the location hold; a binding whose location is left with n
 doesn't apply everywhere. A `!` entry left with nothing to leave out goes too, so the parts that stay have
 no new errors. Patterns over names and bindings without a
 name stay. Source credentials remain until explicitly removed.
+
+The config can still name a source it doesn't have, after a hand edit that deletes or renames it. Each such
+entry is an error that leaves out that entry. `doctor` also prints a `NOTE` for each such name: the parts that
+use it, also bindings through a collection, that they load nothing from it, that a source added later under
+that name would be loaded, and the fix. `source remove NAME` then removes those parts as above, and prints no
+line for the source. When nothing names it, the command exits 1.
 
 ### Import from an install line
 
@@ -819,7 +825,8 @@ Each session error ends with the agents that have it, such as `(codex)`; errors 
 agent there have none. Agents whose sessions get the same files, skills and servers are listed together;
 otherwise each agent's are listed under its name. With no agent set up, it checks a session of no agent, where
 bindings with agents don't apply. `doctor --json` has the list in `sessions`, each with its `agent`, `files` and
-`skills`.
+`skills`. For each source that the config names but doesn't have, `doctor` adds a notice; see
+[Commands](#commands) for `source remove`.
 
 `profiles: [iam]` holds when `iam` is active; `profiles: ['!oncall']` holds when `oncall` is not. Names
 are case-sensitive.
