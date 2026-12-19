@@ -690,11 +690,7 @@ func bindingRemove(stdio IO, name string, dryRun bool) int {
 // config's bindings, and only the name's text.
 func bindingRename(stdio IO, name, to string, dryRun bool) int {
 	s := newSources(stdio)
-	if name == to {
-		fmt.Fprintf(s.Out, "binding %s already has that name; nothing changed\n", name)
-		return 0
-	}
-	if dryRun {
+	if dryRun || name == to {
 		data, err := readConfig(s.file)
 		if err != nil {
 			return s.fail("binding rename", err)
@@ -703,10 +699,14 @@ func bindingRename(stdio IO, name, to string, dryRun bool) int {
 		if err == nil {
 			err = renameBinding(ed, name, to)
 		}
-		if err != nil {
+		switch {
+		case err != nil:
 			return s.fail("binding rename", err)
+		case name == to:
+			fmt.Fprintf(s.Out, "binding %s already has that name; nothing changed\n", name)
+		default:
+			fmt.Fprintf(s.Out, "would rename binding %s to %s in %s\nnothing changed (--dry-run)\n", name, to, paths.Tilde(s.file))
 		}
-		fmt.Fprintf(s.Out, "would rename binding %s to %s in %s\nnothing changed (--dry-run)\n", name, to, paths.Tilde(s.file))
 		return 0
 	}
 	if err := s.write(func(tx *edit.Tx) error { return renameBinding(tx.Config, name, to) }); err != nil {

@@ -131,8 +131,8 @@ profiles), and the files, skills and MCP servers a session there gets. Files and
 no other binding used get content warnings, as `source add` shows them. `--dry-run` checks and shows the
 binding and writes nothing. `ctxtra binding list` shows the entries as written; `ctxtra binding remove NAME`
 removes one. `ctxtra binding rename NAME NEW-NAME` changes only the name's text: it refuses an invalid name, a
-name another binding has, and a name written with escapes, and changes nothing then. `--dry-run` shows the
-change and writes nothing.
+name another binding has, and a name written with escapes, and changes nothing then. A binding with errors
+can be renamed: the rename adds none. `--dry-run` shows the change and writes nothing.
 
 Writers keep text they do not change, including comments and order. A layout they cannot edit safely,
 such as a flow-style root, is refused with an explanation. Write that part in block style or edit it by hand.

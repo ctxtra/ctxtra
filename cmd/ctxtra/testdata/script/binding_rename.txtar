@@ -15,6 +15,10 @@ stdout '^work-repos: '
 
 exec ctxtra binding rename me me
 stdout '^binding me already has that name; nothing changed$'
+! exec ctxtra binding rename nope nope
+stderr 'no binding named nope'
+! exec ctxtra binding rename 'my notes' 'my notes'
+stderr 'names are 1 to 64 letters, digits, .'
 
 ! exec ctxtra binding rename me work-repos
 stderr '^ctxtra binding rename: a binding named work-repos already exists'
@@ -25,6 +29,15 @@ stderr 'no binding named nope'
 ! exec ctxtra binding rename me
 stderr 'expected NEW-NAME'
 cmp .config/ctxtra/config.yaml after.yaml
+
+# A binding with an error can be renamed: the rename adds none. --dry-run
+# says the same as the rename.
+cp broken.yaml .config/ctxtra/config.yaml
+exec ctxtra binding rename broken fixed --dry-run
+stdout '^would rename binding broken to fixed'
+exec ctxtra binding rename broken fixed
+stdout '^renamed binding broken to fixed'
+grep '^  - name: fixed$' .config/ctxtra/config.yaml
 
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1
@@ -52,6 +65,12 @@ bindings:
   # Work repositories.
   - name: work-repos   # the main one
     location: {dirs: ['~/dev/**']}
+    instructions: [~/me.md]
+-- broken.yaml --
+schema: ctxtra/config/v1
+bindings:
+  - name: broken
+    agents: [not-an-agent]
     instructions: [~/me.md]
 -- me.md --
 me

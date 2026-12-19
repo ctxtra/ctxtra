@@ -172,7 +172,7 @@ func (e *Editor) Text(s Section, name string) (string, error) {
 // name's text: every other byte stays as it is. A name that is there
 // already is an *ExistsError. A name written in a way the editor can't
 // find again, such as with escapes, is an error, and the text stays as it
-// was.
+// was. The entry's own errors don't stop it: a rename adds none.
 func (e *Editor) Rename(s Section, old, new string) error {
 	c, i, err := e.find(s, old)
 	switch {
@@ -216,11 +216,7 @@ func (e *Editor) Rename(s Section, old, new string) error {
 	_, wc, _ := e.section(want, s)
 	n := nameNode(wc, s, i)
 	n.Value, n.Style, n.Tag = new, yamlx.Text(new).Style, "!!str"
-	if err := e.keep(s, []byte(strings.Join(lines, "")), want); err != nil {
-		return err
-	}
-	e.changed = append(e.changed, yamlx.Part{Kind: s.Kind(), Name: new})
-	return nil
+	return e.keep(s, []byte(strings.Join(lines, "")), want)
 }
 
 // nameNode is the scalar that names entry i of section node c: a binding's
