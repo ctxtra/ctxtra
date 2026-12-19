@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.8.3
+
 - `ctxtra doctor` prints a note for each source that the config names but doesn't have, for example after
   a hand edit deleted or renamed it. The note names the bindings and other parts that use it, says that a
   source added later under that name would be loaded, and gives the fix. `ctxtra source remove NAME` now
