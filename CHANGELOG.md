@@ -9,6 +9,11 @@
 - The ctxtra skill tells agents to show such bindings to the user, and to change or remove them only with
   the user's OK.
 
+### Experimental
+
+- The app's Sources table shows the checkmark of an up-to-date source in gray, like other sources that need
+  nothing, so it no longer looks like the green update dot.
+
 ## v0.8.2
 
 ### Experimental
