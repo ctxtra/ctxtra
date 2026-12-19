@@ -2,10 +2,10 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
    Sources       [1m3 [m    [1mSettings[m                                                                                         
-   Browse                                                                                                               
-   Bindings              Check releases                yes (default)                                                    
-   Context               Max ctx chars                 40000                                                            
-   MCP servers   [1m2 [m      Message: max instructions     30 (default)                                                     
+   Bindings                                                                                                             
+   Context               Check releases                yes (default)                                                    
+   MCP servers   [1m2 [m      Max ctx chars                 40000                                                            
+   Browse                Message: max instructions     30 (default)                                                     
                          Message: max skills           30 (default)                                                     
  > Settings      1       ctxtra skill                  enabled                                                          
    Doctor        [1m4 [m      ctxtra-follow skill           enabled                                                          

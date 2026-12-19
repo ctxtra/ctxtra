@@ -30,7 +30,7 @@ func fakeBrowse() BrowseData {
 	skill := item(Skill, "team-ctx", "deploy", "Deploy a service to staging or production with the team's checks", "go-repos")
 	skill.Path = NewLine("skills/deploy")
 	essentials := item(Collection, "team-ctx", "essentials", "", "go-repos")
-	essentials.About = NewLine("adds 3 files, 1 skill and 1 MCP server")
+	essentials.About = NewLine("3 files, 1 skill and 1 MCP server")
 	jira := item(Server, "team-ctx", "jira", "Jira of the platform team")
 	jira.About, jira.Unapproved = NewLine("remote · https://mcp.acme.dev/jira"), true
 	services := item(RepoSet, "team-ctx", "services", "", "go-repos")
@@ -213,7 +213,7 @@ func TestBrowseAdd(t *testing.T) {
 	if !slices.Equal(f.brw.added, []string{"go-repos team-ctx:go/testing.md"}) || len(m.dialogs) > 0 {
 		t.Fatalf("added %v, dialogs %d", f.brw.added, len(m.dialogs))
 	}
-	if s := plainFrame(m); !strings.Contains(s, "added team-ctx:go/testing.md to go-repos") || !strings.Contains(s, "Used by go-repos.") {
+	if s := plainFrame(m); !strings.Contains(s, "added team-ctx:go/testing.md to go-repos") || !strings.Contains(s, "used by   go-repos") {
 		t.Errorf("after the add:\n%s", s)
 	}
 
@@ -231,7 +231,7 @@ func TestBrowseReloadKeepsSelection(t *testing.T) {
 	f.brw.data.Items = append([]BrowseItem{review}, f.brw.data.Items...)
 	m := onBrowse(f, 120, 34, false)
 	press(m, kDown, kDown, kDown, kCtrlR)
-	if s := plainFrame(m); !strings.Contains(s, "skill of team-ctx") || !strings.Contains(s, "Review a change against the team's rules") {
+	if s := plainFrame(m); !strings.Contains(s, "type      skill") || !strings.Contains(s, "Review a change against the team's rules") {
 		t.Errorf("after a reload:\n%s", s)
 	}
 }

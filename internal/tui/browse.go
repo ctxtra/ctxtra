@@ -362,7 +362,8 @@ func (s *browseScreen) Status(p theme.Palette) (string, string) {
 
 func (s *browseScreen) View(p theme.Palette, w, h int) []string {
 	bg := p.Bg
-	out := []string{s.searchRow(p, w), theme.Space(w, bg)}
+	out := []string{theme.Row(w, bg, theme.Space(2, bg), theme.Paint("Find what your sources offer and add it to your bindings.", p.Sub, bg, false)),
+		theme.Space(w, bg), s.searchRow(p, w), theme.Space(w, bg)}
 	para := func(text string, fg color.Color) {
 		for _, l := range theme.Wrap(text, w-4) {
 			out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, fg, bg, false)))
@@ -402,8 +403,17 @@ func (s *browseScreen) View(p theme.Palette, w, h int) []string {
 		return theme.Block(slices.Concat(out, capped, note), w, h, bg)
 	}
 
-	card := s.card(p, w)
-	rows := max(h-len(out)-2-1-len(card)-len(capped)-len(note), 3)
+	// On a short terminal the description goes first, then the card's
+	// title keeps one line, so that the card shows in full.
+	card := s.card(p, w, 2)
+	room := func() int { return h - len(out) - 2 - 1 - len(card) - len(capped) - len(note) }
+	if room() < 3 {
+		out = out[2:]
+	}
+	if room() < 3 {
+		card = s.card(p, w, 1)
+	}
+	rows := max(room(), 3)
 	s.page = rows
 	s.top = min(max(s.top, s.sel-rows+1), s.sel)
 	s.top = max(min(s.top, len(s.shown)-rows), 0)
@@ -488,8 +498,10 @@ func kindWord(k EntryKind) string {
 	return map[EntryKind]string{Instruction: "file", Skill: "skill", Server: "MCP server", Collection: "collection", RepoSet: "repo set"}[k]
 }
 
-// card is the selected item in full.
-func (s *browseScreen) card(p theme.Palette, w int) []string {
+// card is the selected item in full: its name and title, cut to
+// titleLines, then labeled rows that say what it is, where it comes from
+// and who uses it.
+func (s *browseScreen) card(p theme.Palette, w, titleLines int) []string {
 	it := s.item()
 	if it == nil {
 		return nil
@@ -497,43 +509,56 @@ func (s *browseScreen) card(p theme.Palette, w int) []string {
 	c := p.Raised
 	iw := w - 4
 	icon, ic := kindIcon(p, it.Kind)
-	what := kindWord(it.Kind) + " of " + it.Source.String()
-	head := theme.Paint(icon+" ", ic, c, true) + theme.Paint(ansi.Truncate(it.Name.String(), max(iw-theme.Width(what)-4, 4), "…"), p.Text, c, true)
-	lines := []string{theme.Split(head, theme.Paint(what, p.Dim, c, false), iw, c)}
-	para := func(text string, fg color.Color, most int) {
-		ls := theme.Wrap(text, iw)
-		if len(ls) > most {
-			ls = append(ls[:most-1], ansi.Truncate(strings.Join(ls[most-1:], " "), iw, "…"))
+	lines := []string{theme.Paint(icon+" ", ic, c, true) + theme.Paint(ansi.Truncate(it.Name.String(), max(iw-2, 4), "…"), p.Text, c, true)}
+	if t := it.Title.String(); t != "" {
+		ls := theme.Wrap(t, iw)
+		if len(ls) > titleLines {
+			ls = append(ls[:titleLines-1], ansi.Truncate(strings.Join(ls[titleLines-1:], " "), iw, "…"))
 		}
 		for _, l := range ls {
-			lines = append(lines, theme.Paint(l, fg, c, false))
+			lines = append(lines, theme.Paint(l, p.Sub, c, false))
 		}
 	}
-	if !it.Title.Empty() {
-		para(it.Title.String(), p.Sub, 2)
+	lines = append(lines, "")
+	const lw = 10
+	field := func(name, value string, fg color.Color) {
+		ls := theme.Wrap(value, iw-lw)
+		if len(ls) > 2 {
+			ls = append(ls[:1], ansi.Truncate(strings.Join(ls[1:], " "), iw-lw, "…"))
+		}
+		for i, l := range ls {
+			label := ""
+			if i == 0 {
+				label = name
+			}
+			lines = append(lines, theme.Fit(theme.Paint(label, p.Dim, c, false), lw, c)+theme.Paint(l, fg, c, false))
+		}
 	}
+	field("type", kindWord(it.Kind), ic)
+	field("source", it.Source.String(), p.Text)
 	if !it.Path.Empty() {
-		para("in "+it.Path.String(), p.Dim, 1)
+		field("folder", it.Path.String(), p.Text)
 	}
 	if !it.About.Empty() {
-		para(it.About.String(), p.Dim, 2)
+		label := map[EntryKind]string{Collection: "adds", Server: "runs", RepoSet: "repos"}[it.Kind]
+		field(label, it.About.String(), p.Text)
 	}
-	used := "No binding uses it."
+	used, label := "no binding uses it", "used by"
+	if it.Kind == RepoSet {
+		used, label = "no binding names it", "named by"
+	}
 	if len(it.UsedBy) > 0 {
-		used = "Used by " + joinLines(it.UsedBy) + "."
-		if it.Kind == RepoSet {
-			used = "Named by " + joinLines(it.UsedBy) + "."
-		}
+		used = joinLines(it.UsedBy)
 	}
+	field(label, used, p.Text)
 	switch {
 	case it.Hidden:
-		used += " The repository keeps this file for itself, such as a readme."
+		field("note", "the repository keeps this file for itself, such as a readme", p.Sub)
 	case it.Kind == RepoSet:
-		used += " A repo set says where a binding applies: add it to a binding in the config."
+		field("note", "a repo set says where a binding applies: add it in the config", p.Sub)
 	case it.Unapproved:
-		used += " Not approved on this machine."
+		field("approval", "not approved on this machine", p.Warn)
 	}
-	para(used, p.Dim, 2)
 	return p.Card(w, lines...)
 }
 

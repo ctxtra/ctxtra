@@ -2,10 +2,10 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam      v0.7.0  [1m↑ 0.7.1[m   
                                                                                           
    Sources       [1m3 [m    [1mDoctor[m                                                             
-   Browse                                                                                 
-   Bindings            [1m  ✓ [mEverything looks good.                                         
-   Context                                                                                
+   Bindings                                                                               
+   Context             [1m  ✓ [mEverything looks good.                                         
    MCP servers   [1m2 [m                                                                       
+   Browse                                                                                 
                                                                                           
    Settings      [1m1 [m                                                                       
  > Doctor                                                                                 

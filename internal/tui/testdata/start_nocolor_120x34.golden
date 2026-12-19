@@ -4,10 +4,10 @@
  > Get started         [1mGet started[m                                                            ctxtra isn't set up yet   
                                                                                                                         
    Sources              [1mAgents[m                                              ctxtra adds a session-start hook to each.   
-   Browse               [7m▌ [x] claude-code[m                                  Nothing is written into your repositories.   
-   Bindings               [1m[x][m codex            trust the hook once in /hooks                                            
-   Context                [1m[x][m cursor                                                                                    
-   MCP servers                                                                                                          
+   Bindings             [7m▌ [x] claude-code[m                                  Nothing is written into your repositories.   
+   Context                [1m[x][m codex            trust the hook once in /hooks                                            
+   MCP servers            [1m[x][m cursor                                                                                    
+   Browse                                                                                                               
                         [1mctxtra's skills[m                                                                                 
    Settings               [1m[x][m ctxtra           manage ctxtra from your agents                                           
    Doctor                 [1m[x][m ctxtra-follow    get your instructions when work moves to another folder                  

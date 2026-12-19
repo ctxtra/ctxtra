@@ -116,7 +116,8 @@ func sourceOffers(env *resolve.Env, cs *catalog.Source, used browseUse) []tui.Br
 	return out
 }
 
-// collectionAbout says what collection x adds by itself.
+// collectionAbout is what collection x adds by itself: "2 files and 1
+// skill".
 func collectionAbout(x *catalog.Expansion) string {
 	var parts []string
 	for _, p := range []struct {
@@ -131,11 +132,11 @@ func collectionAbout(x *catalog.Expansion) string {
 	}
 	switch len(parts) {
 	case 0:
-		return "adds nothing on this machine"
+		return "nothing on this machine"
 	case 1:
-		return "adds " + parts[0]
+		return parts[0]
 	}
-	return "adds " + strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
 }
 
 // browseUse is which bindings use what: the files, skill folders, servers

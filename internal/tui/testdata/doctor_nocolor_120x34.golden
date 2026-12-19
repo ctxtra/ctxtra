@@ -2,10 +2,10 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
    Sources       [1m3 [m    [1mDoctor[m                                                                                           
-   Browse                                                                                                               
-   Bindings            [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted c… download      [m   
-   Context               [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.codex/hooks.json)     set up codex     
-   MCP servers   [1m2 [m      [1m![m  skill ctxtra-follow: its files are missing; sessions don't get it          enable skill     
+   Bindings                                                                                                             
+   Context             [7m▌ ✕  ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted c… download      [m   
+   MCP servers   [1m2 [m      [1m✕[m  codex: SessionStart has 3 of the 40 ctxtra hooks (~/.codex/hooks.json)     set up codex     
+   Browse                [1m![m  skill ctxtra-follow: its files are missing; sessions don't get it          enable skill     
                          [1m✕[m  Hook run failed · codex in ~/dev/acme/web                                  1h               
    Settings      [1m1 [m                                                                                                     
  > Doctor        4       ~/.config/ctxtra/config.yaml: line 9: source security-kit: the accepted commit 9f8e7d6 is      

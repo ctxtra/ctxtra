@@ -2,10 +2,10 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
    Sources       [1m3 [m    [1mMCP servers[m   6 servers · 2 used here                                                            
-   Browse                                                                                                               
-   Bindings                 [1mSERVER[m            [1mFROM[m            [1mAPPROVAL[m       [1mSIGN-IN[m             [1mHERE[m                   
-   Context             ──────────────────────────────────────────────────────────────────────────────────────────────   
- > MCP servers   2     [7m▌ !  obs:grafana       source obs      approve again  signed in           no                  [m   
+   Bindings                                                                                                             
+   Context                  [1mSERVER[m            [1mFROM[m            [1mAPPROVAL[m       [1mSIGN-IN[m             [1mHERE[m                   
+ > MCP servers   2     ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Browse              [7m▌ !  obs:grafana       source obs      approve again  signed in           no                  [m   
                          [1m![m  [1mlinear[m            config          not needed     needs sign-in · 2d  yes                    
    Settings      [1m1 [m      [1m✓[m  [1mgithub[m            config          not needed     signed in           no                     
    Doctor        [1m4 [m      [1m✓[m  [1miam-team:jira[m     source iam-team approved       signed in           no                     

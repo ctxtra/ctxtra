@@ -84,7 +84,7 @@ bindings:
 	if sk.Title.String() != "Deploy a service." || sk.Path.String() != "skills/deploy" || linesText(sk.UsedBy) != "all" {
 		t.Errorf("deploy: %+v", sk)
 	}
-	if c := browseItem(t, d, tui.Collection, "team:essentials"); c.About.String() != "adds 2 files and 1 skill" || linesText(c.UsedBy) != "all" {
+	if c := browseItem(t, d, tui.Collection, "team:essentials"); c.About.String() != "2 files and 1 skill" || linesText(c.UsedBy) != "all" {
 		t.Errorf("essentials: %+v", c)
 	}
 	srv := browseItem(t, d, tui.Server, "team:build")
