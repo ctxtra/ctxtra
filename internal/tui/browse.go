@@ -162,16 +162,19 @@ func (s *browseScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		if msg.seq != s.seq {
 			return nil, true
 		}
-		ref := ""
+		var was BrowseItem
 		if it := s.item(); it != nil {
-			ref = it.Ref
+			was = *it
 		}
 		s.loading, s.err = false, msg.err
 		if msg.data != nil {
 			s.data = *msg.data
 		}
 		s.filter()
-		s.sel = max(slices.IndexFunc(s.shown, func(i int) bool { return s.data.Items[i].Ref == ref }), 0)
+		s.sel = max(slices.IndexFunc(s.shown, func(i int) bool {
+			it := s.data.Items[i]
+			return it.Kind == was.Kind && it.Ref == was.Ref
+		}), 0)
 		return nil, true
 	case browseNoteMsg:
 		s.note, s.failed = msg.note, false

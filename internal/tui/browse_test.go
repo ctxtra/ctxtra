@@ -224,6 +224,18 @@ func TestBrowseAdd(t *testing.T) {
 	}
 }
 
+// A reload keeps the selected item, also when another kind has its name.
+func TestBrowseReloadKeepsSelection(t *testing.T) {
+	f := newFake()
+	review := BrowseItem{Kind: Collection, Source: NewLine("team-ctx"), Name: NewLine("review"), Ref: "team-ctx:review"}
+	f.brw.data.Items = append([]BrowseItem{review}, f.brw.data.Items...)
+	m := onBrowse(f, 120, 34, false)
+	press(m, kDown, kDown, kDown, kCtrlR)
+	if s := plainFrame(m); !strings.Contains(s, "skill of team-ctx") || !strings.Contains(s, "Review a change against the team's rules") {
+		t.Errorf("after a reload:\n%s", s)
+	}
+}
+
 // Text from a source is escaped in the add dialog.
 func TestBrowseAddEscapes(t *testing.T) {
 	f := newFake()
