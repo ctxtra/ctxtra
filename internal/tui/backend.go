@@ -23,6 +23,7 @@ type Backend interface {
 	Snapshot(ctx context.Context) (*Snapshot, error)
 	DoctorBackend
 	SourcesBackend
+	BindingsBackend
 	ContextBackend
 	AgentsBackend
 	MCPBackend
@@ -49,6 +50,7 @@ type Snapshot struct {
 	// Each screen's part, as its file defines it.
 	Doctor   DoctorData
 	Sources  SourcesData
+	Bindings BindingsData
 	Context  ContextData
 	Agents   AgentsData
 	MCP      MCPData

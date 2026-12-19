@@ -4,13 +4,13 @@
  > Get started         [1mGet started[m                                                        
                                                                                           
    Sources              [1mAgents[m                                                            
-   Context                ctxtra adds a session-start hook to each.                       
-   MCP servers            Nothing is written into your repositories.                      
-                          [1m[x][m claude-code      ✓ set up                                   
-   Settings               [1m[x][m codex            ✓ set up · trust the hook once in /hooks   
-   Doctor                 [1m[x][m cursor           ✕ can't write ~/.cursor/hooks.json:        
-   About                                       permission denied                          
-                                                                                          
+   Bindings               ctxtra adds a session-start hook to each.                       
+   Context                Nothing is written into your repositories.                      
+   MCP servers            [1m[x][m claude-code      ✓ set up                                   
+                          [1m[x][m codex            ✓ set up · trust the hook once in /hooks   
+   Settings               [1m[x][m cursor           ✕ can't write ~/.cursor/hooks.json:        
+   Doctor                                      permission denied                          
+   About                                                                                  
                         [1mctxtra's skills[m                                                   
                           [1m[x][m ctxtra           ✓ enabled                                  
                           [1m[ ][m ctxtra-follow    get your instructions when work moves to   

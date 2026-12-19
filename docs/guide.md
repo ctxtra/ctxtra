@@ -767,7 +767,7 @@ error.
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 When the last release check found a newer release, an arrow and the release follow the version.
-The app opens Sources. The menu lists Sources, Context and MCP servers, then Settings, Doctor and About.
+The app opens Sources. The menu lists Sources, Bindings, Context and MCP servers, then Settings, Doctor and About.
 
 **Get started** opens instead while no agent is set up, and is first in the menu until you quit the app. It
 lists the agents found on this machine and ctxtra's skills, each checked. Press `space` to uncheck one, and
@@ -945,6 +945,30 @@ the review can't be accepted or dismissed until `r` reviews it again.
 `t` opens a dialog with the folder and the remotes of its repository. Trusting records exactly those.
 When they don't all fit, `t` shows the rest first. When they changed while the dialog was open, nothing is
 trusted and the dialog shows the new ones.
+
+### Bindings in the app
+
+Bindings lists the bindings of your config in their order, which is the order of their text in a session.
+Each row has an icon, the name, how many files, skills and MCP servers the binding adds, and the sources it
+uses. `✕` is a binding that an error leaves out, `!` one with an error in an entry, and `✓` one without
+errors.
+
+The card under the list shows the selected binding:
+
+- Its errors.
+- The binding as written in the config, with its comments.
+- Where it applies: its folders, repositories, profiles and agents. A repo set shows its entries.
+  `except` marks a `!` entry. A binding without conditions applies in every session.
+- What it adds: its files, skills and MCP servers, after collections, patterns and `!` entries. This is
+  what a session gets where the binding applies, wherever you started the app.
+
+| Key | Does |
+|---|---|
+| `pgup` `pgdn` | Scroll the card |
+| `x` | Remove the selected binding, as `ctxtra binding remove NAME` does |
+
+`x` first shows the binding that goes. Nothing changes until you press `x` again. If the binding changed
+meanwhile, it removes nothing and shows it as it is now. The binding's sources and files stay.
 
 The app reads only local files when it opens and when you move between screens. It uses the network
 only when you review, check or download a source, update ctxtra, or star it, and for the star check

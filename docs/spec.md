@@ -1834,8 +1834,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 
 - First screen: Get started while setup set up no agent, with a config or without; Sources otherwise.
 - Shell: a header with the folder ctxtra started in, its repository (its main remote), the active profiles,
-  the version and a newer release that the last check found. A menu in the order Sources, Context, MCP
-  servers · Settings, Doctor, About. Get started is first, above Sources, in a run that opened on it or read
+  the version and a newer release that the last check found. A menu in the order Sources, Bindings,
+  Context, MCP servers · Settings, Doctor, About. Get started is first, above Sources, in a run that opened on it or read
   a state with no agent set up, until the app quits; otherwise it isn't in the menu. Profiles is hidden from
   the menu and navigation. A key bar shows the keys of what has the keyboard.
 - The menu counts what needs the user on each screen: Sources' and MCP servers' items, the agents found
@@ -1876,6 +1876,16 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   `source skills`, read from local files only. `x` opens a dialog that lists what `source remove` takes out; confirming removes exactly
   that, and when the config changed meanwhile it removes nothing and shows the new list. The app doesn't
   add sources.
+- Bindings: a table of the config's bindings in config order (an icon for the state, the name, the counts
+  of the files, skills and MCP servers it adds, and the sources it uses, as Sources finds them) and a card
+  for the selected one. The icon is `✕` for a binding that an error leaves out, `!` for one with errors, and
+  `✓` otherwise. The card shows the binding's errors, its text as the config has it, comments included, its
+  conditions one entry per row with the entries of the repo sets it links to, and what it adds where its
+  conditions hold: the files, skills and servers, as doctor resolves each binding alone, from the folder
+  ctxtra started in. A file that `max-ctx-chars` leaves out is listed and is an error. `pgup` and `pgdn`
+  scroll the card. `x` opens a dialog with the binding's text; confirming removes it as `binding remove`
+  does, and when its text changed meanwhile it removes nothing and shows the new text. The menu counts
+  nothing on Bindings: Doctor counts the errors.
 - Review: the review of `source update` as data, the same items: the header and its notes, what the
   commit changes besides files, the files the bindings use with their warnings, the diff of the selected
   file with warnings under their lines, and the changed files no binding uses (`f`). The dialog takes the

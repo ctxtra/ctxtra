@@ -16,6 +16,7 @@ type ScreenID int
 // The screens.
 const (
 	Sources ScreenID = iota
+	Bindings
 	Context
 	MCP
 	Profiles
@@ -65,6 +66,7 @@ type Item struct {
 // the backend and of the snapshot.
 var screens = []screenDef{
 	{Sources, "Sources", newSources, sourcesAttention},
+	{Bindings, "Bindings", newBindings, bindingsAttention},
 	{Context, "Context", newContext, contextAttention},
 	{MCP, "MCP servers", newMCP, mcpAttention},
 	{Profiles, "Profiles", newProfiles, profilesAttention},
@@ -95,7 +97,7 @@ func screenVisible(id ScreenID) bool { return !hidden[id] }
 // menuOrder is the menu: what sessions get, then ctxtra itself, with Get
 // started first when start is set.
 func menuOrder(start bool) []ScreenID {
-	order := []ScreenID{Sources, Context, MCP, Profiles, separator, Settings, Doctor, About}
+	order := []ScreenID{Sources, Bindings, Context, MCP, Profiles, separator, Settings, Doctor, About}
 	if start {
 		order = append([]ScreenID{Start, separator}, order...)
 	}

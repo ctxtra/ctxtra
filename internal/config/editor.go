@@ -127,6 +127,47 @@ func (e *Editor) Entry(s Section, name string) (*yaml.Node, error) {
 	return entryNode(c, s, i), nil
 }
 
+// Text is the entry name of section s as the file has it: its lines, with
+// the comments right above it, without the indentation of its section. A
+// section in flow style, or an entry that doesn't start its line, is an
+// error.
+func (e *Editor) Text(s Section, name string) (string, error) {
+	c, i, err := e.find(s, name)
+	switch {
+	case err != nil:
+		return "", err
+	case i < 0:
+		return "", &NotFoundError{s, name}
+	}
+	root := e.doc.Root
+	if root.Style&yaml.FlowStyle != 0 || c.Style&yaml.FlowStyle != 0 {
+		return "", fmt.Errorf("%s is written in flow style", s)
+	}
+	lines := e.lines()
+	top, ok := e.entrySpans(lines, root, false, 0, len(lines))
+	at, _, _ := e.section(root, s)
+	if !ok || at < 0 {
+		return "", errors.New("the config's top-level keys can't be told apart")
+	}
+	end := len(lines)
+	if at+1 < len(top) {
+		end = top[at+1].head
+	}
+	sp, ok := e.entrySpans(lines, c, s.list(), top[at].start+1, end)
+	if !ok {
+		return "", fmt.Errorf("the entries of %s can't be told apart", s)
+	}
+	var b strings.Builder
+	for _, l := range lines[sp[i].head:sp[i].end] {
+		n := 0
+		for n < sp[i].indent && n < len(l) && l[n] == ' ' {
+			n++
+		}
+		b.WriteString(l[n:])
+	}
+	return b.String(), nil
+}
+
 // Add adds entry name to section s: a binding where at says, a map entry
 // last. entry is the entry's content as in the config, for a binding
 // without its name. A scalar without a tag is text. With the same entry

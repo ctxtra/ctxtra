@@ -13,6 +13,9 @@
 
 - The app's Sources table shows the checkmark of an up-to-date source in gray, like other sources that need
   nothing, so it no longer looks like the green update dot.
+- The app has a Bindings screen, after Sources. It lists the config's bindings with the sources each uses
+  and how many files, skills and MCP servers it adds. The card shows the binding as written, where it
+  applies, what it adds, and its errors. `x` removes a binding.
 
 ## v0.8.2
 

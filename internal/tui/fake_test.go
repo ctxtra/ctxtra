@@ -38,6 +38,7 @@ type fake struct {
 	saved   [][]string
 	saveErr error
 	src     sourcesFake
+	bind    bindingsFake
 
 	// changes are the Settings changes made, as the CLI would run them;
 	// changeErr fails the next one.
@@ -103,6 +104,7 @@ func newFake() *fake {
 		Context:  sampleContext(),
 		Profiles: sampleProfiles(),
 		Sources:  fakeSources(),
+		Bindings: fakeBindings(),
 		Settings: sampleSettings(),
 		About:    fakeAbout(),
 	}}

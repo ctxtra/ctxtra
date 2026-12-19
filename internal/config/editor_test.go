@@ -745,3 +745,39 @@ func TestEditorAppendTo(t *testing.T) {
 		})
 	}
 }
+
+// Text is a binding as written: its comments above it and inside it, at
+// the indentation of a binding of its own. A flow list has no text.
+func TestEditorText(t *testing.T) {
+	data := `schema: ctxtra/config/v1
+sources:
+  team: {repo: github.com/acme/team}
+bindings:
+  - name: me
+    instructions: [~/me.md]
+
+  # Go repositories only.
+  - name: go
+    location:
+      repos: [github.com/acme/*]   # all of them
+    # The style guide.
+    instructions: ['team:go.md']
+  # trailing comment
+`
+	e := editor(t, data)
+	got, err := e.Text(Bindings, "go")
+	want := "# Go repositories only.\n- name: go\n  location:\n    repos: [github.com/acme/*]   # all of them\n  # The style guide.\n  instructions: ['team:go.md']\n"
+	if err != nil || got != want {
+		t.Errorf("Text(go) = %q, %v; want %q", got, err, want)
+	}
+	if got, err := e.Text(Bindings, "me"); err != nil || got != "- name: me\n  instructions: [~/me.md]\n" {
+		t.Errorf("Text(me) = %q, %v", got, err)
+	}
+	var nf *NotFoundError
+	if _, err := e.Text(Bindings, "nope"); !errors.As(err, &nf) {
+		t.Errorf("Text(nope) = %v, want NotFoundError", err)
+	}
+	if _, err := editor(t, "schema: ctxtra/config/v1\nbindings: [{name: me, instructions: [a.md]}]\n").Text(Bindings, "me"); err == nil {
+		t.Error("Text of a flow list has no error")
+	}
+}

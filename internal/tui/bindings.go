@@ -1,0 +1,510 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"image/color"
+
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ctxtra/ctxtra/internal/tui/theme"
+)
+
+// BindingsBackend is what Bindings does through the backend. A binding is
+// named by its name in the config.
+type BindingsBackend interface {
+	// RemoveBinding removes binding name from the config, as binding remove
+	// does, when its text is still the one r shows. Otherwise it removes
+	// nothing and returns the binding as it is now.
+	RemoveBinding(ctx context.Context, name string, r *BindingRemoval) (fresh *BindingRemoval, err error)
+}
+
+// BindingsData is Bindings' part of the snapshot: the config's bindings,
+// in order.
+type BindingsData struct {
+	Bindings []Binding
+}
+
+// Binding is one binding of the config: as written, and what it resolves
+// to in a session where its conditions hold.
+type Binding struct {
+	// Name names the binding in actions; "" for a binding without a name.
+	Name string
+	// Broken is set when an error leaves out the binding.
+	Broken bool
+	// Errors are the binding's errors, its entries' included.
+	Errors []Line
+	// Sources are the sources it uses, also through the config's
+	// collections, skills and servers.
+	Sources []Line
+	// YAML is the binding as the config has it; empty when its text can't
+	// be told apart.
+	YAML Text
+	// Where are its conditions: location, profiles and agents, with the
+	// entries of the repo sets it links to. None applies everywhere.
+	Where []WhereRow
+	// Files, Skills and Servers are what it adds.
+	Files, Skills, Servers []BindingItem
+	// Removal is what removing it takes out of the config.
+	Removal BindingRemoval
+}
+
+// WhereRow is one entry of a binding's conditions.
+type WhereRow struct {
+	// Key is the condition, such as "folders" or "repos"; the rows of one
+	// key follow each other.
+	Key string
+	// Text is the entry without its !; Not is set for a ! entry.
+	Text Line
+	Not  bool
+	// Depth is 1 for an entry of a repo set or a repository's folder.
+	Depth int
+}
+
+// BindingItem is a file, a skill or a server that a binding adds.
+type BindingItem struct {
+	Name   Line
+	Source Line
+	// Note is said after it, such as "not approved".
+	Note Line
+}
+
+// BindingRemoval is the binding that a remove takes out of the config.
+type BindingRemoval struct {
+	YAML Text
+	// Token is the backend's own, for RemoveBinding to compare.
+	Token any
+}
+
+// The keys of Bindings.
+var (
+	keyCardScroll = key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "scroll the card"))
+	keyRemoveBind = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "remove"))
+)
+
+// bindingsScreen is Bindings: the config's bindings and the card of the
+// selected one.
+type bindingsScreen struct {
+	a    *app
+	data BindingsData
+	sel  int
+	// off is the card's first line shown, page its lines at the last draw.
+	off, page int
+	// note is what the last action did, or why it failed.
+	note   string
+	failed bool
+}
+
+func newBindings(a *app) Screen { return &bindingsScreen{a: a} }
+
+func (s *bindingsScreen) Load(snap *Snapshot) {
+	name := ""
+	if b := s.row(); b != nil {
+		name = b.Name
+	}
+	s.data, s.sel = snap.Bindings, 0
+	for i, b := range s.data.Bindings {
+		if b.Name == name && name != "" {
+			s.sel = i
+			break
+		}
+	}
+}
+
+// row is the selected binding, nil for none.
+func (s *bindingsScreen) row() *Binding {
+	if s.sel < 0 || s.sel >= len(s.data.Bindings) {
+		return nil
+	}
+	return &s.data.Bindings[s.sel]
+}
+
+// bindingNoteMsg is what an action of Bindings did, for the screen's note.
+// The snapshot is read again after it.
+type bindingNoteMsg struct{ note string }
+
+func (s *bindingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case bindingNoteMsg:
+		s.note, s.failed = msg.note, false
+		return reload, true
+	case tea.KeyPressMsg:
+		return s.key(msg)
+	}
+	return nil, false
+}
+
+func (s *bindingsScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
+	switch {
+	case key.Matches(k, keyUp):
+		s.selectRow(s.sel - 1)
+		return nil, true
+	case key.Matches(k, keyDown):
+		s.selectRow(s.sel + 1)
+		return nil, true
+	case key.Matches(k, keyPageUp):
+		s.off -= max(s.page-1, 1)
+		return nil, true
+	case key.Matches(k, keyPageDown):
+		s.off += max(s.page-1, 1)
+		return nil, true
+	}
+	b := s.row()
+	if b == nil || b.Name == "" || !key.Matches(k, keyRemoveBind) {
+		return nil, false
+	}
+	s.note = ""
+	return openDialog(&bindingRemoveDialog{a: s.a, name: b.Name, removal: b.Removal}), true
+}
+
+// selectRow selects row i, within the table, and shows its card from the
+// top.
+func (s *bindingsScreen) selectRow(i int) {
+	i = min(max(i, 0), max(len(s.data.Bindings)-1, 0))
+	if i != s.sel {
+		s.sel, s.off = i, 0
+	}
+}
+
+func (s *bindingsScreen) Keys() []key.Binding {
+	ks := []key.Binding{keyMove, keyCardScroll}
+	if b := s.row(); b != nil && b.Name != "" {
+		ks = append(ks, keyRemoveBind)
+	}
+	return ks
+}
+
+func (s *bindingsScreen) Status(p theme.Palette) (string, string) {
+	n := len(s.data.Bindings)
+	sub := "1 binding"
+	if n != 1 {
+		sub = fmt.Sprintf("%d bindings", n)
+	}
+	return theme.Paint(sub, p.Sub, p.Bg, false), theme.Paint("in config order: the order of their text in a session", p.Dim, p.Bg, false)
+}
+
+func (s *bindingsScreen) View(p theme.Palette, w, h int) []string {
+	bg := p.Bg
+	if len(s.data.Bindings) == 0 {
+		out := []string{theme.Row(w, bg, theme.Space(2, bg), theme.Paint("No bindings in the config.", p.Sub, bg, false))}
+		return theme.Block(append(out, noteLines(p, w, s.note, s.failed)...), w, h, bg)
+	}
+	note := noteLines(p, w, s.note, s.failed)
+	// The table keeps at most a third of the screen and at least three
+	// rows; the card scrolls in the rest.
+	rows := min(len(s.data.Bindings), max(h/3-2, 3))
+	table := s.table(p, w, rows)
+	cardH := max(h-len(table)-1-len(note), 3)
+	out := append(table, theme.Space(w, bg))
+	out = append(out, s.card(p, w, cardH)...)
+	return theme.Block(append(out, note...), w, h, bg)
+}
+
+// table is the bindings' table with n rows, scrolled to the selection.
+func (s *bindingsScreen) table(p theme.Palette, w, n int) []string {
+	name := theme.Width("NAME")
+	for _, b := range s.data.Bindings {
+		name = max(name, theme.Width(bindingName(&b)))
+	}
+	name = min(name+2, max(w/3, 15))
+	const num = 9
+	sources := max(w-2-3-name-3*num, 1)
+	top := min(max(s.sel-n+1, 0), max(len(s.data.Bindings)-n, 0))
+	var rows [][]theme.Cell
+	for _, b := range s.data.Bindings[top:min(top+n, len(s.data.Bindings))] {
+		count := func(items []BindingItem) theme.Cell {
+			if b.Broken {
+				return theme.Cell{S: "—", C: p.Dim}
+			}
+			c := theme.Cell{S: fmt.Sprint(len(items)), C: p.Sub}
+			if len(items) == 0 {
+				c.C = p.Dim
+			}
+			return c
+		}
+		rows = append(rows, []theme.Cell{bindingIcon(p, &b), {S: bindingName(&b), C: p.Text, Bold: true},
+			count(b.Files), count(b.Skills), count(b.Servers), {S: bindingsCell(b.Sources, sources-1), C: p.Sub}})
+	}
+	return p.Table(w, []string{"", "NAME", "FILES", "SKILLS", "SERVERS", "SOURCES"}, []int{3, name, num, num, num, 0}, rows, s.sel-top)
+}
+
+// bindingName is the binding's name, or what stands for a missing one.
+func bindingName(b *Binding) string {
+	if b.Name == "" {
+		return "(no name)"
+	}
+	return b.Name
+}
+
+// bindingIcon is a row's state: left out by an error, with errors, or
+// fine.
+func bindingIcon(p theme.Palette, b *Binding) theme.Cell {
+	switch {
+	case b.Broken:
+		return theme.Cell{S: "✕", C: p.Err, Bold: true}
+	case len(b.Errors) > 0:
+		return theme.Cell{S: "!", C: p.Warn, Bold: true}
+	}
+	return theme.Cell{S: "✓", C: p.Dim, Bold: true}
+}
+
+// card is the selected binding in full, h lines high with its frame:
+// errors, the YAML, where it applies and what it adds. It scrolls with
+// pgup and pgdn.
+func (s *bindingsScreen) card(p theme.Palette, w, h int) []string {
+	b := s.row()
+	if b == nil {
+		return nil
+	}
+	lines := bindingCard(p, b, w-4)
+	// The card's frame takes two lines; its title stays.
+	page := max(h-3, 1)
+	s.page = page
+	s.off = max(min(s.off, len(lines)-1-page), 0)
+	body := lines[1+s.off : min(1+s.off+page, len(lines))]
+	c := p.Raised
+	title := lines[0]
+	if len(lines)-1 > page {
+		where := fmt.Sprintf("lines %d–%d of %d · pgup pgdn", s.off+1, s.off+len(body), len(lines)-1)
+		title = theme.Split(title, theme.Paint(where, p.Dim, c, false), w-4, c)
+	}
+	return p.Card(w, append([]string{title}, body...)...)
+}
+
+// bindingCard is the card's lines, w cells wide, its title first.
+func bindingCard(p theme.Palette, b *Binding, w int) []string {
+	c := p.Raised
+	out := []string{theme.Paint(bindingName(b), p.Text, c, true)}
+	head := func(s string) { out = append(out, "", theme.Paint(s, p.Dim, c, true)) }
+	for _, e := range b.Errors {
+		for i, l := range theme.Wrap(e.String(), w-2) {
+			icon := "  "
+			if i == 0 {
+				icon = "✕ "
+			}
+			out = append(out, theme.Paint(icon, p.Err, c, true)+theme.Paint(l, p.Err, c, false))
+		}
+	}
+	if b.Broken {
+		out = append(out, theme.Paint("  Sessions don't get it until the errors are fixed.", p.Sub, c, false))
+	}
+
+	head("AS WRITTEN")
+	if len(b.YAML.Lines()) == 0 {
+		out = append(out, theme.Paint("its text can't be shown", p.Dim, c, false))
+	}
+	for _, l := range b.YAML.Lines() {
+		// Every space stays: it is YAML.
+		for _, part := range wrapCells(l, w) {
+			out = append(out, theme.Paint(part, p.Sub, c, false))
+		}
+	}
+
+	head("APPLIES")
+	if len(b.Where) == 0 {
+		out = append(out, theme.Paint("in every session", p.Sub, c, false))
+	}
+	const lw = 11
+	for i, r := range b.Where {
+		label := ""
+		if i == 0 || b.Where[i-1].Key != r.Key {
+			label = r.Key
+		}
+		lead := theme.Fit(theme.Paint(label, p.Dim, c, false), lw, c) + theme.Space(2*r.Depth, c)
+		text, fg := r.Text.String(), p.Sub
+		if r.Depth == 0 && !r.Not {
+			fg = p.Text
+		}
+		if r.Not {
+			text = "except " + text
+		}
+		for j, l := range wrapCells(text, max(w-lw-2*r.Depth, 4)) {
+			if j > 0 {
+				lead = theme.Space(lw+2*r.Depth, c)
+			}
+			out = append(out, lead+theme.Paint(l, fg, c, false))
+		}
+	}
+
+	head("ADDS")
+	if b.Broken {
+		out = append(out, theme.Paint("nothing while it has errors", p.Dim, c, false))
+	} else if len(b.Files)+len(b.Skills)+len(b.Servers) == 0 {
+		out = append(out, theme.Paint("nothing", p.Dim, c, false))
+	}
+	items := func(kind string, fg color.Color, list []BindingItem) {
+		nw := 0
+		for _, it := range list {
+			nw = max(nw, theme.Width(it.Name.String()))
+		}
+		nw = min(nw+2, max((w-lw)*2/3, 10))
+		for i, it := range list {
+			label := ""
+			if i == 0 {
+				label = kind
+			}
+			from := it.Source.String()
+			if !it.Note.Empty() {
+				from += " · " + it.Note.String()
+			}
+			name := theme.Fit(theme.Paint(ansi.Truncate(it.Name.String(), nw-1, "…"), fg, c, false), nw, c)
+			out = append(out, theme.Fit(theme.Paint(label, p.Dim, c, false), lw, c)+name+
+				theme.Paint(ansi.Truncate(from, max(w-lw-nw, 1), "…"), p.Dim, c, false))
+		}
+	}
+	items("files", p.Instruction(), b.Files)
+	items("skills", p.Skill, b.Skills)
+	items("servers", p.Server, b.Servers)
+	return out
+}
+
+// noteLines are an action's note, below a screen's body.
+func noteLines(p theme.Palette, w int, note string, failed bool) []string {
+	if note == "" {
+		return nil
+	}
+	bg := p.Bg
+	icon, fg := "✓ ", p.Ok
+	if failed {
+		icon, fg = "✕ ", p.Err
+	}
+	out := []string{theme.Space(w, bg)}
+	for i, l := range theme.Wrap(NewLine(note).String(), w-6) {
+		if i > 0 {
+			icon = "  "
+		}
+		out = append(out, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(icon, fg, bg, true), theme.Paint(l, fg, bg, false)))
+	}
+	return out
+}
+
+func bindingsAttention(*Snapshot) []Item { return nil }
+
+// bindingRemoveDoneMsg is the end of a remove from d.
+type bindingRemoveDoneMsg struct {
+	d     *bindingRemoveDialog
+	fresh *BindingRemoval
+	err   error
+}
+
+// bindingRemoveDialog shows the binding that a remove takes out of the
+// config, and removes exactly that on x or enter, once all of it was
+// shown: when it doesn't fit, x shows the rest first.
+type bindingRemoveDialog struct {
+	a       *app
+	name    string
+	removal BindingRemoval
+	busy    bool
+	// changed is set when the binding changed since the dialog showed it;
+	// err is a failed remove.
+	changed bool
+	err     error
+	// off is the first row shown, page the rows at the last draw; seen is
+	// set once the last row was shown.
+	off, page int
+	seen      bool
+}
+
+func (d *bindingRemoveDialog) Title() string   { return "Remove binding " + d.name }
+func (d *bindingRemoveDialog) Width(w int) int { return min(w-20, 76) }
+func (d *bindingRemoveDialog) Keys() []key.Binding {
+	return []key.Binding{keyReviewScroll, keyRemoveConfirm}
+}
+
+// Busy is set while the remove is written.
+func (d *bindingRemoveDialog) Busy() bool { return d.busy }
+
+func (d *bindingRemoveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case bindingRemoveDoneMsg:
+		if msg.d != d {
+			return nil, false
+		}
+		d.busy = false
+		switch {
+		case msg.err != nil:
+			d.err = msg.err
+		case msg.fresh != nil:
+			d.removal, d.changed, d.err, d.off, d.seen = *msg.fresh, true, nil, 0, false
+		default:
+			note := "removed binding " + d.name
+			return tea.Batch(closeDialog(d), func() tea.Msg { return bindingNoteMsg{note} }), true
+		}
+		return nil, true
+	case tea.KeyPressMsg:
+		switch {
+		case d.busy:
+			// The write runs to its end: esc doesn't leave it unseen.
+			return nil, true
+		case key.Matches(msg, keyUp):
+			d.off--
+			return nil, true
+		case key.Matches(msg, keyDown):
+			d.off++
+			return nil, true
+		case !key.Matches(msg, keyRemoveConfirm):
+			return nil, false
+		case !d.seen:
+			d.off += max(d.page-1, 1)
+			return nil, true
+		}
+		d.busy = true
+		b, ctx, name, r := d.a.backend, d.a.ctx, d.name, d.removal
+		return d.a.write("removing binding "+name, func() tea.Msg {
+			fresh, err := b.RemoveBinding(ctx, name, &r)
+			return bindingRemoveDoneMsg{d, fresh, err}
+		}), true
+	}
+	return nil, false
+}
+
+func (d *bindingRemoveDialog) View(p theme.Palette, w, h int) []string {
+	c := p.Panel
+	var out []string
+	para := func(s string, fg color.Color) {
+		for _, l := range theme.Wrap(s, w) {
+			out = append(out, theme.Row(w, c, theme.Paint(l, fg, c, false)))
+		}
+	}
+	if d.changed {
+		para("The binding changed since this dialog opened: nothing was removed. Check it again.", p.Warn)
+		out = append(out, theme.Space(w, c))
+	}
+	para("Removing "+d.name+" takes this out of the config:", p.Sub)
+	out = append(out, theme.Space(w, c))
+	for _, l := range d.removal.YAML.Lines() {
+		for _, part := range wrapCells(l, w-2) {
+			out = append(out, theme.Row(w, c, theme.Space(2, c), theme.Paint(part, p.Text, c, false)))
+		}
+	}
+	out = append(out, theme.Space(w, c))
+	para("Sessions no longer get what it adds. Its sources and files stay; other parts of the config stay as they are.", p.Dim)
+	if d.err != nil {
+		out = append(out, theme.Space(w, c))
+		para("✕ "+NewLine(d.err.Error()).String(), p.Err)
+	}
+	page := max(h-2, 1)
+	d.page = page
+	d.off = max(min(d.off, len(out)-page), 0)
+	end := min(d.off+page, len(out))
+	d.seen = d.seen || end == len(out)
+	where := ""
+	if len(out) > page {
+		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(out)), p.Dim, c, false)
+	}
+	out = append(out[d.off:end:end], theme.Space(w, c))
+	label := "Remove"
+	switch {
+	case d.busy:
+		label = "Removing…"
+	case !d.seen:
+		label = "Show the rest"
+	}
+	bs := p.Button("x", label, true, c)
+	if !d.busy {
+		bs = p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + bs
+	}
+	return append(out, theme.Split(where, bs, w, c))
+}
