@@ -781,3 +781,46 @@ bindings:
 		t.Error("Text of a flow list has no error")
 	}
 }
+
+// Rename changes only the text of the name: comments, layout and the other
+// bindings stay. A name that needs quotes gets them; a name in use, or one
+// written with escapes, is an error and changes nothing.
+func TestEditorRename(t *testing.T) {
+	data := `schema: ctxtra/config/v1
+bindings:
+  # Go repositories only.
+  - name: go   # the main one
+    instructions: [~/go.md]
+  - {name: 'me', instructions: [~/me.md]}
+  - name: "esc\x61ped"
+    instructions: [~/x.md]
+`
+	e := editor(t, data)
+	if err := e.Rename(Bindings, "go", "go-repos"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Rename(Bindings, "me", "1.5"); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(strings.Replace(data, "name: go   #", "name: go-repos   #", 1), "{name: 'me',", "{name: '1.5',", 1)
+	if got := string(e.Bytes()); got != want {
+		t.Errorf("after the renames:\n%s\nwant:\n%s", got, want)
+	}
+	if got := bindingNames(t, e); !slices.Equal(got, []string{"go-repos", "1.5", "escaped"}) {
+		t.Errorf("names %q", got)
+	}
+	var exists *ExistsError
+	if err := e.Rename(Bindings, "go-repos", "1.5"); !errors.As(err, &exists) {
+		t.Errorf("rename to a name in use: %v", err)
+	}
+	if err := e.Rename(Bindings, "escaped", "plain"); err == nil {
+		t.Error("rename of a name written with escapes has no error")
+	}
+	var nf *NotFoundError
+	if err := e.Rename(Bindings, "nope", "x"); !errors.As(err, &nf) {
+		t.Errorf("rename of a missing binding: %v", err)
+	}
+	if string(e.Bytes()) != want {
+		t.Errorf("a failed rename changed the text:\n%s", e.Bytes())
+	}
+}

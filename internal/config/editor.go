@@ -168,6 +168,77 @@ func (e *Editor) Text(s Section, name string) (string, error) {
 	return b.String(), nil
 }
 
+// Rename gives the entry old of section s the name new. It edits only the
+// name's text: every other byte stays as it is. A name that is there
+// already is an *ExistsError. A name written in a way the editor can't
+// find again, such as with escapes, is an error, and the text stays as it
+// was.
+func (e *Editor) Rename(s Section, old, new string) error {
+	c, i, err := e.find(s, old)
+	switch {
+	case err != nil:
+		return err
+	case i < 0:
+		return &NotFoundError{s, old}
+	case old == new:
+		return nil
+	}
+	if _, j, err := e.find(s, new); err != nil || j >= 0 {
+		if err != nil {
+			return err
+		}
+		return &ExistsError{s, new}
+	}
+	at := nameNode(c, s, i)
+	if at == nil {
+		return fmt.Errorf("the %s %s has no name to change", s.Kind(), old)
+	}
+	text, err := yamlx.Encode(yamlx.Text(new))
+	if err != nil {
+		return err
+	}
+	lines := e.lines()
+	line := []rune(lines[at.Line-1])
+	from := at.Column - 1
+	to := -1
+	for _, written := range []string{old, "'" + old + "'", `"` + old + `"`} {
+		w := []rune(written)
+		if from+len(w) <= len(line) && string(line[from:from+len(w)]) == written {
+			to = from + len(w)
+			break
+		}
+	}
+	if to < 0 {
+		return fmt.Errorf("can't change the name of %s %s in the config: it isn't written as plain or quoted text; nothing changed; rename it by hand", s.Kind(), old)
+	}
+	lines[at.Line-1] = string(line[:from]) + strings.TrimSuffix(string(text), "\n") + string(line[to:])
+	want := clone(e.doc.Root)
+	_, wc, _ := e.section(want, s)
+	n := nameNode(wc, s, i)
+	n.Value, n.Style, n.Tag = new, yamlx.Text(new).Style, "!!str"
+	if err := e.keep(s, []byte(strings.Join(lines, "")), want); err != nil {
+		return err
+	}
+	e.changed = append(e.changed, yamlx.Part{Kind: s.Kind(), Name: new})
+	return nil
+}
+
+// nameNode is the scalar that names entry i of section node c: a binding's
+// name value, or a map entry's key; nil when there is none.
+func nameNode(c *yaml.Node, s Section, i int) *yaml.Node {
+	if !s.list() {
+		return c.Content[2*i]
+	}
+	if n := c.Content[i]; n.Kind == yaml.MappingNode {
+		for j := 0; j+1 < len(n.Content); j += 2 {
+			if n.Content[j].Value == "name" && n.Content[j+1].Kind == yaml.ScalarNode {
+				return n.Content[j+1]
+			}
+		}
+	}
+	return nil
+}
+
 // Add adds entry name to section s: a binding where at says, a map entry
 // last. entry is the entry's content as in the config, for a binding
 // without its name. A scalar without a tag is text. With the same entry
@@ -555,15 +626,8 @@ func entryNode(c *yaml.Node, s Section, i int) *yaml.Node {
 }
 
 func entryName(c *yaml.Node, s Section, i int) string {
-	if !s.list() {
-		return c.Content[2*i].Value
-	}
-	if n := c.Content[i]; n.Kind == yaml.MappingNode {
-		for j := 0; j+1 < len(n.Content); j += 2 {
-			if n.Content[j].Value == "name" && n.Content[j+1].Kind == yaml.ScalarNode {
-				return n.Content[j+1].Value
-			}
-		}
+	if n := nameNode(c, s, i); n != nil {
+		return n.Value
 	}
 	return ""
 }

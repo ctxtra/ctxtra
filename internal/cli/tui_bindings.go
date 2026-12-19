@@ -15,6 +15,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/tui"
+	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
 // bindingsData is the app's Bindings part of the snapshot: each binding of
@@ -35,10 +36,11 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 	for _, cb := range env.Config.Bindings {
 		// A name the config can't use is kept as written: escaped.
 		r := tui.Binding{Name: tui.NewLine(cb.Name).String(), Broken: cb.Broken(), Sources: usedBy[cb.Name], Where: whereRows(env, cb)}
-		if ed != nil && cb.Name != "" {
-			if text, err := ed.Text(config.Bindings, cb.Name); err == nil {
-				r.YAML, r.Removal = tui.NewText(text), tui.BindingRemoval{YAML: tui.NewText(text), Token: text}
-			}
+		switch text, err := bindingText(ed, cb.Name); {
+		case err != nil:
+			r.NoYAML = tui.NewLine(err.Error())
+		default:
+			r.YAML, r.Removal = tui.NewText(text), tui.BindingRemoval{YAML: tui.NewText(text), Token: text}
 		}
 		var errs []string
 		for _, e := range cb.Errs {
@@ -46,6 +48,13 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 		}
 		res := env.Alone(cb, resolve.Input{Dir: b.dir})
 		errs = append(errs, errorTexts(res.Errors)...)
+		// An error found while resolving can leave out the whole binding,
+		// such as a ! repo set that can't be read.
+		for _, e := range res.Errors {
+			if e.Err.Out() == yamlx.OutPart && e.Err.Part == (yamlx.Part{Kind: "binding", Name: cb.Name}) {
+				r.Broken = true
+			}
+		}
 		for _, t := range res.Trace {
 			for _, u := range t.Unavailable {
 				errs = append(errs, fmt.Sprintf("source %s can't be used here: %s", u, env.Catalog.Source(u).Why))
@@ -60,17 +69,17 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 				r.Errors = append(r.Errors, l)
 			}
 		}
+		for _, c := range res.MCPConflicts {
+			r.Warnings = append(r.Warnings, tui.NewLine(c.Notice()))
+		}
 		for _, h := range slices.Concat(res.Files, res.Dropped) {
-			r.Files = append(r.Files, tui.BindingItem{Name: tui.NewLine(fileName(h)), Source: hitSource(h)})
+			r.Files = append(r.Files, tui.BindingItem{Name: tui.NewLine(fileName(h)), Source: tui.NewLine(h.Source)})
 		}
 		for _, h := range res.Skills {
-			r.Skills = append(r.Skills, tui.BindingItem{Name: tui.NewLine(h.Name), Source: hitSource(h)})
+			r.Skills = append(r.Skills, tui.BindingItem{Name: tui.NewLine(h.Name), Source: tui.NewLine(h.Source)})
 		}
 		for _, s := range res.MCPServers {
 			it := tui.BindingItem{Name: tui.NewLine(s.ID), Source: tui.NewLine(s.Source)}
-			if s.Source == "" {
-				it.Source = tui.NewLine("config")
-			}
 			if s.Unapproved != "" {
 				it.Note = tui.NewLine("not approved")
 			}
@@ -79,6 +88,18 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 		out.Bindings = append(out.Bindings, r)
 	}
 	return out
+}
+
+// bindingText is binding name as the config has it, for the card and the
+// remove dialog.
+func bindingText(ed *config.Editor, name string) (string, error) {
+	switch {
+	case ed == nil:
+		return "", errors.New("the config can't be read")
+	case name == "":
+		return "", errors.New("it has no name")
+	}
+	return ed.Text(config.Bindings, name)
 }
 
 // fileName is a file as Context names it: its path in its source, or on
@@ -144,8 +165,7 @@ func (b tuiBackend) RemoveBinding(_ context.Context, name string, r *tui.Binding
 	var fresh *tui.BindingRemoval
 	err := s.write(func(tx *edit.Tx) error {
 		text, err := tx.Config.Text(config.Bindings, name)
-		var nf *config.NotFoundError
-		if errors.As(err, &nf) {
+		if err != nil {
 			return err
 		}
 		if text != r.Token {
@@ -158,4 +178,15 @@ func (b tuiBackend) RemoveBinding(_ context.Context, name string, r *tui.Binding
 		return fresh, nil
 	}
 	return nil, err
+}
+
+// RenameBinding gives binding name the name to, as the config editor
+// writes it: only the name's text changes.
+func (b tuiBackend) RenameBinding(_ context.Context, name, to string) error {
+	if err := config.CheckName(to); err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	s := newSources(IO{In: strings.NewReader(""), Out: &out, Err: &out})
+	return s.write(func(tx *edit.Tx) error { return tx.Config.Rename(config.Bindings, name, to) })
 }

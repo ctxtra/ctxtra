@@ -1878,14 +1878,20 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   add sources.
 - Bindings: a table of the config's bindings in config order (an icon for the state, the name, the counts
   of the files, skills and MCP servers it adds, and the sources it uses, as Sources finds them) and a card
-  for the selected one. The icon is `✕` for a binding that an error leaves out, `!` for one with errors, and
-  `✓` otherwise. The card shows the binding's errors, its text as the config has it, comments included, its
-  conditions one entry per row with the entries of the repo sets it links to, and what it adds where its
-  conditions hold: the files, skills and servers, as doctor resolves each binding alone, from the folder
-  ctxtra started in. A file that `max-ctx-chars` leaves out is listed and is an error. `pgup` and `pgdn`
-  scroll the card. `x` opens a dialog with the binding's text; confirming removes it as `binding remove`
-  does, and when its text changed meanwhile it removes nothing and shows the new text. The menu counts
-  nothing on Bindings: Doctor counts the errors.
+  for the selected one. The icon is `✕` for a binding that an error leaves out, also one found while
+  resolving it, such as a `!` repo set that can't be read; `!` for one with errors or warnings; and `✓`
+  otherwise. The card shows the binding's errors and its MCP server conflicts as warnings, then "Raw YAML:",
+  its text as the config has it, comments included; "Targets:", its conditions one entry per row with the
+  entries of the repo sets it links to; and "Context:", what it adds where its conditions hold: the files,
+  skills and servers, as doctor resolves each binding alone, from the folder ctxtra started in, each with its
+  source, blank for a file on disk or a server of the config. A binding that an error leaves out adds
+  nothing. A file that `max-ctx-chars` leaves out is listed and is an error. `pgup` and `pgdn` scroll the
+  card. `x` opens a dialog with the binding's text; confirming removes it as `binding remove` does, and when
+  its text changed meanwhile it removes nothing and shows the new text. `r` opens a field with the name;
+  `enter` checks the name as `binding add` does and changes only the name's text in the config, and a name in
+  use or written with escapes is an error that changes nothing. A binding whose text can't be found in the
+  config, such as one in a flow-style list, has neither key. The menu counts nothing on Bindings: Doctor
+  counts the errors.
 - Review: the review of `source update` as data, the same items: the header and its notes, what the
   commit changes besides files, the files the bindings use with their warnings, the diff of the selected
   file with warnings under their lines, and the changed files no binding uses (`f`). The dialog takes the

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"image/color"
+	"strings"
+	"unicode"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -19,6 +21,9 @@ type BindingsBackend interface {
 	// does, when its text is still the one r shows. Otherwise it removes
 	// nothing and returns the binding as it is now.
 	RemoveBinding(ctx context.Context, name string, r *BindingRemoval) (fresh *BindingRemoval, err error)
+	// RenameBinding gives binding name the name to. Only the name's text
+	// changes in the config.
+	RenameBinding(ctx context.Context, name, to string) error
 }
 
 // BindingsData is Bindings' part of the snapshot: the config's bindings,
@@ -34,14 +39,17 @@ type Binding struct {
 	Name string
 	// Broken is set when an error leaves out the binding.
 	Broken bool
-	// Errors are the binding's errors, its entries' included.
-	Errors []Line
+	// Errors are the binding's errors, its entries' included; Warnings
+	// say why something it names isn't in what it adds.
+	Errors   []Line
+	Warnings []Line
 	// Sources are the sources it uses, also through the config's
 	// collections, skills and servers.
 	Sources []Line
-	// YAML is the binding as the config has it; empty when its text can't
-	// be told apart.
-	YAML Text
+	// YAML is the binding as the config has it. NoYAML says why there is
+	// none: then it can't be removed or renamed here.
+	YAML   Text
+	NoYAML Line
 	// Where are its conditions: location, profiles and agents, with the
 	// entries of the repo sets it links to. None applies everywhere.
 	Where []WhereRow
@@ -65,7 +73,9 @@ type WhereRow struct {
 
 // BindingItem is a file, a skill or a server that a binding adds.
 type BindingItem struct {
-	Name   Line
+	Name Line
+	// Source is the source it comes from; empty for a file on disk or a
+	// server of the config.
 	Source Line
 	// Note is said after it, such as "not approved".
 	Note Line
@@ -82,6 +92,7 @@ type BindingRemoval struct {
 var (
 	keyCardScroll = key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "scroll the card"))
 	keyRemoveBind = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "remove"))
+	keyRenameBind = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
 )
 
 // bindingsScreen is Bindings: the config's bindings and the card of the
@@ -95,15 +106,18 @@ type bindingsScreen struct {
 	// note is what the last action did, or why it failed.
 	note   string
 	failed bool
+	// want is the binding to select in the next snapshot, after a rename.
+	want string
 }
 
 func newBindings(a *app) Screen { return &bindingsScreen{a: a} }
 
 func (s *bindingsScreen) Load(snap *Snapshot) {
-	name := ""
-	if b := s.row(); b != nil {
+	name := s.want
+	if b := s.row(); b != nil && name == "" {
 		name = b.Name
 	}
+	s.want = ""
 	s.data, s.sel = snap.Bindings, 0
 	for i, b := range s.data.Bindings {
 		if b.Name == name && name != "" {
@@ -121,14 +135,15 @@ func (s *bindingsScreen) row() *Binding {
 	return &s.data.Bindings[s.sel]
 }
 
-// bindingNoteMsg is what an action of Bindings did, for the screen's note.
-// The snapshot is read again after it.
-type bindingNoteMsg struct{ note string }
+// bindingNoteMsg is what an action of Bindings did, for the screen's note,
+// and the binding to select after it. The snapshot is read again after it.
+type bindingNoteMsg struct{ note, sel string }
 
 func (s *bindingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case bindingNoteMsg:
 		s.note, s.failed = msg.note, false
+		s.want = msg.sel
 		return reload, true
 	case tea.KeyPressMsg:
 		return s.key(msg)
@@ -152,12 +167,23 @@ func (s *bindingsScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	b := s.row()
-	if b == nil || b.Name == "" || !key.Matches(k, keyRemoveBind) {
+	if b == nil || !b.editable() {
 		return nil, false
 	}
-	s.note = ""
-	return openDialog(&bindingRemoveDialog{a: s.a, name: b.Name, removal: b.Removal}), true
+	switch {
+	case key.Matches(k, keyRemoveBind):
+		s.note = ""
+		return openDialog(&bindingRemoveDialog{a: s.a, name: b.Name, removal: b.Removal}), true
+	case key.Matches(k, keyRenameBind):
+		s.note = ""
+		return openDialog(&bindingRenameDialog{a: s.a, name: b.Name, field: []rune(b.Name)}), true
+	}
+	return nil, false
 }
+
+// editable reports whether the binding can be removed or renamed here: it
+// has a name, and its text was found in the config.
+func (b *Binding) editable() bool { return b.Name != "" && len(b.YAML.Lines()) > 0 }
 
 // selectRow selects row i, within the table, and shows its card from the
 // top.
@@ -170,8 +196,8 @@ func (s *bindingsScreen) selectRow(i int) {
 
 func (s *bindingsScreen) Keys() []key.Binding {
 	ks := []key.Binding{keyMove, keyCardScroll}
-	if b := s.row(); b != nil && b.Name != "" {
-		ks = append(ks, keyRemoveBind)
+	if b := s.row(); b != nil && b.editable() {
+		ks = append(ks, keyRenameBind, keyRemoveBind)
 	}
 	return ks
 }
@@ -244,7 +270,7 @@ func bindingIcon(p theme.Palette, b *Binding) theme.Cell {
 	switch {
 	case b.Broken:
 		return theme.Cell{S: "✕", C: p.Err, Bold: true}
-	case len(b.Errors) > 0:
+	case len(b.Errors)+len(b.Warnings) > 0:
 		return theme.Cell{S: "!", C: p.Warn, Bold: true}
 	}
 	return theme.Cell{S: "✓", C: p.Dim, Bold: true}
@@ -287,13 +313,24 @@ func bindingCard(p theme.Palette, b *Binding, w int) []string {
 			out = append(out, theme.Paint(icon, p.Err, c, true)+theme.Paint(l, p.Err, c, false))
 		}
 	}
+	for _, e := range b.Warnings {
+		for i, l := range theme.Wrap(e.String(), w-2) {
+			icon := "  "
+			if i == 0 {
+				icon = "! "
+			}
+			out = append(out, theme.Paint(icon, p.Warn, c, true)+theme.Paint(l, p.Warn, c, false))
+		}
+	}
 	if b.Broken {
 		out = append(out, theme.Paint("  Sessions don't get it until the errors are fixed.", p.Sub, c, false))
 	}
 
-	head("AS WRITTEN")
-	if len(b.YAML.Lines()) == 0 {
-		out = append(out, theme.Paint("its text can't be shown", p.Dim, c, false))
+	head("Raw YAML:")
+	if !b.NoYAML.Empty() {
+		for _, l := range theme.Wrap("its text can't be shown: "+b.NoYAML.String(), w) {
+			out = append(out, theme.Paint(l, p.Dim, c, false))
+		}
 	}
 	for _, l := range b.YAML.Lines() {
 		// Every space stays: it is YAML.
@@ -302,7 +339,7 @@ func bindingCard(p theme.Palette, b *Binding, w int) []string {
 		}
 	}
 
-	head("APPLIES")
+	head("Targets:")
 	if len(b.Where) == 0 {
 		out = append(out, theme.Paint("in every session", p.Sub, c, false))
 	}
@@ -328,7 +365,7 @@ func bindingCard(p theme.Palette, b *Binding, w int) []string {
 		}
 	}
 
-	head("ADDS")
+	head("Context:")
 	if b.Broken {
 		out = append(out, theme.Paint("nothing while it has errors", p.Dim, c, false))
 	} else if len(b.Files)+len(b.Skills)+len(b.Servers) == 0 {
@@ -347,7 +384,7 @@ func bindingCard(p theme.Palette, b *Binding, w int) []string {
 			}
 			from := it.Source.String()
 			if !it.Note.Empty() {
-				from += " · " + it.Note.String()
+				from = strings.TrimPrefix(from+" · "+it.Note.String(), " · ")
 			}
 			name := theme.Fit(theme.Paint(ansi.Truncate(it.Name.String(), nw-1, "…"), fg, c, false), nw, c)
 			out = append(out, theme.Fit(theme.Paint(label, p.Dim, c, false), lw, c)+name+
@@ -430,7 +467,7 @@ func (d *bindingRemoveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			d.removal, d.changed, d.err, d.off, d.seen = *msg.fresh, true, nil, 0, false
 		default:
 			note := "removed binding " + d.name
-			return tea.Batch(closeDialog(d), func() tea.Msg { return bindingNoteMsg{note} }), true
+			return tea.Batch(closeDialog(d), func() tea.Msg { return bindingNoteMsg{note: note} }), true
 		}
 		return nil, true
 	case tea.KeyPressMsg:
@@ -507,4 +544,128 @@ func (d *bindingRemoveDialog) View(p theme.Palette, w, h int) []string {
 		bs = p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + bs
 	}
 	return append(out, theme.Split(where, bs, w, c))
+}
+
+// bindingRenameDialog asks for a binding's new name, and renames it on
+// enter.
+type bindingRenameDialog struct {
+	a    *app
+	name string
+	// field is what the user typed.
+	field []rune
+	busy  bool
+	err   Text
+}
+
+// bindingRenamedMsg is the end of a rename from d.
+type bindingRenamedMsg struct {
+	d   *bindingRenameDialog
+	to  string
+	err error
+}
+
+var keyRenameSave = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "rename"))
+
+func (d *bindingRenameDialog) Title() string       { return "Rename binding " + d.name }
+func (d *bindingRenameDialog) Width(w int) int     { return min(w-8, 72) }
+func (d *bindingRenameDialog) Keys() []key.Binding { return []key.Binding{keyRenameSave} }
+
+// Busy is set while the rename is written.
+func (d *bindingRenameDialog) Busy() bool { return d.busy }
+
+func (d *bindingRenameDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
+	case bindingRenamedMsg:
+		if msg.d != d {
+			return nil, false
+		}
+		if msg.err != nil {
+			d.busy, d.err = false, NewText(msg.err.Error())
+			return nil, true
+		}
+		note := "renamed binding " + d.name + " to " + msg.to
+		to := msg.to
+		return tea.Batch(closeDialog(d), func() tea.Msg { return bindingNoteMsg{note, to} }), true
+	case tea.PasteMsg:
+		if !d.busy {
+			d.typed(strings.Join(strings.Fields(msg.Content), ""))
+		}
+		return nil, true
+	case tea.KeyPressMsg:
+		switch {
+		case d.busy:
+			// The write runs to its end: esc doesn't leave it unseen.
+			return nil, true
+		case key.Matches(msg, keyRenameSave):
+			to := string(d.field)
+			if to == d.name {
+				return closeDialog(d), true
+			}
+			d.busy, d.err = true, Text{}
+			b, ctx, name := d.a.backend, d.a.ctx, d.name
+			return d.a.write("renaming binding "+name, func() tea.Msg {
+				return bindingRenamedMsg{d, to, b.RenameBinding(ctx, name, to)}
+			}), true
+		case msg.String() == "backspace":
+			if n := len(d.field); n > 0 {
+				d.field = d.field[:n-1]
+			}
+			return nil, true
+		case msg.String() == "ctrl+u":
+			d.field = nil
+			return nil, true
+		case msg.Text != "":
+			d.typed(msg.Text)
+			return nil, true
+		}
+	}
+	return nil, false
+}
+
+// typed adds text to the field, without control characters.
+func (d *bindingRenameDialog) typed(text string) {
+	for _, r := range text {
+		if unicode.IsPrint(r) {
+			d.field = append(d.field, r)
+		}
+	}
+}
+
+func (d *bindingRenameDialog) View(p theme.Palette, w, h int) []string {
+	bg := p.Panel
+	var out []string
+	para := func(text string, fg color.Color) {
+		for _, l := range theme.Wrap(text, w) {
+			out = append(out, theme.Row(w, bg, theme.Paint(l, fg, bg, false)))
+		}
+	}
+	para("The new name of "+d.name+". Only the name changes in the config.", p.Sub)
+	para("Names are 1 to 64 letters, digits, ., _ and -, starting with a letter or a digit.", p.Dim)
+	out = append(out, theme.Space(w, bg))
+	field := NewLine(string(d.field)).String()
+	if fw := w - 4; theme.Width(field) > fw {
+		field = "…" + ansi.TruncateLeft(field, theme.Width(field)-fw+1, "")
+	}
+	cursor := theme.Paint(" ", nil, p.Accent, false)
+	if p.Plain {
+		cursor = theme.Reverse(" ")
+	}
+	in := p.Sunken
+	out = append(out, theme.Space(2, bg)+theme.Fit(theme.Paint(field, p.Text, in, true)+cursor, w-4, in)+theme.Space(2, bg))
+	out = append(out, theme.Space(w, bg))
+	for _, l := range d.err.Lines() {
+		para("✕ "+l, p.Err)
+	}
+	if len(d.err.Lines()) > 0 {
+		out = append(out, theme.Space(w, bg))
+	}
+	label := "Rename"
+	if d.busy {
+		label = "Renaming…"
+	}
+	out = append(out, buttons(p, w, p.Button("enter", label, true, bg), p.Button("esc", "Cancel", false, bg)))
+	if len(out) > h {
+		out = append(out[:h-1], out[len(out)-1])
+	}
+	return out
 }

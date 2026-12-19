@@ -6,14 +6,15 @@
    Context                  [1mNAME[m        [1mFILES[m    [1mSKILLS[m   [1mSERVERS[m  [1mSOURCES[m                                              
    MCP servers   [1m2 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
                          [1m✓[m  [1meverywhere[m  2        0        0        dotfiles                                             
-   Settings      [1m1 [m    [7m▌ ✓  go-repos    3        2        2        team-ctx                                          [m   
+   Settings      [1m1 [m    [7m▌ !  go-repos    3        2        2        team-ctx                                          [m   
    Doctor        [1m4 [m      [1m![m  [1minfra[m       0        0        0        security-kit                                         
    About         [1m↑ [m      [1m✕[m  [1moncall[m      —        —        —                                                             
                                                                                                                         
                                                                                                                         
-                         [1mgo-repos[m                                                      lines 1–17 of 27 · pgup pgdn     
+                         [1mgo-repos[m                                                      lines 1–17 of 28 · pgup pgdn     
+                         [1m! [mMCP server team-ctx:linear isn't served: linear has its tool prefix                          
                                                                                                                         
-                         [1mAS WRITTEN[m                                                                                     
+                         [1mRaw YAML:[m                                                                                      
                          # Go services of the team.                                                                     
                          - name: go-repos                                                                               
                            location:                                                                                    
@@ -23,12 +24,11 @@
                            instructions: ['team-ctx:go/style.md', ~/dev/acme/AGENTS.md]                                 
                            mcp-servers: [linear]                                                                        
                                                                                                                         
-                         [1mAPPLIES[m                                                                                        
+                         [1mTargets:[m                                                                                       
                          repos      github.com/acme/api                                                                 
                                     repo set team-ctx:services                                                          
                                       github.com/acme/billing-*                                                         
                                       except github.com/acme/billing-sandbox                                            
-                                    except repo set legacy                                                              
                                                                                                                         
-                       [1m↑↓[m move    [1mpgup/pgdn[m scroll the card    [1mx[m remove    [1mesc[m menu    [1m?[m keys    [1mq[m quit                 
+                       [1m↑↓[m move    [1mpgup/pgdn[m scroll the card    [1mr[m rename    [1mx[m remove    [1mesc[m menu    [1m?[m keys    [1mq[m quit     
                                                                                                                         

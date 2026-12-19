@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,9 @@ type bindingsFake struct {
 	// remove find the binding changed.
 	removed []string
 	changed bool
+	// renamed are the renames, "OLD NEW"; renameErr fails the next one.
+	renamed   []string
+	renameErr error
 }
 
 // fakeBindings are the previews' bindings: one everywhere, one for Go
@@ -39,9 +43,10 @@ func fakeBindings() BindingsData {
 				{Key: "repos", Text: NewLine("github.com/acme/old-*"), Depth: 1},
 			},
 			Files: []BindingItem{{Name: NewLine("go/style.md"), Source: NewLine("team-ctx")}, {Name: NewLine("review.md"), Source: NewLine("team-ctx")},
-				{Name: NewLine("~/dev/acme/AGENTS.md"), Source: NewLine("local")}},
-			Skills:  []BindingItem{{Name: NewLine("deploy"), Source: NewLine("team-ctx")}, {Name: NewLine("review"), Source: NewLine("team-ctx")}},
-			Servers: []BindingItem{{Name: NewLine("linear"), Source: NewLine("config")}, {Name: NewLine("jira"), Source: NewLine("team-ctx"), Note: NewLine("not approved")}}},
+				{Name: NewLine("~/dev/acme/AGENTS.md")}},
+			Skills:   []BindingItem{{Name: NewLine("deploy"), Source: NewLine("team-ctx")}, {Name: NewLine("review"), Source: NewLine("team-ctx")}},
+			Servers:  []BindingItem{{Name: NewLine("linear")}, {Name: NewLine("jira"), Source: NewLine("team-ctx"), Note: NewLine("not approved")}},
+			Warnings: lines("MCP server team-ctx:linear isn't served: linear has its tool prefix")},
 		{Name: "infra", Sources: lines("security-kit"), YAML: NewText(infra), Removal: yaml(infra),
 			Errors: lines("~/.config/ctxtra/config.yaml: line 14: binding infra: security-kit:infra.md not found; the entry adds nothing"),
 			Where:  []WhereRow{{Key: "folders", Text: NewLine("~/dev/acme/**")}, {Key: "folders", Text: NewLine("~/dev/acme/legacy/**"), Not: true}}},
@@ -62,6 +67,23 @@ func (f *fake) RemoveBinding(_ context.Context, name string, r *BindingRemoval) 
 	f.bind.removed = append(f.bind.removed, name)
 	f.snap.Bindings.Bindings = slices.DeleteFunc(slices.Clone(f.snap.Bindings.Bindings), func(b Binding) bool { return b.Name == name })
 	return nil, nil
+}
+
+func (f *fake) RenameBinding(_ context.Context, name, to string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.bind.renameErr != nil {
+		return f.bind.renameErr
+	}
+	f.bind.renamed = append(f.bind.renamed, name+" "+to)
+	bs := slices.Clone(f.snap.Bindings.Bindings)
+	for i := range bs {
+		if bs[i].Name == name {
+			bs[i].Name = to
+		}
+	}
+	f.snap.Bindings.Bindings = bs
+	return nil
 }
 
 // onBindings is the shell over f at w×h with Bindings open and the
@@ -85,6 +107,7 @@ func TestBindingsGoldenFrames(t *testing.T) {
 		{name: "bindings_errors_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, kDown, kDown}},
 		{name: "bindings_remove_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, srcKey("x")}},
 		{name: "bindings_remove_dark_90x26", w: 90, h: 26, keys: []tea.KeyPressMsg{kDown, srcKey("x")}},
+		{name: "bindings_rename_dark_120x34", w: 120, h: 34, keys: []tea.KeyPressMsg{kDown, srcKey("r"), srcKey("-"), srcKey("2")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := onBindings(newFake(), tc.w, tc.h, tc.plain)
@@ -151,22 +174,22 @@ func TestBindingsRemoveChanged(t *testing.T) {
 func TestBindingsCard(t *testing.T) {
 	m := onBindings(newFake(), 120, 34, false)
 	press(m, kDown)
-	if s := plainFrame(m); !strings.Contains(s, "lines 1–17 of 27") || strings.Contains(s, "ADDS") {
+	if s := plainFrame(m); !strings.Contains(s, "lines 1–17 of 28") || strings.Contains(s, "Context:") {
 		t.Fatalf("go-repos' card:\n%s", s)
 	}
 	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	s := plainFrame(m)
-	for _, want := range []string{"lines 11–27 of 27", "ADDS", "files      go/style.md", "servers    linear", "jira", "team-ctx · not approved", "except repo set legacy"} {
+	for _, want := range []string{"lines 12–28 of 28", "files      go/style.md", "servers    linear", "jira", "team-ctx · not approved", "Context:", "except repo set legacy"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("scrolled card without %q:\n%s", want, s)
 		}
 	}
 	press(m, tea.KeyPressMsg{Code: tea.KeyPgUp})
-	if !strings.Contains(plainFrame(m), "lines 1–17 of 27") {
+	if !strings.Contains(plainFrame(m), "lines 1–17 of 28") {
 		t.Errorf("pgup:\n%s", plainFrame(m))
 	}
 	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown}, kDown, kUp)
-	if !strings.Contains(plainFrame(m), "lines 1–17 of 27") {
+	if !strings.Contains(plainFrame(m), "lines 1–17 of 28") {
 		t.Errorf("another binding and back doesn't show the card from the top:\n%s", plainFrame(m))
 	}
 	f := newFake()
@@ -180,5 +203,31 @@ func TestBindingsCard(t *testing.T) {
 	press(m, srcKey("x"))
 	if len(m.dialogs) > 0 {
 		t.Error("x opens a dialog for a binding without a name")
+	}
+}
+
+// r opens a field with the name; enter renames the binding and keeps it
+// selected. A name the backend refuses shows its error and keeps the
+// dialog open.
+func TestBindingsRename(t *testing.T) {
+	f := newFake()
+	f.bind.renameErr = errors.New("a binding named infra already exists")
+	m := onBindings(f, 120, 34, false)
+	press(m, kDown, srcKey("r"))
+	if !strings.Contains(plainFrame(m), "╭─ Rename binding go-repos ─") {
+		t.Fatalf("no rename dialog:\n%s", plainFrame(m))
+	}
+	press(m, tea.KeyPressMsg{Code: tea.KeyBackspace}, kQ, kEnter)
+	if s := dialogText(m); !strings.Contains(s, "go-repoq") || !strings.Contains(s, "✕ a binding named infra already exists") || len(m.dialogs) != 1 {
+		t.Fatalf("refused rename:\n%s", s)
+	}
+	f.bind.renameErr = nil
+	press(m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}, srcKey("g"), srcKey("o"), kEnter)
+	if !slices.Equal(f.bind.renamed, []string{"go-repos go"}) || len(m.dialogs) > 0 {
+		t.Fatalf("renamed %q, dialogs %d", f.bind.renamed, len(m.dialogs))
+	}
+	s := plainFrame(m)
+	if !strings.Contains(s, "renamed binding go-repos to go") || !strings.Contains(s, "▌ !  go ") {
+		t.Errorf("after the rename:\n%s", s)
 	}
 }

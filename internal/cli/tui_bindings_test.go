@@ -72,7 +72,7 @@ bindings:
     instructions: [~/me.md]
 `)
 	me := bindingRow(t, "me")
-	if strings.Join(me.YAML.Lines(), "\n") != "- name: me\n  instructions: [~/me.md]" || len(me.Where) != 0 || itemNames(me.Files) != "~/me.md (local)" ||
+	if strings.Join(me.YAML.Lines(), "\n") != "- name: me\n  instructions: [~/me.md]" || len(me.Where) != 0 || itemNames(me.Files) != "~/me.md ()" ||
 		len(me.Sources) != 0 || len(me.Errors) != 0 || me.Broken {
 		t.Errorf("me: %+v", me)
 	}
@@ -137,5 +137,75 @@ func TestTUIRemoveBinding(t *testing.T) {
 	}
 	if _, err := b.RemoveBinding(t.Context(), "me", fresh); err == nil {
 		t.Error("removing a binding that is gone has no error")
+	}
+}
+
+// A binding whose text can't be told apart, as in a flow list, has no YAML
+// and can't be removed: the remove never takes out what it didn't show.
+func TestTUIBindingInFlowList(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Write(t, filepath.Join(h, "me.md"), "me")
+	testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\nbindings: [{name: me, instructions: [~/me.md]}]\n")
+	me := bindingRow(t, "me")
+	if len(me.YAML.Lines()) != 0 || me.NoYAML.Empty() || me.Removal.Token != nil {
+		t.Fatalf("me: %+v", me)
+	}
+	if _, err := (tuiBackend{}).RemoveBinding(t.Context(), "me", &me.Removal); err == nil {
+		t.Error("remove of a binding in a flow list has no error")
+	}
+	if !strings.Contains(string(mustRead(t, paths.ConfigPath())), "name: me") {
+		t.Error("the binding was removed")
+	}
+}
+
+// An error found while resolving that leaves out the whole binding makes it
+// broken: it adds nothing. A server that another of its servers hides is a
+// warning.
+func TestTUIBindingLeftOutAndWarnings(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Write(t, filepath.Join(h, "me.md"), "me")
+	testenv.Write(t, filepath.Join(h, "iam", "ctxtra-source.yaml"), "schema: ctxtra/source/v1\nmcp-servers:\n  jira:\n    command: [jira-mcp]\n")
+	testenv.Config(t, h, `schema: ctxtra/config/v1
+check-releases: false
+sources:
+  iam: {dir: ~/iam}
+mcp-servers:
+  jira: {command: [jira]}
+bindings:
+  - name: left-out
+    location: {dirs: ['~/**'], repo-sets: ['!missing']}
+    instructions: [~/me.md]
+  - name: servers
+    mcp-servers: [jira, 'iam:jira']
+`)
+	if r := bindingRow(t, "left-out"); !r.Broken {
+		t.Errorf("left-out isn't broken: %+v", r)
+	}
+	if r := bindingRow(t, "servers"); len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0].String(), "iam:jira") {
+		t.Errorf("servers' warnings: %v", r.Warnings)
+	}
+}
+
+// Rename changes only the name; a name in use or an invalid one is an
+// error and changes nothing.
+func TestTUIRenameBinding(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Write(t, filepath.Join(h, "me.md"), "me")
+	const text = "schema: ctxtra/config/v1\ncheck-releases: false\nbindings:\n  # mine\n  - name: me   # first\n    instructions: [~/me.md]\n  - name: other\n    instructions: [~/me.md]\n"
+	testenv.Config(t, h, text)
+	b, cfg := tuiBackend{}, paths.ConfigPath()
+	for _, to := range []string{"other", "bad name", ""} {
+		if err := b.RenameBinding(t.Context(), "me", to); err == nil {
+			t.Errorf("rename to %q has no error", to)
+		}
+	}
+	if got := string(mustRead(t, cfg)); got != text {
+		t.Fatalf("a failed rename changed the config:\n%s", got)
+	}
+	if err := b.RenameBinding(t.Context(), "me", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(mustRead(t, cfg)), strings.Replace(text, "name: me   #", "name: mine   #", 1); got != want {
+		t.Errorf("config after the rename:\n%s\nwant:\n%s", got, want)
 	}
 }

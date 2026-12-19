@@ -950,25 +950,29 @@ trusted and the dialog shows the new ones.
 
 Bindings lists the bindings of your config in their order, which is the order of their text in a session.
 Each row has an icon, the name, how many files, skills and MCP servers the binding adds, and the sources it
-uses. `✕` is a binding that an error leaves out, `!` one with an error in an entry, and `✓` one without
-errors.
+uses. `✕` is a binding that an error leaves out, `!` one with an error or a warning, and `✓` one without
+either.
 
 The card under the list shows the selected binding:
 
-- Its errors.
-- The binding as written in the config, with its comments.
-- Where it applies: its folders, repositories, profiles and agents. A repo set shows its entries.
-  `except` marks a `!` entry. A binding without conditions applies in every session.
-- What it adds: its files, skills and MCP servers, after collections, patterns and `!` entries. This is
-  what a session gets where the binding applies, wherever you started the app.
+- Its errors and warnings, such as an MCP server that another server of the binding hides.
+- Raw YAML: the binding as written in the config, with its comments.
+- Targets: its folders, repositories, profiles and agents. A repo set shows its entries. `except` marks a
+  `!` entry. A binding without conditions applies in every session.
+- Context: its files, skills and MCP servers, after collections, patterns and `!` entries, each with its
+  source. This is what a session gets where the binding applies, wherever you started the app.
 
 | Key | Does |
 |---|---|
 | `pgup` `pgdn` | Scroll the card |
+| `r` | Rename the selected binding |
 | `x` | Remove the selected binding, as `ctxtra binding remove NAME` does |
 
+`r` asks for the new name and changes only the name in the config; the rest of the file stays as written.
 `x` first shows the binding that goes. Nothing changes until you press `x` again. If the binding changed
-meanwhile, it removes nothing and shows it as it is now. The binding's sources and files stay.
+meanwhile, it removes nothing and shows it as it is now. The binding's sources and files stay. A binding
+whose text the app can't find in the config, such as one in a list written in flow style (`[...]`), can't
+be renamed or removed in the app.
 
 The app reads only local files when it opens and when you move between screens. It uses the network
 only when you review, check or download a source, update ctxtra, or star it, and for the star check
