@@ -151,7 +151,8 @@ func TestBrowseFilter(t *testing.T) {
 	}
 	press(m, srcKey("/"))
 	typeText(m, "GO q")
-	if s := plainFrame(m); !strings.Contains(s, "/ GO q") || !strings.Contains(s, "Nothing matches.") || m.quitting {
+	if s := plainFrame(m); !strings.Contains(s, "/ GO q") || !strings.Contains(s, "Nothing matches.") || m.quitting ||
+		!strings.Contains(s, "Only the first 1,000 files of dotfiles are listed.") {
 		t.Fatalf("q while typing:\n%s", s)
 	}
 	press(m, tea.KeyPressMsg{Code: tea.KeyBackspace}, tea.KeyPressMsg{Code: tea.KeyBackspace}, kEnter)
@@ -220,6 +221,18 @@ func TestBrowseAdd(t *testing.T) {
 	press(m, kEsc, kDown, kDown, kDown, kDown, kDown, kA, kDown, kEnter)
 	if len(f.brw.added) != 1 {
 		t.Errorf("added to a binding that already adds it: %v", f.brw.added)
+	}
+}
+
+// Text from a source is escaped in the add dialog.
+func TestBrowseAddEscapes(t *testing.T) {
+	f := newFake()
+	evil := "x\x1b]52;c;aGk=\x07.md"
+	f.brw.data.Items = []BrowseItem{{Kind: Instruction, Source: NewLine("team"), Name: NewLine(evil), Ref: "team:" + evil}}
+	m := onBrowse(f, 120, 34, false)
+	press(m, kA)
+	if frame := m.render(); strings.Contains(frame, "\x1b]52") || !strings.Contains(dialogText(m), `team:x\u001b]52;c;aGk=\u0007.md`) {
+		t.Errorf("not escaped:\n%s", dialogText(m))
 	}
 }
 

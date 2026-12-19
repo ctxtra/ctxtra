@@ -54,6 +54,8 @@ bindings:
   - name: all
     collections: ['team:essentials']
   - {name: flow, instructions: [~/x.md]}
+  - name: except
+    instructions: ['team:kit/*.md', '!team:kit/b.md']
 `)
 	b := tuiBackend{dir: t.TempDir()}
 	d, err := b.Browse(context.Background())
@@ -66,7 +68,7 @@ bindings:
 		}
 	}
 	a := browseItem(t, d, tui.Instruction, "team:kit/a.md")
-	if a.Title.String() != "Style of the kit" || linesText(a.UsedBy) != "kit, all" || a.Hidden {
+	if a.Title.String() != "Style of the kit" || linesText(a.UsedBy) != "kit, all, except" || a.Hidden {
 		t.Errorf("kit/a.md: %+v", a)
 	}
 	if it := browseItem(t, d, tui.Instruction, "team:kit/b.md"); !it.Title.Empty() {
@@ -107,6 +109,20 @@ bindings:
 	if err := b.AddToBinding(context.Background(), "flow", sk); err == nil {
 		t.Error("an add to a binding in flow style")
 	}
+	before, err := os.ReadFile(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kitB := browseItem(t, d, tui.Instruction, "team:kit/b.md")
+	if err := b.AddToBinding(context.Background(), "except", kitB); err == nil || !strings.Contains(err.Error(), "would still not add team:kit/b.md") {
+		t.Errorf("an add that a ! entry leaves out: %v", err)
+	}
+	if after, _ := os.ReadFile(conf); string(after) != string(before) {
+		t.Errorf("a refused add changed the config:\n%s", after)
+	}
+	if err := b.AddToBinding(context.Background(), "except", sk); err != nil {
+		t.Errorf("a skill: %v", err)
+	}
 	data, err := os.ReadFile(conf)
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +148,9 @@ func TestFirstHeading(t *testing.T) {
 		"---\n# in front\n---\n# Up": "Up",
 		"```\n# code\n```\n":         "",
 		"####### seven":              "",
+		"Setext\n======\nbody":       "Setext",
+		"intro\n\nTwo\n---\n":        "Two",
+		"- item\n---\n# After":       "After",
 	} {
 		if got := firstHeading([]byte(in)); got != want {
 			t.Errorf("firstHeading(%q) = %q, want %q", in, got, want)

@@ -1894,7 +1894,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   KiB. `a` adds the item at the end of a binding's list, changing only that text: `SOURCE:PATH` to
   `instructions`, with glob characters escaped, and `SOURCE:NAME` to `skills`, `collections` or
   `mcp-servers`. A binding that already uses the item, or whose text the app can't change, can't be
-  chosen. A server that needs approval isn't added: the dialog opens its approval on MCP servers. Repo sets
+  chosen. When the changed binding still wouldn't add the item, such as for a `!` entry that leaves it out,
+  nothing is written and the dialog says why. A server that needs approval isn't added: the dialog opens its approval on MCP servers. Repo sets
   can't be added: they change where a binding applies, not what it adds.
 - Bindings: a table of the config's bindings in config order (an icon for the state, the name, the counts
   of the files, skills and MCP servers it adds, and the sources it uses, as Sources finds them) and a card

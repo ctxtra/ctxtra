@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/edit"
@@ -176,14 +177,6 @@ func browseUses(env *resolve.Env, dir string) browseUse {
 		if cb.Name == "" || cb.Broken() {
 			continue
 		}
-		name := tui.NewLine(cb.Name)
-		seen := map[string]bool{}
-		add := func(k tui.EntryKind, ref string) {
-			if key := useKey(k, ref); !seen[key] {
-				seen[key] = true
-				u.by[key] = append(u.by[key], name)
-			}
-		}
 		if cb.Location != nil {
 			for _, e := range cb.Location.RepoSets {
 				if !e.Not {
@@ -191,30 +184,49 @@ func browseUses(env *resolve.Env, dir string) browseUse {
 				}
 			}
 		}
-		res := env.Alone(cb, resolve.Input{Dir: dir})
-		if slices.ContainsFunc(res.Trace, func(t resolve.Trace) bool { return t.Reason != "" }) {
-			continue
-		}
-		for _, h := range append(res.Files, res.Dropped...) {
-			if h.Source != "" {
-				add(tui.Instruction, h.Source+":"+h.SourcePath)
-			}
-		}
-		for _, h := range res.Skills {
-			if h.Source != "" {
-				add(tui.Skill, h.Source+":"+path.Dir(h.SourcePath))
-			}
-		}
-		for _, s := range res.MCPServers {
-			add(tui.Server, s.ID)
-		}
-		if x, _ := env.Catalog.Expand(cb.Collections); x != nil {
-			for _, c := range x.Used {
-				add(tui.Collection, c)
-			}
+		for key := range bindingAdds(env, cb, dir) {
+			u.by[key] = append(u.by[key], tui.NewLine(cb.Name))
 		}
 	}
 	return u
+}
+
+// bindingAdds are the use keys of what binding cb adds where its
+// conditions hold, resolved alone from dir; none when it is left out.
+func bindingAdds(env *resolve.Env, cb *config.Binding, dir string) map[string]bool {
+	out := map[string]bool{}
+	res := env.Alone(cb, resolve.Input{Dir: dir})
+	if slices.ContainsFunc(res.Trace, func(t resolve.Trace) bool { return t.Reason != "" }) {
+		return out
+	}
+	for _, h := range append(res.Files, res.Dropped...) {
+		if h.Source != "" {
+			out[useKey(tui.Instruction, h.Source+":"+h.SourcePath)] = true
+		}
+	}
+	for _, h := range res.Skills {
+		if h.Source != "" {
+			out[useKey(tui.Skill, h.Source+":"+path.Dir(h.SourcePath))] = true
+		}
+	}
+	for _, s := range res.MCPServers {
+		out[useKey(tui.Server, s.ID)] = true
+	}
+	if x, _ := env.Catalog.Expand(cb.Collections); x != nil {
+		for _, c := range x.Used {
+			out[useKey(tui.Collection, c)] = true
+		}
+	}
+	return out
+}
+
+// itemKey is the use key of it.
+func itemKey(it tui.BrowseItem) string {
+	if it.Kind == tui.Skill {
+		src, _, _ := strings.Cut(it.Ref, ":")
+		return useKey(tui.Skill, src+":"+it.Path.String())
+	}
+	return useKey(it.Kind, it.Ref)
 }
 
 // firstHeading is the text of the first Markdown heading in data, after a
@@ -229,9 +241,15 @@ func firstHeading(data []byte) string {
 			}
 		}
 	}
-	fence := ""
+	fence, prev := "", ""
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
+		// A line of = or - under a paragraph line underlines it as a
+		// heading.
+		if fence == "" && prev != "" && t != "" && (strings.Trim(t, "=") == "" || strings.Trim(t, "-") == "") {
+			return prev
+		}
+		prev = ""
 		switch {
 		case fence != "":
 			if strings.HasPrefix(t, fence) {
@@ -246,6 +264,8 @@ func firstHeading(data []byte) string {
 					return text
 				}
 			}
+		case t != "" && !strings.HasPrefix(t, "- ") && !strings.HasPrefix(t, "* ") && !strings.HasPrefix(t, ">"):
+			prev = t
 		}
 	}
 	return ""
@@ -311,8 +331,15 @@ func (b tuiBackend) AddToBinding(_ context.Context, name string, it tui.BrowseIt
 	added := false
 	err := s.write(func(tx *edit.Tx) error {
 		var err error
-		added, err = tx.Config.AppendTo(config.Bindings, name, key, value)
-		return err
+		if added, err = tx.Config.AppendTo(config.Bindings, name, key, value); err != nil || !added {
+			return err
+		}
+		// A ! entry or an error of the binding can still leave the item out.
+		env := resolve.LoadData(s.file, tx.Config.Bytes(), registry.Names())
+		if cb := env.Config.Binding(name); cb == nil || !bindingAdds(env, cb, b.dir)[itemKey(it)] {
+			return fmt.Errorf("the binding %s would still not add %s: a ! entry or an error of the binding leaves it out; nothing changed", name, it.Ref)
+		}
+		return nil
 	})
 	if err == nil && !added {
 		err = fmt.Errorf("the binding %s already has %s in %s", name, value, key)

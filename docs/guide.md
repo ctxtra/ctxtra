@@ -969,7 +969,8 @@ The repositories' own files are hidden at first, such as readmes, licenses, chan
 
 `a` lists your bindings. Pick one and press `enter`: the app adds the item at the end of the binding's
 `instructions`, `skills`, `collections` or `mcp-servers`, and the rest of the config stays as written. A
-binding that already adds the item can't be picked. An MCP server must be approved first: `enter` opens its
+binding that already adds the item can't be picked. When a `!` entry of the binding would still leave the
+item out, nothing changes and the dialog says so. An MCP server must be approved first: `enter` opens its
 approval on MCP servers. Repo sets can't be added, as they change where a binding applies. To remove an
 item or create a binding, use `ctxtra binding`.
 

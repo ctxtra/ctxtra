@@ -386,10 +386,6 @@ func (s *browseScreen) View(p theme.Palette, w, h int) []string {
 		}
 		para(strings.Join(hints, "; ")+".", p.Dim)
 	}
-	if len(s.shown) == 0 {
-		return theme.Block(append(out, noteLines(p, w, s.note, s.failed)...), w, h, bg)
-	}
-
 	note := noteLines(p, w, s.note, s.failed)
 	var capped []string
 	if len(s.data.Capped) > 0 {
@@ -399,6 +395,10 @@ func (s *browseScreen) View(p theme.Palette, w, h int) []string {
 			capped = append(capped, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Dim, bg, false)))
 		}
 	}
+	if len(s.shown) == 0 {
+		return theme.Block(slices.Concat(out, capped, note), w, h, bg)
+	}
+
 	card := s.card(p, w)
 	rows := max(h-len(out)-2-1-len(card)-len(capped)-len(note), 3)
 	s.page = rows
@@ -605,7 +605,7 @@ func (d *browseAddDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			d.err = NewText(msg.err.Error())
 			return nil, true
 		}
-		note := "added " + d.item.Ref + " to " + msg.name
+		note := "added " + NewLine(d.item.Ref).String() + " to " + msg.name
 		return tea.Batch(closeDialog(d), func() tea.Msg { return browseNoteMsg{note} }), true
 	case tea.KeyPressMsg:
 		switch {
@@ -627,7 +627,7 @@ func (d *browseAddDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			d.busy, d.err = true, Text{}
 			b, ctx, it := d.a.backend, d.a.ctx, d.item
-			return d.a.write("adding "+it.Ref+" to "+name, func() tea.Msg {
+			return d.a.write("adding "+NewLine(it.Ref).String()+" to "+name, func() tea.Msg {
 				return browseAddedMsg{d, name, b.AddToBinding(ctx, name, it)}
 			}), true
 		default:
@@ -653,7 +653,7 @@ func (d *browseAddDialog) View(p theme.Palette, w, h int) []string {
 	}
 	switch {
 	case d.item.Unapproved:
-		para(d.item.Ref+" isn't approved on this machine, so a binding can't add it yet. Approve it on MCP servers first: the approval shows its definition.", p.Sub)
+		para(NewLine(d.item.Ref).String()+" isn't approved on this machine, so a binding can't add it yet. Approve it on MCP servers first: the approval shows its definition.", p.Sub)
 		out = append(out, theme.Space(w, bg), buttons(p, w, p.Button("enter", "Approve on MCP servers", true, bg), p.Button("esc", "Cancel", false, bg)))
 		return out
 	case len(d.names) == 0:
@@ -661,7 +661,7 @@ func (d *browseAddDialog) View(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, bg), buttons(p, w, p.Button("esc", "Close", true, bg)))
 		return out
 	}
-	para(fmt.Sprintf("Add %s to the end of a binding's %s. The rest of the config stays as written.", d.item.Ref, listKey(d.item.Kind)), p.Sub)
+	para(fmt.Sprintf("Add %s to the end of a binding's %s. The rest of the config stays as written.", NewLine(d.item.Ref), listKey(d.item.Kind)), p.Sub)
 	out = append(out, theme.Space(w, bg))
 	// The list keeps room for the text, the error and the buttons.
 	rows := max(h-len(out)-3-len(d.err.Lines()), 1)
