@@ -494,7 +494,7 @@ func (s *sourcesScreen) icon(p theme.Palette, r *Source) theme.Cell {
 	case SourceLive, SourceNotHere:
 		return theme.Cell{S: "○", C: p.Dim, Bold: true}
 	}
-	return theme.Cell{S: "✓", C: p.Ok, Bold: true}
+	return theme.Cell{S: "✓", C: p.Dim, Bold: true}
 }
 
 // card is the selected source in full: where it is, what it gives, who
