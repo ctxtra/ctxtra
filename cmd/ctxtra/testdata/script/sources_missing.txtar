@@ -1,0 +1,105 @@
+# Parts of the config can name a source that the config doesn't have, such as
+# one deleted or renamed by hand. Each entry is an error, and doctor says what
+# names the source and how to fix it. source remove takes those parts out.
+
+! exec ctxtra doctor notes
+stdout '^  NOTE: the config has no source gone, but these use it: skill rev, collection kit, binding keep, binding only-gone, binding in-set, binding through-kit\. They load nothing from it, and would load a source added later as gone\. Remove those entries with ctxtra source remove gone, or add the source again$'
+stdout '^  ERROR: ~/.config/ctxtra/config.yaml: line \d+: binding keep: gone:a.md: the config has no source gone; the entry is left out$'
+! stdout 'NOTE: .*no source other'
+
+! exec ctxtra doctor --json notes
+stdout '"severity": "notice",\s+"message": "the config has no source gone, but these use it: '
+
+cp .config/ctxtra/config.yaml before.yaml
+# A name that can't be a source's names nothing, also not the MCP servers that
+# use no source.
+! exec ctxtra source remove ''
+stderr '^ctxtra source remove: no source named  in ~/.config/ctxtra/config.yaml$'
+cmp .config/ctxtra/config.yaml before.yaml
+
+exec ctxtra source remove gone --dry-run
+cmp stdout dry.txt
+! stderr .
+cmp .config/ctxtra/config.yaml before.yaml
+
+exec ctxtra source remove gone
+cmp stdout removed.txt
+! stderr .
+cmp .config/ctxtra/config.yaml after.yaml
+exec ctxtra doctor notes
+! stdout 'gone'
+
+# Nothing names it any more.
+! exec ctxtra source remove gone
+stderr '^ctxtra source remove: no source named gone in ~/.config/ctxtra/config.yaml$'
+
+-- dry.txt --
+would remove skill rev: its folder is gone:skills/review
+would remove from collection kit: instructions gone:x.md
+would remove from binding keep: instructions gone:a.md
+would remove binding only-gone: nothing else is left in it
+would remove binding in-set: it applies only in gone:go
+nothing changed (--dry-run)
+-- removed.txt --
+removed skill rev: its folder is gone:skills/review
+removed from collection kit: instructions gone:x.md
+removed from binding keep: instructions gone:a.md
+removed binding only-gone: nothing else is left in it
+removed binding in-set: it applies only in gone:go
+-- after.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  other: {dir: ~/other}
+mcp-servers:
+  git: {command: [git-mcp]}
+collections:
+  kit:
+    instructions: [other:b.md]
+bindings:
+  - name: keep
+    location:
+      dirs: ['~/notes/**']
+    instructions: [other:b.md]
+    mcp-servers: [git]
+
+  - name: through-kit
+    location:
+      dirs: ['~/notes/**']
+    collections: [kit]
+-- .config/ctxtra/config.yaml --
+schema: ctxtra/config/v1
+check-releases: false
+sources:
+  other: {dir: ~/other}
+skills:
+  rev: gone:skills/review
+mcp-servers:
+  git: {command: [git-mcp]}
+collections:
+  kit:
+    instructions: [gone:x.md, other:b.md]
+bindings:
+  - name: keep
+    location:
+      dirs: ['~/notes/**']
+    instructions: [gone:a.md, other:b.md]
+    mcp-servers: [git]
+
+  - name: only-gone
+    location:
+      dirs: ['~/notes/**']
+    instructions: [gone:a.md]
+
+  - name: in-set
+    location:
+      repo-sets: ['gone:go']
+    instructions: [other:b.md]
+
+  - name: through-kit
+    location:
+      dirs: ['~/notes/**']
+    collections: [kit]
+-- notes/.keep --
+-- other/b.md --
+B

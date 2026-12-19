@@ -192,6 +192,61 @@ func TestSourceUsesNone(t *testing.T) {
 	}
 }
 
+// A source that the config doesn't have but still names loses the same
+// parts, and the sources stay as they are.
+func TestSourceUsesMissing(t *testing.T) {
+	want, wantUses := removeSource(t, usesConfig, "team")
+	data := strings.Replace(usesConfig, "  team: {repo: 'https://github.com/acme/team', branch: main}\n", "", 1)
+	c := Parse([]byte(data), Options{Agents: agents})
+	if got := strings.Join(c.MissingSources(), ","); got != "team" {
+		t.Errorf("missing sources %q", got)
+	}
+	got, u := removeSource(t, data, "team")
+	if !u.Missing {
+		t.Error("not missing")
+	}
+	if usesText(u) != usesText(wantUses) {
+		t.Errorf("uses:\n%s\nwant:\n%s", usesText(u), usesText(wantUses))
+	}
+	if got != want {
+		t.Errorf("config:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestMissingSources(t *testing.T) {
+	data := `schema: ctxtra/config/v1
+sources:
+  here: {dir: ~/here}
+skills:
+  s: zeta:skills/s
+mcp-servers:
+  m: {use: 'beta:m'}
+collections:
+  k:
+    instructions: [here:a.md, alpha:a.md]
+bindings:
+  - name: b
+    location:
+      repo-sets: ['!gamma:go']
+    instructions: [':colon.md', 'bad name:x.md', alpha:b.md]
+`
+	c := Parse([]byte(data), Options{Agents: agents})
+	if got := strings.Join(c.MissingSources(), ","); got != "alpha,beta,gamma,zeta" {
+		t.Errorf("missing sources %q", got)
+	}
+}
+
+// A name that can't be a source's names nothing, also not the MCP servers
+// that use no source.
+func TestSourceUsesBadName(t *testing.T) {
+	c := Parse([]byte(usesConfig), Options{Agents: agents})
+	for _, name := range []string{"", "bad name"} {
+		if u := c.SourceUses(name); len(u.Parts) > 0 || len(u.Bindings) > 0 || !u.Missing {
+			t.Errorf("%q: uses %+v", name, u)
+		}
+	}
+}
+
 func TestRemoveItems(t *testing.T) {
 	for _, tc := range []struct {
 		name, data, want string

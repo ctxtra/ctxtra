@@ -10,6 +10,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/agent"
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/catalog"
+	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/hook"
 	"github.com/ctxtra/ctxtra/internal/paths"
@@ -141,6 +142,7 @@ func (r report) doctorData(dir string) *doctorReport {
 	for _, n := range mcpOrphans(env) {
 		d.notes = append(d.notes, plain("notice", n, fix.Fix{}))
 	}
+	d.notes = append(d.notes, missingSourceNotes(env.Config)...)
 	d.servers, _ = env.Catalog.AllServers()
 	for _, s := range d.servers {
 		if s.Source == "" {
@@ -235,6 +237,34 @@ func (r report) doctorData(dir string) *doctorReport {
 	d.ok = d.ok && len(others) == 0
 	d.checks = update.FromConfig(env.Config, env.Lock)
 	return d
+}
+
+// missingSourceNotes are a note for each source that parts of c name but c
+// doesn't have: they load nothing, and would load a source added later
+// under that name.
+func missingSourceNotes(c *config.Config) []issue {
+	var out []issue
+	for _, name := range c.MissingSources() {
+		u := c.SourceUses(name)
+		if len(u.Parts) == 0 {
+			continue
+		}
+		var parts []string
+		for _, p := range u.Parts {
+			parts = append(parts, p.Section.Kind()+" "+p.Name)
+		}
+		// Bindings that use it only through a collection that stays.
+		for _, b := range u.Bindings {
+			if l := "binding " + b; !slices.Contains(parts, l) {
+				parts = append(parts, l)
+			}
+		}
+		msg := fmt.Sprintf("the config has no source %s, but these use it: %s. They load nothing from it, "+
+			"and would load a source added later as %s. Remove those entries with ctxtra source remove %s, or add the source again",
+			name, strings.Join(parts, ", "), name, name)
+		out = append(out, plain("notice", msg, fix.Fix{}))
+	}
+	return out
 }
 
 // checkSetups adds an issue for each agent whose setup can't work as it is,

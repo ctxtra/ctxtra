@@ -418,6 +418,12 @@ It prints each part and entry it removes, and `--dry-run` prints them and change
 with nothing to leave out goes too. Patterns over names, such as `skills: ['team-*']`, stay as written.
 Credentials of the source's MCP servers stay until you run the `ctxtra mcp remove` line it prints.
 
+If you delete or rename a source in the config by hand, the bindings that name it load nothing from it. A
+source you add later under that name would be loaded again. Each such entry is an error, and `ctxtra doctor`
+prints a note that names the bindings and other parts that use the name. To remove them, run
+`ctxtra source remove NAME --dry-run`, then without `--dry-run`. For a renamed source, change the entries to the
+new name instead.
+
 ### Skills by name
 
 A binding names a source's skills in `skills`, as `SOURCE:NAME`, and folders in `skill-dirs`. You don't need
