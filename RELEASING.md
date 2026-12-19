@@ -67,6 +67,25 @@ release by itself needs no redirect change.
    newest versions. A re-run of the `homebrew` job, for a failed or cancelled one, does the same.
 7. Check it: `brew update && brew upgrade ctxtra` (or `ctxtra-rc`), `ctxtra version`, `ctxtra doctor`, and one
    agent session.
+8. After a stable release, check the Cloudflare website build and confirm that the docs header and
+   changelog on [ctxtra.dev](https://ctxtra.dev) show the new version.
+
+## Website rebuilds
+
+After publishing a stable release, the workflow sends an HTTP POST to the website's Cloudflare deploy
+hook. Tags containing `-`, including release candidates, skip it. The hook starts a build of
+`ctxtra-website` from its production branch, `main`. The website reads the latest stable release at build
+time.
+
+To configure the hook:
+
+1. In the Cloudflare dashboard, open Workers & Pages → ctxtra-website → Settings → Builds → Deploy hooks.
+   Create a deploy hook for `main`.
+2. Run `gh secret set WEBSITE_DEPLOY_HOOK_URL --repo ctxtra/ctxtra` and paste the hook URL at the prompt.
+   Keep the URL private: anyone with it can start a build.
+
+Without the secret, the workflow skips the hook quietly. A failed request warns without failing the
+release. The workflow hides the response and curl errors so they cannot expose the hook URL.
 
 ## Homebrew tap
 
