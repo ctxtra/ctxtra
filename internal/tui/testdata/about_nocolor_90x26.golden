@@ -2,14 +2,14 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam      v0.7.0  [1m↑ 0.7.1[m   
                                                                                           
    Sources       [1m3 [m    [1mAbout[m                                                              
-   Bindings                                                                               
-   Context                    ██           ██                                             
-   MCP servers   [1m2 [m    ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄                             
-                       ██     ██    ▄██▄   ██   ██     ▄█▀▀██                             
-   Settings      [1m1 [m     ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄                       
-   Doctor        [1m4 [m                                                                       
- > About         ↑     [1mctxtra v0.7.0[m   ctxtra.dev   github.com/ctxtra/ctxtra              
-                                                                                          
+   Browse                                                                                 
+   Bindings                   ██           ██                                             
+   Context             ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄                             
+   MCP servers   [1m2 [m    ██     ██    ▄██▄   ██   ██     ▄█▀▀██                             
+                        ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄                       
+   Settings      [1m1 [m                                                                       
+   Doctor        [1m4 [m    [1mctxtra v0.7.0[m   ctxtra.dev   github.com/ctxtra/ctxtra              
+ > About         ↑                                                                        
                        [1m↑ ctxtra v0.7.1 is available[m                                       
                        ## What's changed                                                  
                        - source update lists renamed files once                           

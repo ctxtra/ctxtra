@@ -152,7 +152,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Start {
 			t.Errorf("opened %s, want Get started", def(m.cur).title)
 		}
-		want := []string{"Get started", "Sources", "Bindings", "Context", "MCP servers", "Settings", "Doctor", "About"}
+		want := []string{"Get started", "Sources", "Browse", "Bindings", "Context", "MCP servers", "Settings", "Doctor", "About"}
 		if got := menu(m); !slices.Equal(got, want) {
 			t.Errorf("menu %q, want %q", got, want)
 		}
@@ -162,7 +162,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Sources {
 			t.Errorf("opened %s, want Sources", def(m.cur).title)
 		}
-		want := []string{"Sources", "Bindings", "Context", "MCP servers", "Settings", "Doctor", "About"}
+		want := []string{"Sources", "Browse", "Bindings", "Context", "MCP servers", "Settings", "Doctor", "About"}
 		if got := menu(m); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("menu %q, want %q", got, want)
 		}
@@ -287,6 +287,7 @@ func TestResize(t *testing.T) {
 	tm := teatest.NewTestModel(t, newModel(&app{backend: newFake(), ctx: t.Context(), now: func() time.Time { return now }}, true),
 		teatest.WithInitialTermSize(120, 34))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("5 sources")) })
+	tm.Send(kDown)
 	tm.Send(kDown)
 	tm.Send(kDown)
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool { return bytes.Contains(b, []byte("Context")) })

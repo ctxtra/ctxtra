@@ -2,14 +2,14 @@
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
    Sources       [1m3 [m    [1mSettings[m                                                                                         
-   Bindings                                                                                                             
-   Context               Check releases                yes (default)                                                    
-   MCP servers   [1m2 [m      Max ctx chars                 40000                                                            
-                         Message: max instructions     30 (default)                                                     
- > Settings      1     [7m▌ Message: max skills           30 (default)                                                  [m   
-   Doctor        [1m4 [m      ctxtra skill                  enabled                                                          
-   About         [1m↑ [m      ctxtra-follow skill           enabled                                                          
-                                                                                                                        
+   Browse                                                                                                               
+   Bindings              Check releases                yes (default)                                                    
+   Context               Max ctx chars                 40000                                                            
+   MCP servers   [1m2 [m      Message: max instructions     30 (default)                                                     
+                       [7m▌ Message: max skills           30 (default)                                                  [m   
+ > Settings      1       ctxtra skill                  enabled                                                          
+   Doctor        [1m4 [m      ctxtra-follow skill           enabled                                                          
+   About         [1m↑ [m                                                                                                     
                          [1mAGENTS[m   4 of 5 found here set up                                                              
                             [1mAGENT[m           [1mSETUP[m        [1mMCP[m   [1mNOTE[m                                                     
                        ──────────────────────────────────────────────────────────────────────────────────────────────   

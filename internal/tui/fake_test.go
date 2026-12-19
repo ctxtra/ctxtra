@@ -39,6 +39,7 @@ type fake struct {
 	saveErr error
 	src     sourcesFake
 	bind    bindingsFake
+	brw     browseFake
 
 	// changes are the Settings changes made, as the CLI would run them;
 	// changeErr fails the next one.
@@ -108,6 +109,7 @@ func newFake() *fake {
 		Settings: sampleSettings(),
 		About:    fakeAbout(),
 	}}
+	f.brw.data = fakeBrowse()
 	return f.withMCP()
 }
 

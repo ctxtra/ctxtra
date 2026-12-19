@@ -1,0 +1,34 @@
+                                                                                                                        
+   [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
+                                                                                                                        
+   Sources       [1m3 [m    [1mBrowse[m   10 items                                     at the accepted commits, on this machine   
+ > Browse                                                                                                               
+   Bindings              [1m / [msearch names and titles                                 [kind  all ▾]  repo files hidden    
+   Context                                                                                                              
+   MCP servers   [1m2 [m         [1mNAME[m                                               [1mSOURCE[m          [1mUSED BY[m                  
+                       ──────────────────────────────────────────────────────────────────────────────────────────────   
+   Settings      [1m1 [m      ▦  essentials                                         team-ctx        go-repos                 
+   Doctor        [1m4 [m    [7m▌ ✦  deploy  Deploy a service to staging or production… team-ctx        go-repos              [m   
+   About         [1m↑ [m      ✦  review  Review a change against the team's rules   team-ctx        go-repos                 
+                         ◇  jira  Jira of the platform team                    team-ctx                                 
+                         ◎  services                                           team-ctx        go-repos                 
+                         ▤  go/style.md  Go style                              team-ctx        go-repos                 
+                         ▤  go/testing.md  Testing Go services                 team-ctx                                 
+                         ▤  skills/deploy/checks.md  Checks before a deploy    team-ctx                                 
+                         ▤  global/english.md  English                         dotfiles        everywhere               
+                         ▤  global/style.md  Writing style                     dotfiles        everywhere               
+                                                                                                                        
+                         Only the first 1,000 files of dotfiles are listed.                                             
+                                                                                                                        
+                                                                                                                        
+                         [1m✦ [m[1mdeploy[m                                                                 skill of team-ctx     
+                         Deploy a service to staging or production with the team's checks                               
+                         in skills/deploy                                                                               
+                         Used by go-repos.                                                                              
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                       [1m/[m search    [1menter[m preview    [1ma[m add to binding    [1mt[m kind    [1mh[m repo files    [1m?[m keys    [1mq[m quit      
+                                                                                                                        

@@ -243,16 +243,8 @@ func hasMeta(p string) bool { return strings.ContainsAny(p, `*?[{\`) }
 // traversal limits fails the whole pattern. ref is the pattern as the
 // config names it.
 func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bool, links *symlinkTree) ([]string, []error) {
-	t := &tree{FS: fsys, root: root, trust: c.trust, live: live, left: maxGlobEntries,
-		ids: map[string]fileID{}, skippedPaths: map[string]bool{}, pattern: hasMeta(pattern), overlaid: c.overlaid}
-	if links != nil {
-		t.links, t.linkPaths = links.links, links.paths
-	}
-	if live {
-		t.FS = os.DirFS(root)
-	} else if t.FS == nil {
-		t.FS = source.StoredFiles(root)
-	}
+	t := c.newTree(fsys, root, live, links, maxGlobEntries)
+	t.pattern = hasMeta(pattern)
 	what := map[Kind]string{Files: "file", Skills: "skill folder with a SKILL.md"}[kind]
 	if !t.pattern {
 		if t.match(pattern, kind) {
@@ -301,6 +293,22 @@ func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bo
 	}
 	slices.Sort(found)
 	return slices.Compact(found), t.skipped
+}
+
+// newTree is the folder root for a walk that visits at most left entries;
+// see glob for fsys, live and links.
+func (c *Catalog) newTree(fsys fs.FS, root string, live bool, links *symlinkTree, left int) *tree {
+	t := &tree{FS: fsys, root: root, trust: c.trust, live: live, left: left,
+		ids: map[string]fileID{}, skippedPaths: map[string]bool{}, overlaid: c.overlaid}
+	if links != nil {
+		t.links, t.linkPaths = links.links, links.paths
+	}
+	if live {
+		t.FS = os.DirFS(root)
+	} else if t.FS == nil {
+		t.FS = source.StoredFiles(root)
+	}
+	return t
 }
 
 // tree is a folder for glob, with a bound on the entries it visits.

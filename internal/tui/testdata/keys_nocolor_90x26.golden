@@ -2,14 +2,14 @@
    [1mctxtra_[m   [1m[m[1m[m[1m[m╭─ [1mKeys[m ───────────────────────────────────────────────────────╮  [1m[m[1m[m[1m[m [1m↑ 0.7.1[m   
              │ [1mThis screen[m                                                  │             
  [7m▎ Sources   [m[1m[m│ [1m↑↓[m        move                                               │  [7m[m[1m[m           
-   Bindings  │ [1menter[m     review                                             │             
-   Context   [1m[m[1m[m│ [1mc[m         check now                                          │  [1m[m[1m[m           
-   MCP server[1m[m│ [1ms[m         skills                                             │  [1m[m────────   
-             [7m[m│ [1mx[m         remove                                             │  [7m        [m   
-   Settings  [1m[m[1m[m[1m[m│                                                              │  [1m[m[1m[m[1m[m           
-   Doctor    [1m[m[1m[m[1m[m│ [1mEverywhere[m                                                   │  [1m[m[1m[m[1m[m           
-   About     [1m[m│ [1m↑/k[m       up                                                 │  [1m[m           
-             │ [1m↓/j[m       down                                               │             
+   Browse    │ [1menter[m     review                                             │             
+   Bindings  [1m[m[1m[m│ [1mc[m         check now                                          │  [1m[m[1m[m           
+   Context   │ [1ms[m         skills                                             │  ────────   
+   MCP server[1m[m[7m[m│ [1mx[m         remove                                             │  [1m[m[7m        [m   
+             [1m[m[1m[m│                                                              │  [1m[m[1m[m           
+   Settings  [1m[m[1m[m[1m[m│ [1mEverywhere[m                                                   │  [1m[m[1m[m[1m[m           
+   Doctor    [1m[m│ [1m↑/k[m       up                                                 │  [1m[m           
+   About     [1m[m│ [1m↓/j[m       down                                               │  [1m[m           
              [1m[m│ [1menter/→/l[m open                                               │  [1m[m           
              │ [1mtab/⇧tab[m  between the menu and the screen                    │             
              │ [1mesc[m       back                                               │             

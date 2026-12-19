@@ -23,6 +23,7 @@ type Backend interface {
 	Snapshot(ctx context.Context) (*Snapshot, error)
 	DoctorBackend
 	SourcesBackend
+	BrowseBackend
 	BindingsBackend
 	ContextBackend
 	AgentsBackend

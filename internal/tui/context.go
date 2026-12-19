@@ -40,14 +40,17 @@ type ContextData struct {
 	View ContextView
 }
 
-// EntryKind is what an entry of a session is.
+// EntryKind is what an entry of a session, or an item of a source, is.
 type EntryKind int
 
-// The kinds of entries.
+// The kinds of entries. Collections and repo sets are only items of
+// sources, on Browse.
 const (
 	Instruction EntryKind = iota
 	Skill
 	Server
+	Collection
+	RepoSet
 )
 
 // ContextView is what a session in the folder gets, as one agent with some
