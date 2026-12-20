@@ -248,11 +248,11 @@ func (s Source) head(ctx context.Context) (head, unchanged string, err error) {
 // StartDue starts a check in the background when one is due: the release
 // check is on and this is a release build, or a source has check-updates
 // on, and its last attempt is older than Interval. The background check
-// checks only what this call claimed. It returns at once, with what the
-// check claimed, or nil when it started none.
-func StartDue(cfg Config, version string) (*Started, error) {
+// checks only what this call claimed. It returns at once, and reports
+// whether it started a check.
+func StartDue(cfg Config, version string) (bool, error) {
 	if os.Getenv(EnvOff) != "" {
-		return nil, nil
+		return false, nil
 	}
 	release := cfg.Releases && IsRelease(version)
 	var claims []state.Claim
@@ -260,11 +260,11 @@ func StartDue(cfg Config, version string) (*Started, error) {
 		claims = append(claims, state.Claim{Name: s.Name, ID: source.ID(s.Remote), URL: s.Remote, Follows: s.follows()})
 	}
 	if !release && len(claims) == 0 {
-		return nil, nil
+		return false, nil
 	}
 	claimedRelease, claimed, claimedAt, err := state.ClaimChecks(release, claims, now, Interval, claimWait)
 	if err != nil || !claimedRelease && len(claimed) == 0 {
-		return nil, err
+		return false, err
 	}
 	args := []string{"check-updates", "--background"}
 	if claimedRelease {
@@ -293,31 +293,9 @@ func StartDue(cfg Config, version string) (*Started, error) {
 				s.Put(c.ID, e)
 			}
 		})
-		return nil, err
+		return false, err
 	}
-	return &Started{at: claimedAt, release: claimedRelease, sources: claimed}, nil
-}
-
-// Started is a background check that StartDue started.
-type Started struct {
-	at      time.Time
-	release bool
-	sources []state.Claim
-}
-
-// Done reports whether st has a result for each check that s claimed. The
-// background check records each result with an attempt later than the
-// claim.
-func (s *Started) Done(st state.State) bool {
-	if s.release && !st.Ctxtra.Attempt.After(s.at) {
-		return false
-	}
-	for _, c := range s.sources {
-		if !st.Get(c.ID, c.URL, c.Follows).Attempt.After(s.at) {
-			return false
-		}
-	}
-	return true
+	return true, nil
 }
 
 // Available is the newer ctxtra release that an earlier check found, and

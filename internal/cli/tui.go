@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -73,10 +74,11 @@ func (b tuiBackend) Snapshot(ctx context.Context) (*tui.Snapshot, error) {
 		return nil, err
 	}
 	taken := time.Now()
+	seen := checkResults()
 	env := loadEnv()
 	setups, _, _ := state.LoadSetups()
 	agent := defaultAgent(b.dir, setups)
-	s := &tui.Snapshot{Taken: taken, NoAgentSetUp: noAgentSetUp(setups), Agent: tui.NewLine(agent)}
+	s := &tui.Snapshot{Taken: taken, UpdatesSeen: seen, NoAgentSetUp: noAgentSetUp(setups), Agent: tui.NewLine(agent)}
 	h := &s.Header
 	h.Folder, h.Version = tui.NewLine(paths.Tilde(b.dir)), tui.NewLine(b.version)
 	if _, remote, err := gitrepo.MainRemoteContext(ctx, b.dir); err == nil {
@@ -104,33 +106,51 @@ func (b tuiBackend) Snapshot(ctx context.Context) (*tui.Snapshot, error) {
 	return s, nil
 }
 
-// Variables for tests: how long the app waits for the update checks it
-// started, and how often it looks for their results.
-var (
-	updateWait = time.Minute
-	updatePoll = 500 * time.Millisecond
-)
+// updatePoll is how often the app reads the state for new update check
+// results; a variable for tests.
+var updatePoll = 2 * time.Second
 
-func (b tuiBackend) CheckUpdates(ctx context.Context) bool {
-	env := loadEnv()
-	started, err := update.StartDue(update.FromConfig(env.Config, env.Lock), b.version)
-	if started == nil {
-		// A check that couldn't start may have recorded why, for Doctor.
-		return err != nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, updateWait)
-	defer cancel()
+func (b tuiBackend) CheckUpdates(ctx context.Context, seen tui.UpdatesSeen) (tui.UpdatesSeen, bool) {
+	var started time.Time
 	t := time.NewTicker(updatePoll)
 	defer t.Stop()
-	for !started.Done(state.Load()) {
+	for {
+		// After quitting, no check starts.
+		if ctx.Err() != nil {
+			return seen, false
+		}
+		// Due again after an hour while the app stays open.
+		if time.Since(started) >= update.Interval {
+			started = time.Now()
+			env := loadEnv()
+			_, _ = update.StartDue(update.FromConfig(env.Config, env.Lock), b.version)
+		}
+		if now := checkResults(); now != seen {
+			return now, true
+		}
 		select {
 		case <-ctx.Done():
-			// Some checks may have results.
-			return true
+			return seen, false
 		case <-t.C:
 		}
 	}
-	return true
+}
+
+// checkResults is what the update checks recorded, from any process: the
+// state without the attempts, which a check records before its result, and
+// the release notes, which it records after.
+func checkResults() tui.UpdatesSeen {
+	st := state.Load()
+	st.Ctxtra.Attempt = time.Time{}
+	sources := make(map[string]state.Source, len(st.Sources))
+	for k, e := range st.Sources {
+		e.Attempt = time.Time{}
+		sources[k] = e
+	}
+	st.Sources = sources
+	b, _ := json.Marshal(st)
+	notes, _ := os.ReadFile(state.ReleaseNotesPath())
+	return tui.UpdatesSeen(append(b, notes...))
 }
 
 // noAgentSetUp reports whether setup set up no agent. The MCP entries

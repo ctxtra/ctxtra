@@ -123,8 +123,8 @@ type doctorReport struct {
 	setupsErr error
 	hookRuns  []hook.Entry
 	ok        bool
-	// checking is the update check that doctor started, or nil.
-	checking *update.Started
+	// checking is set when doctor started an update check.
+	checking bool
 }
 
 // issues are every error and notice of the report, errors first, as
@@ -369,7 +369,7 @@ func (r report) doctorJSON(d *doctorReport) {
 func (r report) printDoctor(d *doctorReport) {
 	env, runs := d.env, d.runs
 	fmt.Fprintf(r.Out, "ctxtra %s: %s\n", r.version, releaseStatus(d.checks, state.Load(), r.version))
-	if d.checking != nil {
+	if d.checking {
 		fmt.Fprintln(r.Out, "  checking for updates in the background; run `ctxtra doctor` again for the result")
 	}
 	fmt.Fprintf(r.Out, "folders:\n  config: %s\n  data: %s\n  state: %s\n  cache: %s\n", paths.ConfigDir(), paths.DataDir(), paths.StateDir(), paths.CacheDir())

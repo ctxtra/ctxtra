@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"bytes"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/ctxtra/ctxtra/internal/fix"
@@ -11,6 +13,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/setup"
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
+	"github.com/ctxtra/ctxtra/internal/update"
 )
 
 // reCommand is a ctxtra command that an issue's text names.
@@ -149,5 +152,34 @@ func TestDoctorSetupFix(t *testing.T) {
 		if got[m] != f {
 			t.Errorf("%s: fix %+v, want %+v", m, got[m], f)
 		}
+	}
+}
+
+// doctor starts the due update checks only for a person in a terminal.
+func TestDoctorStartsChecks(t *testing.T) {
+	h := testenv.Home(t)
+	t.Setenv(update.EnvOff, "")
+	testenv.Config(t, h, "schema: ctxtra/config/v1\n")
+	old := Interactive
+	t.Cleanup(func() { Interactive = old })
+	const started = "checking for updates in the background"
+	doctor := func(terminal bool, args ...string) string {
+		t.Helper()
+		Interactive = func(IO) bool { return terminal }
+		var out bytes.Buffer
+		Run(append([]string{"doctor", h}, args...), IO{In: strings.NewReader(""), Out: &out, Err: &out}, "v0.7.0")
+		return out.String()
+	}
+	if out := doctor(false); strings.Contains(out, started) || !state.Load().Ctxtra.Attempt.IsZero() {
+		t.Errorf("without a terminal, doctor started a check:\n%s", out)
+	}
+	if out := doctor(true, "--json"); strings.Contains(out, started) || !state.Load().Ctxtra.Attempt.IsZero() {
+		t.Errorf("with --json, doctor started a check:\n%s", out)
+	}
+	if out := doctor(true); !strings.Contains(out, started) || state.Load().Ctxtra.Attempt.IsZero() {
+		t.Errorf("in a terminal, doctor started no check:\n%s", out)
+	}
+	if out := doctor(true); strings.Contains(out, started) {
+		t.Errorf("doctor started a check that wasn't due:\n%s", out)
 	}
 }

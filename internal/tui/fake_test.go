@@ -62,8 +62,10 @@ type fake struct {
 	fileText  Text
 	fileErr   error
 	fileReads []ContextEntry
-	// checked is what CheckUpdates returns.
-	checked bool
+	// updates are what CheckUpdates returns, in turn; after them it ends
+	// the wait at once, as when the app quits. watched are the results it
+	// was given to wait from.
+	updates, watched []UpdatesSeen
 }
 
 func (f *fake) ContextFile(_ context.Context, e ContextEntry) (FilePreview, error) {
@@ -448,7 +450,17 @@ func (f *fake) Snapshot(context.Context) (*Snapshot, error) {
 	return &s, nil
 }
 
-func (f *fake) CheckUpdates(context.Context) bool { return f.checked }
+func (f *fake) CheckUpdates(_ context.Context, seen UpdatesSeen) (UpdatesSeen, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.watched = append(f.watched, seen)
+	if len(f.updates) == 0 {
+		return seen, false
+	}
+	next := f.updates[0]
+	f.updates = f.updates[1:]
+	return next, true
+}
 
 func (f *fake) readCount() int {
 	f.mu.Lock()

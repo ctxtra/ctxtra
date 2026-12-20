@@ -97,12 +97,16 @@ func (a *app) load() tea.Cmd {
 	}
 }
 
-// checkUpdates starts the update checks that are due, and reads a new
-// snapshot when they have results.
-func (a *app) checkUpdates() tea.Cmd {
+// updatesMsg is new update check results, which the app reads into a new
+// snapshot before it waits for the next ones.
+type updatesMsg struct{ seen UpdatesSeen }
+
+// checkUpdates starts the update checks that are due and waits for results
+// newer than seen, while the app runs.
+func (a *app) checkUpdates(seen UpdatesSeen) tea.Cmd {
 	return func() tea.Msg {
-		if a.backend.CheckUpdates(a.ctx) {
-			return reloadMsg{}
+		if seen, ok := a.backend.CheckUpdates(a.ctx, seen); ok {
+			return updatesMsg{seen}
 		}
 		return nil
 	}

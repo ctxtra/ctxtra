@@ -22,9 +22,10 @@ type Backend interface {
 	// network and never waits on it.
 	Snapshot(ctx context.Context) (*Snapshot, error)
 	// CheckUpdates starts the update checks that are due, as a session
-	// does, and waits a while for their results. It reports whether it has
-	// new results for a snapshot to read.
-	CheckUpdates(ctx context.Context) bool
+	// does, again each hour, and waits until the recorded results differ
+	// from seen. It returns the results it saw, and false when ctx ended
+	// first.
+	CheckUpdates(ctx context.Context, seen UpdatesSeen) (UpdatesSeen, bool)
 	DoctorBackend
 	SourcesBackend
 	BrowseBackend
@@ -37,6 +38,9 @@ type Backend interface {
 	AboutBackend
 	StartBackend
 }
+
+// UpdatesSeen stands for the update check results that CheckUpdates saw.
+type UpdatesSeen string
 
 // Snapshot is ctxtra's state at one moment: the TUI reads it at start,
 // after each action and on ctrl+r. Each screen shows its part.
@@ -51,6 +55,9 @@ type Snapshot struct {
 	Agent Line
 	// Taken is when the snapshot was read.
 	Taken time.Time
+	// UpdatesSeen is the update check results before the snapshot read
+	// anything else.
+	UpdatesSeen UpdatesSeen
 
 	// Each screen's part, as its file defines it.
 	Doctor   DoctorData

@@ -321,8 +321,12 @@ func TestStartDue(t *testing.T) {
 	want := func(name, version string, args ...string) {
 		t.Helper()
 		n := len(started)
-		if _, err := StartDue(load(t, cfgPath), version); err != nil {
+		ok, err := StartDue(load(t, cfgPath), version)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if ok != (len(args) > 0) {
+			t.Errorf("%s: StartDue reports %v", name, ok)
 		}
 		switch {
 		case len(args) == 0 && len(started) != n:
@@ -661,47 +665,5 @@ sources:
 	// State about another subdir of the same branch is kept apart.
 	if e := state.Load().Get(source.ID(url), url, Follows(config.Ref{Kind: config.Branch, Name: "main"}, "teams/iam")); e.Head != "" {
 		t.Errorf("another subdir: %+v", e)
-	}
-}
-
-func TestStartedDone(t *testing.T) {
-	h := testenv.Home(t)
-	t.Setenv(EnvOff, "")
-	oldSpawn, oldNow := spawn, now
-	spawn = func([]string) error { return nil }
-	at := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
-	now = func() time.Time { return at }
-	t.Cleanup(func() { spawn, now = oldSpawn, oldNow })
-	cfg := load(t, testenv.Config(t, h, "schema: ctxtra/config/v1\nsources:\n  team: {repo: 'https://h/team', branch: main}\n"))
-	started, err := StartDue(cfg, "v0.2.3")
-	if err != nil || started == nil {
-		t.Fatalf("StartDue: %v, %v", started, err)
-	}
-	if again, err := StartDue(cfg, "v0.2.3"); again != nil || err != nil {
-		t.Errorf("nothing due: %v, %v", again, err)
-	}
-	if started.Done(state.Load()) {
-		t.Error("done before any result")
-	}
-	result := func(change func(s *state.State)) {
-		t.Helper()
-		if err := state.ChangeWithin(time.Second, change); err != nil {
-			t.Fatal(err)
-		}
-	}
-	later := at.Add(time.Second)
-	result(func(s *state.State) { s.Ctxtra.Attempt, s.Ctxtra.Checked = later, later })
-	if started.Done(state.Load()) {
-		t.Error("done with only the release recorded")
-	}
-	src := cfg.Sources[0]
-	result(func(s *state.State) {
-		id := source.ID(src.Remote)
-		e := s.Get(id, src.Remote, src.follows())
-		e.Attempt, e.Error = later, "not checked: the background check ran out of time"
-		s.Put(id, e)
-	})
-	if !started.Done(state.Load()) {
-		t.Error("not done after every result, a failed one included")
 	}
 }

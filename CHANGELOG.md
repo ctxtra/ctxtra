@@ -8,7 +8,8 @@
 
 ### Experimental
 
-- Opening the app starts the update checks that are due, and the app shows their results when they are done.
+- Opening the app starts the update checks that are due, and again each hour while it is open. The app shows
+  new results as soon as any check records them.
 
 ## v0.8.4
 

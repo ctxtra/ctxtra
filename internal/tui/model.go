@@ -73,7 +73,7 @@ func tick() tea.Cmd { return tea.Tick(time.Minute, func(time.Time) tea.Msg { ret
 
 func (m *model) Init() tea.Cmd {
 	m.loading = true
-	cmds := []tea.Cmd{m.app.load(), m.app.checkUpdates(), tick()}
+	cmds := []tea.Cmd{m.app.load(), tick()}
 	if !m.plain {
 		cmds = append(cmds, tea.RequestBackgroundColor)
 	}
@@ -113,6 +113,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.loading = true
 		return m, m.app.load()
+	case updatesMsg:
+		_, cmd := m.Update(reloadMsg{})
+		return m, tea.Batch(cmd, m.app.checkUpdates(msg.seen))
 	case tickMsg:
 		return m, tick()
 	case markTickMsg:
@@ -188,6 +191,8 @@ func (m *model) loaded(msg snapshotMsg) tea.Cmd {
 	m.start = m.start || m.snap.NoAgentSetUp
 	if !m.started {
 		m.started = true
+		// From what the first snapshot saw, so that no result is missed.
+		cmds = append(cmds, m.app.checkUpdates(m.snap.UpdatesSeen))
 		m.cur = Sources
 		if m.start {
 			// Get started's keys work at once.

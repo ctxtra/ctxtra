@@ -669,7 +669,8 @@ Parallel sessions start one check: the first one records the attempt. A failed c
 before the next try.
 
 The app and `ctxtra doctor` start a due check the same way, so a release shows up without waiting for a
-session. The app shows the result when the check is done, if it is still open. `doctor` starts a check only
+session. While the app is open, it shows new results as soon as any check records them, also a check that a
+session or `doctor` started, and it starts due checks again each hour. `doctor` starts a check only
 when it runs in a terminal and without `--json`, and says that a check started: run it again for the result.
 In an agent's tool shell, which has no terminal, it starts none: a sandbox could make the check fail, and
 the next try would wait an hour.
@@ -1871,8 +1872,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   is shown with control and format characters escaped, as the CLI shows it. In a single-line field, line
   breaks and tabs are escaped too.
 - Network: opening the app reads only local files, and starts the update checks that are due in a separate
-  process, as a session does (see [Update checks](#update-checks)). It reads the results when they are
-  recorded, waiting at most a minute. About checks for an existing GitHub star through signed-in
+  process, as a session does (see [Update checks](#update-checks)). While it is open, it reads the state
+  file every two seconds and reloads when a check has recorded new results. About checks for an existing GitHub star through signed-in
   `gh` in the background, at most once per app run. Other screens start no background checks. Git and ssh
   never ask for input in the app terminal. Reviewing, checking and downloading a source, updating ctxtra and
   starring it use the network, each when the user asks.

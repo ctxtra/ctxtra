@@ -383,26 +383,60 @@ func TestTUICheckUpdates(t *testing.T) {
 	h := testenv.Home(t)
 	t.Setenv(update.EnvOff, "")
 	testenv.Config(t, h, "schema: ctxtra/config/v1\n")
-	oldWait, oldPoll := updateWait, updatePoll
-	updateWait, updatePoll = 10*time.Second, 10*time.Millisecond
-	t.Cleanup(func() { updateWait, updatePoll = oldWait, oldPoll })
+	old := updatePoll
+	updatePoll = 10 * time.Millisecond
+	t.Cleanup(func() { updatePoll = old })
 	b := tuiBackend{version: "v0.7.0", dir: h}
+	wait := func(seen tui.UpdatesSeen, change func(), d time.Duration) (tui.UpdatesSeen, bool) {
+		t.Helper()
+		if change != nil {
+			go func() {
+				time.Sleep(100 * time.Millisecond)
+				change()
+			}()
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), d)
+		defer cancel()
+		return b.CheckUpdates(ctx, seen)
+	}
+	record := func(c func(s *state.State)) func() {
+		return func() {
+			if err := state.ChangeWithin(time.Second, c); err != nil {
+				t.Error(err)
+			}
+		}
+	}
 
-	// The background check records its result a little later.
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		_ = state.ChangeWithin(time.Second, func(s *state.State) {
-			s.Ctxtra.Attempt, s.Ctxtra.Checked, s.Ctxtra.Latest = time.Now(), time.Now(), "v0.7.1"
-		})
-	}()
-	start := time.Now()
-	if !b.CheckUpdates(t.Context()) {
-		t.Error("a started check has no new results")
+	// After quitting, the app starts no check.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, ok := b.CheckUpdates(ctx, checkResults()); ok || !state.Load().Ctxtra.Attempt.IsZero() {
+		t.Errorf("after quitting: %v, %+v", ok, state.Load().Ctxtra)
 	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("waited %v, past the result", d)
+
+	// A result that a check recorded after the snapshot, before the wait
+	// started, is new.
+	snap, err := b.Snapshot(t.Context())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if b.CheckUpdates(t.Context()) {
-		t.Error("a check that isn't due has new results")
+	record(func(s *state.State) { s.Ctxtra.Checked, s.Ctxtra.Latest = time.Now(), "v0.7.1" })()
+	seen, ok := wait(snap.UpdatesSeen, nil, 5*time.Second)
+	if !ok {
+		t.Fatal("a result before the wait isn't new")
+	}
+	if state.Load().Ctxtra.Attempt.IsZero() {
+		t.Error("the app started no check")
+	}
+
+	// A new attempt is no result.
+	if again, ok := wait(seen, record(func(s *state.State) { s.Ctxtra.Attempt = time.Now() }), 500*time.Millisecond); ok || again != seen {
+		t.Errorf("only a new attempt: %v", ok)
+	}
+
+	// The release notes, which a check records after the state, are new too.
+	notes := func() { testenv.Write(t, state.ReleaseNotesPath(), `{"version": "v0.7.1"}`) }
+	if _, ok := wait(seen, notes, 5*time.Second); !ok {
+		t.Error("release notes recorded later aren't new")
 	}
 }
