@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `ctxtra doctor` in a terminal starts the update checks that are due, as a session does, and says so. A new
+  release or new source commits no longer wait for the next agent session. With `--json`, or in an agent's
+  tool shell, it starts none.
+
+### Experimental
+
+- Opening the app starts the update checks that are due, and the app shows their results when they are done.
+
 ## v0.8.4
 
 ### Experimental

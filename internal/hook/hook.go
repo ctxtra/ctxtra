@@ -220,7 +220,7 @@ func session(a agent.Agent, d agent.Delivery, version, ts, event string, p paylo
 	if n := passEnvNotice(a, res); n != "" {
 		res.Notices = append(res.Notices, n)
 	}
-	checkErr := update.StartDue(checks, version)
+	_, checkErr := update.StartDue(checks, version)
 	d.Fit(res)
 	e := newEntry(ts, a.Name(), event, p, res, resolve.Chars(res.Render()))
 	if skillErr != nil {

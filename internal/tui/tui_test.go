@@ -60,3 +60,15 @@ func TestRunCancelsBackendOnQuit(t *testing.T) {
 		t.Fatal("Run canceled its caller's context")
 	}
 }
+
+func TestCheckUpdatesReloads(t *testing.T) {
+	f := &fake{}
+	a := &app{backend: f, ctx: context.Background(), now: func() time.Time { return now }}
+	if msg := a.checkUpdates()(); msg != nil {
+		t.Errorf("no new results: %#v", msg)
+	}
+	f.checked = true
+	if _, ok := a.checkUpdates()().(reloadMsg); !ok {
+		t.Error("new results read no new snapshot")
+	}
+}

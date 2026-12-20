@@ -19,6 +19,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
 	"github.com/ctxtra/ctxtra/internal/tui"
+	"github.com/ctxtra/ctxtra/internal/update"
 )
 
 func TestTUIWanted(t *testing.T) {
@@ -311,7 +312,7 @@ bindings:
 	testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl"),
 		`{"ts":"2026-12-07T10:00:00Z","harness":"claude-code","event":"SessionStart","dir":"`+dir+`"}`+"\n")
 
-	files := []string{state.Path(), state.SetupsPath(), filepath.Join(h, ".config/ctxtra/config.yaml")}
+	files := []string{state.SetupsPath(), filepath.Join(h, ".config/ctxtra/config.yaml")}
 	before := readAll(t, files)
 	s := snapshot(t, dir)
 	if s.Header.Repo.String() != "github.com/acme/api" || s.Header.Release.String() != "v0.7.1" || s.Agent.String() != "claude-code" {
@@ -329,10 +330,24 @@ bindings:
 	if b, err := os.ReadFile(log); err == nil {
 		t.Errorf("the app used the network:\n%s", b)
 	}
-	// A check, of a source or of the release, records its result here even
-	// when it fails, as it does in a test binary before any request.
 	if after := readAll(t, files); !slices.Equal(before, after) {
-		t.Errorf("the app changed its state or config:\nbefore %q\nafter  %q", before, after)
+		t.Errorf("the app changed its setup records or config:\nbefore %q\nafter  %q", before, after)
+	}
+	// The app starts the due checks in another process, as a session does:
+	// it records their attempts, and no results. A check in the app's own
+	// process would record a result even when it fails, as it does in a
+	// test binary before any request.
+	st := state.Load()
+	if r := st.Ctxtra; r.Attempt.IsZero() || !r.Checked.IsZero() || r.Error != "" || r.Latest != "v0.7.1" {
+		t.Errorf("release check state %+v, want an attempt and no result", r)
+	}
+	for k, e := range st.Sources {
+		if e.Attempt.IsZero() || !e.Checked.IsZero() || e.Error != "" || e.Head != "" {
+			t.Errorf("source check state %s: %+v, want an attempt and no result", k, e)
+		}
+	}
+	if len(st.Sources) != 1 {
+		t.Errorf("source check states %+v, want team-ctx's", st.Sources)
 	}
 	if _, err := os.Stat(filepath.Join(h, ".cache/ctxtra")); err == nil {
 		t.Error("the app wrote to the cache")
@@ -361,5 +376,33 @@ func TestTUISnapshotCanceled(t *testing.T) {
 	cancel()
 	if _, err := (tuiBackend{}).Snapshot(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled snapshot: %v", err)
+	}
+}
+
+func TestTUICheckUpdates(t *testing.T) {
+	h := testenv.Home(t)
+	t.Setenv(update.EnvOff, "")
+	testenv.Config(t, h, "schema: ctxtra/config/v1\n")
+	oldWait, oldPoll := updateWait, updatePoll
+	updateWait, updatePoll = 10*time.Second, 10*time.Millisecond
+	t.Cleanup(func() { updateWait, updatePoll = oldWait, oldPoll })
+	b := tuiBackend{version: "v0.7.0", dir: h}
+
+	// The background check records its result a little later.
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		_ = state.ChangeWithin(time.Second, func(s *state.State) {
+			s.Ctxtra.Attempt, s.Ctxtra.Checked, s.Ctxtra.Latest = time.Now(), time.Now(), "v0.7.1"
+		})
+	}()
+	start := time.Now()
+	if !b.CheckUpdates(t.Context()) {
+		t.Error("a started check has no new results")
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("waited %v, past the result", d)
+	}
+	if b.CheckUpdates(t.Context()) {
+		t.Error("a check that isn't due has new results")
 	}
 }

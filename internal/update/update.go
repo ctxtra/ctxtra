@@ -3,8 +3,8 @@
 //
 // Sessions never wait on the network: the hook shows the results that
 // state.json has from earlier checks, and starts a check in a detached
-// process when one is due (StartDue). The check writes its results for the
-// next session. A check reads only a release's version, notes and page, or
+// process when one is due (StartDue). The app and doctor in a terminal
+// start one too. The check writes its results for the next session. A check reads only a release's version, notes and page, or
 // a commit ID, and accepts nothing; for a source with subdir it fetches the branch into
 // ctxtra's cache, to tell whether anything changed under subdir.
 package update
@@ -248,10 +248,11 @@ func (s Source) head(ctx context.Context) (head, unchanged string, err error) {
 // StartDue starts a check in the background when one is due: the release
 // check is on and this is a release build, or a source has check-updates
 // on, and its last attempt is older than Interval. The background check
-// checks only what this call claimed. It returns at once.
-func StartDue(cfg Config, version string) error {
+// checks only what this call claimed. It returns at once, with what the
+// check claimed, or nil when it started none.
+func StartDue(cfg Config, version string) (*Started, error) {
 	if os.Getenv(EnvOff) != "" {
-		return nil
+		return nil, nil
 	}
 	release := cfg.Releases && IsRelease(version)
 	var claims []state.Claim
@@ -259,11 +260,11 @@ func StartDue(cfg Config, version string) error {
 		claims = append(claims, state.Claim{Name: s.Name, ID: source.ID(s.Remote), URL: s.Remote, Follows: s.follows()})
 	}
 	if !release && len(claims) == 0 {
-		return nil
+		return nil, nil
 	}
 	claimedRelease, claimed, claimedAt, err := state.ClaimChecks(release, claims, now, Interval, claimWait)
 	if err != nil || !claimedRelease && len(claimed) == 0 {
-		return err
+		return nil, err
 	}
 	args := []string{"check-updates", "--background"}
 	if claimedRelease {
@@ -292,9 +293,31 @@ func StartDue(cfg Config, version string) error {
 				s.Put(c.ID, e)
 			}
 		})
-		return err
+		return nil, err
 	}
-	return nil
+	return &Started{at: claimedAt, release: claimedRelease, sources: claimed}, nil
+}
+
+// Started is a background check that StartDue started.
+type Started struct {
+	at      time.Time
+	release bool
+	sources []state.Claim
+}
+
+// Done reports whether st has a result for each check that s claimed. The
+// background check records each result with an attempt later than the
+// claim.
+func (s *Started) Done(st state.State) bool {
+	if s.release && !st.Ctxtra.Attempt.After(s.at) {
+		return false
+	}
+	for _, c := range s.sources {
+		if !st.Get(c.ID, c.URL, c.Follows).Attempt.After(s.at) {
+			return false
+		}
+	}
+	return true
 }
 
 // Available is the newer ctxtra release that an earlier check found, and

@@ -744,7 +744,9 @@ and the last hook runs there. It exits with 1 when it finds a problem.`,
 		GroupID: "inspect",
 		RunE: a.run(func(_ *cobra.Command, args []string) error {
 			r, _ := a.newReport("", nil)
-			return code(r.doctor(dirArg(args), asJSON))
+			// Only for a person: an agent's sandbox can stop the check, and
+			// the failure would wait an hour for the next try.
+			return code(r.doctor(dirArg(args), asJSON, !asJSON && Interactive(a.IO)))
 		}),
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "print JSON")

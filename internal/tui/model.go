@@ -73,7 +73,7 @@ func tick() tea.Cmd { return tea.Tick(time.Minute, func(time.Time) tea.Msg { ret
 
 func (m *model) Init() tea.Cmd {
 	m.loading = true
-	cmds := []tea.Cmd{m.app.load(), tick()}
+	cmds := []tea.Cmd{m.app.load(), m.app.checkUpdates(), tick()}
 	if !m.plain {
 		cmds = append(cmds, tea.RequestBackgroundColor)
 	}

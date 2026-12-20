@@ -62,6 +62,8 @@ type fake struct {
 	fileText  Text
 	fileErr   error
 	fileReads []ContextEntry
+	// checked is what CheckUpdates returns.
+	checked bool
 }
 
 func (f *fake) ContextFile(_ context.Context, e ContextEntry) (FilePreview, error) {
@@ -445,6 +447,8 @@ func (f *fake) Snapshot(context.Context) (*Snapshot, error) {
 	s := f.snap
 	return &s, nil
 }
+
+func (f *fake) CheckUpdates(context.Context) bool { return f.checked }
 
 func (f *fake) readCount() int {
 	f.mu.Lock()

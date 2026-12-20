@@ -146,7 +146,8 @@ setup that is incomplete or gone, an agent found since the last setup), with the
 start that the binary is missing; the other agents add nothing, without a word.
 
 At most once an hour, a session checks in the background for a new ctxtra release, and the next session
-tells you when there is one, with the command that upgrades it. The check sends your IP address and ctxtra
+tells you when there is one, with the command that upgrades it. Opening the app, or running `ctxtra doctor`
+in a terminal, starts the same check. The check sends your IP address and ctxtra
 version to GitHub. To turn it off, add `check-releases: false` to the config; `CTXTRA_NO_UPDATE_CHECK=1` stops it for
 one environment, such as CI, if the hook inherits it. Muse clears that variable: turn release checks off in
 its config and checks off on each repo source instead. See [Update checks](spec.md#update-checks).
@@ -394,7 +395,8 @@ It downloads exactly the accepted commits and leaves the lock unchanged. Run it 
 are listed as not on this machine, without an error. A source without a matching lock entry is inactive;
 run `ctxtra source update NAME` to review and accept a version.
 
-Sessions check repo sources for new commits, or a moved tag, at most once an hour in the background.
+Sessions check repo sources for new commits, or a moved tag, at most once an hour in the background. The
+app and `ctxtra doctor` in a terminal start the same check.
 Checks never accept them. Remote checks use your git credentials; keys needing a touch or approval can ask for it.
 Use `--check-updates=false` when adding such a source, or set `check-updates: false` on it later.
 `ctxtra check-updates` checks now. `ctxtra source list` and `ctxtra source show NAME` show source state.

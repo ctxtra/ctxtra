@@ -21,6 +21,10 @@ type Backend interface {
 	// Snapshot reads ctxtra's state from local files. It never uses the
 	// network and never waits on it.
 	Snapshot(ctx context.Context) (*Snapshot, error)
+	// CheckUpdates starts the update checks that are due, as a session
+	// does, and waits a while for their results. It reports whether it has
+	// new results for a snapshot to read.
+	CheckUpdates(ctx context.Context) bool
 	DoctorBackend
 	SourcesBackend
 	BrowseBackend

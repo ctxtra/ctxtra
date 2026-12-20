@@ -104,6 +104,35 @@ func (b tuiBackend) Snapshot(ctx context.Context) (*tui.Snapshot, error) {
 	return s, nil
 }
 
+// Variables for tests: how long the app waits for the update checks it
+// started, and how often it looks for their results.
+var (
+	updateWait = time.Minute
+	updatePoll = 500 * time.Millisecond
+)
+
+func (b tuiBackend) CheckUpdates(ctx context.Context) bool {
+	env := loadEnv()
+	started, err := update.StartDue(update.FromConfig(env.Config, env.Lock), b.version)
+	if started == nil {
+		// A check that couldn't start may have recorded why, for Doctor.
+		return err != nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, updateWait)
+	defer cancel()
+	t := time.NewTicker(updatePoll)
+	defer t.Stop()
+	for !started.Done(state.Load()) {
+		select {
+		case <-ctx.Done():
+			// Some checks may have results.
+			return true
+		case <-t.C:
+		}
+	}
+	return true
+}
+
 // noAgentSetUp reports whether setup set up no agent. The MCP entries
 // that setup records don't count, and a missing or broken setup.json counts
 // as none.
