@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.8.4
+
 ### Experimental
 
 - The app has a Browse screen, after MCP servers. It lists what your sources offer on this machine: collections,
