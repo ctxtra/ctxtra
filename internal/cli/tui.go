@@ -148,9 +148,11 @@ func checkResults() tui.UpdatesSeen {
 		sources[k] = e
 	}
 	st.Sources = sources
-	b, _ := json.Marshal(st)
-	notes, _ := os.ReadFile(state.ReleaseNotesPath())
-	return tui.UpdatesSeen(append(b, notes...))
+	b, _ := json.Marshal(struct {
+		State state.State
+		Notes state.ReleaseNotes
+	}{st, state.LoadReleaseNotes()})
+	return tui.UpdatesSeen(b)
 }
 
 // noAgentSetUp reports whether setup set up no agent. The MCP entries
