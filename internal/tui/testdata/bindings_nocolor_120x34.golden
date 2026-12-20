@@ -5,11 +5,11 @@
  > Bindings                                                                                                             
    Context                  [1mNAME[m        [1mFILES[m    [1mSKILLS[m   [1mSERVERS[m  [1mSOURCES[m                                              
    MCP servers   [1m2 [m    ──────────────────────────────────────────────────────────────────────────────────────────────   
-                         [1m✓[m  [1meverywhere[m  2        0        0        dotfiles                                             
-   Settings      [1m1 [m    [7m▌ !  go-repos    3        2        2        team-ctx                                          [m   
-   Doctor        [1m4 [m      [1m![m  [1minfra[m       0        0        0        security-kit                                         
-   About         [1m↑ [m      [1m✕[m  [1moncall[m      —        —        —                                                             
-                                                                                                                        
+   Browse                [1m✓[m  [1meverywhere[m  2        0        0        dotfiles                                             
+                       [7m▌ !  go-repos    3        2        2        team-ctx                                          [m   
+   Settings      [1m1 [m      [1m![m  [1minfra[m       0        0        0        security-kit                                         
+   Doctor        [1m4 [m      [1m✕[m  [1moncall[m      —        —        —                                                             
+   About         [1m↑ [m                                                                                                     
                                                                                                                         
                          [1mgo-repos[m                                                      lines 1–17 of 28 · pgup pgdn     
                          [1m! [mMCP server team-ctx:linear isn't served: linear has its tool prefix                          

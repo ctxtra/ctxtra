@@ -152,7 +152,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Start {
 			t.Errorf("opened %s, want Get started", def(m.cur).title)
 		}
-		want := []string{"Get started", "Sources", "Bindings", "Context", "MCP servers", "Settings", "Doctor", "About"}
+		want := []string{"Get started", "Sources", "Bindings", "Context", "MCP servers", "Browse", "Settings", "Doctor", "About"}
 		if got := menu(m); !slices.Equal(got, want) {
 			t.Errorf("menu %q, want %q", got, want)
 		}
@@ -162,7 +162,7 @@ func TestFirstScreen(t *testing.T) {
 		if m.cur != Sources {
 			t.Errorf("opened %s, want Sources", def(m.cur).title)
 		}
-		want := []string{"Sources", "Bindings", "Context", "MCP servers", "Settings", "Doctor", "About"}
+		want := []string{"Sources", "Bindings", "Context", "MCP servers", "Browse", "Settings", "Doctor", "About"}
 		if got := menu(m); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("menu %q, want %q", got, want)
 		}

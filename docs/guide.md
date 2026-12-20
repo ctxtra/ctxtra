@@ -768,7 +768,8 @@ error.
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 When the last release check found a newer release, an arrow and the release follow the version.
-The app opens Sources. The menu lists Sources, Bindings, Context and MCP servers, then Settings, Doctor and About.
+The app opens Sources. The menu lists Sources, Bindings, Context, MCP servers and Browse, then Settings, Doctor
+and About.
 
 **Get started** opens instead while no agent is set up, and is first in the menu until you quit the app. It
 lists the agents found on this machine and ctxtra's skills, each checked. Press `space` to uncheck one, and
@@ -974,6 +975,35 @@ The card under the list shows the selected binding:
 meanwhile, it removes nothing and shows it as it is now. The binding's sources and files stay. A binding
 whose text the app can't find in the config, such as one in a list written in flow style (`[...]`), can't
 be renamed or removed in the app.
+
+### Browse in the app
+
+Browse lists what your sources offer on this machine: their collections, skills, MCP servers, repo sets and
+instructions, which are their `.md` files. It reads the accepted commits, or a dir source's folder, and never the network. Each row has
+the item's title: a file's first heading, a skill's description or a server's notes. `USED BY` names the
+bindings that already add it. The card under the list shows the selected item: the first lines of a file,
+a collection as its manifest writes it, the item's type and source, and the bindings that use it.
+
+| Key | Does |
+|---|---|
+| `/` | Search: type words, then `enter`. Each word must be in the name, the path, the title or the source |
+| `esc` | Clear the search |
+| `t` | Show one kind: instructions, skills, servers, collections or repo sets |
+| `h` | Show or hide the repositories' own files |
+| `enter` | Preview a file, a skill's `SKILL.md` or a collection |
+| `a` | Add the item to a binding |
+
+The repositories' own files are hidden at first, such as readmes, licenses, changelogs, `AGENTS.md`,
+`CLAUDE.md` and the files in `.github`. They describe the repository, not your work.
+
+`a` lists your bindings. Pick one and press `enter`: the app adds the item at the end of the binding's
+`instructions`, `skills`, `collections` or `mcp-servers`, and the rest of the config stays as written. A
+binding that already adds the item can't be picked. When a `!` entry of the binding would still leave the
+item out, nothing changes and the dialog says so. An MCP server must be approved first: `enter` opens its
+approval on MCP servers. Repo sets can't be added, as they change where a binding applies. To remove an
+item or create a binding, use `ctxtra binding`.
+
+Browse lists at most 1,000 files of each source. For a larger source, the top line says so.
 
 The app reads only local files when it opens and when you move between screens. It uses the network
 only when you review, check or download a source, update ctxtra, or star it, and for the star check

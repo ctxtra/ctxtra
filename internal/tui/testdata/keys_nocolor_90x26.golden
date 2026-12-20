@@ -5,11 +5,11 @@
    Bindings  │ [1menter[m     review                                             │             
    Context   [1m[m[1m[m│ [1mc[m         check now                                          │  [1m[m[1m[m           
    MCP server[1m[m│ [1ms[m         skills                                             │  [1m[m────────   
-             [7m[m│ [1mx[m         remove                                             │  [7m        [m   
-   Settings  [1m[m[1m[m[1m[m│                                                              │  [1m[m[1m[m[1m[m           
-   Doctor    [1m[m[1m[m[1m[m│ [1mEverywhere[m                                                   │  [1m[m[1m[m[1m[m           
-   About     [1m[m│ [1m↑/k[m       up                                                 │  [1m[m           
-             │ [1m↓/j[m       down                                               │             
+   Browse    [7m[m│ [1mx[m         remove                                             │  [7m        [m   
+             [1m[m[1m[m│                                                              │  [1m[m[1m[m           
+   Settings  [1m[m[1m[m[1m[m│ [1mEverywhere[m                                                   │  [1m[m[1m[m[1m[m           
+   Doctor    [1m[m│ [1m↑/k[m       up                                                 │  [1m[m           
+   About     [1m[m│ [1m↓/j[m       down                                               │  [1m[m           
              [1m[m│ [1menter/→/l[m open                                               │  [1m[m           
              │ [1mtab/⇧tab[m  between the menu and the screen                    │             
              │ [1mesc[m       back                                               │             

@@ -5,11 +5,11 @@
    Bindings                                                                                                             
    Context               Check releases                yes (default)                                                    
    MCP servers   [1m2 [m      Max ctx chars                 40000                                                            
-                         Message: max instructions     30 (default)                                                     
- > Settings      1     [7m▌ Message: max skills           30 (default)                                                  [m   
-   Doctor        [1m4 [m      ctxtra skill                  enabled                                                          
-   About         [1m↑ [m      ctxtra-follow skill           enabled                                                          
-                                                                                                                        
+   Browse                Message: max instructions     30 (default)                                                     
+                       [7m▌ Message: max skills           30 (default)                                                  [m   
+ > Settings      1       ctxtra skill                  enabled                                                          
+   Doctor        [1m4 [m      ctxtra-follow skill           enabled                                                          
+   About         [1m↑ [m                                                                                                     
                          [1mAGENTS[m   4 of 5 found here set up                                                              
                             [1mAGENT[m           [1mSETUP[m        [1mMCP[m   [1mNOTE[m                                                     
                        ──────────────────────────────────────────────────────────────────────────────────────────────   

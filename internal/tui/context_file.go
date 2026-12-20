@@ -75,6 +75,9 @@ func (d *contextFileDialog) View(p theme.Palette, w, h int) []string {
 		size = fmt.Sprintf("%d bytes", d.file.Bytes)
 	}
 	metadata := fmt.Sprintf("from %s · binding %s · %s", d.entry.Source, d.entry.Binding, size)
+	if d.entry.Binding.Empty() {
+		metadata = fmt.Sprintf("from %s · %s", d.entry.Source, size)
+	}
 	var out []string
 	for _, l := range theme.Wrap(metadata, w) {
 		out = append(out, theme.Row(w, bg, theme.Paint(l, p.Sub, bg, false)))

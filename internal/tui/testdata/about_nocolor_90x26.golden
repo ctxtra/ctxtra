@@ -5,11 +5,11 @@
    Bindings                                                                               
    Context                    ██           ██                                             
    MCP servers   [1m2 [m    ▄█▀▀▀ ▀██▀▀ ▀█▄▄█▀ ▀██▀▀ ██▄▀▀▀  ▀▀▀█▄                             
-                       ██     ██    ▄██▄   ██   ██     ▄█▀▀██                             
-   Settings      [1m1 [m     ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄                       
-   Doctor        [1m4 [m                                                                       
- > About         ↑     [1mctxtra v0.7.0[m   ctxtra.dev   github.com/ctxtra/ctxtra              
-                                                                                          
+   Browse              ██     ██    ▄██▄   ██   ██     ▄█▀▀██                             
+                        ▀▀▀▀   ▀▀▀ ▀▀  ▀▀   ▀▀▀ ▀▀      ▀▀▀▀▀ ▄▄▄▄▄                       
+   Settings      [1m1 [m                                                                       
+   Doctor        [1m4 [m    [1mctxtra v0.7.0[m   ctxtra.dev   github.com/ctxtra/ctxtra              
+ > About         ↑                                                                        
                        [1m↑ ctxtra v0.7.1 is available[m                                       
                        ## What's changed                                                  
                        - source update lists renamed files once                           

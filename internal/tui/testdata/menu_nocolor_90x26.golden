@@ -5,11 +5,11 @@
    Bindings                                                                               
    Context                  [1mNAME[m          [1mBINDINGS[m                                        
    MCP servers   [1m2 [m    ────────────────────────────────────────────────────────────────   
-                       [7m▌ ●  team-ctx      go-repos, review                             [m   
-   Settings      [1m1 [m      [1m✕[m  [1msecurity-kit[m  infra                                           
-   Doctor        [1m4 [m      [1m✓[m  [1mopenspec[m                                                      
+   Browse              [7m▌ ●  team-ctx      go-repos, review                             [m   
+                         [1m✕[m  [1msecurity-kit[m  infra                                           
+   Settings      [1m1 [m      [1m✓[m  [1mopenspec[m                                                      
+   Doctor        [1m4 [m                                                                       
    About         [1m↑ [m                                                                       
-                                                                                          
                          [1mteam-ctx[m   git@github.com:acme/team-ctx.git                      
                                                                                           
                          commit    follows branch main · accepted 3f2a91c                 

@@ -19,6 +19,7 @@ const (
 	Bindings
 	Context
 	MCP
+	Browse
 	Profiles
 	Settings
 	Doctor
@@ -69,6 +70,7 @@ var screens = []screenDef{
 	{Bindings, "Bindings", newBindings, bindingsAttention},
 	{Context, "Context", newContext, contextAttention},
 	{MCP, "MCP servers", newMCP, mcpAttention},
+	{Browse, "Browse", newBrowse, browseAttention},
 	{Profiles, "Profiles", newProfiles, profilesAttention},
 	{Settings, "Settings", newSettings, settingsAttention},
 	{Doctor, "Doctor", newDoctor, doctorAttention},
@@ -97,7 +99,7 @@ func screenVisible(id ScreenID) bool { return !hidden[id] }
 // menuOrder is the menu: what sessions get, then ctxtra itself, with Get
 // started first when start is set.
 func menuOrder(start bool) []ScreenID {
-	order := []ScreenID{Sources, Bindings, Context, MCP, Profiles, separator, Settings, Doctor, About}
+	order := []ScreenID{Sources, Bindings, Context, MCP, Browse, Profiles, separator, Settings, Doctor, About}
 	if start {
 		order = append([]ScreenID{Start, separator}, order...)
 	}

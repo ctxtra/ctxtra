@@ -824,3 +824,18 @@ bindings:
 		t.Errorf("a failed rename changed the text:\n%s", e.Bytes())
 	}
 }
+
+// ManifestText reads an entry of a source manifest as Text does.
+func TestManifestText(t *testing.T) {
+	data := []byte("schema: ctxtra/source/v1\ncollections:\n  # The basics.\n  essentials:\n    instructions: ['kit/*.md']\n    skills: [deploy]\n  other: {instructions: [a.md]}\n")
+	got, err := ManifestText(data, Collections, "essentials")
+	if want := "# The basics.\nessentials:\n  instructions: ['kit/*.md']\n  skills: [deploy]\n"; err != nil || got != want {
+		t.Errorf("essentials: %q, %v", got, err)
+	}
+	if got, err := ManifestText(data, Collections, "other"); err != nil || got != "other: {instructions: [a.md]}\n" {
+		t.Errorf("other: %q, %v", got, err)
+	}
+	if _, err := ManifestText([]byte("schema: ctxtra/config/v1\n"), Collections, "other"); err == nil {
+		t.Error("a config read as a manifest")
+	}
+}

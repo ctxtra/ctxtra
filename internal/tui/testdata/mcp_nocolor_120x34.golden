@@ -5,11 +5,11 @@
    Bindings                                                                                                             
    Context                  [1mSERVER[m            [1mFROM[m            [1mAPPROVAL[m       [1mSIGN-IN[m             [1mHERE[m                   
  > MCP servers   2     ──────────────────────────────────────────────────────────────────────────────────────────────   
-                       [7m▌ !  obs:grafana       source obs      approve again  signed in           no                  [m   
-   Settings      [1m1 [m      [1m![m  [1mlinear[m            config          not needed     needs sign-in · 2d  yes                    
-   Doctor        [1m4 [m      [1m✓[m  [1mgithub[m            config          not needed     signed in           no                     
-   About         [1m↑ [m      [1m✓[m  [1miam-team:jira[m     source iam-team approved       signed in           no                     
-                         [1m✓[m  [1msentry[m            config          not needed     not known yet       no                     
+   Browse              [7m▌ !  obs:grafana       source obs      approve again  signed in           no                  [m   
+                         [1m![m  [1mlinear[m            config          not needed     needs sign-in · 2d  yes                    
+   Settings      [1m1 [m      [1m✓[m  [1mgithub[m            config          not needed     signed in           no                     
+   Doctor        [1m4 [m      [1m✓[m  [1miam-team:jira[m     source iam-team approved       signed in           no                     
+   About         [1m↑ [m      [1m✓[m  [1msentry[m            config          not needed     not known yet       no                     
                          [1m✓[m  [1mpg[m                config          not needed     none needed         yes                    
                                                                                                                         
                          [1mobs:grafana[m                                                                                    

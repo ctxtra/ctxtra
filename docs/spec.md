@@ -1837,7 +1837,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - First screen: Get started while setup set up no agent, with a config or without; Sources otherwise.
 - Shell: a header with the folder ctxtra started in, its repository (its main remote), the active profiles,
   the version and a newer release that the last check found. A menu in the order Sources, Bindings,
-  Context, MCP servers · Settings, Doctor, About. Get started is first, above Sources, in a run that opened on it or read
+  Context, MCP servers, Browse · Settings, Doctor, About. Get started is first, above Sources, in a run that opened on it or read
   a state with no agent set up, until the app quits; otherwise it isn't in the menu. Profiles is hidden from
   the menu and navigation. A key bar shows the keys of what has the keyboard.
 - The menu counts what needs the user on each screen: Sources' and MCP servers' items, the agents found
@@ -1878,6 +1878,27 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   `source skills`, read from local files only. `x` opens a dialog that lists what `source remove` takes out; confirming removes exactly
   that, and when the config changed meanwhile it removes nothing and shows the new list. The app doesn't
   add sources.
+- Browse: what the sources that this machine can read offer, read from local files when the screen first
+  shows and again after each read of the state. Sources that can't be read aren't listed. For each source in
+  config order: its manifest's collections, the skills of its skill map that take a name, its servers and
+  its manifest's repo sets, then its `.md` files in path order, at most 1,000. A source with more files, or
+  more than 40,000 folder entries, is listed up to there, and the screen says so. A file's title is its
+  first Markdown heading in its first 4 KiB, a skill's its description, a server's its `notes`. The
+  card under the list shows a file's first 3 lines with text, after a front matter, a collection's text as
+  its manifest writes it, the item's type and source, a server's address or command, a repo set's
+  entries, and the bindings that use the item. Files that a
+  repository keeps for itself are hidden until `h`: a readme, license, changelog, contributing guide, code
+  of conduct, security policy or agent instruction file (`AGENTS`, `CLAUDE`, `GEMINI`) in any folder,
+  matched in any case with or without an extension, and anything in `.github`. Each item shows the
+  bindings that use it, resolved as on Bindings; a repo set shows the bindings whose `repo-sets` entries
+  name it. `/` opens the search: an item matches when each word is in its name, path, title or source, in
+  any case. Items that match without their title come first. `esc` clears it. `t` shows one kind. `enter` previews a file or a skill's `SKILL.md`, up to 256
+  KiB, or a collection's text. `a` adds the item at the end of a binding's list, changing only that text: `SOURCE:PATH` to
+  `instructions`, with glob characters escaped, and `SOURCE:NAME` to `skills`, `collections` or
+  `mcp-servers`. A binding that already uses the item, or whose text the app can't change, can't be
+  chosen. When the changed binding still wouldn't add the item, such as for a `!` entry that leaves it out,
+  nothing is written and the dialog says why. A server that needs approval isn't added: the dialog opens its approval on MCP servers. Repo sets
+  can't be added: they change where a binding applies, not what it adds.
 - Bindings: a table of the config's bindings in config order (an icon for the state, the name, the counts
   of the files, skills and MCP servers it adds, and the sources it uses, as Sources finds them) and a card
   for the selected one. The icon is `✕` for a binding that an error leaves out, also one found while
