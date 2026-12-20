@@ -1,7 +1,7 @@
                                                                                                                         
    [1mctxtra_[m             [1m~/dev/acme/api[m  github.com/acme/api[1m   ◆ [miam                                    v0.7.0  [1m↑ 0.7.1[m   
                                                                                                                         
-   Sources       [1m3 [m    [1mBrowse[m   10 items                                     at the accepted commits, on this machine   
+   Sources       [1m3 [m    [1mBrowse[m   10 items                                             dotfiles: first 1,000 files only   
    Bindings                                                                                                             
    Context               Find what your sources offer and add it to your bindings.                                      
    MCP servers   [1m2 [m                                                                                                     
@@ -18,8 +18,7 @@
                          ▤  go/testing.md  Testing Go services                 team-ctx                                 
                          ▤  skills/deploy/checks.md  Checks before a deploy    team-ctx                                 
                          ▤  global/english.md  English                         dotfiles        everywhere               
-                                                                                                                        
-                         Only the first 1,000 files of dotfiles are listed.                                             
+                         ▤  global/style.md  Writing style                     dotfiles        everywhere               
                                                                                                                         
                                                                                                                         
                          [1m✦ [m[1mdeploy[m                                                                                       
@@ -29,6 +28,7 @@
                          source    team-ctx                                                                             
                          folder    skills/deploy                                                                        
                          used by   go-repos                                                                             
+                                                                                                                        
                                                                                                                         
                        [1m/[m search    [1menter[m preview    [1ma[m add to binding    [1mt[m kind    [1mh[m repo files    [1m?[m keys    [1mq[m quit      
                                                                                                                         

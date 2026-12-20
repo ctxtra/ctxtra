@@ -979,18 +979,18 @@ be renamed or removed in the app.
 ### Browse in the app
 
 Browse lists what your sources offer on this machine: their collections, skills, MCP servers, repo sets and
-`.md` files. It reads the accepted commits, or a dir source's folder, and never the network. Each row has
+instructions, which are their `.md` files. It reads the accepted commits, or a dir source's folder, and never the network. Each row has
 the item's title: a file's first heading, a skill's description or a server's notes. `USED BY` names the
-bindings that already add it. The card under the list shows the selected item in full: its type, its
-source and the bindings that use it.
+bindings that already add it. The card under the list shows the selected item: the first lines of a file,
+a collection as its manifest writes it, the item's type and source, and the bindings that use it.
 
 | Key | Does |
 |---|---|
 | `/` | Search: type words, then `enter`. Each word must be in the name, the path, the title or the source |
 | `esc` | Clear the search |
-| `t` | Show one kind: files, skills, servers, collections or repo sets |
+| `t` | Show one kind: instructions, skills, servers, collections or repo sets |
 | `h` | Show or hide the repositories' own files |
-| `enter` | Preview a file, or a skill's `SKILL.md` |
+| `enter` | Preview a file, a skill's `SKILL.md` or a collection |
 | `a` | Add the item to a binding |
 
 The repositories' own files are hidden at first, such as readmes, licenses, changelogs, `AGENTS.md`,
@@ -1003,8 +1003,7 @@ item out, nothing changes and the dialog says so. An MCP server must be approved
 approval on MCP servers. Repo sets can't be added, as they change where a binding applies. To remove an
 item or create a binding, use `ctxtra binding`.
 
-Browse lists at most 1,000 files of each source. For a larger source, it says that only the first ones are
-listed.
+Browse lists at most 1,000 files of each source. For a larger source, the top line says so.
 
 The app reads only local files when it opens and when you move between screens. It uses the network
 only when you review, check or download a source, update ctxtra, or star it, and for the star check

@@ -68,7 +68,7 @@ bindings:
 		}
 	}
 	a := browseItem(t, d, tui.Instruction, "team:kit/a.md")
-	if a.Title.String() != "Style of the kit" || linesText(a.UsedBy) != "kit, all, except" || a.Hidden {
+	if a.Title.String() != "Style of the kit" || strings.Join(a.Preview.Lines(), "\n") != "```\n# not a heading\n```" || linesText(a.UsedBy) != "kit, all, except" || a.Hidden {
 		t.Errorf("kit/a.md: %+v", a)
 	}
 	if it := browseItem(t, d, tui.Instruction, "team:kit/b.md"); !it.Title.Empty() {
@@ -84,7 +84,7 @@ bindings:
 	if sk.Title.String() != "Deploy a service." || sk.Path.String() != "skills/deploy" || linesText(sk.UsedBy) != "all" {
 		t.Errorf("deploy: %+v", sk)
 	}
-	if c := browseItem(t, d, tui.Collection, "team:essentials"); c.About.String() != "2 files and 1 skill" || linesText(c.UsedBy) != "all" {
+	if c := browseItem(t, d, tui.Collection, "team:essentials"); strings.Join(c.Preview.Lines(), "\n") != "essentials: {instructions: ['kit/*.md'], skills: [deploy]}" || linesText(c.UsedBy) != "all" {
 		t.Errorf("essentials: %+v", c)
 	}
 	srv := browseItem(t, d, tui.Server, "team:build")
@@ -138,6 +138,18 @@ func linesText(ls []tui.Line) string {
 		out = append(out, l.String())
 	}
 	return strings.Join(out, ", ")
+}
+
+func TestFirstLines(t *testing.T) {
+	for in, want := range map[string]string{
+		"---\ntitle: x\n---\n\n# A\n\nb\n  c  \nd": "# A\nb\n  c",
+		"one": "one",
+		"":    "",
+	} {
+		if got := firstLines([]byte(in), 3); got != want {
+			t.Errorf("firstLines(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
 
 func TestFirstHeading(t *testing.T) {

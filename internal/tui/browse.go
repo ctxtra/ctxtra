@@ -52,6 +52,9 @@ type BrowseItem struct {
 	// Title is a file's first heading, a skill's description or a server's
 	// notes.
 	Title Line
+	// Preview is the first lines of a file with text, or a collection as
+	// its manifest writes it.
+	Preview Text
 	// About says more: what a collection adds, where a server runs, a repo
 	// set's repositories.
 	About Line
@@ -68,11 +71,14 @@ type BrowseItem struct {
 	Ref string
 }
 
+// browsePreviewLines are the lines of a preview that the card shows.
+const browsePreviewLines = 3
+
 // browseKinds are what t shows in turn: everything, then one kind.
 var browseKinds = []struct {
 	name string
 	kind EntryKind
-}{{"all", -1}, {"files", Instruction}, {"skills", Skill}, {"servers", Server}, {"collections", Collection}, {"repo sets", RepoSet}}
+}{{"all", -1}, {"instructions", Instruction}, {"skills", Skill}, {"servers", Server}, {"collections", Collection}, {"repo sets", RepoSet}}
 
 // The keys of Browse.
 var (
@@ -255,10 +261,14 @@ func (s *browseScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		s.refilter()
 	case key.Matches(k, keyBrowseOpen):
 		it := s.item()
-		if it == nil || (it.Kind != Instruction && it.Kind != Skill) {
+		if it == nil || !it.previewed() {
 			return nil, true
 		}
 		e := ContextEntry{Kind: it.Kind, Name: it.Name, Source: it.Source}
+		if it.Kind == Collection {
+			text := strings.Join(it.Preview.Lines(), "\n")
+			return openDialog(&contextFileDialog{entry: e, file: FilePreview{Text: it.Preview, Bytes: int64(len(text))}}), true
+		}
 		d := &contextFileDialog{entry: e, loading: true}
 		b, ctx, item := s.a.backend, s.a.ctx, *it
 		return openDialogThen(d, func() tea.Msg {
@@ -276,6 +286,12 @@ func (s *browseScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	return nil, true
+}
+
+// previewed reports whether enter shows it in full: a file, a skill's
+// SKILL.md or a collection's text.
+func (it *BrowseItem) previewed() bool {
+	return it.Kind == Instruction || it.Kind == Skill || it.Kind == Collection && len(it.Preview.Lines()) > 0
 }
 
 // item is the selected item, nil for none.
@@ -329,7 +345,7 @@ func (s *browseScreen) Keys() []key.Binding {
 	}
 	ks := []key.Binding{keyBrowseMove, keySearch}
 	if it := s.item(); it != nil {
-		if it.Kind == Instruction || it.Kind == Skill {
+		if it.previewed() {
 			ks = append(ks, keyBrowseOpen)
 		}
 		if it.Kind != RepoSet {
@@ -357,7 +373,11 @@ func (s *browseScreen) Status(p theme.Palette) (string, string) {
 	if len(s.shown) != all {
 		sub = commas(len(s.shown)) + " of " + sub
 	}
-	return theme.Paint(sub, p.Sub, bg, false), theme.Paint("at the accepted commits, on this machine", p.Dim, bg, false)
+	right := ""
+	if len(s.data.Capped) > 0 {
+		right = fmt.Sprintf("%s: first %s files only", joinLines(s.data.Capped), commas(s.data.Limit))
+	}
+	return theme.Paint(sub, p.Sub, bg, false), theme.Paint(right, p.Dim, bg, false)
 }
 
 func (s *browseScreen) View(p theme.Palette, w, h int) []string {
@@ -391,35 +411,22 @@ func (s *browseScreen) View(p theme.Palette, w, h int) []string {
 		para(strings.Join(hints, "; ")+".", p.Dim)
 	}
 	note := noteLines(p, w, s.note, s.failed)
-	var capped []string
-	if len(s.data.Capped) > 0 {
-		capped = append(capped, theme.Space(w, bg))
-		text := fmt.Sprintf("Only the first %s files of %s are listed.", commas(s.data.Limit), joinLines(s.data.Capped))
-		for _, l := range theme.Wrap(text, w-4) {
-			capped = append(capped, theme.Row(w, bg, theme.Space(2, bg), theme.Paint(l, p.Dim, bg, false)))
-		}
-	}
 	if len(s.shown) == 0 {
-		return theme.Block(slices.Concat(out, capped, note), w, h, bg)
+		return theme.Block(append(out, note...), w, h, bg)
 	}
 
-	// On a short terminal the description goes first, then the card's
-	// title keeps one line, so that the card shows in full.
-	card := s.card(p, w, 2)
-	room := func() int { return h - len(out) - 2 - 1 - len(card) - len(capped) - len(note) }
-	if room() < 3 {
-		out = out[2:]
+	// On a short terminal the description and the gaps go, so that the
+	// card shows in full.
+	card, gap := s.card(p, w, false), []string{theme.Space(w, bg)}
+	if h-len(out)-2-len(gap)-len(card)-len(note) < 3 {
+		out, card, gap = out[2:], s.card(p, w, true), nil
 	}
-	if room() < 3 {
-		card = s.card(p, w, 1)
-	}
-	rows := max(room(), 3)
+	rows := max(h-len(out)-2-len(gap)-len(card)-len(note), 3)
 	s.page = rows
 	s.top = min(max(s.top, s.sel-rows+1), s.sel)
 	s.top = max(min(s.top, len(s.shown)-rows), 0)
 	out = append(out, s.table(p, w, rows)...)
-	out = append(out, capped...)
-	out = append(out, theme.Space(w, bg))
+	out = append(out, gap...)
 	out = append(out, card...)
 	return theme.Block(append(out, note...), w, h, bg)
 }
@@ -495,13 +502,13 @@ func (s *browseScreen) table(p theme.Palette, w, n int) []string {
 
 // kindWord is the kind in a sentence.
 func kindWord(k EntryKind) string {
-	return map[EntryKind]string{Instruction: "file", Skill: "skill", Server: "MCP server", Collection: "collection", RepoSet: "repo set"}[k]
+	return map[EntryKind]string{Instruction: "instruction", Skill: "skill", Server: "MCP server", Collection: "collection", RepoSet: "repo set"}[k]
 }
 
-// card is the selected item in full: its name and title, cut to
-// titleLines, then labeled rows that say what it is, where it comes from
-// and who uses it.
-func (s *browseScreen) card(p theme.Palette, w, titleLines int) []string {
+// card is the selected item in full: its name and a preview, then labeled
+// rows that say what it is, where it comes from and who uses it. compact
+// leaves out the gap between them and shows less of a collection.
+func (s *browseScreen) card(p theme.Palette, w int, compact bool) []string {
 	it := s.item()
 	if it == nil {
 		return nil
@@ -510,16 +517,29 @@ func (s *browseScreen) card(p theme.Palette, w, titleLines int) []string {
 	iw := w - 4
 	icon, ic := kindIcon(p, it.Kind)
 	lines := []string{theme.Paint(icon+" ", ic, c, true) + theme.Paint(ansi.Truncate(it.Name.String(), max(iw-2, 4), "…"), p.Text, c, true)}
-	if t := it.Title.String(); t != "" {
-		ls := theme.Wrap(t, iw)
-		if len(ls) > titleLines {
-			ls = append(ls[:titleLines-1], ansi.Truncate(strings.Join(ls[titleLines-1:], " "), iw, "…"))
-		}
-		for _, l := range ls {
-			lines = append(lines, theme.Paint(l, p.Sub, c, false))
-		}
+	preview := it.Preview.Lines()
+	most := browsePreviewLines
+	switch {
+	case it.Kind == Collection && !compact:
+		most = 8
+	case len(preview) == 0 && !it.Title.Empty():
+		preview = theme.Wrap(it.Title.String(), iw)
 	}
-	lines = append(lines, "")
+	switch {
+	case len(preview) <= most:
+	case it.Kind == Collection:
+		more := fmt.Sprintf("… %d more lines: enter shows all", len(preview)-most+1)
+		preview = append(preview[:most-1:most-1], more)
+	default:
+		preview = append(preview[:most-1:most-1], strings.Join(preview[most-1:], " "))
+	}
+	for _, l := range preview {
+		// Every space stays: it is the file's or the manifest's text.
+		lines = append(lines, theme.Paint(ansi.Truncate(l, iw, "…"), p.Sub, c, false))
+	}
+	if !compact {
+		lines = append(lines, "")
+	}
 	const lw = 10
 	field := func(name, value string, fg color.Color) {
 		ls := theme.Wrap(value, iw-lw)
@@ -540,7 +560,7 @@ func (s *browseScreen) card(p theme.Palette, w, titleLines int) []string {
 		field("folder", it.Path.String(), p.Text)
 	}
 	if !it.About.Empty() {
-		label := map[EntryKind]string{Collection: "adds", Server: "runs", RepoSet: "repos"}[it.Kind]
+		label := map[EntryKind]string{Server: "runs", RepoSet: "repos"}[it.Kind]
 		field(label, it.About.String(), p.Text)
 	}
 	used, label := "no binding uses it", "used by"

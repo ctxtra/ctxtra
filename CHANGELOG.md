@@ -5,8 +5,8 @@
 ### Experimental
 
 - The app has a Browse screen, after MCP servers. It lists what your sources offer on this machine: collections,
-  skills, MCP servers, repo sets and `.md` files, each with its title and the bindings that use it. `/`
-  searches names, paths and titles, `enter` previews a file, and `a` adds the item to a binding. The
+  skills, MCP servers, repo sets and instructions (`.md` files), each with its title and the bindings that use
+  it. `/` searches names, paths and titles, `enter` previews an item, and `a` adds it to a binding. The
   repositories' own files, such as readmes and licenses, are hidden until `h`.
 
 ## v0.8.3

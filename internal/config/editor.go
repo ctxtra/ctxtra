@@ -111,6 +111,16 @@ func NewEditor(data []byte) (*Editor, error) {
 	return &Editor{start: data, data: data, doc: d}, nil
 }
 
+// ManifestText is the entry name of section s of the source manifest
+// data, as Text gives it for a config.
+func ManifestText(data []byte, s Section, name string) (string, error) {
+	d, err := yamlx.Parse(data, yamlx.ManifestKind)
+	if err != nil {
+		return "", err
+	}
+	return (&Editor{start: data, data: data, doc: d}).Text(s, name)
+}
+
 // Bytes is the config's text with the changes made so far.
 func (e *Editor) Bytes() []byte { return e.data }
 

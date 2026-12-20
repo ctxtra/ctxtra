@@ -13,6 +13,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/edit"
+	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/tui"
@@ -21,8 +22,12 @@ import (
 // browseFiles is how many .md files of each source Browse lists at most.
 const browseFiles = 1000
 
-// browseHead is how much of a file Browse reads for its first heading.
-const browseHead = 4 << 10
+// browseHead is how much of a file Browse reads for its first heading and
+// its preview of browsePreview lines.
+const (
+	browseHead    = 4 << 10
+	browsePreview = 3
+)
 
 // Browse lists what the sources that this machine can read offer, with the
 // bindings that use each item. It reads local files only.
@@ -53,7 +58,7 @@ func (b tuiBackend) Browse(ctx context.Context) (*tui.BrowseData, error) {
 			it := tui.BrowseItem{Kind: tui.Instruction, Source: tui.NewLine(cs.Name), Name: tui.NewLine(f.Rel), Ref: ref,
 				Hidden: catalog.WellKnown(f.Rel), UsedBy: used.of(tui.Instruction, ref)}
 			if data, _, err := env.Catalog.ReadStart(f, browseHead); err == nil {
-				it.Title = tui.NewLine(firstHeading(data))
+				it.Title, it.Preview = tui.NewLine(firstHeading(data)), tui.NewText(firstLines(data, browsePreview))
 			}
 			out.Items = append(out.Items, it)
 		}
@@ -68,11 +73,12 @@ func sourceOffers(env *resolve.Env, cs *catalog.Source, used browseUse) []tui.Br
 	src := tui.NewLine(cs.Name)
 	m, _ := env.Catalog.Manifest(cs)
 	if m != nil {
+		data := manifestData(env, cs.Name)
 		for _, c := range m.Collections {
 			ref := cs.Name + ":" + c.Name
 			it := tui.BrowseItem{Kind: tui.Collection, Source: src, Name: tui.NewLine(c.Name), Ref: ref, UsedBy: used.of(tui.Collection, ref)}
-			if x, ok := env.Catalog.Collection(cs.Name, c.Name); ok {
-				it.About = tui.NewLine(collectionAbout(x))
+			if text, err := config.ManifestText(data, config.Collections, c.Name); err == nil {
+				it.Preview = tui.NewText(text)
 			}
 			out = append(out, it)
 		}
@@ -116,27 +122,18 @@ func sourceOffers(env *resolve.Env, cs *catalog.Source, used browseUse) []tui.Br
 	return out
 }
 
-// collectionAbout is what collection x adds by itself: "2 files and 1
-// skill".
-func collectionAbout(x *catalog.Expansion) string {
-	var parts []string
-	for _, p := range []struct {
-		n    int
-		noun string
-	}{{len(x.Files), "file"}, {len(x.Skills), "skill"}, {len(x.Servers), "MCP server"}} {
-		if p.n == 1 {
-			parts = append(parts, "1 "+p.noun)
-		} else if p.n > 1 {
-			parts = append(parts, fmt.Sprintf("%d %ss", p.n, p.noun))
-		}
+// manifestData is the text of source name's manifest, nil when it can't
+// be read.
+func manifestData(env *resolve.Env, name string) []byte {
+	items, _ := env.Catalog.Paths(config.Entry{Text: name + ":" + manifest.FileName, InSource: true, Source: name, Value: manifest.FileName}, catalog.Files)
+	if len(items) != 1 {
+		return nil
 	}
-	switch len(parts) {
-	case 0:
-		return "nothing on this machine"
-	case 1:
-		return parts[0]
+	data, _, err := env.Catalog.ReadStart(items[0], 1<<20)
+	if err != nil {
+		return nil
 	}
-	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+	return data
 }
 
 // browseUse is which bindings use what: the files, skill folders, servers
@@ -230,18 +227,36 @@ func itemKey(it tui.BrowseItem) string {
 	return useKey(it.Kind, it.Ref)
 }
 
-// firstHeading is the text of the first Markdown heading in data, after a
-// front matter and outside code blocks; "" for none.
-func firstHeading(data []byte) string {
-	lines := strings.Split(string(data), "\n")
-	if len(lines) > 0 && strings.TrimSpace(lines[0]) == "---" {
-		for i := 1; i < len(lines); i++ {
-			if strings.TrimSpace(lines[i]) == "---" {
-				lines = lines[i+1:]
+// firstLines are the first n lines of data with text, after a front
+// matter.
+func firstLines(data []byte, n int) string {
+	var out []string
+	for _, l := range withoutFrontMatter(strings.Split(string(data), "\n")) {
+		if l = strings.TrimRight(l, " \t\r"); strings.TrimSpace(l) != "" {
+			if out = append(out, l); len(out) == n {
 				break
 			}
 		}
 	}
+	return strings.Join(out, "\n")
+}
+
+// withoutFrontMatter are lines without a front matter at their start.
+func withoutFrontMatter(lines []string) []string {
+	if len(lines) > 0 && strings.TrimSpace(lines[0]) == "---" {
+		for i := 1; i < len(lines); i++ {
+			if strings.TrimSpace(lines[i]) == "---" {
+				return lines[i+1:]
+			}
+		}
+	}
+	return lines
+}
+
+// firstHeading is the text of the first Markdown heading in data, after a
+// front matter and outside code blocks; "" for none.
+func firstHeading(data []byte) string {
+	lines := withoutFrontMatter(strings.Split(string(data), "\n"))
 	fence, prev := "", ""
 	for _, l := range lines {
 		t := strings.TrimSpace(l)

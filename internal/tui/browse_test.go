@@ -30,16 +30,18 @@ func fakeBrowse() BrowseData {
 	skill := item(Skill, "team-ctx", "deploy", "Deploy a service to staging or production with the team's checks", "go-repos")
 	skill.Path = NewLine("skills/deploy")
 	essentials := item(Collection, "team-ctx", "essentials", "", "go-repos")
-	essentials.About = NewLine("3 files, 1 skill and 1 MCP server")
+	essentials.Preview = NewText("# What every Go service needs.\nessentials:\n  instructions: ['go/*.md']\n  skills: [deploy, review]\n  mcp-servers: [jira]\n")
 	jira := item(Server, "team-ctx", "jira", "Jira of the platform team")
 	jira.About, jira.Unapproved = NewLine("remote · https://mcp.acme.dev/jira"), true
 	services := item(RepoSet, "team-ctx", "services", "", "go-repos")
 	services.About = NewLine("github.com/acme/billing-*, !github.com/acme/billing-sandbox")
+	style := item(Instruction, "team-ctx", "go/style.md", "Go style", "go-repos")
+	style.Preview = NewText("# Go style\nRun gofmt and go vet before each commit.\nName errors after what failed, not where.")
 	readme := item(Instruction, "team-ctx", "README.md", "team-ctx")
 	readme.Hidden = true
 	return BrowseData{Limit: 1000, Capped: lines("dotfiles"), Items: []BrowseItem{
 		essentials, skill, item(Skill, "team-ctx", "review", "Review a change against the team's rules", "go-repos"), jira, services,
-		readme, item(Instruction, "team-ctx", "go/style.md", "Go style", "go-repos"), item(Instruction, "team-ctx", "go/testing.md", "Testing Go services"),
+		readme, style, item(Instruction, "team-ctx", "go/testing.md", "Testing Go services"),
 		item(Instruction, "team-ctx", "skills/deploy/checks.md", "Checks before a deploy"),
 		item(Instruction, "dotfiles", "global/english.md", "English", "everywhere"), item(Instruction, "dotfiles", "global/style.md", "Writing style", "everywhere"),
 	}}
@@ -146,13 +148,13 @@ func TestBrowseFilter(t *testing.T) {
 	f := newFake()
 	m := onBrowse(f, 120, 34, false)
 	s := plainFrame(m)
-	if !strings.Contains(s, "10 items") || strings.Contains(s, "README.md") || !strings.Contains(s, "Only the first 1,000 files of dotfiles are listed.") {
+	if !strings.Contains(s, "10 items") || strings.Contains(s, "README.md") || !strings.Contains(s, "dotfiles: first 1,000 files only") {
 		t.Fatalf("Browse:\n%s", s)
 	}
 	press(m, srcKey("/"))
 	typeText(m, "GO q")
 	if s := plainFrame(m); !strings.Contains(s, "/ GO q") || !strings.Contains(s, "Nothing matches.") || m.quitting ||
-		!strings.Contains(s, "Only the first 1,000 files of dotfiles are listed.") {
+		!strings.Contains(s, "dotfiles: first 1,000 files only") {
 		t.Fatalf("q while typing:\n%s", s)
 	}
 	press(m, tea.KeyPressMsg{Code: tea.KeyBackspace}, tea.KeyPressMsg{Code: tea.KeyBackspace}, kEnter)
@@ -233,6 +235,22 @@ func TestBrowseReloadKeepsSelection(t *testing.T) {
 	press(m, kDown, kDown, kDown, kCtrlR)
 	if s := plainFrame(m); !strings.Contains(s, "type      skill") || !strings.Contains(s, "Review a change against the team's rules") {
 		t.Errorf("after a reload:\n%s", s)
+	}
+}
+
+// The card shows the start of a collection's text; enter shows all of it.
+func TestBrowseCollection(t *testing.T) {
+	f := newFake()
+	m := onBrowse(f, 120, 34, false)
+	s := plainFrame(m)
+	for _, want := range []string{"# What every Go service needs.", "  skills: [deploy, review]", "type      collection", "used by   go-repos"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("collection card without %q:\n%s", want, s)
+		}
+	}
+	press(m, kEnter)
+	if s := dialogText(m); !strings.Contains(s, "mcp-servers: [jira]") || len(f.brw.files) > 0 {
+		t.Errorf("collection preview, files read %v:\n%s", f.brw.files, s)
 	}
 }
 

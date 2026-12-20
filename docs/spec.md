@@ -1884,15 +1884,16 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   its manifest's repo sets, then its `.md` files in path order, at most 1,000. A source with more files, or
   more than 40,000 folder entries, is listed up to there, and the screen says so. A file's title is its
   first Markdown heading in its first 4 KiB, a skill's its description, a server's its `notes`. The
-  card under the list names the item's type and source, and shows what a collection adds, a server's
-  address or command, a repo set's entries, and the bindings that use the item. Files that a
+  card under the list shows a file's first 3 lines with text, after a front matter, a collection's text as
+  its manifest writes it, the item's type and source, a server's address or command, a repo set's
+  entries, and the bindings that use the item. Files that a
   repository keeps for itself are hidden until `h`: a readme, license, changelog, contributing guide, code
   of conduct, security policy or agent instruction file (`AGENTS`, `CLAUDE`, `GEMINI`) in any folder,
   matched in any case with or without an extension, and anything in `.github`. Each item shows the
   bindings that use it, resolved as on Bindings; a repo set shows the bindings whose `repo-sets` entries
   name it. `/` opens the search: an item matches when each word is in its name, path, title or source, in
   any case. Items that match without their title come first. `esc` clears it. `t` shows one kind. `enter` previews a file or a skill's `SKILL.md`, up to 256
-  KiB. `a` adds the item at the end of a binding's list, changing only that text: `SOURCE:PATH` to
+  KiB, or a collection's text. `a` adds the item at the end of a binding's list, changing only that text: `SOURCE:PATH` to
   `instructions`, with glob characters escaped, and `SOURCE:NAME` to `skills`, `collections` or
   `mcp-servers`. A binding that already uses the item, or whose text the app can't change, can't be
   chosen. When the changed binding still wouldn't add the item, such as for a `!` entry that leaves it out,
