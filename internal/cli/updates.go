@@ -35,8 +35,8 @@ one not on this machine, isn't checked. The checks read version numbers and the
 commit IDs of branches and tags. For a branch source with subdir, a check that
 finds a new commit also fetches the branch into ctxtra's cache, to tell whether
 anything changed under subdir. A check accepts nothing, and git never asks for
-credentials. Sessions run this check in the background at most once an hour;
-run it to check now. It exits with 1 when a check fails.`,
+credentials. Sessions, the app and doctor in a terminal run this check in the
+background at most once an hour; run it to check now. It exits with 1 when a check fails.`,
 		Example: "  ctxtra check-updates",
 		Args:    noArgs,
 		GroupID: "inspect",

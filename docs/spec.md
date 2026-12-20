@@ -668,6 +668,13 @@ process, `ctxtra check-updates`, which checks only what was due, and the next se
 Parallel sessions start one check: the first one records the attempt. A failed check also waits an hour
 before the next try.
 
+The app and `ctxtra doctor` start a due check the same way, so a release shows up without waiting for a
+session. While the app is open, it shows new results as soon as any check records them, also a check that a
+session or `doctor` started, and it starts due checks again each hour. `doctor` starts a check only
+when it runs in a terminal and without `--json`, and says that a check started: run it again for the result.
+In an agent's tool shell, which has no terminal, it starts none: a sandbox could make the check fail, and
+the next try would wait an hour.
+
 The notices go only to you, never to the model, in the agents that show a message at session start (see
 [Notices](#notices)):
 
@@ -702,7 +709,8 @@ The notices go only to you, never to the model, in the agents that show a messag
   `~/.local/bin` first in `PATH` so that the startup files stay as they are. For Homebrew and `go install`,
   it prints the command that updates ctxtra and exits with 0. When ctxtra can't tell how it was installed, it
   says so and exits with 1, as it does when the release can't be found or the installer fails.
-- `CTXTRA_NO_UPDATE_CHECK=1` stops the checks that sessions start when the hook inherits the variable.
+- `CTXTRA_NO_UPDATE_CHECK=1` stops the checks that sessions start when the hook inherits the variable, and
+  the checks that the app and `doctor` start.
   Muse clears its hook environment: use top-level `check-releases: false` for release checks and
   `check-updates: false` on each repo source instead. Notices from earlier checks still show.
 - The release check also stores, in `release-notes.json` in the state folder, the notes and the page of the
@@ -1863,7 +1871,9 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Text from sources, agent files, the log, server definitions, releases and the folder's name and remotes
   is shown with control and format characters escaped, as the CLI shows it. In a single-line field, line
   breaks and tabs are escaped too.
-- Network: opening the app reads only local files. About checks for an existing GitHub star through signed-in
+- Network: opening the app reads only local files, and starts the update checks that are due in a separate
+  process, as a session does (see [Update checks](#update-checks)). While it is open, it reads the state
+  file every two seconds and reloads when a check has recorded new results. About checks for an existing GitHub star through signed-in
   `gh` in the background, at most once per app run. Other screens start no background checks. Git and ssh
   never ask for input in the app terminal. Reviewing, checking and downloading a source, updating ctxtra and
   starring it use the network, each when the user asks.

@@ -123,6 +123,8 @@ type doctorReport struct {
 	setupsErr error
 	hookRuns  []hook.Entry
 	ok        bool
+	// checking is set when doctor started an update check.
+	checking bool
 }
 
 // issues are every error and notice of the report, errors first, as
@@ -315,8 +317,13 @@ func byAgent(runs []agentRun, always bool, severity string, fixes map[string]fix
 	return out
 }
 
-func (r report) doctor(dir string, asJSON bool) int {
+// doctor reports on a session in dir. With startChecks, it also starts the
+// update checks that are due, as a session does.
+func (r report) doctor(dir string, asJSON, startChecks bool) int {
 	d := r.doctorData(dir)
+	if startChecks {
+		d.checking, _ = update.StartDue(d.checks, r.version)
+	}
 	if asJSON {
 		r.doctorJSON(d)
 	} else {
@@ -362,6 +369,9 @@ func (r report) doctorJSON(d *doctorReport) {
 func (r report) printDoctor(d *doctorReport) {
 	env, runs := d.env, d.runs
 	fmt.Fprintf(r.Out, "ctxtra %s: %s\n", r.version, releaseStatus(d.checks, state.Load(), r.version))
+	if d.checking {
+		fmt.Fprintln(r.Out, "  checking for updates in the background; run `ctxtra doctor` again for the result")
+	}
 	fmt.Fprintf(r.Out, "folders:\n  config: %s\n  data: %s\n  state: %s\n  cache: %s\n", paths.ConfigDir(), paths.DataDir(), paths.StateDir(), paths.CacheDir())
 	fmt.Fprintf(r.Out, "profiles: %s\n", r.profiles)
 	fmt.Fprintf(r.Out, "config: %s\n", env.Path)

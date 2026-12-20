@@ -3,8 +3,8 @@
 //
 // Sessions never wait on the network: the hook shows the results that
 // state.json has from earlier checks, and starts a check in a detached
-// process when one is due (StartDue). The check writes its results for the
-// next session. A check reads only a release's version, notes and page, or
+// process when one is due (StartDue). The app and doctor in a terminal
+// start one too. The check writes its results for the next session. A check reads only a release's version, notes and page, or
 // a commit ID, and accepts nothing; for a source with subdir it fetches the branch into
 // ctxtra's cache, to tell whether anything changed under subdir.
 package update
@@ -248,10 +248,11 @@ func (s Source) head(ctx context.Context) (head, unchanged string, err error) {
 // StartDue starts a check in the background when one is due: the release
 // check is on and this is a release build, or a source has check-updates
 // on, and its last attempt is older than Interval. The background check
-// checks only what this call claimed. It returns at once.
-func StartDue(cfg Config, version string) error {
+// checks only what this call claimed. It returns at once, and reports
+// whether it started a check.
+func StartDue(cfg Config, version string) (bool, error) {
 	if os.Getenv(EnvOff) != "" {
-		return nil
+		return false, nil
 	}
 	release := cfg.Releases && IsRelease(version)
 	var claims []state.Claim
@@ -259,11 +260,11 @@ func StartDue(cfg Config, version string) error {
 		claims = append(claims, state.Claim{Name: s.Name, ID: source.ID(s.Remote), URL: s.Remote, Follows: s.follows()})
 	}
 	if !release && len(claims) == 0 {
-		return nil
+		return false, nil
 	}
 	claimedRelease, claimed, claimedAt, err := state.ClaimChecks(release, claims, now, Interval, claimWait)
 	if err != nil || !claimedRelease && len(claimed) == 0 {
-		return err
+		return false, err
 	}
 	args := []string{"check-updates", "--background"}
 	if claimedRelease {
@@ -292,9 +293,9 @@ func StartDue(cfg Config, version string) error {
 				s.Put(c.ID, e)
 			}
 		})
-		return err
+		return false, err
 	}
-	return nil
+	return true, nil
 }
 
 // Available is the newer ctxtra release that an earlier check found, and

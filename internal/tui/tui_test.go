@@ -2,9 +2,12 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"testing"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 type cancelBackend struct {
@@ -58,5 +61,26 @@ func TestRunCancelsBackendOnQuit(t *testing.T) {
 	}
 	if t.Context().Err() != nil {
 		t.Fatal("Run canceled its caller's context")
+	}
+}
+
+// The app waits for update check results from what its first snapshot saw,
+// and reads a new snapshot for each new result, until it quits.
+func TestCheckUpdatesReloads(t *testing.T) {
+	f := &fake{updates: []UpdatesSeen{"next"}}
+	f.snap.UpdatesSeen = "first"
+	m := newModel(&app{backend: f, ctx: context.Background(), now: func() time.Time { return now }}, true)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	run(m, m.app.load())
+	if got := fmt.Sprint(f.watched); got != "[first next]" {
+		t.Errorf("waited from %s, want [first next]", got)
+	}
+	if f.readCount() != 2 {
+		t.Errorf("%d snapshots, want one more for the new results", f.readCount())
+	}
+	// A later snapshot starts no second wait.
+	run(m, reload)
+	if len(f.watched) != 2 {
+		t.Errorf("waits %v after a reload", f.watched)
 	}
 }

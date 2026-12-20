@@ -97,6 +97,21 @@ func (a *app) load() tea.Cmd {
 	}
 }
 
+// updatesMsg is new update check results, which the app reads into a new
+// snapshot before it waits for the next ones.
+type updatesMsg struct{ seen UpdatesSeen }
+
+// checkUpdates starts the update checks that are due and waits for results
+// newer than seen, while the app runs.
+func (a *app) checkUpdates(seen UpdatesSeen) tea.Cmd {
+	return func() tea.Msg {
+		if seen, ok := a.backend.CheckUpdates(a.ctx, seen); ok {
+			return updatesMsg{seen}
+		}
+		return nil
+	}
+}
+
 // reloadMsg asks for a new snapshot: on ctrl+r and after each action.
 type reloadMsg struct{}
 

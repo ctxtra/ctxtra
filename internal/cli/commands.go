@@ -738,13 +738,20 @@ func (a *app) doctorCmd() *cobra.Command {
 		Short: "Check the config, the agents' setup and recent hook runs",
 		Long: `Check config problems in every binding, what a session in DIR (default: the
 current folder) gets, the setup of every agent (including Codex's hook trust),
-and the last hook runs there. It exits with 1 when it finds a problem.`,
+and the last hook runs there. It exits with 1 when it finds a problem.
+
+In a terminal and without --json, it also starts the update checks that are
+due in the background, as a session does, at most once an hour. The config's
+check-releases: false and a source's check-updates: false turn them off, and
+CTXTRA_NO_UPDATE_CHECK=1 stops them.`,
 		Example: `  ctxtra doctor`,
 		Args:    atMost(1),
 		GroupID: "inspect",
 		RunE: a.run(func(_ *cobra.Command, args []string) error {
 			r, _ := a.newReport("", nil)
-			return code(r.doctor(dirArg(args), asJSON))
+			// Only for a person: an agent's sandbox can stop the check, and
+			// the failure would wait an hour for the next try.
+			return code(r.doctor(dirArg(args), asJSON, !asJSON && Interactive(a.IO)))
 		}),
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "print JSON")

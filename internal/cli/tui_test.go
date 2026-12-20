@@ -19,6 +19,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/state"
 	"github.com/ctxtra/ctxtra/internal/testenv"
 	"github.com/ctxtra/ctxtra/internal/tui"
+	"github.com/ctxtra/ctxtra/internal/update"
 )
 
 func TestTUIWanted(t *testing.T) {
@@ -311,7 +312,7 @@ bindings:
 	testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/log.jsonl"),
 		`{"ts":"2026-12-07T10:00:00Z","harness":"claude-code","event":"SessionStart","dir":"`+dir+`"}`+"\n")
 
-	files := []string{state.Path(), state.SetupsPath(), filepath.Join(h, ".config/ctxtra/config.yaml")}
+	files := []string{state.SetupsPath(), filepath.Join(h, ".config/ctxtra/config.yaml")}
 	before := readAll(t, files)
 	s := snapshot(t, dir)
 	if s.Header.Repo.String() != "github.com/acme/api" || s.Header.Release.String() != "v0.7.1" || s.Agent.String() != "claude-code" {
@@ -329,10 +330,24 @@ bindings:
 	if b, err := os.ReadFile(log); err == nil {
 		t.Errorf("the app used the network:\n%s", b)
 	}
-	// A check, of a source or of the release, records its result here even
-	// when it fails, as it does in a test binary before any request.
 	if after := readAll(t, files); !slices.Equal(before, after) {
-		t.Errorf("the app changed its state or config:\nbefore %q\nafter  %q", before, after)
+		t.Errorf("the app changed its setup records or config:\nbefore %q\nafter  %q", before, after)
+	}
+	// The app starts the due checks in another process, as a session does:
+	// it records their attempts, and no results. A check in the app's own
+	// process would record a result even when it fails, as it does in a
+	// test binary before any request.
+	st := state.Load()
+	if r := st.Ctxtra; r.Attempt.IsZero() || !r.Checked.IsZero() || r.Error != "" || r.Latest != "v0.7.1" {
+		t.Errorf("release check state %+v, want an attempt and no result", r)
+	}
+	for k, e := range st.Sources {
+		if e.Attempt.IsZero() || !e.Checked.IsZero() || e.Error != "" || e.Head != "" {
+			t.Errorf("source check state %s: %+v, want an attempt and no result", k, e)
+		}
+	}
+	if len(st.Sources) != 1 {
+		t.Errorf("source check states %+v, want team-ctx's", st.Sources)
 	}
 	if _, err := os.Stat(filepath.Join(h, ".cache/ctxtra")); err == nil {
 		t.Error("the app wrote to the cache")
@@ -361,5 +376,67 @@ func TestTUISnapshotCanceled(t *testing.T) {
 	cancel()
 	if _, err := (tuiBackend{}).Snapshot(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled snapshot: %v", err)
+	}
+}
+
+func TestTUICheckUpdates(t *testing.T) {
+	h := testenv.Home(t)
+	t.Setenv(update.EnvOff, "")
+	testenv.Config(t, h, "schema: ctxtra/config/v1\n")
+	old := updatePoll
+	updatePoll = 10 * time.Millisecond
+	t.Cleanup(func() { updatePoll = old })
+	b := tuiBackend{version: "v0.7.0", dir: h}
+	wait := func(seen tui.UpdatesSeen, change func(), d time.Duration) (tui.UpdatesSeen, bool) {
+		t.Helper()
+		if change != nil {
+			go func() {
+				time.Sleep(100 * time.Millisecond)
+				change()
+			}()
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), d)
+		defer cancel()
+		return b.CheckUpdates(ctx, seen)
+	}
+	record := func(c func(s *state.State)) func() {
+		return func() {
+			if err := state.ChangeWithin(time.Second, c); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+
+	// After quitting, the app starts no check.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, ok := b.CheckUpdates(ctx, checkResults()); ok || !state.Load().Ctxtra.Attempt.IsZero() {
+		t.Errorf("after quitting: %v, %+v", ok, state.Load().Ctxtra)
+	}
+
+	// A result that a check recorded after the snapshot, before the wait
+	// started, is new.
+	snap, err := b.Snapshot(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	record(func(s *state.State) { s.Ctxtra.Checked, s.Ctxtra.Latest = time.Now(), "v0.7.1" })()
+	seen, ok := wait(snap.UpdatesSeen, nil, 5*time.Second)
+	if !ok {
+		t.Fatal("a result before the wait isn't new")
+	}
+	if state.Load().Ctxtra.Attempt.IsZero() {
+		t.Error("the app started no check")
+	}
+
+	// A new attempt is no result.
+	if again, ok := wait(seen, record(func(s *state.State) { s.Ctxtra.Attempt = time.Now() }), 500*time.Millisecond); ok || again != seen {
+		t.Errorf("only a new attempt: %v", ok)
+	}
+
+	// The release notes, which a check records after the state, are new too.
+	notes := func() { testenv.Write(t, state.ReleaseNotesPath(), `{"version": "v0.7.1"}`) }
+	if _, ok := wait(seen, notes, 5*time.Second); !ok {
+		t.Error("release notes recorded later aren't new")
 	}
 }

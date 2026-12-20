@@ -321,8 +321,12 @@ func TestStartDue(t *testing.T) {
 	want := func(name, version string, args ...string) {
 		t.Helper()
 		n := len(started)
-		if err := StartDue(load(t, cfgPath), version); err != nil {
+		ok, err := StartDue(load(t, cfgPath), version)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if ok != (len(args) > 0) {
+			t.Errorf("%s: StartDue reports %v", name, ok)
 		}
 		switch {
 		case len(args) == 0 && len(started) != n:
@@ -350,7 +354,7 @@ func TestStartDue(t *testing.T) {
 	// check-releases: false may be what failed.
 	cfgPath = testenv.Config(t, h, "schema: ctxtra/config/v1\ncheck-releases: false\n: [\n")
 	data, _ := os.ReadFile(cfgPath)
-	if err := StartDue(FromConfig(config.Parse(data, config.Options{}), nil), "v0.2.3"); err != nil || len(started) != 2 {
+	if _, err := StartDue(FromConfig(config.Parse(data, config.Options{}), nil), "v0.2.3"); err != nil || len(started) != 2 {
 		t.Errorf("an ignored config: %q, %v", started, err)
 	}
 
@@ -365,7 +369,7 @@ func TestStartDue(t *testing.T) {
 	// A check that can't start says so, for doctor.
 	spawn = func([]string) error { return fmt.Errorf("no such file") }
 	at = at.Add(Interval)
-	if err := StartDue(load(t, cfgPath), "v0.2.3"); err == nil {
+	if _, err := StartDue(load(t, cfgPath), "v0.2.3"); err == nil {
 		t.Error("a failed start is no error")
 	}
 	st := state.Load()
@@ -383,7 +387,7 @@ func TestStartDue(t *testing.T) {
 		return fmt.Errorf("no such file")
 	}
 	at = at.Add(time.Minute)
-	_ = StartDue(load(t, cfgPath), "v0.2.3")
+	_, _ = StartDue(load(t, cfgPath), "v0.2.3")
 	if st := state.Load(); st.Ctxtra.Error != "" {
 		t.Errorf("a failed start replaced a newer result: %q", st.Ctxtra.Error)
 	}
@@ -405,7 +409,7 @@ func TestStartDue(t *testing.T) {
 	}
 	at = at.Add(Interval)
 	start := time.Now()
-	_ = StartDue(load(t, cfgPath), "v0.2.3")
+	_, _ = StartDue(load(t, cfgPath), "v0.2.3")
 	if d := time.Since(start); d > time.Second {
 		t.Errorf("StartDue waited %v for the lock", d)
 	}

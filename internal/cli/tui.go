@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -73,10 +74,11 @@ func (b tuiBackend) Snapshot(ctx context.Context) (*tui.Snapshot, error) {
 		return nil, err
 	}
 	taken := time.Now()
+	seen := checkResults()
 	env := loadEnv()
 	setups, _, _ := state.LoadSetups()
 	agent := defaultAgent(b.dir, setups)
-	s := &tui.Snapshot{Taken: taken, NoAgentSetUp: noAgentSetUp(setups), Agent: tui.NewLine(agent)}
+	s := &tui.Snapshot{Taken: taken, UpdatesSeen: seen, NoAgentSetUp: noAgentSetUp(setups), Agent: tui.NewLine(agent)}
 	h := &s.Header
 	h.Folder, h.Version = tui.NewLine(paths.Tilde(b.dir)), tui.NewLine(b.version)
 	if _, remote, err := gitrepo.MainRemoteContext(ctx, b.dir); err == nil {
@@ -102,6 +104,55 @@ func (b tuiBackend) Snapshot(ctx context.Context) (*tui.Snapshot, error) {
 	s.About = b.aboutData(env)
 	s.Start = b.startData(env)
 	return s, nil
+}
+
+// updatePoll is how often the app reads the state for new update check
+// results; a variable for tests.
+var updatePoll = 2 * time.Second
+
+func (b tuiBackend) CheckUpdates(ctx context.Context, seen tui.UpdatesSeen) (tui.UpdatesSeen, bool) {
+	var started time.Time
+	t := time.NewTicker(updatePoll)
+	defer t.Stop()
+	for {
+		// After quitting, no check starts.
+		if ctx.Err() != nil {
+			return seen, false
+		}
+		// Due again after an hour while the app stays open.
+		if time.Since(started) >= update.Interval {
+			started = time.Now()
+			env := loadEnv()
+			_, _ = update.StartDue(update.FromConfig(env.Config, env.Lock), b.version)
+		}
+		if now := checkResults(); now != seen {
+			return now, true
+		}
+		select {
+		case <-ctx.Done():
+			return seen, false
+		case <-t.C:
+		}
+	}
+}
+
+// checkResults is what the update checks recorded, from any process: the
+// state without the attempts, which a check records before its result, and
+// the release notes, which it records after.
+func checkResults() tui.UpdatesSeen {
+	st := state.Load()
+	st.Ctxtra.Attempt = time.Time{}
+	sources := make(map[string]state.Source, len(st.Sources))
+	for k, e := range st.Sources {
+		e.Attempt = time.Time{}
+		sources[k] = e
+	}
+	st.Sources = sources
+	b, _ := json.Marshal(struct {
+		State state.State
+		Notes state.ReleaseNotes
+	}{st, state.LoadReleaseNotes()})
+	return tui.UpdatesSeen(b)
 }
 
 // noAgentSetUp reports whether setup set up no agent. The MCP entries
