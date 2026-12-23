@@ -276,7 +276,7 @@ func (s *Store) adoptKey() (string, *age.X25519Identity, error) {
 // createKey makes a new key: in the keychain when keychain is set and it
 // works, else in a file. The key is in place before key.json names it.
 func (s *Store) createKey(keychain bool) (string, *age.X25519Identity, error) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // Keep new keys readable by older ctxtra releases.
 	if err != nil {
 		return "", nil, err
 	}

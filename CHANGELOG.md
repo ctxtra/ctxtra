@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The MCP proxy logs JSON-RPC internal errors as `error code -32603` when the server handler supplies no code.
+
 ## v0.8.5
 
 - `ctxtra doctor` in a terminal starts the update checks that are due, as a session does, and says so. A new

@@ -777,7 +777,7 @@ func TestLogHasNoContent(t *testing.T) {
 	if strings.Contains(string(b), marker) {
 		t.Errorf("the log has the marker: %s", b)
 	}
-	if !strings.Contains(string(b), `"event":"call","server":"s","error":"error code 0"`) {
+	if !strings.Contains(string(b), `"event":"call","server":"s","error":"error code -32603"`) {
 		t.Errorf("the failed call isn't logged by kind: %s", b)
 	}
 	if !strings.Contains(string(b), `"event":"start"`) || !strings.Contains(string(b), `"event":"exit"`) {
