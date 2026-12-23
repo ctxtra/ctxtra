@@ -11,7 +11,7 @@ FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e8
 
 FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
 COPY --from=go /usr/local/go /usr/local/go
-# Python 3.13 for Hermes, tmux for the TUI tests.
+# Python to install uv, which brings the Python for Hermes; tmux for the TUI tests.
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl python3 python3-venv tmux \
 	&& rm -rf /var/lib/apt/lists/*
 

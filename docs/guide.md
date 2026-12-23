@@ -1292,8 +1292,8 @@ Logs are in `~/.local/state/ctxtra/log.jsonl`.
 - Hermes: the plugin reads the session folder with `agent.runtime_cwd.resolve_agent_cwd()`, the way Hermes
   tells plugin authors to. With `plugins.isolation: host`, plugins run in another process, which may not
   know the session folder: then the plugin uses that process's folder, and folder and repository bindings
-  can match the wrong place. The e2e tests pass with Hermes `v2026.9.24`, and with `main` at `bebe448`, which runs
-  every session in one gateway.
+  can match the wrong place. The e2e tests pass with Hermes `v1.0.8`, which runs every session in one gateway, and
+  with the older `v2026.9.24`.
 - DSH: tested with 0.2.1-rc.2 (and 0.2.0-rc.2, the npm `latest`). The plugin uses DSH's plugin API, which may still
   change before 1.0. DSH adds the text after the first prompt and the repo's `AGENTS.md`; `/clear` and
   compaction add it again.
