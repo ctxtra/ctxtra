@@ -42,6 +42,8 @@ type Palette struct {
 	scrim float64
 	// Plain is set for NO_COLOR: every color is nil.
 	Plain bool
+	// CursorHidden hides selection bars during the focused pane's blink.
+	CursorHidden bool
 }
 
 func hex(s string) color.Color { return lipgloss.Color(s) }
