@@ -17,18 +17,22 @@
 #
 # Hermes, a Python app, isn't published as a package: its source at the
 # commit in hermes.ref goes into hermes/, with the dependencies and hashes
-# of its uv.lock in hermes/.venv (with "latest", the latest release tag).
-# It needs Python 3.11 to 3.13: the first one found in PATH, or
-# $E2E_PYTHON.
+# of its uv.lock in hermes/.venv (with "latest", the latest GitHub release).
+# It needs Python 3.14, which uv downloads into hermes/.python and checks
+# against the SHA-256 built into the uv release that requirements.txt pins.
+# The python3 in PATH only installs uv.
 set -eu
 cd "$(dirname "$0")"
-hermes_repo=https://github.com/NousResearch/hermes-agent.git
+hermes_repo=https://github.com/NousResearch/hermes-agent
 if [ "${1:-}" = latest ]; then
 	npm install --ignore-scripts --no-audit --no-fund --no-save \
 		@anthropic-ai/claude-code@latest @openai/codex@latest @earendil-works/pi-coding-agent@latest @opencode/cli@latest \
 		@github/copilot@latest @deepseek-ai/dsh@next
 	node install-muse.mjs latest
-	hermes=$(git ls-remote --tags --refs "$hermes_repo" | sed 's#.*refs/tags/##' | sort -V | tail -n 1)
+	# The repository also has tags of release candidates and of an older
+	# version scheme, so the tag names don't tell which release is the latest.
+	hermes=$(curl -fsSL -o /dev/null -w '%{url_effective}' "$hermes_repo/releases/latest")
+	hermes=refs/tags/${hermes##*/tag/}
 else
 	npm ci --ignore-scripts --no-audit --no-fund
 	node install-muse.mjs
@@ -72,26 +76,14 @@ mkdir -p bin
 mv "$tmp/antigravity" bin/agy
 chmod +x bin/agy
 
-py=${E2E_PYTHON:-}
-if [ -z "$py" ]; then
-	for p in python3.13 python3.12 python3.11 python3; do
-		if command -v "$p" >/dev/null && "$p" -c 'import sys; sys.exit(not (3, 11) <= sys.version_info[:2] <= (3, 13))'; then
-			py=$p
-			break
-		fi
-	done
-fi
-if [ -z "$py" ]; then
-	echo "install.sh: Hermes needs Python 3.11 to 3.13; set E2E_PYTHON" >&2
-	exit 1
-fi
 rm -rf hermes
 git init -q hermes
 git -C hermes fetch -q --depth 1 "$hermes_repo" "$hermes"
 git -C hermes -c advice.detachedHead=false checkout -q FETCH_HEAD
-"$py" -m venv hermes/.uv
+python3 -m venv hermes/.uv
 hermes/.uv/bin/pip install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: -r requirements.txt
-(cd hermes && UV_PYTHON="$py" UV_PYTHON_DOWNLOADS=never .uv/bin/uv sync --quiet --frozen --no-dev)
+(cd hermes && UV_PYTHON=3.14 UV_PYTHON_PREFERENCE=only-managed UV_PYTHON_INSTALL_DIR="$PWD/.python" \
+	.uv/bin/uv sync --quiet --frozen --no-dev)
 
 for b in node_modules/.bin/claude node_modules/.bin/codex node_modules/.bin/pi node_modules/.bin/opencode node_modules/.bin/copilot bin/agy \
 	hermes/.venv/bin/hermes node_modules/.bin/dsh; do

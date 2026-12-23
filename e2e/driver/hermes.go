@@ -31,7 +31,8 @@ func (Hermes) Command(bin, home, dir, mockURL, prompt string, _ Options, env []s
 }
 
 // hermesConfig writes config.yaml with the mock as the provider, and every
-// plugin in plugins/ enabled.
+// plugin in plugins/ enabled. Lazy installs are off: a detached process would
+// download Hermes's default plugins into the home folder during and after the run.
 func hermesConfig(home, mockURL string) error {
 	cfgDir := filepath.Join(home, ".hermes")
 	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
@@ -55,6 +56,8 @@ providers:
     models: [mock-model]
 plugins:
   enabled: [PLUGINS]
+security:
+  allow_lazy_installs: false
 `)
 	return os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte(cfg), 0o644)
 }

@@ -40,8 +40,8 @@ Agent binaries are found in this order:
 2. The pinned versions in `agents/`, installed with `agents/install.sh`. Muse Code isn't on npm:
    `agents/install-muse.mjs` downloads the version in `agents/muse.json` from Meta's release manifest and
    checks its sha256. Antigravity uses `agents/antigravity.lock` and a SHA-512 checked download to `agents/bin/agy`.
-   Hermes is installed from the commit in `agents/hermes.ref` with the hashes of its `uv.lock`; it needs Python
-   3.11 to 3.13 (the first one in `PATH`, or `$E2E_PYTHON`).
+   Hermes is installed from the commit in `agents/hermes.ref` with the hashes of its `uv.lock`; its Python
+   3.14 is downloaded by the pinned `uv`, which checks its SHA-256. `python3` in `PATH` only installs `uv`.
 3. `PATH`
 
 An agent that isn't found is skipped; with `CTXTRA_E2E_REQUIRE=1` (CI) it fails.
@@ -168,7 +168,8 @@ node install-muse.mjs update   # pins the current Muse Code release in muse.json
 ./install.sh && cd .. && go test -count=1 -timeout 20m ./...
 ```
 
-Dependabot doesn't update Hermes. To move its pin, put a newer release tag's commit in `agents/hermes.ref`
+Dependabot doesn't update Hermes. To move its pin, put the commit of the tag of its
+[latest release](https://github.com/NousResearch/hermes-agent/releases/latest) in `agents/hermes.ref`
 (the `^{}` line of `git ls-remote --tags https://github.com/NousResearch/hermes-agent.git`; the other line is
 the tag object, not the commit) and run `./install.sh`.
 
