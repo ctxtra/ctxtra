@@ -1847,7 +1847,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   the version and a newer release that the last check found. A menu in the order Sources, Bindings,
   Context, MCP servers, Browse · Settings, Doctor, About. Get started is first, above Sources, in a run that opened on it or read
   a state with no agent set up, until the app quits; otherwise it isn't in the menu. Profiles is hidden from
-  the menu and navigation. A key bar shows the keys of what has the keyboard.
+  the menu and navigation. A key bar shows the keys of what has the keyboard. Violet cursor bars blink
+  in the menu or main screen while that pane has the keyboard, except with `NO_COLOR`.
 - The menu counts what needs the user on each screen: Sources' and MCP servers' items, the agents found
   since the last setup on Settings, and the problems on Doctor. About has an arrow when the last check found
   a newer release.

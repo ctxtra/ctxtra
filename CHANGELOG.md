@@ -8,6 +8,7 @@
 
 ### Experimental
 
+- Purple cursor bars blink in the menu or main screen while that pane has the keyboard, except with `NO_COLOR`.
 - Opening the app starts the update checks that are due, and again each hour while it is open. The app shows
   new results as soon as any check records them.
 

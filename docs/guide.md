@@ -771,7 +771,8 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 When the last release check found a newer release, an arrow and the release follow the version.
 The app opens Sources. The menu lists Sources, Bindings, Context, MCP servers and Browse, then Settings, Doctor
-and About.
+and About. Purple cursor bars blink in the menu or main screen while that pane has the keyboard.
+With `NO_COLOR`, they stay still.
 
 **Get started** opens instead while no agent is set up, and is first in the menu until you quit the app. It
 lists the agents found on this machine and ctxtra's skills, each checked. Press `space` to uncheck one, and
