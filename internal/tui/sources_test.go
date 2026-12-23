@@ -301,6 +301,7 @@ func TestReviewFocus(t *testing.T) {
 func TestReviewWritesHoldQuit(t *testing.T) {
 	for _, k := range []string{"a", "d"} {
 		m := onSources(newFake(), 120, 34, false)
+		m.quitWait = 0
 		press(m, kEnter)
 		_, write := m.Update(srcKey(k))
 		if len(m.app.writes) != 1 {
@@ -379,22 +380,26 @@ func reachableFrom(m *model, x int) string {
 
 // A warning wider than the diff pane wraps, and nothing of it is cut.
 func TestReviewLongWarning(t *testing.T) {
-	f := newFake()
 	long := "new URL: https://example.com/" + strings.Repeat("very-long-path-segment/", 12) + "END"
-	f.src.diffs = map[string][]DiffLine{"go/style.md": {{Kind: DiffAdded, New: 1, Text: NewLine("see the link"), Warnings: []Line{NewLine(long)}}}}
 	for _, size := range [][3]int{{120, 34, paneX(120)}, {90, 26, 0}} {
-		m := onSources(f, size[0], size[1], false)
-		press(m, kEnter)
-		all := strings.ReplaceAll(reachableFrom(m, size[2]), " ", "")
-		if !strings.Contains(all, strings.ReplaceAll(long, " ", "")) {
-			t.Errorf("%dx%d: the long warning is cut", size[0], size[1])
-		}
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			t.Parallel()
+			f := newFake()
+			f.src.diffs = map[string][]DiffLine{"go/style.md": {{Kind: DiffAdded, New: 1, Text: NewLine("see the link"), Warnings: []Line{NewLine(long)}}}}
+			m := onSources(f, size[0], size[1], false)
+			press(m, kEnter)
+			all := strings.ReplaceAll(reachableFrom(m, size[2]), " ", "")
+			if !strings.Contains(all, strings.ReplaceAll(long, " ", "")) {
+				t.Error("the long warning is cut")
+			}
+		})
 	}
 }
 
 // At 90×26, below eight rows of "What it changes", a warning taller than
 // the pane can be scrolled through, and so can every line below it.
 func TestReviewTallWarning(t *testing.T) {
+	t.Parallel()
 	f := newFake()
 	rev := fakeReview()
 	rev.Notes = nil
@@ -885,6 +890,7 @@ func TestTrustManyRemotes(t *testing.T) {
 
 // A line of megabytes wraps quickly and keeps every character.
 func TestWrapLongLine(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("abcdefghij", 2<<20) + " end"
 	start := time.Now()
 	rows := wrapCells(long, 77)

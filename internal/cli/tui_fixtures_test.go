@@ -134,6 +134,7 @@ func replaySetup(e *testscript.Env) error {
 	} {
 		e.Setenv(k, v)
 	}
+	testenv.QuickProcesses(e.Getenv, e.Setenv)
 	e.Cd = work
 	return nil
 }

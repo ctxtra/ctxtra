@@ -41,6 +41,7 @@ func Home(t testing.TB) string {
 	t.Setenv("GIT_AUTHOR_EMAIL", "t@example.com")
 	t.Setenv("GIT_COMMITTER_NAME", "t")
 	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.com")
+	QuickProcesses(os.Getenv, t.Setenv)
 	return h
 }
 
