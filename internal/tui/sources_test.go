@@ -362,13 +362,15 @@ func reachableFrom(m *model, x int) string {
 	var b strings.Builder
 	for {
 		press(m, tea.KeyPressMsg{Code: tea.KeyHome})
-		for range 400 {
-			b.WriteString(dialogFrom(m, x) + "\n")
-			before := d.off
-			press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
-			if d.off == before {
+		for last := -1; ; {
+			// Drawing the frame keeps d.off within the text.
+			text := dialogFrom(m, x)
+			if d.off == last {
 				break
 			}
+			b.WriteString(text + "\n")
+			last = d.off
+			press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 		}
 		sel := d.sel
 		press(m, srcKey("n"))
