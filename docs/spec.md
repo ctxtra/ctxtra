@@ -717,7 +717,7 @@ The notices go only to you, never to the model, in the agents that show a messag
   release it found: the GitHub release's body, at most 16 KiB, cut at the start of a character. From the
   `ctxtra-rc` formula, these are the notes of the release candidate or the release it offers. When the notes
   can't be stored, the version is still recorded. The notice doesn't change; the app shows the notes (see
-  [The app](#the-app-experimental)).
+  [The app](#the-app)).
 - Only the config can turn checks on or off. A config that is
   ignored as a whole (see [Validation](#validation)) runs no checks, because its `check-releases: false`
   may be what failed.
@@ -894,8 +894,9 @@ log has the error. Session IDs are the agent's own; ctxtra never guesses them.
 
 - Claude Code, Codex and Copilot give the parent's session ID at subagent start. Copilot uses `sessionId`,
   not its child `agentId`. Resume and compaction keep the record when a hook runs.
-- Muse gives the child's `session_id` and the native parent in `MUSE_SESSION_ID`. Without a distinct parent
-  ID, its subagent uses the current selection. A child's later events keep its own record.
+- Muse gives the child in `child_session_id` and the native parent in `MUSE_SESSION_ID`; its `session_id` is
+  the child's before Muse 1.5, then the parent's. Without a distinct parent ID, its subagent uses the current
+  selection. A child's later events keep its own record.
 - OpenCode, Hermes and DSH plugins forward `session_id` and `ctxtra_parent_session`. Run setup again for
   those agents to get this behavior. Older plugins without these fields use the current selection.
   `doctor` reports OpenCode protocols below 2, Hermes below 4 and DSH below 2 with the setup command;
@@ -1835,7 +1836,7 @@ YAML 1.2 words such as `on` and `no` are strings. Quote entries starting with `!
 Missing local source folders are not errors. Same-named skills or servers are notices.
 A command that would write an error exits 1 and changes nothing.
 
-## The app (experimental)
+## The app
 
 Bare `ctxtra`, with no command and no arguments, opens a full-screen terminal app when stdin and stdout are
 terminals, `--no-input` isn't set and `TERM` isn't `dumb`. Otherwise it prints the root help and exits 0.
@@ -2076,7 +2077,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 ## Command line
 
 `ctxtra help` lists the commands, and `ctxtra help COMMAND` (the same as `ctxtra COMMAND --help`) shows one
-with its flags and examples. Bare `ctxtra` opens the app in a terminal ([The app](#the-app-experimental)) and
+with its flags and examples. Bare `ctxtra` opens the app in a terminal ([The app](#the-app)) and
 prints the root help elsewhere. The commands that change the config are grouped by what they change:
 `source`, `binding`, `collection`, `repo-set` and `mcp`, each with `add`, `list` and `remove`, and
 `config set` and `unset` for program settings. `profile` changes the stored selection, never the config.

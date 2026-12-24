@@ -1,11 +1,13 @@
 # Releasing
 
-A `v*` tag runs [release.yml](.github/workflows/release.yml): CI, with the setup contract tests, GoReleaser
-(archives and checksums in a draft release), provenance attestations, then the release is published. It then
-opens a PR in the Homebrew tap that moves `ctxtra` to the newest release (`vX.Y.Z`), and `ctxtra-rc` to
-the newest release or release candidate (`vX.Y.Z-rc.N`). Other tags, such as `-beta.1`, go to neither. A
-formula never moves to an older version. A pushed tag is installable with `go install` at once, even while
-the release is a draft, so tag only a commit that passed CI on `main`.
+A `v*` tag runs [release.yml](.github/workflows/release.yml): CI, with the setup contract tests, then
+[release-build.yml](.github/workflows/release-build.yml), which builds the archives and checksums with
+GoReleaser and signs their provenance. release.yml creates a draft release with them, verifies the draft's
+files, then publishes the release. It then opens a PR in the Homebrew tap that moves `ctxtra` to the
+newest release (`vX.Y.Z`), and `ctxtra-rc` to the newest release or release candidate (`vX.Y.Z-rc.N`).
+Other tags, such as `-beta.1`, go to neither. A formula never moves to an older version. A pushed tag is
+installable with `go install` at once, even while the release is a draft, so tag only a commit that passed
+CI on `main`.
 
 ## Release candidates
 
@@ -15,19 +17,39 @@ When the candidate works, tag the release on the same commit. Its users then get
 Tags are in one line: while a candidate is out, the next release includes it. To release a fix without an
 unfinished feature, keep the feature off behind an experimental variable.
 
-The workflow verifies every archive and the checksum file against the release workflow, tag and commit.
-It attaches their signed attestation bundle as `ctxtra.sigstore.json` before publishing the draft.
+## Provenance
+
+Releases from v0.8.6-rc.1 on meet [SLSA Build Level 3](https://slsa.dev/spec/v1.2/build-track-basics):
+they're built on GitHub-hosted runners, by a reusable workflow whose build job has no access to signing, and
+their provenance is signed in a separate job. Releases from v0.2.0 through v0.8.5 meet Level 2.
+
+release-build.yml runs in two jobs. The build job runs GoReleaser and the Go toolchain with a read-only
+token: it can't sign or change a release. It hands the attest job the SHA-256 of each archive and of
+`checksums.txt`. The attest job signs a provenance attestation for those digests with `actions/attest`,
+and runs no build tools. GitHub's runners and Sigstore record the signing workflow, the tag, the commit
+and the runner in the signature. The build doesn't use the Actions cache.
+
+Before publishing, release.yml downloads the draft's files from GitHub. The draft must have exactly the
+built files, byte for byte, with `checksums.txt` listing each archive. Each archive and `checksums.txt`
+must verify against the attached bundle, signed by release-build.yml on a GitHub-hosted runner for the
+tag and commit. Otherwise the release stays a draft. [verify-release.sh](.github/scripts/verify-release.sh)
+does the check.
+
+The provenance covers the release archives and `checksums.txt`. It doesn't cover GitHub's source
+archives, `go install`, or the Homebrew formulas, which build from source.
+
 To verify a downloaded archive with GitHub CLI:
 
 ```bash
 gh release download vX.Y.Z --repo ctxtra/ctxtra --pattern 'ctxtra_*_linux_amd64.tar.gz' --pattern ctxtra.sigstore.json
 gh attestation verify ctxtra_X.Y.Z_linux_amd64.tar.gz --repo ctxtra/ctxtra \
-  --signer-workflow ctxtra/ctxtra/.github/workflows/release.yml \
-  --source-ref refs/tags/vX.Y.Z --bundle ctxtra.sigstore.json
+  --signer-workflow ctxtra/ctxtra/.github/workflows/release-build.yml \
+  --source-ref refs/tags/vX.Y.Z --deny-self-hosted-runners --bundle ctxtra.sigstore.json
 ```
 
-Choose the archive for your platform. Releases through v0.4.0 were built under `atelpis/ctxtra`.
-For those releases, download from `ctxtra/ctxtra`, but use `atelpis/ctxtra` for both `--repo` and
+Choose the archive for your platform. release.yml signed releases through v0.8.5 itself: for those, use
+`--signer-workflow ctxtra/ctxtra/.github/workflows/release.yml`. Releases through v0.4.0 were built under
+`atelpis/ctxtra`. For those releases, download from `ctxtra/ctxtra`, but use `atelpis/ctxtra` for both `--repo` and
 `--signer-workflow` when verifying the attached bundle: a transfer doesn't change the signed identity.
 For releases without an attached bundle, try
 `gh attestation verify ARCHIVE --repo atelpis/ctxtra` to fetch their attestations from GitHub.

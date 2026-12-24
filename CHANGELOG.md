@@ -2,7 +2,17 @@
 
 ## Unreleased
 
+- The app is no longer marked experimental in `ctxtra --help` and the docs.
 - The MCP proxy logs JSON-RPC internal errors as `error code -32603` when the server handler supplies no code.
+
+## v0.8.6
+
+- With Muse Code 1.5, a subagent keeps its session's profiles again. After you switched profiles during a
+  session, it got the files of the new ones.
+- Release archives are built in their own job, with no access to signing or to the release. A separate job
+  signs their provenance, and the release is published only after its downloaded files match the build and
+  verify. To verify a release, use `--signer-workflow ctxtra/ctxtra/.github/workflows/release-build.yml`:
+  [RELEASING.md](RELEASING.md) has the command, and the one for earlier releases.
 
 ## v0.8.5
 

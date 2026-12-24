@@ -117,7 +117,7 @@ ctxtra setup --dry-run  # show what would change
 ctxtra setup            # every agent found on this machine, or --agent claude-code --agent codex
 ```
 
-To be guided instead, run `ctxtra onboard`, or `ctxtra` to open the app on Get started (experimental). Both
+To be guided instead, run `ctxtra onboard`, or `ctxtra` to open the app on Get started. Both
 set up your agents and ctxtra's skills; `onboard` also offers to move your agents' own instructions into
 ctxtra.
 
@@ -765,7 +765,7 @@ Every hook run is logged to `~/.local/state/ctxtra/log.jsonl`. Past 1 MiB, the l
 older one; `doctor` reads both. The hook never blocks a session: on any error it adds nothing and logs the
 error.
 
-## The app (experimental)
+## The app
 
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
@@ -1252,7 +1252,8 @@ Logs are in `~/.local/state/ctxtra/log.jsonl`.
   slash commands can't load them. Frontmatter keys other than `name` and `description` have no effect.
   Claude Code also offers the bound skills as slash commands, which you run yourself (see below).
 - Codex gets the text in full only from version 0.145.0, which reads the hook's `additionalContextLimit`;
-  older versions show the model about 10,000 characters, and `doctor` warns.
+  older versions show the model about 10,000 characters, and `doctor` warns. From version 0.178.0, Codex puts
+  the text before the repo's `AGENTS.md`; older versions put it after.
 - Resumed sessions don't get the text again, because the transcript already has it. `/compact` and
   `/clear` add it again in Claude and Codex. Copilot is different: it doesn't keep the text in the session,
   so its hook adds it again on resume. When Copilot compacts a long conversation, the text is gone for the
