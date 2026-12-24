@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"filippo.io/age"
 	"github.com/zalando/go-keyring"
 
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
@@ -204,8 +203,9 @@ func TestAdoptTheKeyThatReadsRecords(t *testing.T) {
 	// A stale key in the keychain must not replace the file key that
 	// reads the records.
 	keyring.MockInit()
-	stale, _ := age.GenerateX25519Identity()
-	keyring.Set(keyService, keyAccount, stale.String())
+	if _, _, err := s.createKey(true); err != nil {
+		t.Fatal(err)
+	}
 	s = &Store{Dir: dir}
 	if _, err := s.EnsureKey(); err != nil {
 		t.Fatal(err)

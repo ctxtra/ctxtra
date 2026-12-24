@@ -6,13 +6,13 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.2.0
 	charm.land/lipgloss/v2 v2.1.1
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/charmbracelet/x/exp/teatest/v2 v2.0.0-20261206002344-4cc49e817cf1
 	github.com/godbus/dbus/v5 v5.2.4
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/rogpeppe/go-internal v1.16.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0

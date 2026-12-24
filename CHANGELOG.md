@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The app is no longer marked experimental in `ctxtra --help` and the docs.
+- The MCP proxy logs JSON-RPC internal errors as `error code -32603` when the server handler supplies no code.
 
 ## v0.8.6
 
