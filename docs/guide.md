@@ -117,7 +117,7 @@ ctxtra setup --dry-run  # show what would change
 ctxtra setup            # every agent found on this machine, or --agent claude-code --agent codex
 ```
 
-To be guided instead, run `ctxtra onboard`, or `ctxtra` to open the app on Get started (experimental). Both
+To be guided instead, run `ctxtra onboard`, or `ctxtra` to open the app on Get started. Both
 set up your agents and ctxtra's skills; `onboard` also offers to move your agents' own instructions into
 ctxtra.
 
@@ -765,7 +765,7 @@ Every hook run is logged to `~/.local/state/ctxtra/log.jsonl`. Past 1 MiB, the l
 older one; `doctor` reads both. The hook never blocks a session: on any error it adds nothing and logs the
 error.
 
-## The app (experimental)
+## The app
 
 Run `ctxtra` with no command in a terminal to open a full-screen app. It shows ctxtra's state in one place: a menu
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.

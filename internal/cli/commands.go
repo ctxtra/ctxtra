@@ -32,7 +32,7 @@ folder and repository, through the agents' session-start hooks.
 Agents: ` + strings.Join(registry.Names(), ", ") + `.
 Config: $XDG_CONFIG_HOME/ctxtra/config.yaml or ~/.config/ctxtra/config.yaml (format: ctxtra help config).
 
-Run ` + "`ctxtra`" + ` with no command in a terminal to open the app (experimental).`,
+Run ` + "`ctxtra`" + ` with no command in a terminal to open the app.`,
 		Version:           a.version,
 		SilenceErrors:     true,
 		SilenceUsage:      true,
