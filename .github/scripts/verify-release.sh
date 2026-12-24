@@ -57,7 +57,7 @@ done
 
 # checksums.txt: one "SHA256  NAME" line for each archive, and nothing else.
 listed=()
-while read -r sum name extra_field; do
+while read -r sum name extra_field || [ -n "$sum" ]; do
   [ -n "$sum$name" ] || continue
   [ -z "$extra_field" ] || fail "checksums.txt: unexpected line for $name"
   [ "$(sha256 "$downloaded/$name" 2>/dev/null)" = "$sum" ] || fail "checksums.txt: wrong or unknown entry: $name"

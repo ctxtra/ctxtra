@@ -119,6 +119,12 @@ done
 			wantErr: "checksums.txt doesn't list exactly the archives",
 		},
 		{
+			name: "extra entry without a newline",
+			built: with(map[string]string{"checksums.txt": good["checksums.txt"] +
+				strings.Repeat("0", 64) + "  extra.tar.gz"}),
+			wantErr: "checksums.txt: wrong or unknown entry: extra.tar.gz",
+		},
+		{
 			name:    "no archives",
 			built:   map[string]string{"checksums.txt": "", "ctxtra.sigstore.json": "{}\n"},
 			wantErr: "no archives",
