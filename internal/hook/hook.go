@@ -36,7 +36,8 @@ type payload struct {
 	Source         string          `json:"source"`
 	AgentType      string          `json:"agent_type"`
 	SessionID      string          `json:"session_id"`
-	AgentID        string          `json:"agent_id"` // a Claude subagent, whose session_id is its parent's
+	AgentID        string          `json:"agent_id"`         // a Claude subagent, whose session_id is its parent's
+	ChildSessionID string          `json:"child_session_id"` // a Muse subagent, whose session_id can be its parent's
 	CursorVersion  string          `json:"cursor_version"`
 	Plugin         int             `json:"ctxtra_plugin"` // the version of ctxtra's plugin that runs the hook
 	Slots          json.RawMessage `json:"ctxtra_slots"`  // the callbacks that ctxtra's Hermes plugin registered

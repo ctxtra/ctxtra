@@ -894,8 +894,9 @@ log has the error. Session IDs are the agent's own; ctxtra never guesses them.
 
 - Claude Code, Codex and Copilot give the parent's session ID at subagent start. Copilot uses `sessionId`,
   not its child `agentId`. Resume and compaction keep the record when a hook runs.
-- Muse gives the child's `session_id` and the native parent in `MUSE_SESSION_ID`. Without a distinct parent
-  ID, its subagent uses the current selection. A child's later events keep its own record.
+- Muse gives the child in `child_session_id` and the native parent in `MUSE_SESSION_ID`; its `session_id` is
+  the child's before Muse 1.5, then the parent's. Without a distinct parent ID, its subagent uses the current
+  selection. A child's later events keep its own record.
 - OpenCode, Hermes and DSH plugins forward `session_id` and `ctxtra_parent_session`. Run setup again for
   those agents to get this behavior. Older plugins without these fields use the current selection.
   `doctor` reports OpenCode protocols below 2, Hermes below 4 and DSH below 2 with the setup command;

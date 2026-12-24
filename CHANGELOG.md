@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- With Muse Code 1.5, a subagent keeps its session's profiles again. After you switched profiles during a
+  session, it got the files of the new ones.
+
 ## v0.8.6
 
 - Release archives are built in their own job, with no access to signing or to the release. A separate job
