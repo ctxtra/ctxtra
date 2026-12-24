@@ -66,3 +66,35 @@ func TestHookSwitchingWhileASessionRunsInEachAgent(t *testing.T) {
 		})
 	}
 }
+
+// Muse 1.5 gives a subagent's start the parent's session_id: subagents that
+// start together still each keep the parent's profiles for later events.
+func TestMuseSubagentsStartingTogether(t *testing.T) {
+	_, dir := profileSession(t)
+	original := endLock
+	endLock = func(unlock func()) { unlock() }
+	t.Cleanup(func() { endLock = original })
+	t.Setenv("MUSE_SESSION_ID", "p")
+	run := func(event string, fields map[string]any) []string {
+		t.Helper()
+		fields["cwd"] = dir
+		in, _ := json.Marshal(fields)
+		var out bytes.Buffer
+		RunSlot("muse", event, 0, bytes.NewReader(in), &out, io.Discard)
+		return rules(out.String())
+	}
+	setSelection(t, "iam")
+	run("SessionStart", map[string]any{"session_id": "p", "source": "startup"})
+	setSelection(t, "observability")
+	want := []string{"IAM-RULES"}
+	for _, child := range []string{"c1", "c2"} {
+		if got := run("SubagentStart", map[string]any{"session_id": "p", "child_session_id": child}); !slices.Equal(got, want) {
+			t.Errorf("%s starts: %v, want %v", child, got, want)
+		}
+	}
+	for _, child := range []string{"c1", "c2"} {
+		if got := run("SessionStart", map[string]any{"session_id": child, "source": "compact"}); !slices.Equal(got, want) {
+			t.Errorf("%s compacts: %v, want %v", child, got, want)
+		}
+	}
+}
