@@ -110,7 +110,25 @@ func (Antigravity) Interactive(_, home, mockURL string, env []string) (Interacti
 		"AGY_CLI_DISABLE_AUTO_UPDATE=true")}, nil
 }
 
-func (Antigravity) Answer(string) []string { return nil }
+func (Antigravity) Answer(screen string) []string {
+	switch {
+	case strings.Contains(screen, "Choose your color scheme:"):
+		return []string{"Enter"}
+	case strings.Contains(screen, "Terms of Service & Data Use"):
+		// Done, with the box for sharing data left empty. One key at a time:
+		// a second Down or Enter could answer the next screen.
+		switch {
+		case strings.Contains(screen, ">  Previous"):
+			return []string{"Right"}
+		case strings.Contains(screen, ">  Done"):
+			return []string{"Enter"}
+		}
+		return []string{"Down"}
+	case strings.Contains(screen, "> Yes, I trust this folder"):
+		return []string{"Enter"}
+	}
+	return nil
+}
 
 func (Hermes) Interactive(_, home, mockURL string, env []string) (Interactive, error) {
 	if err := hermesConfig(home, mockURL); err != nil {
