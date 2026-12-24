@@ -27,6 +27,13 @@ func TestApp(t *testing.T) {
 				t.Errorf("the app's screen shows %q:\n%s", escaped, sc)
 			}
 		}
+		until(t, x, func(sc string) bool { return strings.Contains(sc, "▌") })
+		until(t, x, func(sc string) bool { return !strings.Contains(sc, "▌") && strings.Contains(sc, "Enable 2 skills") })
+		x.keys("Tab")
+		until(t, x, func(sc string) bool { return strings.Contains(sc, "▎ Get started") && strings.Contains(sc, "▌") })
+		until(t, x, func(sc string) bool {
+			return !strings.Contains(sc, "▎ Get started") && strings.Contains(sc, "▌")
+		})
 		x.keys("q")
 		sc = until(t, x, func(sc string) bool { return strings.Contains(sc, "exit=") })
 		if !strings.Contains(sc, "exit=0") {
@@ -102,8 +109,12 @@ func appScript(t *testing.T, term, config string, args ...string) string {
 func toScreen(t *testing.T, x *tui, title string) {
 	t.Helper()
 	for range 10 {
-		if strings.Contains(x.screen(), "▎ "+title+" ") {
-			return
+		lines := strings.Split(x.screen(), "\n")
+		if len(lines) > 3 {
+			row := []rune(lines[3])
+			if len(row) > 20 && strings.HasPrefix(strings.TrimSpace(string(row[20:]))+" ", title+" ") {
+				return
+			}
 		}
 		x.keys("Down")
 		time.Sleep(200 * time.Millisecond)

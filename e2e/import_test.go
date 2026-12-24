@@ -41,6 +41,14 @@ func TestImportTUI(t *testing.T) {
 		if a.Name() == "hermes-agent" {
 			owner = "claude-code"
 			agents = append(agents, owner)
+			// The app starts a background gateway that outlives it.
+			t.Cleanup(func() {
+				cmd := exec.Command(a.Bin, "gateway", "stop")
+				cmd.Env = s.Env()
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Logf("hermes gateway stop: %v\n%s", err, out)
+				}
+			})
 		}
 		// Set up once without a terminal first, so that the agent's config
 		// sees what setup wrote (Hermes enables the plugin).

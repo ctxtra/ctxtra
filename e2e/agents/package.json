@@ -6,7 +6,7 @@
     "@deepseek-ai/dsh": "0.2.1-rc.5",
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@github/copilot": "1.0.125",
-    "@openai/codex": "0.177.4",
+    "@openai/codex": "0.179.0",
     "@opencode/cli": "2.5.1"
   },
   "overrides": {

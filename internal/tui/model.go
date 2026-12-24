@@ -39,7 +39,8 @@ type model struct {
 	// started is set once the first snapshot chose the first screen.
 	started bool
 	// onScreen is set while the screen has the keyboard, not the menu.
-	onScreen bool
+	onScreen     bool
+	cursorHidden bool
 	// start is set once a snapshot had no agent set up: Get started is then
 	// in the menu until the app quits, so that it stays after its setup.
 	start   bool
@@ -71,11 +72,17 @@ type tickMsg struct{}
 
 func tick() tea.Cmd { return tea.Tick(time.Minute, func(time.Time) tea.Msg { return tickMsg{} }) }
 
+type cursorBlinkMsg struct{}
+
+func cursorBlink() tea.Cmd {
+	return tea.Tick(550*time.Millisecond, func(time.Time) tea.Msg { return cursorBlinkMsg{} })
+}
+
 func (m *model) Init() tea.Cmd {
 	m.loading = true
 	cmds := []tea.Cmd{m.app.load(), tick()}
 	if !m.plain {
-		cmds = append(cmds, tea.RequestBackgroundColor)
+		cmds = append(cmds, tea.RequestBackgroundColor, cursorBlink())
 	}
 	return tea.Batch(cmds...)
 }
@@ -118,6 +125,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmd, m.app.checkUpdates(msg.seen))
 	case tickMsg:
 		return m, tick()
+	case cursorBlinkMsg:
+		if m.plain {
+			return m, nil
+		}
+		m.cursorHidden = !m.cursorHidden && len(m.dialogs) == 0 && !m.quitting
+		return m, cursorBlink()
 	case markTickMsg:
 		// The tick ends once About isn't shown.
 		a := m.screens[About].(*about)
@@ -361,7 +374,9 @@ func (m *model) frame(p theme.Palette, under bool) []string {
 		s := m.screens[m.cur]
 		title = def(m.cur).title
 		sub, right = s.Status(p)
-		body = s.View(p, cw, ch)
+		screenPalette := p
+		screenPalette.CursorHidden = m.onScreen && !under && m.cursorHidden
+		body = s.View(screenPalette, cw, ch)
 		if m.loadErr != nil {
 			body = append(m.failed(p, cw), body...)
 		}
@@ -480,7 +495,11 @@ func (m *model) menu(p theme.Palette) []string {
 			if m.onScreen || len(m.dialogs) > 0 {
 				bar = p.Dim
 			}
-			item := theme.Split(theme.Paint("▎", bar, sb, true)+theme.Paint(" "+name, p.Text, sb, true), theme.Paint(badge, p.Detail, sb, true), w-2, sb)
+			cursor := "▎"
+			if !m.plain && !m.onScreen && len(m.dialogs) == 0 && !m.quitting && m.cursorHidden {
+				cursor = " "
+			}
+			item := theme.Split(theme.Paint(cursor, bar, sb, true)+theme.Paint(" "+name, p.Text, sb, true), theme.Paint(badge, p.Detail, sb, true), w-2, sb)
 			if p.Plain {
 				item = theme.Reverse(item)
 				if m.onScreen {

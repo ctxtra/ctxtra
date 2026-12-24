@@ -137,6 +137,77 @@ func TestPalette(t *testing.T) {
 	}
 }
 
+func TestMenuBlink(t *testing.T) {
+	m := testModel(newFake(), 90, 26, false)
+	visible := m.render()
+	m.Update(cursorBlinkMsg{})
+	hidden := m.render()
+	checkFrame(t, hidden, 90, 26)
+	if strings.Contains(ansi.Strip(hidden), "▎ Sources") || !strings.Contains(ansi.Strip(hidden), "  Sources") {
+		t.Fatal("the blink must hide only the menu cursor")
+	}
+	m.Update(cursorBlinkMsg{})
+	if m.render() != visible {
+		t.Fatal("the next blink must restore the original frame")
+	}
+	press(m, kTab)
+	menu := strings.Join(m.menu(m.palette()), "\n")
+	m.Update(cursorBlinkMsg{})
+	if strings.Join(m.menu(m.palette()), "\n") != menu {
+		t.Fatal("the menu cursor blinks while the screen has the keyboard")
+	}
+	press(m, kEsc, kHelp)
+	dialog := m.render()
+	m.Update(cursorBlinkMsg{})
+	if m.render() != dialog {
+		t.Fatal("the cursor blinks under a dialog")
+	}
+	m = testModel(newFake(), 90, 26, true)
+	plain := m.render()
+	m.Update(cursorBlinkMsg{})
+	if m.render() != plain {
+		t.Fatal("the cursor blinks with NO_COLOR")
+	}
+}
+
+func TestScreenCursorBlink(t *testing.T) {
+	for _, id := range []ScreenID{Sources, Bindings, Context, MCP, Browse, Settings, Doctor, Start} {
+		for _, mode := range []string{"dark", "light", "plain"} {
+			t.Run(def(id).title+"/"+mode, func(t *testing.T) {
+				f := newFake()
+				if id == Start {
+					f.notUsed()
+				}
+				m := testModel(f, 90, 26, mode == "plain")
+				if mode == "light" {
+					m.light = true
+				}
+				if id != Start {
+					open(m, id)
+				}
+				visible := m.render()
+				if !strings.Contains(ansi.Strip(visible), "▌") {
+					t.Fatal("the selected row has no cursor")
+				}
+				m.Update(cursorBlinkMsg{})
+				hidden := m.render()
+				checkFrame(t, hidden, 90, 26)
+				want := ansi.Strip(visible)
+				if mode != "plain" {
+					want = strings.ReplaceAll(want, "▌", " ")
+				}
+				if ansi.Strip(hidden) != want {
+					t.Fatal("the blink must hide only the focused screen's cursor")
+				}
+				m.Update(cursorBlinkMsg{})
+				if m.render() != visible {
+					t.Fatal("the next blink must restore the original frame")
+				}
+			})
+		}
+	}
+}
+
 func TestFirstScreen(t *testing.T) {
 	menu := func(m *model) []string {
 		var out []string

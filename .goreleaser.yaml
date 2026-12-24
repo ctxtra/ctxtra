@@ -31,10 +31,10 @@ archives:
 checksum:
   name_template: checksums.txt
 
-# release.yml attests the draft's files and then publishes it. Its notes are
-# the version's CHANGELOG.md section, from --release-notes: with
-# changelog.disable, GoReleaser would not read that file.
+# GoReleaser only builds. release.yml creates the GitHub release from the
+# signed outputs, with the version's CHANGELOG.md section as its notes.
+changelog:
+  disable: true
+
 release:
-  draft: true
-  replace_existing_draft: true
-  prerelease: auto
+  disable: true

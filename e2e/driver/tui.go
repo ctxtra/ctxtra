@@ -2,6 +2,7 @@ package driver
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -106,11 +107,25 @@ func (Antigravity) Interactive(_, home, mockURL string, env []string) (Interacti
 	if err := agySettings(home); err != nil {
 		return Interactive{}, err
 	}
+	// The first run is done: it asks for a color scheme and about sharing data.
+	cache := filepath.Join(home, ".gemini", "antigravity-cli", "cache")
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		return Interactive{}, err
+	}
+	if err := os.WriteFile(filepath.Join(cache, "onboarding.json"),
+		[]byte(`{"onboardingComplete":true,"consumerOnboardingComplete":true}`), 0o644); err != nil {
+		return Interactive{}, err
+	}
 	return Interactive{Env: append(env, "GEMINI_API_KEY=mock", "GOOGLE_GEMINI_BASE_URL="+mockURL,
 		"AGY_CLI_DISABLE_AUTO_UPDATE=true")}, nil
 }
 
-func (Antigravity) Answer(string) []string { return nil }
+func (Antigravity) Answer(screen string) []string {
+	if strings.Contains(screen, "> Yes, I trust this folder") {
+		return []string{"Enter"}
+	}
+	return nil
+}
 
 func (Hermes) Interactive(_, home, mockURL string, env []string) (Interactive, error) {
 	if err := hermesConfig(home, mockURL); err != nil {

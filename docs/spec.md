@@ -894,8 +894,9 @@ log has the error. Session IDs are the agent's own; ctxtra never guesses them.
 
 - Claude Code, Codex and Copilot give the parent's session ID at subagent start. Copilot uses `sessionId`,
   not its child `agentId`. Resume and compaction keep the record when a hook runs.
-- Muse gives the child's `session_id` and the native parent in `MUSE_SESSION_ID`. Without a distinct parent
-  ID, its subagent uses the current selection. A child's later events keep its own record.
+- Muse gives the child in `child_session_id` and the native parent in `MUSE_SESSION_ID`; its `session_id` is
+  the child's before Muse 1.5, then the parent's. Without a distinct parent ID, its subagent uses the current
+  selection. A child's later events keep its own record.
 - OpenCode, Hermes and DSH plugins forward `session_id` and `ctxtra_parent_session`. Run setup again for
   those agents to get this behavior. Older plugins without these fields use the current selection.
   `doctor` reports OpenCode protocols below 2, Hermes below 4 and DSH below 2 with the setup command;
@@ -1847,7 +1848,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   the version and a newer release that the last check found. A menu in the order Sources, Bindings,
   Context, MCP servers, Browse · Settings, Doctor, About. Get started is first, above Sources, in a run that opened on it or read
   a state with no agent set up, until the app quits; otherwise it isn't in the menu. Profiles is hidden from
-  the menu and navigation. A key bar shows the keys of what has the keyboard.
+  the menu and navigation. A key bar shows the keys of what has the keyboard. Violet cursor bars blink
+  in the menu or main screen while that pane has the keyboard, except with `NO_COLOR`.
 - The menu counts what needs the user on each screen: Sources' and MCP servers' items, the agents found
   since the last setup on Settings, and the problems on Doctor. About has an arrow when the last check found
   a newer release.

@@ -161,7 +161,7 @@ func slotKey(harness, event string, slots int, p payload, dir string) string {
 		return ""
 	}
 	h := sha256.New()
-	for _, s := range []string{harness, event, strconv.Itoa(slots), p.Source, p.SessionID, p.AgentID, dir} {
+	for _, s := range []string{harness, event, strconv.Itoa(slots), p.Source, p.SessionID, p.AgentID, p.ChildSessionID, dir} {
 		fmt.Fprintf(h, "%d:%s\n", len(s), s)
 	}
 	return hex.EncodeToString(h.Sum(nil))[:32]

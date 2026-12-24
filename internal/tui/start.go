@@ -410,7 +410,7 @@ func (s *start) parts(p theme.Palette, i int, sel bool) (string, []startPart) {
 		bc = p.Dim
 	}
 	bar := theme.Space(1, bg)
-	if sel {
+	if sel && (!p.CursorHidden || p.Plain) {
 		bar = theme.Paint("▌", p.Accent, bg, true)
 	}
 	head := theme.Space(1, p.Bg) + bar + theme.Space(1, bg) + theme.Paint(box, bc, bg, true) + theme.Space(1, bg) +

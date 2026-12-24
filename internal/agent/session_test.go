@@ -59,13 +59,16 @@ func TestMuseUsesTheNativeParent(t *testing.T) {
 	for _, parent := range []string{"p", "", "c"} {
 		t.Run("parent="+parent, func(t *testing.T) {
 			t.Setenv("MUSE_SESSION_ID", parent)
-			e := s.SessionEvent("SubagentStart", []byte(`{"session_id":"c","child_session_id":"c","subagent_id":"other"}`))
 			want := parent
 			if want == "c" {
 				want = ""
 			}
-			if e.Kind != profile.Subagent || e.Session != "c" || e.Parent != want {
-				t.Errorf("%+v, want child c parent %q", e, want)
+			// session_id is the child's before Muse 1.5, then the parent's.
+			for _, id := range []string{"c", "p"} {
+				e := s.SessionEvent("SubagentStart", []byte(`{"session_id":"`+id+`","child_session_id":"c","subagent_id":"other"}`))
+				if e.Kind != profile.Subagent || e.Session != "c" || e.Parent != want {
+					t.Errorf("session_id %s: %+v, want child c parent %q", id, e, want)
+				}
 			}
 		})
 	}

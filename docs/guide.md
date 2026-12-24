@@ -771,7 +771,8 @@ Run `ctxtra` with no command in a terminal to open a full-screen app. It shows c
 on the left, and the folder you started it in, its repository, the active profiles and the version at the top.
 When the last release check found a newer release, an arrow and the release follow the version.
 The app opens Sources. The menu lists Sources, Bindings, Context, MCP servers and Browse, then Settings, Doctor
-and About.
+and About. Purple cursor bars blink in the menu or main screen while that pane has the keyboard.
+With `NO_COLOR`, they stay still.
 
 **Get started** opens instead while no agent is set up, and is first in the menu until you quit the app. It
 lists the agents found on this machine and ctxtra's skills, each checked. Press `space` to uncheck one, and
@@ -1251,7 +1252,8 @@ Logs are in `~/.local/state/ctxtra/log.jsonl`.
   slash commands can't load them. Frontmatter keys other than `name` and `description` have no effect.
   Claude Code also offers the bound skills as slash commands, which you run yourself (see below).
 - Codex gets the text in full only from version 0.145.0, which reads the hook's `additionalContextLimit`;
-  older versions show the model about 10,000 characters, and `doctor` warns.
+  older versions show the model about 10,000 characters, and `doctor` warns. From version 0.178.0, Codex puts
+  the text before the repo's `AGENTS.md`; older versions put it after.
 - Resumed sessions don't get the text again, because the transcript already has it. `/compact` and
   `/clear` add it again in Claude and Codex. Copilot is different: it doesn't keep the text in the session,
   so its hook adds it again on resume. When Copilot compacts a long conversation, the text is gone for the
@@ -1291,8 +1293,8 @@ Logs are in `~/.local/state/ctxtra/log.jsonl`.
 - Hermes: the plugin reads the session folder with `agent.runtime_cwd.resolve_agent_cwd()`, the way Hermes
   tells plugin authors to. With `plugins.isolation: host`, plugins run in another process, which may not
   know the session folder: then the plugin uses that process's folder, and folder and repository bindings
-  can match the wrong place. The e2e tests pass with Hermes `v2026.9.24`, and with `main` at `bebe448`, which runs
-  every session in one gateway.
+  can match the wrong place. The e2e tests pass with Hermes `v1.0.8`, which runs every session in one gateway, and
+  with the older `v2026.9.24`.
 - DSH: tested with 0.2.1-rc.2 (and 0.2.0-rc.2, the npm `latest`). The plugin uses DSH's plugin API, which may still
   change before 1.0. DSH adds the text after the first prompt and the repo's `AGENTS.md`; `/clear` and
   compaction add it again.

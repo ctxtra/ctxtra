@@ -245,7 +245,11 @@ func (p Palette) Table(w int, heads []string, widths []int, rows [][]Cell, sel i
 		bar := Space(2, b)
 		if i == sel {
 			b = p.Sel
-			bar = Paint("▌ ", p.Accent, b, true)
+			cursor := "▌ "
+			if p.CursorHidden && !p.Plain {
+				cursor = "  "
+			}
+			bar = Paint(cursor, p.Accent, b, true)
 		}
 		parts := []string{bar}
 		for j, c := range r {
