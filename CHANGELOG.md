@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-- With Muse Code 1.5, a subagent keeps its session's profiles again. After you switched profiles during a
-  session, it got the files of the new ones.
-
 ## v0.8.6
 
+- With Muse Code 1.5, a subagent keeps its session's profiles again. After you switched profiles during a
+  session, it got the files of the new ones.
 - Release archives are built in their own job, with no access to signing or to the release. A separate job
   signs their provenance, and the release is published only after its downloaded files match the build and
   verify. To verify a release, use `--signer-workflow ctxtra/ctxtra/.github/workflows/release-build.yml`:
