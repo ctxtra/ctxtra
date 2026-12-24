@@ -8,7 +8,8 @@ import (
 )
 
 // The bound files reach the model at session start, in config order, after
-// the repository's own AGENTS.md, in a worktree outside the project folder.
+// the repository's own AGENTS.md (in Codex before it), in a worktree outside
+// the project folder.
 // A binding for another repository adds nothing.
 func TestStartup(t *testing.T) {
 	forEachAgent(t, nil, func(t *testing.T, a Agent) {
@@ -34,11 +35,16 @@ bindings:
     instructions: [~/ctx/other.md]
 `)
 		s.Setup()
+		order := []string{"TEAM", "WORK", "SVC", "PERSONAL"}
+		if a.Name() == "codex" {
+			// Codex 0.178.0 and later put a hook's text before AGENTS.md.
+			order = []string{"WORK", "SVC", "PERSONAL", "TEAM"}
+		}
 		r := s.Run(wt, driver.Options{})
 		r.First(mock.Main).
-			Has("TEAM", "WORK", "SVC", "PERSONAL").
+			Has(order...).
 			Lacks("OTHER").
-			Order("TEAM", "WORK", "SVC", "PERSONAL")
+			Order(order...)
 		s.Clean("dev/svc", "elsewhere/svc-feature")
 		s.hookRan("SessionStart", "session_start", "before_agent_start", "context", "sessionStart", "pre_llm_call", "startup")
 	})
