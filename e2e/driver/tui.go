@@ -115,9 +115,14 @@ func (Antigravity) Answer(screen string) []string {
 	case strings.Contains(screen, "Choose your color scheme:"):
 		return []string{"Enter"}
 	case strings.Contains(screen, "Terms of Service & Data Use"):
-		// Done, with the box for sharing data left empty. One key at a time:
-		// a second Down or Enter could answer the next screen.
+		// Done, with the box for sharing data empty. A slow redraw can make the
+		// test send the Enter of the screen before twice, which ticks the box.
+		ticked := strings.Contains(screen, "[x] Yes, I agree")
 		switch {
+		case ticked && strings.Contains(screen, "> [x]"):
+			return []string{"Enter"}
+		case ticked:
+			return []string{"Up"}
 		case strings.Contains(screen, ">  Previous"):
 			return []string{"Right"}
 		case strings.Contains(screen, ">  Done"):
