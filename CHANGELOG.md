@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.8.6
+
 - Release archives are built in their own job, with no access to signing or to the release. A separate job
   signs their provenance, and the release is published only after its downloaded files match the build and
   verify. To verify a release, use `--signer-workflow ctxtra/ctxtra/.github/workflows/release-build.yml`:
