@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://github.com/ctxtra/ctxtra/blob/main/RELEASING.md#provenance"><img src="https://slsa.dev/images/gh-badge-level3.svg" alt="SLSA Build Level 3"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/ctxtra/ctxtra"><img src="https://api.scorecard.dev/projects/github.com/ctxtra/ctxtra/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/16672"><img src="https://www.bestpractices.dev/projects/16672/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
 ctxtra is a session-aware context composer for AI coding agents. It gives each session the instructions,
