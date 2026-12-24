@@ -119,6 +119,7 @@ func setupEnv(e *testscript.Env) error {
 	} {
 		e.Setenv(k, v)
 	}
+	testenv.QuickProcesses(e.Getenv, e.Setenv)
 	e.Cd = home
 	return nil
 }
@@ -171,7 +172,7 @@ func environ(ts *testscript.TestScript) []string {
 		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
 		"CTXTRA_LOG", "CTXTRA_NO_UPDATE_CHECK", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR",
 		"OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "HERMES_HOME", "DSH_HOME", "GIT_SSL_NO_VERIFY",
-		"DEVIN_PROJECT_DIR", "CTXTRA_EXPERIMENTAL_MCP", "GITHUB_TOKEN", "SSL_CERT_FILE", "CTXTRA_PROFILES"} {
+		"DEVIN_PROJECT_DIR", "CTXTRA_EXPERIMENTAL_MCP", "GITHUB_TOKEN", "SSL_CERT_FILE", "CTXTRA_PROFILES", "GORACE"} {
 		if v := ts.Getenv(k); v != "" {
 			env = append(env, k+"="+v)
 		}
@@ -254,7 +255,7 @@ func runHook(ts *testscript.TestScript, neg bool, args []string) {
 	if agent == "muse" {
 		// Muse runs hooks with a cleared environment: HOME and PATH, but
 		// none of the CTXTRA_ or git variables.
-		cmd.Env = []string{"HOME=" + home, "PATH=" + ts.Getenv("PATH")}
+		cmd.Env = []string{"HOME=" + home, "PATH=" + ts.Getenv("PATH"), "GORACE=" + ts.Getenv("GORACE")}
 	}
 	cmd.Stdin = strings.NewReader(string(input))
 	var stdout, stderr strings.Builder

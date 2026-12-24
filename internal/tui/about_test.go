@@ -446,6 +446,7 @@ func TestAboutStarNotRecorded(t *testing.T) {
 func TestAboutStarRecordIsWrite(t *testing.T) {
 	f := newFake()
 	m := testModel(f, 120, 34, false)
+	m.quitWait = 0
 	_, cmd := m.Update(starCheckedMsg{starred: true})
 	if len(m.app.writes) != 1 || len(f.callList()) != 0 {
 		t.Fatalf("%d writes, calls %q", len(m.app.writes), f.callList())

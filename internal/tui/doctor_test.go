@@ -287,39 +287,42 @@ func TestDoctorFailedRun(t *testing.T) {
 // e shows all of both.
 func TestDoctorLongText(t *testing.T) {
 	for _, size := range [][2]int{{90, 26}, {120, 34}} {
-		f := newFake()
-		f.snap.Doctor = DoctorData{Issues: []Issue{{Error: true, Message: NewLine("An agent needs setup"), Fix: Fix{Action: FixRun, Kind: "setup-all", Label: NewLine("set up agents")}}}}
-		for i := range 12 {
-			f.snap.Doctor.Issues = append(f.snap.Doctor.Issues, Issue{Error: true, Message: NewLine(fmt.Sprintf("Problem %d", i))})
-		}
-		f.snap.Doctor.Issues[0].Details = []Line{NewLine(strings.Repeat("The instruction file is unavailable and has a long source and binding name. ", 30) + "END OF PROBLEM")}
-		f.fixOut = NewText(strings.Repeat("Set up an agent and changed its hooks file.\n", 30) + "LAST OUTPUT")
-		f.fixErr = errors.New("FINAL FAILURE: permission denied while writing setup.json")
-		m := testModel(f, size[0], size[1], false)
-		open(m, Doctor)
-		press(m, kEnter)
-		frame := m.render()
-		checkFrame(t, frame, size[0], size[1])
-		s := ansi.Strip(frame)
-		if !strings.Contains(s, "✕ FINAL FAILURE") || !strings.Contains(s, "… e shows all of it") || !strings.Contains(s, "e the whole text") {
-			t.Errorf("%v: the outcome isn't in view, or the cut isn't marked:\n%s", size, s)
-		}
-		if strings.Contains(s, "END OF PROBLEM") || strings.Contains(s, "LAST OUTPUT") {
-			t.Errorf("%v: nothing is cut:\n%s", size, s)
-		}
-		press(m, tea.KeyPressMsg{Code: 'e', Text: "e"})
-		if len(m.dialogs) != 1 {
-			t.Fatal("e opens no dialog")
-		}
-		var text string
-		for range 100 {
-			text += strings.Join(strings.Fields(dialogText(m)), " ")
-			press(m, kDown)
-		}
-		for _, want := range []string{"An agent needs setup", "END OF PROBLEM", "LAST OUTPUT", "FINAL FAILURE: permission denied while writing setup.json"} {
-			if !strings.Contains(text, want) {
-				t.Errorf("%v: the dialog has no %q:\n%s", size, want, text)
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			t.Parallel()
+			f := newFake()
+			f.snap.Doctor = DoctorData{Issues: []Issue{{Error: true, Message: NewLine("An agent needs setup"), Fix: Fix{Action: FixRun, Kind: "setup-all", Label: NewLine("set up agents")}}}}
+			for i := range 12 {
+				f.snap.Doctor.Issues = append(f.snap.Doctor.Issues, Issue{Error: true, Message: NewLine(fmt.Sprintf("Problem %d", i))})
 			}
-		}
+			f.snap.Doctor.Issues[0].Details = []Line{NewLine(strings.Repeat("The instruction file is unavailable and has a long source and binding name. ", 30) + "END OF PROBLEM")}
+			f.fixOut = NewText(strings.Repeat("Set up an agent and changed its hooks file.\n", 30) + "LAST OUTPUT")
+			f.fixErr = errors.New("FINAL FAILURE: permission denied while writing setup.json")
+			m := testModel(f, size[0], size[1], false)
+			open(m, Doctor)
+			press(m, kEnter)
+			frame := m.render()
+			checkFrame(t, frame, size[0], size[1])
+			s := ansi.Strip(frame)
+			if !strings.Contains(s, "✕ FINAL FAILURE") || !strings.Contains(s, "… e shows all of it") || !strings.Contains(s, "e the whole text") {
+				t.Errorf("%v: the outcome isn't in view, or the cut isn't marked:\n%s", size, s)
+			}
+			if strings.Contains(s, "END OF PROBLEM") || strings.Contains(s, "LAST OUTPUT") {
+				t.Errorf("%v: nothing is cut:\n%s", size, s)
+			}
+			press(m, tea.KeyPressMsg{Code: 'e', Text: "e"})
+			if len(m.dialogs) != 1 {
+				t.Fatal("e opens no dialog")
+			}
+			var text string
+			for range 100 {
+				text += strings.Join(strings.Fields(dialogText(m)), " ")
+				press(m, kDown)
+			}
+			for _, want := range []string{"An agent needs setup", "END OF PROBLEM", "LAST OUTPUT", "FINAL FAILURE: permission denied while writing setup.json"} {
+				if !strings.Contains(text, want) {
+					t.Errorf("%v: the dialog has no %q:\n%s", size, want, text)
+				}
+			}
+		})
 	}
 }
