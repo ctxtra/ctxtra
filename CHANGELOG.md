@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The app is no longer marked experimental in `ctxtra --help` and the docs.
+
 ## v0.8.6
 
 - With Muse Code 1.5, a subagent keeps its session's profiles again. After you switched profiles during a

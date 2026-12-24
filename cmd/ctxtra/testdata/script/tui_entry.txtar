@@ -4,7 +4,7 @@
 # says it too.
 exec ctxtra
 cp stdout bare.txt
-stdout 'Run `ctxtra` with no command in a terminal to open the app \(experimental\)\.'
+stdout 'Run `ctxtra` with no command in a terminal to open the app\.'
 stdout '^Help topics'
 ! stderr .
 exec ctxtra --help
