@@ -16,4 +16,4 @@ Examples of what to report:
 - a change that `ctxtra setup` makes outside its own hook entries, or without a backup.
 
 Not a vulnerability: the text of a package you added reaching your agent. That's what a package does, so
-read one before you add it (README, "Share packages with your team").
+read one before you add it (README, "What you can do").

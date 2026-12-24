@@ -5,194 +5,124 @@
   </picture>
 </p>
 
-> Alice works across dozens of repositories, spanning multiple projects and teams.
->
-> Alice has built up a collection of instructions and skills for her AI agents. Some she needs in certain
-> repositories, others in different ones, and a few everywhere.
->
-> Bob likes some of Alice's workflows and wants to use them too. Maybe not all of them — he has his own
-> preferences.
->
-> Neither wants to impose their setup on the rest of the team, change the repositories they work on, or
-> rearrange their directories just to make context inheritance work.
->
-> They don't want to duplicate instructions across agents or rely on generators to keep them in sync.
+<p align="center">
+  <a href="https://ctxtra.dev">Website</a> ·
+  <a href="https://ctxtra.dev/docs/getting-started/install/">Get started</a> ·
+  <a href="https://ctxtra.dev/docs/why/">Why ctxtra</a> ·
+  <a href="https://ctxtra.dev/docs/reference/changelog/">Changelog</a>
+</p>
 
-Repositories have boundaries. Agents have their own conventions. Developer context doesn't always fit
-neatly into either.
+ctxtra is a session-aware context composer for AI coding agents. It gives each session the instructions,
+skills and MCP servers meant for it, based on the folder, the repository and the kind of work.
 
-Let's add another layer.
+Agents read context from a repository, shared with everyone who works there, or from your user folder, for
+every session of that one agent. ctxtra covers what's between: instructions for a group of repositories, your
+own instructions in a repository you don't control, or a team's skills in only the services that need them. You
+keep one config for all your agents, and nothing is written into your repositories.
+
+## Install
+
+On macOS and Linux:
+
+```bash
+curl -q -fsSL --proto '=https' https://ctxtra.dev/install.sh | sh
+```
+
+Or with Homebrew:
 
 ```bash
 brew install atelpis/tap/ctxtra
+```
+
+Then set up your agents:
+
+```bash
 ctxtra onboard
 ```
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/story-dark.svg">
-    <img src="docs/assets/story-light.svg" alt="ctxtra hooks into every agent. Bindings add your own instruction files and files of a pinned team source to sessions by folder or Git remote, worktrees included. An edited file reaches every matching session, a team update waits for your review, and nothing is written into the repos" width="100%">
-  </picture>
-</p>
+After that, start your agents as usual. `ctxtra onboard` also offers a skill that teaches them to operate
+ctxtra, so you can ask in plain words: "Load my instructions from ~/agent-context/frontend in all our frontend
+repos."
 
-ctxtra preloads instructions and makes skills available at session start, using bindings that match
-folders or Git remotes. Bindings in `~/.config/ctxtra/config.yaml` can reference files in different
-locations and sources. Bindings live only in this config.
+## How it works
+
+Bindings in `~/.config/ctxtra/config.yaml` say which sessions get what:
 
 ```yaml
 schema: ctxtra/config/v1
+
+sources:
+  common:
+    repo: git@github.com:acme/common-context.git
+    branch: main
+
 bindings:
-  - name: personal
-    instructions:
-      - ~/dotfiles/agents/preferences.md
-    skill-dirs:
-      - ~/dev/review-tools/skills/review  # Contains SKILL.md.
+  - name: me  # No location: every session.
+    instructions: [~/agent-context/me.md]
 
-  - name: work
-    location:  # Any entry matches; dirs and repos are alternatives.
-      dirs:
-        # Matches session folders or the main checkout, including worktrees.
-        - '~/dev/work/**'
-      repos:
-        # Any clone or worktree; SSH and HTTPS remotes both match.
-        - github.com/acme/billing
-        - 'github.com/acme/payments-*'  # Repo name prefix.
-    instructions:
-      - work/instructions.md  # Relative to this YAML file.
-      - '~/docs/team/**/*.md'  # Markdown files, recursively.
-      - '!~/docs/team/drafts/**'  # Leaves these out; quote entries that start with !.
-    skill-dirs:
-      - '~/dev/team-tools/skills/**'  # Skill folders, recursively.
-      - '!~/dev/team-tools/skills/experimental-*'  # Except these.
-
-  - name: billing-service
+  - name: billing  # Every clone and worktree of this repository.
     location:
-      repos:
-        - repo: github.com/acme/mono
-          subdirs: [services/billing/**]  # Remote AND session subfolder.
-    instructions:
-      - /opt/agent-context/billing.md  # Absolute path.
-      - team-ctx:billing-runbook.md  # From an added source.
-    skills:
-      - team-ctx:billing  # A source's skill, by name: ctxtra source skills team-ctx lists them.
+      repos: [github.com/acme/billing]
+    instructions: ['common:billing-runbook.md']
+    skills: ['common:release']
 
+  - name: oncall  # Only while the profile is active: CTXTRA_PROFILES=oncall claude
+    profiles: [oncall]
+    instructions: ['common:incident-playbook.md']
 ```
 
-## Ask your agent to set it up
-
-You don't have to learn ctxtra's config to get started — it comes with a skill that teaches your agents
-to operate ctxtra. Install it during the interactive `ctxtra onboard` flow or later with
-`ctxtra skill install ctxtra`.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/skill-chat-dark.svg">
-    <img src="docs/assets/skill-chat-light.svg" alt="An agent with the ctxtra skill shows the ctxtra binding add command and runs it after you say yes, then explains why a session didn't get a skill" width="100%">
-  </picture>
-</p>
-
-## In context from the first message
-
-A skill works only when the model decides it fits the task, and sometimes it doesn't. Rules that must
-always apply belong in the context from the start. ctxtra adds your bound instructions when the session
-starts, chosen by folder and repo, not by the model. Bound skills are listed next to them, for the tasks
-that need them.
-
-Where the agent can show a message, the session starts with a summary. With the config above:
+When a session starts, ctxtra finds the bindings that match and adds their content through the agent's own
+hooks. Agents that can show a message start with a summary:
 
 ```text
-$ cd ~/dev/acme/billing && claude
-✓ ctxtra added 3 instructions and 2 skills
+~/work/acme/billing $ claude
+✓ ctxtra added 2 instructions and 1 skill
 Instructions:
   local
-  - ~/dotfiles/agents/preferences.md
-  - ~/.config/ctxtra/work/instructions.md
-  - ~/docs/team/go-style.md
+  - ~/agent-context/me.md
+  common
+  - billing-runbook.md
 Skills:
-  local
-  - review
-  - deploy
+  common
+  - release
 ```
 
-Files and skills from a source are grouped under its name.
+If a session didn't get what you expected, `ctxtra context explain` shows why each binding matched or didn't.
 
-Only what you bind gets in. `ctxtra context show DIR` prints the exact text a session in `DIR` gets, and
-`ctxtra context explain DIR` shows why each binding matched or didn't.
+## The app
 
-## Share packages with your team
+Run `ctxtra` without a command to open the terminal app. It shows what a session in the current folder gets,
+and lets you review source updates, browse what your sources offer and add it to bindings, approve and sign in
+to MCP servers, and fix setup problems.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/team-sync-dark.svg">
-    <img src="docs/assets/team-sync-light.svg" alt="A team repository is pinned to a commit; new commits reach your sessions only after you accept them in ctxtra source update" width="100%">
-  </picture>
-</p>
+## What you can do
 
-A source is a git repository of Markdown files and skills. Each user decides where they apply:
+- **[Target sessions](https://ctxtra.dev/docs/targeting/overview/)** by folder, Git remote, part of a monorepo,
+  profile or agent.
+- **[Share context from git](https://ctxtra.dev/docs/sources/overview/).** Add your own or your team's
+  repository as a source. It stays at the commit you accepted, and you
+  [review updates](https://ctxtra.dev/docs/sources/review/) before sessions get them.
+- **[Import skills](https://ctxtra.dev/docs/features/import-skills/)** for all your agents from an
+  `npx skills add` or `gh skill install` line, or from an agent plugin.
+- **[Set up MCP servers once](https://ctxtra.dev/docs/mcp/proxy/).** Sign in once, and a local proxy gives
+  their tools to the agents that support it, only where you bind them.
 
-```bash
-ctxtra source add --repo git@github.com:acme/team-ctx.git
-ctxtra binding add billing --repo github.com/acme/billing --instruction team-ctx:services-overview.md
-```
+Adding a source accepts its current commit, and its text goes to your agents. Read a source before you add it,
+as you would read code before running it.
 
-The source's accepted commit is in `ctxtra.lock` next to the config. `ctxtra source update` shows changes
-before new commits reach sessions. A source cannot define bindings or select files on your disk.
-Its text still goes to your agent, and adding it accepts the current commit without review.
-Read a source before adding it, as you would read code before running it.
+## Supported agents
 
-## Works with your agents
-
-Claude Code · Codex CLI · GitHub Copilot CLI · Cursor (CLI and app) · OpenCode · Pi · Antigravity · Devin ·
+Claude Code · Codex CLI · Cursor (CLI and app) · GitHub Copilot CLI · OpenCode · Pi · Antigravity · Devin ·
 Hermes Agent · Muse Code · DeepSeek Harness
 
-Only use Claude Code? You still get instructions per repo that you don't commit, in every worktree, and skills
-only in the repos that need them. Unlike a hook of your own that prints a file, ctxtra matches by git
-remote, and `ctxtra context explain` says why a file is missing.
+MCP support and size limits differ: see [Agents support](https://ctxtra.dev/docs/reference/agents/).
 
-You keep running plain `claude` or `codex`.
+## Learn more
 
-## Quick start
+The documentation is at [ctxtra.dev](https://ctxtra.dev/docs/getting-started/concepts/). For the version you
+have installed, run `ctxtra help`.
 
-Install with Homebrew on macOS or Linux:
+ctxtra is in preview, and the config format may still change. To contribute, see
+[CONTRIBUTING.md](CONTRIBUTING.md); to report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-```bash
-brew install atelpis/tap/ctxtra
-```
-
-Or with Go 1.27.5+ (installs into `~/go/bin`):
-
-```bash
-go install github.com/ctxtra/ctxtra/cmd/ctxtra@latest
-```
-
-Then run:
-
-```bash
-ctxtra onboard
-```
-
-Or run `ctxtra` to open the app (experimental): it opens on Get started, which sets up your agents and
-ctxtra's skills.
-
-Then open your agent in one of your repos and ask it, for example: "Use ctxtra to add an instruction file for this
-repo to every session here." Or do it yourself, in the repo:
-
-```bash
-mkdir -p ~/agent-context && touch ~/agent-context/my-repo.md       # write your instructions for this repo in this file
-ctxtra binding add my-repo --dir "$PWD" --instruction ~/agent-context/my-repo.md
-ctxtra context explain    # what a session here gets, and why
-```
-
-The next session in this repo, or in any worktree of it, gets your instructions. To match every clone by its
-remote instead, use `--repo github.com/you/my-repo`.
-
-## Docs
-
-- [Guide](docs/guide.md): every command, how each agent gets the text, and the limits.
-- [Scenarios](docs/scenarios.md): step by step, from personal instructions to a team repo.
-- [Config spec](docs/spec.md).
-
-ctxtra is in preview, and the config format may still change. It runs on macOS and Linux. Changes are in
-the [changelog](CHANGELOG.md); to contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). MIT license.
-
-Created and maintained by [Alex Telpis](https://github.com/atelpis).
+Created and maintained by [Alex Telpis](https://github.com/atelpis). [MIT license](LICENSE).
