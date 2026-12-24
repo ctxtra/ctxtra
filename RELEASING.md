@@ -19,6 +19,10 @@ unfinished feature, keep the feature off behind an experimental variable.
 
 ## Provenance
 
+Releases from v0.8.6-rc.1 on meet [SLSA Build Level 3](https://slsa.dev/spec/v1.2/build-track-basics):
+they're built on GitHub-hosted runners, by a reusable workflow whose build job has no access to signing, and
+their provenance is signed in a separate job. Releases from v0.2.0 through v0.8.5 meet Level 2.
+
 release-build.yml runs in two jobs. The build job runs GoReleaser and the Go toolchain with a read-only
 token: it can't sign or change a release. It hands the attest job the SHA-256 of each archive and of
 `checksums.txt`. The attest job signs a provenance attestation for those digests with `actions/attest`,
