@@ -38,14 +38,7 @@ func TestMissingBinary(t *testing.T) {
 		s.Marked("ctx/me.md", "PERSONAL")
 		s.Config(global("me", "~/ctx/me.md"))
 		// Set up from a copy of the binary, then delete the copy.
-		b, err := os.ReadFile(s.Bin)
-		if err != nil {
-			t.Fatal(err)
-		}
-		bin := s.Write("bin/ctxtra", string(b))
-		if err := os.Chmod(bin, 0o755); err != nil {
-			t.Fatal(err)
-		}
+		bin := s.CopyBin("bin/ctxtra")
 		shared := s.Bin
 		s.Bin = bin
 		s.Setup()

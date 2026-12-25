@@ -65,6 +65,19 @@ func (f *Fixture) Write(rel, content string) string {
 	return p
 }
 
+// CopyBin copies the ctxtra binary under test to rel. It runs cp because a
+// process that a parallel test starts can inherit a file this process has open
+// for writing, and Linux refuses to run a file that is open for writing.
+func (f *Fixture) CopyBin(rel string) string {
+	f.t.Helper()
+	p := f.Path(rel)
+	f.mkdir(filepath.Dir(rel))
+	if out, err := exec.Command("cp", f.Bin, p).CombinedOutput(); err != nil {
+		f.t.Fatalf("copying ctxtra: %v\n%s", err, out)
+	}
+	return p
+}
+
 // Marked creates the file rel that contains only the marker CTXMARK-name.
 func (f *Fixture) Marked(rel, name string) string { return f.Write(rel, "CTXMARK-"+name+"\n") }
 
