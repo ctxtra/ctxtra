@@ -43,6 +43,11 @@ func (e *Editor) BindingBody(name string) (string, error) {
 // under the binding's name line. Text that doesn't fit there, such as a
 // flow map, is an error.
 func (e *Editor) ReplaceBindingBody(name, body string) error {
+	body = strings.ReplaceAll(body, "\r\n", "\n")
+	// NewEditor refuses a config with one.
+	if strings.Contains(body, "\r") {
+		return errors.New("the binding has line breaks written as a lone carriage return (\\r); save it with \\n or \\r\\n line breaks")
+	}
 	d, perr := yamlx.ParseEntry([]byte(body))
 	if perr != nil {
 		return perr
@@ -94,7 +99,7 @@ func underName(old *yaml.Node, sp span, lines []string, root *yaml.Node, name, b
 	}
 	var b strings.Builder
 	b.WriteString(strings.Repeat(" ", sp.indent) + "-" + strings.Repeat(" ", indent-sp.indent-1) + head + "\n")
-	body = strings.TrimRight(strings.ReplaceAll(body, "\r\n", "\n"), "\n") + "\n"
+	body = strings.TrimRight(body, "\n") + "\n"
 	for l := range strings.Lines(dedent(strings.SplitAfter(body, "\n"), own)) {
 		if l != "\n" {
 			b.WriteString(strings.Repeat(" ", indent))

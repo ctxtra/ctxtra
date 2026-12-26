@@ -79,6 +79,7 @@ func TestReplaceBindingBodyRefuses(t *testing.T) {
 		"":                             "the entry is empty",
 		"name: x\nagents: [codex]\n":   "not as a name key",
 		"{agents: [codex]} # keep\n":   "block style",
+		"agents: [codex]\r# c\r":       "carriage return",
 		"- a\n":                        "must be a map",
 		"instructions: [~/a.md\n":      "line",
 		"agents: [a]\nagents: [b]\n":   "agents",
