@@ -380,7 +380,7 @@ func (s *sources) showOffer(env *resolve.Env, name string) {
 		example += " --instruction PATH"
 	}
 	if len(skills) > 0 {
-		fmt.Fprintf(s.Out, "skills: %s; ctxtra source skills %s lists them\n", plural(len(skills), "skill"), name)
+		fmt.Fprintf(s.Out, "skills: %s; ctxtra source skills %s lists them\n", term.Plural(len(skills), "skill"), name)
 	}
 	fmt.Fprintf(s.Out, "bind it, for example: %s\n", example)
 }

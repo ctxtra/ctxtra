@@ -229,7 +229,7 @@ func TestAboutLongUpdateError(t *testing.T) {
 		if len(m.dialogs) != 1 {
 			t.Fatal("e opens no dialog")
 		}
-		press(m, kEnd)
+		press(m, srcKey("G"))
 		if s := strings.Join(strings.Fields(dialogText(m)), " "); !strings.Contains(s, "THE END") {
 			t.Errorf("%v: the dialog doesn't show the whole error:\n%s", size, s)
 		}

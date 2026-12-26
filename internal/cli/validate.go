@@ -16,6 +16,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
 	"github.com/ctxtra/ctxtra/internal/source"
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/yamlx"
 )
 
@@ -101,10 +102,10 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 			slices.Concat(diagnostics("error", errs), diagnostics("warning", warns)))
 	} else {
 		if noManifest {
-			fmt.Fprintf(stdio.Out, "validated %s: no %s; %s found by the search\n", paths.Tilde(dir), manifest.FileName, plural(skills, "skill"))
+			fmt.Fprintf(stdio.Out, "validated %s: no %s; %s found by the search\n", paths.Tilde(dir), manifest.FileName, term.Plural(skills, "skill"))
 		} else {
-			fmt.Fprintf(stdio.Out, "validated %s: %s, %s, %s, %s\n", paths.Tilde(file), plural(len(m.Collections), "collection"),
-				plural(skills, "skill"), plural(len(m.MCPServers), "MCP server"), plural(len(m.RepoSets), "repo set"))
+			fmt.Fprintf(stdio.Out, "validated %s: %s, %s, %s, %s\n", paths.Tilde(file), term.Plural(len(m.Collections), "collection"),
+				term.Plural(skills, "skill"), term.Plural(len(m.MCPServers), "MCP server"), term.Plural(len(m.RepoSets), "repo set"))
 		}
 		for _, e := range errs {
 			fmt.Fprintf(stdio.Out, "error: %s\n", e)
@@ -112,19 +113,12 @@ func validateSource(stdio IO, dir string, asJSON bool) int {
 		for _, w := range warns {
 			fmt.Fprintf(stdio.Out, "warning: %s\n", w)
 		}
-		fmt.Fprintf(stdio.Out, "%s, %s\n", plural(len(errs), "error"), plural(len(warns), "warning"))
+		fmt.Fprintf(stdio.Out, "%s, %s\n", term.Plural(len(errs), "error"), term.Plural(len(warns), "warning"))
 	}
 	if len(errs) > 0 {
 		return 1
 	}
 	return 0
-}
-
-func plural(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
 }
 
 // sameError reports whether msg is the text of err, or of the yamlx error

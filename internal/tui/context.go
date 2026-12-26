@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
@@ -133,11 +134,9 @@ func newContext(a *app) Screen { return &contextScreen{app: a} }
 func contextAttention(*Snapshot) []Item { return nil }
 
 var (
-	keyScroll   = key.NewBinding(key.WithKeys("up", "down", "k", "j", "pgup", "pgdown"), key.WithHelp("↑↓", "move"))
+	keyScroll   = key.NewBinding(key.WithKeys("up", "down", "k", "j", "ctrl+d", "ctrl+u"), key.WithHelp("↑↓", "move"))
 	keyAgent    = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "as agent"))
 	keyProfiles = key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "with profiles"))
-	keyPageUp   = key.NewBinding(key.WithKeys("pgup"))
-	keyPageDown = key.NewBinding(key.WithKeys("pgdown"))
 )
 
 // contextScreen shows a session as the default agent with the active
@@ -161,9 +160,7 @@ type contextScreen struct {
 	// brings it into view at the next View, after it moved.
 	sel    int
 	follow bool
-	// top is the first line in view; h and bottom, the height and the
-	// last top of the latest View.
-	top, h, bottom int
+	scroll
 	// w is the width of the latest View, which the title row shares.
 	w int
 }
@@ -219,7 +216,7 @@ func (s *contextScreen) read() tea.Cmd {
 func (s *contextScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case contextPickMsg:
-		s.agent, s.profiles, s.top, s.sel = msg.agent, msg.profiles, 0, 0
+		s.agent, s.profiles, s.off, s.sel = msg.agent, msg.profiles, 0, 0
 		return s.read(), true
 	case contextViewMsg:
 		if msg.seq == s.seq {
@@ -235,16 +232,9 @@ func (s *contextScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		// the screen into view.
 		case key.Matches(msg, keyUp) && s.sel > 0:
 			s.sel, s.follow = s.sel-1, true
-		case key.Matches(msg, keyUp):
-			s.top = max(s.top-1, 0)
 		case key.Matches(msg, keyDown) && s.sel < len(s.view.Entries)-1:
 			s.sel, s.follow = s.sel+1, true
-		case key.Matches(msg, keyDown):
-			s.top = min(s.top+1, s.bottom)
-		case key.Matches(msg, keyPageUp):
-			s.top = max(s.top-max(s.h-1, 1), 0)
-		case key.Matches(msg, keyPageDown):
-			s.top = min(s.top+max(s.h-1, 1), s.bottom)
+		case s.move(msg):
 		case key.Matches(msg, keyOpen) && !s.loading && s.sel < len(s.view.Entries):
 			e := s.view.Entries[s.sel]
 			if e.Kind == Server {
@@ -322,14 +312,14 @@ func (s *contextScreen) View(p theme.Palette, w, h int) []string {
 	if s.follow && selLine >= 0 {
 		s.follow = false
 		// The row and the line below it, which shows it in full.
-		s.top = min(s.top, selLine)
-		if selLine+1 >= s.top+h {
-			s.top = selLine + 2 - h
+		s.off = min(s.off, selLine)
+		if selLine+1 >= s.off+h {
+			s.off = selLine + 2 - h
 		}
 	}
-	s.h, s.w, s.bottom = h, w, max(len(lines)-h, 0)
-	s.top = min(s.top, s.bottom)
-	return theme.Block(lines[s.top:], w, h, p.Bg)
+	s.w = w
+	start, end := s.fit(len(lines), h)
+	return theme.Block(lines[start:end], w, h, p.Bg)
 }
 
 // body is every line of the screen, and the line of the selected entry,
@@ -356,7 +346,7 @@ func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 	for _, e := range v.Entries {
 		n[e.Kind]++
 	}
-	counts := fmt.Sprintf("  %s · %s · %s     ", plural(n[Instruction], "instruction"), plural(n[Skill], "skill"), plural(n[Server], "MCP server"))
+	counts := fmt.Sprintf("  %s · %s · %s     ", term.Plural(n[Instruction], "instruction"), term.Plural(n[Skill], "skill"), term.Plural(n[Server], "MCP server"))
 	size := kilo(v.Total) + " chars · no limit"
 	if v.Limit > 0 {
 		size = kilo(v.Total) + " of " + kilo(v.Limit) + " chars"
@@ -398,7 +388,7 @@ func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 		}
 	}
 	if kept < n[Instruction] {
-		para(fmt.Sprintf("The session gets %d of %s.", kept, plural(n[Instruction], "instruction")), p.Warn, false)
+		para(fmt.Sprintf("The session gets %d of %s.", kept, term.Plural(n[Instruction], "instruction")), p.Warn, false)
 	}
 	for _, pr := range v.Problems {
 		para("✕ "+pr.String(), p.Err, false)
@@ -635,14 +625,6 @@ func joinLines(ls []Line) string { return strings.Join(strs(ls), ", ") }
 // sameSet reports whether a and b have the same names.
 func sameSet(a, b []string) bool {
 	return slices.Equal(slices.Compact(slices.Sorted(slices.Values(a))), slices.Compact(slices.Sorted(slices.Values(b))))
-}
-
-// plural is n and noun, with an s unless n is 1.
-func plural(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // kilo is n in thousands with one decimal: 860, 8.6k, 40k.

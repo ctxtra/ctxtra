@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"image/color"
 	"strconv"
 
@@ -41,13 +40,12 @@ type offerMsg struct {
 
 // offerDialog lists what a source offers, in a list that scrolls.
 type offerDialog struct {
+	scroll
 	name    string
 	src     Source
 	loading bool
 	offer   *SourceOffer
 	err     error
-	// off is the first row shown, page the rows at the last draw.
-	off, page int
 	// rows are the list wrapped at width rowsW: a large source isn't
 	// wrapped again on each draw.
 	rows  []offerRow
@@ -99,7 +97,7 @@ func (r offerRow) paint(p theme.Palette, w int) string {
 func (d *offerDialog) Title() string   { return "Skills · " + d.name }
 func (d *offerDialog) Width(w int) int { return min(w-12, 100) }
 func (d *offerDialog) Keys() []key.Binding {
-	return []key.Binding{keyReviewScroll, keyReviewPage}
+	return []key.Binding{keyScrollLines, keyScrollHalf, keyScrollEnds}
 }
 
 func (d *offerDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
@@ -111,19 +109,7 @@ func (d *offerDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		d.loading, d.offer, d.err, d.off, d.rows = false, msg.offer, msg.err, 0, nil
 		return nil, true
 	case tea.KeyPressMsg:
-		switch {
-		case key.Matches(msg, keyUp):
-			d.off--
-		case key.Matches(msg, keyDown):
-			d.off++
-		case msg.String() == "pgup":
-			d.off -= max(d.page-1, 1)
-		case msg.String() == "pgdown" || msg.String() == "space":
-			d.off += max(d.page-1, 1)
-		default:
-			return nil, false
-		}
-		return nil, true
+		return nil, d.move(msg)
 	}
 	return nil, false
 }
@@ -134,21 +120,17 @@ func (d *offerDialog) View(p theme.Palette, w, h int) []string {
 		d.rows, d.rowsW = d.layout(w), w
 	}
 	rows := d.rows
-	start, end := 0, len(rows)
-	var where string
+	page := h
 	if len(rows) > h {
-		page := max(h-2, 1)
-		d.page = page
-		d.off = max(min(d.off, len(rows)-page), 0)
-		start, end = d.off, min(d.off+page, len(rows))
-		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", start+1, end, len(rows)), p.Dim, c, false)
+		page = max(h-2, 1)
 	}
+	start, end := d.fit(len(rows), page)
 	out := make([]string, 0, end-start+2)
 	for _, r := range rows[start:end] {
 		out = append(out, r.paint(p, w))
 	}
-	if where != "" {
-		out = append(out, theme.Space(w, c), theme.Row(w, c, where))
+	if where := d.where("rows"); where != "" {
+		out = append(out, theme.Space(w, c), theme.Row(w, c, theme.Paint(where, p.Dim, c, false)))
 	}
 	return out
 }

@@ -453,10 +453,10 @@ func (im *lineImport) selectSkills() error {
 func (im *lineImport) listFound() {
 	if im.plugin != nil {
 		fmt.Fprintf(im.Out, "The line names no skill; the plugin %s has %s, in %s at %s:\n",
-			source.Sanitize(im.plugin.name), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
+			source.Sanitize(im.plugin.name), term.Plural(len(im.found), "skill"), im.address, source.Short(im.commit))
 	} else {
 		fmt.Fprintf(im.Out, "The line names no skill; %s finds %s in %s at %s:\n",
-			im.line.Installer.Tool(), plural(len(im.found), "skill"), im.address, source.Short(im.commit))
+			im.line.Installer.Tool(), term.Plural(len(im.found), "skill"), im.address, source.Short(im.commit))
 	}
 	for i, s := range im.found {
 		fmt.Fprintf(im.Out, "  %d) %s  in %s\n", i+1, source.Sanitize(im.selector(im.found, s)), source.Sanitize(s.Dir))
@@ -966,7 +966,7 @@ func (im *lineImport) showPlan(p *importPlan) {
 	fmt.Fprintf(w, "\nSkills (%d):\n", len(p.Skills))
 	listAll := im.o.dryRun || len(p.Skills) == 1 || p.Line == nil
 	for _, s := range p.Skills {
-		fmt.Fprintf(w, "  %s  in %s  (%s)\n", source.Sanitize(s.Name), source.Sanitize(s.Dir), plural(len(s.Files), "file"))
+		fmt.Fprintf(w, "  %s  in %s  (%s)\n", source.Sanitize(s.Name), source.Sanitize(s.Dir), term.Plural(len(s.Files), "file"))
 		if s.Why != "" {
 			fmt.Fprintf(w, "    bound by its folder: %s\n", source.Sanitize(s.Why))
 		}
@@ -1403,7 +1403,7 @@ func (im *lineImport) showOthers(p *importPlan) {
 	case len(others) == 0:
 		return
 	case len(others) > maxOthersListed:
-		fmt.Fprintf(im.Out, "the source has %s more; ctxtra source skills %s lists them\n", plural(len(others), "skill"), p.Source)
+		fmt.Fprintf(im.Out, "the source has %s more; ctxtra source skills %s lists them\n", term.Plural(len(others), "skill"), p.Source)
 	default:
 		fmt.Fprintf(im.Out, "the source's other skills, not bound: %s\n", strings.Join(others, ", "))
 	}

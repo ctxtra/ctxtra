@@ -87,7 +87,7 @@ var (
 	keyBrowseShow  = key.NewBinding(key.WithKeys("h"), key.WithHelp("h", "repo files"))
 	keyBrowseOpen  = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "preview"))
 	keyBrowseAdd   = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "add to binding"))
-	keyBrowseMove  = key.NewBinding(key.WithKeys("up", "down", "k", "j", "pgup", "pgdown"), key.WithHelp("↑↓", "move"))
+	keyBrowseMove  = key.NewBinding(key.WithKeys("up", "down", "k", "j", "ctrl+d", "ctrl+u"), key.WithHelp("↑↓", "move"))
 	keySearchDone  = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "done"))
 	keySearchClear = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear"))
 	keySearchMove  = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "move"))
@@ -246,10 +246,10 @@ func (s *browseScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		s.selectRow(s.sel - 1)
 	case key.Matches(k, keyDown):
 		s.selectRow(s.sel + 1)
-	case key.Matches(k, keyPageUp):
-		s.selectRow(s.sel - max(s.page-1, 1))
-	case key.Matches(k, keyPageDown):
-		s.selectRow(s.sel + max(s.page-1, 1))
+	case key.Matches(k, keyHalfUp):
+		s.selectRow(s.sel - max(s.page/2, 1))
+	case key.Matches(k, keyHalfDown):
+		s.selectRow(s.sel + max(s.page/2, 1))
 	case key.Matches(k, keyBrowseKind):
 		s.kind = (s.kind + 1) % len(browseKinds)
 		s.refilter()

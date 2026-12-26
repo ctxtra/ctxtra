@@ -169,7 +169,7 @@ func TestBindingsRemoveChanged(t *testing.T) {
 	}
 }
 
-// pgdn and pgup scroll the card; another binding shows its card from the
+// ctrl+d and ctrl+u scroll the card; another binding shows its card from the
 // top. A binding without a name can't be removed.
 func TestBindingsCard(t *testing.T) {
 	m := onBindings(newFake(), 120, 34, false)
@@ -177,18 +177,26 @@ func TestBindingsCard(t *testing.T) {
 	if s := plainFrame(m); !strings.Contains(s, "lines 1–17 of 28") || strings.Contains(s, "Context:") {
 		t.Fatalf("go-repos' card:\n%s", s)
 	}
-	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	press(m, kHalfDown)
+	if !strings.Contains(plainFrame(m), "lines 9–25 of 28") {
+		t.Errorf("ctrl+d:\n%s", plainFrame(m))
+	}
+	press(m, srcKey("G"))
 	s := plainFrame(m)
 	for _, want := range []string{"lines 12–28 of 28", "files      go/style.md", "servers    linear", "jira", "team-ctx · not approved", "Context:", "except repo set legacy"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("scrolled card without %q:\n%s", want, s)
 		}
 	}
-	press(m, tea.KeyPressMsg{Code: tea.KeyPgUp})
-	if !strings.Contains(plainFrame(m), "lines 1–17 of 28") {
-		t.Errorf("pgup:\n%s", plainFrame(m))
+	press(m, kHalfUp)
+	if !strings.Contains(plainFrame(m), "lines 4–20 of 28") {
+		t.Errorf("ctrl+u:\n%s", plainFrame(m))
 	}
-	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown}, kDown, kUp)
+	press(m, srcKey("g"))
+	if !strings.Contains(plainFrame(m), "lines 1–17 of 28") {
+		t.Errorf("g:\n%s", plainFrame(m))
+	}
+	press(m, kHalfDown, kDown, kUp)
 	if !strings.Contains(plainFrame(m), "lines 1–17 of 28") {
 		t.Errorf("another binding and back doesn't show the card from the top:\n%s", plainFrame(m))
 	}

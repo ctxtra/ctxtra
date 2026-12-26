@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
@@ -71,9 +72,8 @@ type start struct {
 	running bool
 	cur     int
 	done    bool
-	// top is the first line shown once done, and maxTop the last top that
-	// the screen's height allows, from the last View.
-	top, maxTop int
+	// scroll is the rows': they follow the selection until done is set.
+	scroll
 }
 
 // startStepMsg is the end of row i's setup.
@@ -132,30 +132,24 @@ func (s *start) checked() (agents, skills int) {
 
 // label is the button's label: what enter does.
 func (s *start) label() string {
-	plural := func(n int, one string) string {
-		if n == 1 {
-			return "1 " + one
-		}
-		return fmt.Sprintf("%d %ss", n, one)
-	}
 	switch a, k := s.checked(); {
 	case s.running:
 		return "Setting up…"
 	case len(s.rows) == 0:
 		return "Nothing to set up"
 	case a > 0 && k > 0:
-		return "Set up " + plural(a, "agent") + " and " + plural(k, "skill")
+		return "Set up " + term.Plural(a, "agent") + " and " + term.Plural(k, "skill")
 	case a > 0:
-		return "Set up " + plural(a, "agent")
+		return "Set up " + term.Plural(a, "agent")
 	case k > 0:
-		return "Enable " + plural(k, "skill")
+		return "Enable " + term.Plural(k, "skill")
 	}
 	return "Nothing checked"
 }
 
 func (s *start) Keys() []key.Binding {
 	switch {
-	case s.done && s.maxTop > 0:
+	case s.done && s.last() > 0:
 		return []key.Binding{keyStartMore, keyStartDone}
 	case s.done:
 		return []key.Binding{keyStartDone}
@@ -190,7 +184,7 @@ func (s *start) next(i int) tea.Cmd {
 			return startStepMsg{i, err}
 		})
 	}
-	s.running, s.done = false, true
+	s.running, s.done, s.off = false, true, 0
 	return reload
 }
 
@@ -208,15 +202,10 @@ func (s *start) Update(msg tea.Msg) (tea.Cmd, bool) {
 			// Keys wait for the setup; the shell's keys still work.
 			return nil, !key.Matches(msg, keyBack, keySwitch, keyQuit, keyHelp, keyReload)
 		case s.done:
-			switch {
-			case key.Matches(msg, keyStartDone):
+			if key.Matches(msg, keyStartDone) {
 				return goTo(Sources, FixNone, ""), true
-			case key.Matches(msg, keyUp):
-				s.top = max(min(s.top, s.maxTop)-1, 0)
-			case key.Matches(msg, keyDown):
-				s.top = min(s.top+1, s.maxTop)
 			}
-			return nil, key.Matches(msg, keyUp, keyDown, keyStartCheck)
+			return nil, s.move(msg) || key.Matches(msg, keyStartCheck)
 		case len(s.rows) == 0:
 			return nil, key.Matches(msg, keyStartRun)
 		case key.Matches(msg, keyDown):
@@ -327,18 +316,13 @@ func (s *start) View(p theme.Palette, w, h int) []string {
 	// The button and what follows it always show: the rows above them
 	// scroll, with the selection, or with ↑↓ once done.
 	avail := max(h-len(bottom)-2, 1)
-	s.maxTop = max(len(out)-avail, 0)
-	top := 0
-	switch {
-	case s.maxTop == 0:
-	case s.done:
-		top = min(s.top, s.maxTop)
-	default:
-		top = min(max(selAt-avail+2, 0), s.maxTop)
+	if !s.done {
+		s.off = selAt - avail + 2
 	}
-	if s.maxTop > 0 {
+	top, end := s.fit(len(out), avail)
+	out = out[top:end]
+	if s.last() > 0 {
 		button += theme.Space(3, bg) + theme.Paint("↑↓ more", p.Dim, bg, false)
-		out = out[top:min(top+avail, len(out))]
 	}
 	out = append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Space(3, bg), button))
 	return theme.Block(append(out, bottom...), w, h, bg)

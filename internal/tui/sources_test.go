@@ -215,7 +215,7 @@ func TestReviewDialog(t *testing.T) {
 	press(m, kEnter)
 	s := plainFrame(m)
 	for _, want := range []string{"team-ctx  3f2a91c → 8b01d77", "What it changes", "collection essentials newly adds skill", "new MCP server jira",
-		"▸ Files", "Overview", "M go/style.md", "⚠ +12 −3", "+ 5 files you don't use", "a  Accept commit · 8 files", "d  Dismiss", "f  Other files",
+		"▸ Files", "Overview", "M go/style.md", "⚠ +12 −3", "+ 5 files you don't use", "a  Accept commit · 8 files", "D  Dismiss", "f  Other files",
 		"f lists them.", "↑↓ select   tab overview", "a accept   esc close"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the review doesn't show %q:\n%s", want, s)
@@ -224,7 +224,7 @@ func TestReviewDialog(t *testing.T) {
 	if strings.Contains(s, "ctxtra source") {
 		t.Errorf("the review names a command:\n%s", s)
 	}
-	press(m, kDown, kTab, tea.KeyPressMsg{Code: tea.KeyEnd})
+	press(m, kDown, kTab, srcKey("G"))
 	s = plainFrame(m)
 	lines := strings.Split(s, "\n")
 	i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "17  + See https://go.dev/blog/slog") })
@@ -238,7 +238,7 @@ func TestReviewDialog(t *testing.T) {
 	}
 	press(m, srcKey("f"))
 	s = plainFrame(m)
-	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "↑↓ scroll   pgup/pgdn page   esc close"} {
+	for _, want := range []string{"added    ci/lint.sh  executable", "⚠ new executable file", "removed  old.md", "↑↓ scroll   ^d/^u half page   g/G top/end   esc close"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("f doesn't list %q:\n%s", want, s)
 		}
@@ -283,7 +283,7 @@ func TestReviewFocus(t *testing.T) {
 		t.Fatalf("↓ in the list selects file %d, row %d:\n%s", d.sel, d.off, plainFrame(m))
 	}
 	press(m, kTab, kDown, kDown)
-	if s := plainFrame(m); d.sel != 0 || d.off != 2 || !strings.Contains(s, "▸ Diff") || !strings.Contains(s, "↑↓ scroll   pgup/pgdn page   g/G top/end   tab files") {
+	if s := plainFrame(m); d.sel != 0 || d.off != 2 || !strings.Contains(s, "▸ Diff") || !strings.Contains(s, "↑↓ scroll   ^d/^u half page   g/G top/end   tab files") {
 		t.Errorf("↓ in the pane: file %d, row %d:\n%s", d.sel, d.off, s)
 	}
 	press(m, srcKey("G"))
@@ -299,7 +299,7 @@ func TestReviewFocus(t *testing.T) {
 // Accept and dismiss are writes: ctrl+c while one runs waits for it, and
 // the dialog shows no keys meanwhile.
 func TestReviewWritesHoldQuit(t *testing.T) {
-	for _, k := range []string{"a", "d"} {
+	for _, k := range []string{"a", "D"} {
 		m := onSources(newFake(), 120, 34, false)
 		m.quitWait = 0
 		press(m, kEnter)
@@ -333,9 +333,9 @@ func TestReviewLongList(t *testing.T) {
 	m := onSources(f, 90, 26, false)
 	press(m, kEnter)
 	d := review(m)
-	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	press(m, kHalfDown)
 	if d.off != 0 {
-		t.Errorf("pgdn in the list scrolls the pane to row %d", d.off)
+		t.Errorf("ctrl+d in the list scrolls the pane to row %d", d.off)
 	}
 	for range 20 {
 		press(m, kDown)
@@ -361,7 +361,7 @@ func reachableFrom(m *model, x int) string {
 	}
 	var b strings.Builder
 	for {
-		press(m, tea.KeyPressMsg{Code: tea.KeyHome})
+		press(m, srcKey("g"))
 		for last := -1; ; {
 			// Drawing the frame keeps d.off within the text.
 			text := dialogFrom(m, x)
@@ -370,7 +370,7 @@ func reachableFrom(m *model, x int) string {
 			}
 			b.WriteString(text + "\n")
 			last = d.off
-			press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+			press(m, kHalfDown)
 		}
 		sel := d.sel
 		press(m, srcKey("n"))
@@ -608,12 +608,12 @@ func TestReviewEscWritesNothing(t *testing.T) {
 	}
 }
 
-// d dismisses the reviewed commit; when a check found a newer one, it
+// D dismisses the reviewed commit; when a check found a newer one, it
 // dismisses nothing and offers to review that one.
 func TestReviewDismiss(t *testing.T) {
 	f := newFake()
 	m := onSources(f, 120, 34, false)
-	press(m, kEnter, srcKey("d"))
+	press(m, kEnter, srcKey("D"))
 	if review(m) != nil || !strings.Contains(plainFrame(m), "dismissed 8b01d77; you keep 3f2a91c") {
 		t.Errorf("dismiss:\n%s", plainFrame(m))
 	}
@@ -621,9 +621,9 @@ func TestReviewDismiss(t *testing.T) {
 	f = newFake()
 	f.src.newer = NewLine("c94e2a0")
 	m = onSources(f, 120, 34, false)
-	press(m, kEnter, srcKey("d"))
+	press(m, kEnter, srcKey("D"))
 	s := plainFrame(m)
-	if review(m) == nil || !strings.Contains(s, "8b01d77 is not dismissed: a check found a newer commit of team-ctx, c94e2a0. r reviews it.") || strings.Contains(s, "d  Dismiss") {
+	if review(m) == nil || !strings.Contains(s, "8b01d77 is not dismissed: a check found a newer commit of team-ctx, c94e2a0. r reviews it.") || strings.Contains(s, "D  Dismiss") {
 		t.Errorf("dismiss with a newer commit:\n%s", s)
 	}
 	press(m, srcKey("a"))
@@ -640,7 +640,7 @@ func TestReviewOffers(t *testing.T) {
 	rev.Kind, rev.CanDismiss, rev.Old = ReviewFirst, false, Line{}
 	f.src.reviews = map[string]*Review{"team-ctx": rev}
 	m := onSources(f, 120, 34, false)
-	press(m, kEnter, srcKey("d"))
+	press(m, kEnter, srcKey("D"))
 	s := plainFrame(m)
 	if strings.Contains(s, "Dismiss") || !strings.Contains(s, "accepting it accepts the first version") {
 		t.Errorf("first version:\n%s", s)
@@ -651,7 +651,7 @@ func TestReviewOffers(t *testing.T) {
 	f = newFake()
 	f.src.reviews = map[string]*Review{"team-ctx": rev}
 	m = onSources(f, 120, 34, false)
-	press(m, kEnter, srcKey("a"), srcKey("d"))
+	press(m, kEnter, srcKey("a"), srcKey("D"))
 	s = plainFrame(m)
 	if strings.Contains(s, "Accept commit") || !strings.Contains(s, "The review is incomplete, so it can't be accepted: git diff: signal: killed") {
 		t.Errorf("incomplete review:\n%s", s)
@@ -781,12 +781,12 @@ func TestReviewNearLimit(t *testing.T) {
 	start := time.Now()
 	press(m, kEnter)
 	for range 200 {
-		press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+		press(m, kHalfDown)
 		m.render()
 	}
 	m.Update(tea.WindowSizeMsg{Width: 90, Height: 26})
 	m.render()
-	press(m, tea.KeyPressMsg{Code: tea.KeyEnd})
+	press(m, srcKey("G"))
 	m.render()
 	press(m, kEsc)
 	if d := time.Since(start); !raceEnabled && d > 5*time.Second {
@@ -839,7 +839,7 @@ func TestReviewDiffFails(t *testing.T) {
 	delete(diffs, "skills/deploy/SKILL.md")
 	f.src.diffs = diffs
 	m := onSources(f, 120, 34, false)
-	press(m, kEnter, srcKey("n"), srcKey("n"), srcKey("a"), srcKey("d"))
+	press(m, kEnter, srcKey("n"), srcKey("n"), srcKey("a"), srcKey("D"))
 	if got := f.calls(); !slices.Equal(got, []string{"review team-ctx"}) {
 		t.Errorf("calls %q", got)
 	}
@@ -886,6 +886,37 @@ func TestTrustManyRemotes(t *testing.T) {
 	}
 	press(m, srcKey("t"))
 	if len(f.src.trusted) != 30 {
+		t.Errorf("trusted %d remotes", len(f.src.trusted))
+	}
+}
+
+// G jumps to the end of the trust dialog, but the remotes it skips don't
+// count as shown: t shows them before it trusts.
+func TestTrustSkippedRemotes(t *testing.T) {
+	f := newFake()
+	for i := range 60 {
+		f.src.remotes = append(f.src.remotes, fmt.Sprintf("git@github.com:me/notes-%02d.git", i))
+	}
+	m := onSources(f, 90, 26, false)
+	press(m, kDown, kDown, kDown, kDown, srcKey("t"))
+	seen := dialogText(m)
+	press(m, srcKey("G"))
+	if s := dialogText(m); !strings.Contains(s, "notes-59") || !strings.Contains(s, "t Show the rest") {
+		t.Fatalf("after G:\n%s", plainFrame(m))
+	}
+	for range 20 {
+		press(m, srcKey("t"))
+		if len(f.src.trusted) > 0 {
+			break
+		}
+		seen += dialogText(m)
+	}
+	for _, r := range f.src.remotes {
+		if !strings.Contains(seen, r) {
+			t.Errorf("trusted before %s was shown", r)
+		}
+	}
+	if len(f.src.trusted) != 60 {
 		t.Errorf("trusted %d remotes", len(f.src.trusted))
 	}
 }
@@ -957,7 +988,7 @@ func TestReviewDiffReadOverlaps(t *testing.T) {
 	d := review(m)
 	d.Update(srcKey("n"))
 	gen := d.diffGen
-	press(m, srcKey("a"), srcKey("d"))
+	press(m, srcKey("a"), srcKey("D"))
 	if got := f.calls(); !slices.Equal(got, []string{"review team-ctx"}) {
 		t.Errorf("decided while the diff is read: %q", got)
 	}
@@ -977,8 +1008,8 @@ func TestReviewEdges(t *testing.T) {
 		f := newFake()
 		f.src.dismissErr = errors.New("team-ctx changed since the update was found; nothing dismissed")
 		m := onSources(f, 120, 34, false)
-		press(m, kEnter, srcKey("d"))
-		if s := dialogText(m); strings.Contains(s, "d Dismiss") || !strings.Contains(s, "r Review again") {
+		press(m, kEnter, srcKey("D"))
+		if s := dialogText(m); strings.Contains(s, "D Dismiss") || !strings.Contains(s, "r Review again") {
 			t.Errorf("after a failed dismiss:\n%s", plainFrame(m))
 		}
 	})
@@ -1003,7 +1034,7 @@ func TestReviewEdges(t *testing.T) {
 		}
 		f.src.diffs = map[string][]DiffLine{rev.Files[0].Path.String(): lines}
 		m := onSources(f, 120, 34, false)
-		press(m, kEnter, kDown, kTab, tea.KeyPressMsg{Code: tea.KeyEnd})
+		press(m, kEnter, kDown, kTab, srcKey("G"))
 		if s := dialogText(m); !strings.Contains(s, "+ line 30") {
 			t.Errorf("the last line can't be reached:\n%s", plainFrame(m))
 		}
@@ -1223,7 +1254,7 @@ func TestSourcesSkillsScroll(t *testing.T) {
 		t.Fatalf("first page:\n%s", s)
 	}
 	for range 30 {
-		press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+		press(m, kHalfDown)
 	}
 	s = dialogText(m)
 	// The long name wraps in its column, beside its description.

@@ -19,8 +19,8 @@ import (
 var (
 	kBackspace = tea.KeyPressMsg{Code: tea.KeyBackspace}
 	kCtrlU     = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
-	kEnd       = tea.KeyPressMsg{Code: tea.KeyEnd}
-	kPgDown    = tea.KeyPressMsg{Code: tea.KeyPgDown}
+	kHalfUp    = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
+	kHalfDown  = tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}
 )
 
 // typed are the key presses of s.
@@ -76,7 +76,7 @@ func TestSettingsFrames(t *testing.T) {
 		{name: "settings_many_dark_90x26", w: 90, h: 26, row: rowFollow + 13, f: eightMoreAgents},
 		{name: "settings_change_dark_90x26", w: 90, h: 26, row: rowMaxSkills, keys: append(append([]tea.KeyPressMsg{kEnter, kCtrlU}, typed("-5")...), kEnter)},
 		{name: "settings_skill_dark_120x34", w: 120, h: 34, row: rowFollow, keys: []tea.KeyPressMsg{typed("v")[0], kDown}},
-		{name: "settings_skill_dark_90x26", w: 90, h: 26, row: rowCtxtra, keys: []tea.KeyPressMsg{typed("v")[0], kEnd}},
+		{name: "settings_skill_dark_90x26", w: 90, h: 26, row: rowCtxtra, keys: []tea.KeyPressMsg{typed("v")[0], srcKey("G")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFake()
@@ -283,11 +283,11 @@ func TestSettingsViewSkill(t *testing.T) {
 	if !strings.Contains(got, `\u001b[31mred`) {
 		t.Errorf("escapes aren't shown as text:\n%s", got)
 	}
-	press(m, kPgDown)
+	press(m, kHalfDown)
 	if got := screen(m); strings.Contains(got, "name: ctxtra-follow") {
-		t.Errorf("pgdn doesn't scroll:\n%s", got)
+		t.Errorf("ctrl+d doesn't scroll:\n%s", got)
 	}
-	press(m, kEnd)
+	press(m, srcKey("G"))
 	if got := screen(m); !strings.Contains(got, "Line 60 of the sample skill") {
 		t.Errorf("end doesn't show the last line:\n%s", got)
 	}

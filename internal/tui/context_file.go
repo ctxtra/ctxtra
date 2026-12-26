@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 
 	"charm.land/bubbles/v2/key"
@@ -16,22 +17,18 @@ type contextFileMsg struct {
 }
 
 type contextFileDialog struct {
-	entry             ContextEntry
-	loading           bool
-	err               error
-	file              FilePreview
-	wrapped           wrapped
-	top, page, bottom int
+	scroll
+	entry   ContextEntry
+	loading bool
+	err     error
+	file    FilePreview
+	wrapped wrapped
 }
 
 func (d *contextFileDialog) Title() string { return d.entry.Name.String() }
 func (*contextFileDialog) Width(w int) int { return w - 4 }
 func (*contextFileDialog) Keys() []key.Binding {
-	return []key.Binding{
-		key.NewBinding(key.WithKeys("up", "down", "j", "k"), key.WithHelp("↑↓/jk", "scroll")),
-		key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "page")),
-		key.NewBinding(key.WithKeys("g", "G"), key.WithHelp("g/G", "start/end")),
-	}
+	return []key.Binding{keyScrollLines, keyScrollHalf, keyScrollEnds}
 }
 
 func (d *contextFileDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
@@ -44,24 +41,7 @@ func (d *contextFileDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		d.wrapped = wrapped{}
 		return nil, true
 	case tea.KeyPressMsg:
-		switch {
-		case key.Matches(msg, keyUp):
-			d.top--
-		case key.Matches(msg, keyDown):
-			d.top++
-		case key.Matches(msg, keyPageUp):
-			d.top -= max(d.page, 1)
-		case key.Matches(msg, keyPageDown):
-			d.top += max(d.page, 1)
-		case msg.String() == "g":
-			d.top = 0
-		case msg.String() == "G":
-			d.top = d.bottom
-		default:
-			return nil, false
-		}
-		d.top = max(0, min(d.top, d.bottom))
-		return nil, true
+		return nil, d.move(msg)
 	}
 	return nil, false
 }
@@ -98,17 +78,11 @@ func (d *contextFileDialog) View(p theme.Palette, w, h int) []string {
 		lines = theme.Wrap("Can't read this file: "+NewLine(d.err.Error()).String(), w)
 		fg = p.Err
 	}
-	d.page = max(h-len(out)-1, 1)
-	d.bottom = max(len(lines)-d.page, 0)
-	d.top = min(d.top, d.bottom)
-	end := min(d.top+d.page, len(lines))
-	for _, l := range lines[d.top:end] {
+	start, end := d.fit(len(lines), max(h-len(out)-1, 1))
+	for _, l := range lines[start:end] {
 		out = append(out, theme.Row(w, bg, theme.Paint(l, fg, bg, false)))
 	}
 	out = theme.Block(out, w, h-1, bg)
-	where := "all of the file"
-	if len(lines) > d.page {
-		where = fmt.Sprintf("lines %d–%d of %d", d.top+1, end, len(lines))
-	}
+	where := cmp.Or(d.where("lines"), "all of the file")
 	return append(out, theme.Row(w, bg, theme.Paint(where, p.Dim, bg, false)))
 }

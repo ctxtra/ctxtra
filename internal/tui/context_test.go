@@ -186,9 +186,9 @@ func TestContextScroll(t *testing.T) {
 	if strings.Contains(s, "go/style.md") || !strings.Contains(s, "agents: no") {
 		t.Errorf("down doesn't scroll to the end:\n%s", s)
 	}
-	press(m, tea.KeyPressMsg{Code: tea.KeyPgUp}, tea.KeyPressMsg{Code: tea.KeyPgUp}, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	press(m, kHalfUp, kHalfUp, kHalfUp)
 	if s := screenText(t, m, 90, 26); !strings.Contains(s, "go/style.md") {
-		t.Errorf("pgup doesn't scroll to the top:\n%s", s)
+		t.Errorf("ctrl+u doesn't scroll to the top:\n%s", s)
 	}
 }
 
@@ -315,7 +315,7 @@ func TestContextFileDialog(t *testing.T) {
 		t.Fatal("wrong file read")
 	}
 	text := screenText(t, m, 120, 34)
-	for _, want := range []string{"Preview content", "from team-ctx", "binding go-repos", fmt.Sprintf("%d bytes", len(strings.Join(f.fileText.Lines(), "\n"))), "pgup/pgdn"} {
+	for _, want := range []string{"Preview content", "from team-ctx", "binding go-repos", fmt.Sprintf("%d bytes", len(strings.Join(f.fileText.Lines(), "\n"))), "^d/^u"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q:\n%s", want, text)
 		}
@@ -326,24 +326,24 @@ func TestContextFileDialog(t *testing.T) {
 		t.Fatal("G misses end")
 	}
 	press(m, typed("g")...)
-	if d.top != 0 {
+	if d.off != 0 {
 		t.Fatal("g misses start")
 	}
 	press(m, typed("j")...)
-	if d.top != 1 {
+	if d.off != 1 {
 		t.Fatal("j does not scroll")
 	}
 	press(m, typed("k")...)
-	if d.top != 0 {
+	if d.off != 0 {
 		t.Fatal("k does not scroll")
 	}
-	press(m, tea.KeyPressMsg{Code: tea.KeyPgDown})
-	if d.top != d.page {
-		t.Fatal("pgdn does not page")
+	press(m, kHalfDown)
+	if d.off != d.page/2 {
+		t.Fatal("ctrl+d does not scroll half a page")
 	}
-	press(m, tea.KeyPressMsg{Code: tea.KeyPgUp})
-	if d.top != 0 {
-		t.Fatal("pgup does not page")
+	press(m, kHalfUp)
+	if d.off != 0 {
+		t.Fatal("ctrl+u does not scroll half a page")
 	}
 	press(m, kEsc)
 	if len(m.dialogs) != 0 || !m.onScreen {
