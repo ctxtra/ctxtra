@@ -154,13 +154,18 @@ func clip(summary string) string {
 	if chunk.JSON.Len(summary) <= maxSummary {
 		return summary
 	}
-	n := 0
+	// The last line stays: it says where the text that is cut can be read.
+	hint := ""
+	if i := strings.LastIndex(summary, "\n"); i >= 0 && strings.HasPrefix(summary[i+1:], agent.HintPrefix) {
+		summary, hint = summary[:i], summary[i:]
+	}
+	n := chunk.JSON.Len(hint) + len("…")
 	for i, r := range summary {
-		if n += chunk.JSON.Len(string(r)); n > maxSummary-len("…") {
-			return summary[:i] + "…"
+		if n += chunk.JSON.Len(string(r)); n > maxSummary {
+			return summary[:i] + "…" + hint
 		}
 	}
-	return summary
+	return summary + hint
 }
 
 type kind int

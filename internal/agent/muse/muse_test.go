@@ -65,6 +65,20 @@ func TestLongPathsKeepErrors(t *testing.T) {
 	}
 }
 
+// Errors that alone are longer than the limit are cut before the line that
+// sends the user to the app.
+func TestLongErrorsKeepHint(t *testing.T) {
+	res := &resolve.Result{Summary: resolve.DefaultSessionMessage}
+	for i := range 3 {
+		res.Errors = append(res.Errors, &catalog.Error{Err: &yamlx.Error{Msg: fmt.Sprintf("%d %s", i, strings.Repeat("字", 400))}})
+	}
+	got := clip(agent.Summary(res))
+	b, _ := jsonorder.Marshal(got)
+	if len(b)-2 > maxSummary || !strings.HasPrefix(got, "ctxtra added nothing; 3 errors\n\n⚠ 0 字") || !strings.HasSuffix(got, "字…\n→ Run `ctxtra` in a terminal for details.") {
+		t.Fatalf("%d JSON bytes: %q", len(b)-2, got)
+	}
+}
+
 func TestLiteralOverflowName(t *testing.T) {
 	res := &resolve.Result{Summary: resolve.DefaultSessionMessage}
 	for i := 0; i < 14; i++ {

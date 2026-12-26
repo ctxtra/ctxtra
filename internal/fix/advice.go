@@ -14,10 +14,19 @@ var ctxtraCommand = regexp.MustCompile("(?i:\\brun )?`?\\bctxtra (setup|source|s
 var clauseSep = regexp.MustCompile(`; |\n|\. `)
 
 // WithoutCommand is msg without its advice to run ctxtra commands, for the
-// app, where a key fixes the problem or nothing does, and for the session
-// message, which sends the user to the app. A clause with a
-// command is left out, but for the step before ", then", "and" or ", or".
+// app, where a key fixes the problem. The app can't add a source, so a
+// message that advises to add a folder as one is kept whole.
 func WithoutCommand(msg string) string {
+	if strings.Contains(msg, "ctxtra source add --dir ") {
+		return msg
+	}
+	return WithoutAdvice(msg)
+}
+
+// WithoutAdvice is msg without any advice to run ctxtra commands, for the
+// session message, which sends the user to the app. A clause with a command
+// is left out, but for the step before ", then", "and" or ", or".
+func WithoutAdvice(msg string) string {
 	if !ctxtraCommand.MatchString(msg) {
 		return msg
 	}

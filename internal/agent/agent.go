@@ -385,12 +385,16 @@ func Summary(res *resolve.Result) string {
 	}
 	switch {
 	case problems:
-		s += "\n→ Run `ctxtra` in a terminal for details."
+		s += "\n" + HintPrefix + "Run `ctxtra` in a terminal for details."
 	case len(updates) > 0:
-		s += "\n→ Run `ctxtra` in a terminal to review them."
+		s += "\n" + HintPrefix + "Run `ctxtra` in a terminal to review them."
 	}
 	return s
 }
+
+// HintPrefix starts the last line of a session message, which sends the user
+// to the app.
+const HintPrefix = "→ "
 
 // updatesToReview are the sources with a commit to review, once each, and
 // the other notices of res.
@@ -495,7 +499,7 @@ func displayText(s string) string {
 
 // problem is msg on one line, without the commands that the message's last
 // line replaces.
-func problem(msg string) string { return fix.WithoutCommand(displayText(msg)) }
+func problem(msg string) string { return fix.WithoutAdvice(displayText(msg)) }
 
 // errorLine is e as doctor writes it, as an error line of the session
 // message that keeps what e leaves out at its end.

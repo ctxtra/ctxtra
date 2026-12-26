@@ -61,7 +61,7 @@ func TestTUIFixKinds(t *testing.T) {
 }
 
 // The app shows doctor's messages without their advice to run a ctxtra
-// command: a key fixes the problem there, or nothing does.
+// command: a key fixes the problem there.
 func TestWithoutCommand(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"team-ctx has new commits on main; run `ctxtra source update team-ctx` to review them.", "team-ctx has new commits on main"},
@@ -89,6 +89,9 @@ func TestWithoutCommand(t *testing.T) {
 			"the ctxtra MCP proxy is gone from ~/.cursor/mcp.json"},
 		{"the ctxtra MCP proxy is missing; run ctxtra setup --agent cursor", "the ctxtra MCP proxy is missing"},
 		{"team: the source has errors; see ctxtra doctor", "team: the source has errors"},
+		// The app can't add a source.
+		{"~/t/a.md is in ~/t, which has the remote github.com/acme/t and is not a trusted source; skipped. To read it live, add the folder as a dir source and trust it: ctxtra source add --dir ~/t, then ctxtra source trust NAME; to read reviewed commits: ctxtra source add --repo ~/t",
+			"~/t/a.md is in ~/t, which has the remote github.com/acme/t and is not a trusted source; skipped. To read it live, add the folder as a dir source and trust it: ctxtra source add --dir ~/t, then ctxtra source trust NAME; to read reviewed commits: ctxtra source add --repo ~/t"},
 	} {
 		if got := fix.WithoutCommand(tc.in); got != tc.want {
 			t.Errorf("WithoutCommand(%q)\n= %q\nwant %q", tc.in, got, tc.want)
