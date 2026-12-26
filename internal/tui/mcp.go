@@ -285,8 +285,8 @@ func (s *mcpScreen) goTo(msg goToMsg) tea.Cmd {
 
 func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch {
-	case key.Matches(k, keyUp) && s.more.off == 0:
-		s.sel = max(s.sel-1, 0)
+	case key.Matches(k, keyUp) && (s.more.off == 0 || s.sel < len(s.data.Servers)-1):
+		s.sel, s.more.off = max(s.sel-1, 0), 0
 		return nil, true
 	case key.Matches(k, keyDown) && s.sel < len(s.data.Servers)-1:
 		s.sel, s.more.off = s.sel+1, 0

@@ -215,6 +215,11 @@ func TestScreenScrollKeys(t *testing.T) {
 			if sel, _ := tc.at(m.screens[tc.id]); sel != 1 {
 				t.Errorf("down selects row %d", sel)
 			}
+			press(m, kHalfDown, kUp)
+			m.render()
+			if sel, _ := tc.at(m.screens[tc.id]); sel != 0 {
+				t.Errorf("up after ctrl+d selects row %d", sel)
+			}
 		})
 	}
 }
