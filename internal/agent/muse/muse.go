@@ -19,6 +19,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/state"
+	"github.com/ctxtra/ctxtra/internal/term"
 )
 
 // Agent is Muse Code.
@@ -264,7 +265,7 @@ func omitGroup(lines []string) ([]string, bool) {
 		lines = slices.Delete(lines, end-1, end)
 		end--
 	}
-	return slices.Insert(lines, end, fmt.Sprintf("%s+%d more from %s", agent.GroupIndent, count, plural(groups, "source"))), true
+	return slices.Insert(lines, end, fmt.Sprintf("%s+%d more from %s", agent.GroupIndent, count, term.Plural(groups, "source"))), true
 }
 
 // counted is the number of entries on a group's line, "  name (N)", or 0.
@@ -293,14 +294,7 @@ func omitted(line string) (int, bool) {
 // omittedGroups reads the line of omitted groups: "  +N more from G sources".
 func omittedGroups(line string) (n, groups int, ok bool) {
 	_, err := fmt.Sscanf(line, agent.GroupIndent+"+%d more from %d source", &n, &groups)
-	return n, groups, err == nil && n >= 0 && groups > 0 && line == fmt.Sprintf("%s+%d more from %s", agent.GroupIndent, n, plural(groups, "source"))
-}
-
-func plural(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
+	return n, groups, err == nil && n >= 0 && groups > 0 && line == fmt.Sprintf("%s+%d more from %s", agent.GroupIndent, n, term.Plural(groups, "source"))
 }
 
 // Delivery: Muse drops all of a hook's text, without a word, above 15,040

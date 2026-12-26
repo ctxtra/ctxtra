@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
@@ -371,7 +372,7 @@ func (s *mcpScreen) Status(p theme.Palette) (string, string) {
 			here++
 		}
 	}
-	sub := theme.Paint(fmt.Sprintf("%s · %d used here", plural(len(s.data.Servers), "server"), here), p.Sub, p.Bg, false)
+	sub := theme.Paint(fmt.Sprintf("%s · %d used here", term.Plural(len(s.data.Servers), "server"), here), p.Sub, p.Bg, false)
 	return sub, ""
 }
 

@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
@@ -603,7 +604,7 @@ func (d *reviewDialog) title(p theme.Palette, w int, name string, f reviewFocus,
 // fileCount is the number of files, at the right of the list's title: the
 // list may show only some.
 func (d *reviewDialog) fileCount(p theme.Palette) string {
-	return theme.Paint(amount(len(d.rev.Files), "file"), p.Dim, p.Panel, false)
+	return theme.Paint(term.Plural(len(d.rev.Files), "file"), p.Dim, p.Panel, false)
 }
 
 // listLen is the number of rows of the list: the overview, the files and
@@ -701,7 +702,7 @@ func (d *reviewDialog) buttonList(p theme.Palette, c color.Color) []string {
 		bs = append(bs, p.Button("d", label, false, c))
 	}
 	if d.canAccept() || d.state == reviewAccepting {
-		label := fmt.Sprintf("Accept commit · %s", amount(d.rev.Changed, "file"))
+		label := fmt.Sprintf("Accept commit · %s", term.Plural(d.rev.Changed, "file"))
 		if d.state == reviewAccepting {
 			label = "Accepting…"
 		}
@@ -873,7 +874,7 @@ func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
 	}
 	if n := len(rev.Other); n > 0 {
 		out = append(out, theme.Space(w, c))
-		para(amount(n, "changed file")+" that no binding uses: accepting accepts them too, and a file you reference later is used without review. f lists them.", p.Sub, false, 0)
+		para(term.Plural(n, "changed file")+" that no binding uses: accepting accepts them too, and a file you reference later is used without review. f lists them.", p.Sub, false, 0)
 	}
 	out = append(out, theme.Space(w, c))
 	if !rev.Summary.Empty() {
@@ -881,14 +882,6 @@ func (d *reviewDialog) preLines(p theme.Palette, w int) []string {
 		out = append(out, theme.Space(w, c))
 	}
 	return out
-}
-
-// amount is n and what, with an s unless n is 1.
-func amount(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
 }
 
 // listRow is row i of the list: the overview, a file, or the files

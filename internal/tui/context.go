@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
@@ -356,7 +357,7 @@ func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 	for _, e := range v.Entries {
 		n[e.Kind]++
 	}
-	counts := fmt.Sprintf("  %s · %s · %s     ", plural(n[Instruction], "instruction"), plural(n[Skill], "skill"), plural(n[Server], "MCP server"))
+	counts := fmt.Sprintf("  %s · %s · %s     ", term.Plural(n[Instruction], "instruction"), term.Plural(n[Skill], "skill"), term.Plural(n[Server], "MCP server"))
 	size := kilo(v.Total) + " chars · no limit"
 	if v.Limit > 0 {
 		size = kilo(v.Total) + " of " + kilo(v.Limit) + " chars"
@@ -398,7 +399,7 @@ func (s *contextScreen) body(p theme.Palette, w int) ([]string, int) {
 		}
 	}
 	if kept < n[Instruction] {
-		para(fmt.Sprintf("The session gets %d of %s.", kept, plural(n[Instruction], "instruction")), p.Warn, false)
+		para(fmt.Sprintf("The session gets %d of %s.", kept, term.Plural(n[Instruction], "instruction")), p.Warn, false)
 	}
 	for _, pr := range v.Problems {
 		para("✕ "+pr.String(), p.Err, false)
@@ -635,14 +636,6 @@ func joinLines(ls []Line) string { return strings.Join(strs(ls), ", ") }
 // sameSet reports whether a and b have the same names.
 func sameSet(a, b []string) bool {
 	return slices.Equal(slices.Compact(slices.Sorted(slices.Values(a))), slices.Compact(slices.Sorted(slices.Values(b))))
-}
-
-// plural is n and noun, with an s unless n is 1.
-func plural(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // kilo is n in thousands with one decimal: 860, 8.6k, 40k.

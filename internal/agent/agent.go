@@ -307,14 +307,14 @@ func Summary(res *resolve.Result) string {
 	var added, issues, lists []string
 	cut := false
 	if n := len(res.Files); n > 0 {
-		added = append(added, plural(n, "instruction"))
+		added = append(added, term.Plural(n, "instruction"))
 		if res.Summary.MaxInstructions > 0 {
 			list, c := summaryList("Instructions", res.Files, fileEntry, "", res.Summary.MaxInstructions)
 			lists, cut = append(lists, list), cut || c
 		}
 	}
 	if n := len(res.Skills); n > 0 {
-		added = append(added, plural(n, "skill"))
+		added = append(added, term.Plural(n, "skill"))
 		if res.Summary.MaxSkills > 0 {
 			skills := paths.Real(filepath.Join(paths.DataDir(), "skills"))
 			list, c := summaryList("Skills", res.Skills, func(h resolve.Hit) string { return h.Name }, skills, res.Summary.MaxSkills)
@@ -322,7 +322,7 @@ func Summary(res *resolve.Result) string {
 		}
 	}
 	if n := len(res.MCPServers); n > 0 {
-		added = append(added, plural(n, "MCP server"))
+		added = append(added, term.Plural(n, "MCP server"))
 		list, c := mcpList(res.MCPServers, 30)
 		lists = append(lists, list)
 		if c {
@@ -335,7 +335,7 @@ func Summary(res *resolve.Result) string {
 	// Before the dropped files, whose paths can be long: Muse cuts the end of
 	// a summary that is too long for it.
 	if n := len(res.Errors); n > 0 {
-		issues = append(issues, plural(n, "error"))
+		issues = append(issues, term.Plural(n, "error"))
 	}
 	issues = append(issues, dropped(res.Dropped, res.Namer())...)
 	approval, signIn := needSignIn(res.MCPServers)
@@ -678,13 +678,6 @@ func Names(names []string) string {
 		names = append(names[:summaryNames:summaryNames], fmt.Sprintf("+%d more", len(names)-summaryNames))
 	}
 	return strings.Join(names, ", ")
-}
-
-func plural(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
 }
 
 // Options select what Setup does.

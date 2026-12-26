@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
@@ -217,7 +218,7 @@ func (s *profilesScreen) Status(p theme.Palette) (string, string) {
 	case n == 1:
 		return "", theme.Paint("1 change not saved", p.Warn, p.Bg, true)
 	case n > 1:
-		return "", theme.Paint(plural(n, "change")+" not saved", p.Warn, p.Bg, true)
+		return "", theme.Paint(term.Plural(n, "change")+" not saved", p.Warn, p.Bg, true)
 	}
 	return "", ""
 }

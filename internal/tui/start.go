@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ctxtra/ctxtra/internal/term"
 	"github.com/ctxtra/ctxtra/internal/tui/theme"
 )
 
@@ -132,23 +133,17 @@ func (s *start) checked() (agents, skills int) {
 
 // label is the button's label: what enter does.
 func (s *start) label() string {
-	plural := func(n int, one string) string {
-		if n == 1 {
-			return "1 " + one
-		}
-		return fmt.Sprintf("%d %ss", n, one)
-	}
 	switch a, k := s.checked(); {
 	case s.running:
 		return "Setting up…"
 	case len(s.rows) == 0:
 		return "Nothing to set up"
 	case a > 0 && k > 0:
-		return "Set up " + plural(a, "agent") + " and " + plural(k, "skill")
+		return "Set up " + term.Plural(a, "agent") + " and " + term.Plural(k, "skill")
 	case a > 0:
-		return "Set up " + plural(a, "agent")
+		return "Set up " + term.Plural(a, "agent")
 	case k > 0:
-		return "Enable " + plural(k, "skill")
+		return "Enable " + term.Plural(k, "skill")
 	}
 	return "Nothing checked"
 }

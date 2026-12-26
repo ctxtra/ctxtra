@@ -10,6 +10,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/manifest"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/skillmap"
+	"github.com/ctxtra/ctxtra/internal/term"
 )
 
 func (a *app) sourceSkillsCmd() *cobra.Command {
@@ -56,7 +57,7 @@ func (s *sources) skills(name string, asJSON bool) int {
 		writeJSON(s.Out, skills, diags)
 		return 0
 	}
-	fmt.Fprintf(s.Out, "source %s: %s\n", name, plural(len(skills), "skill"))
+	fmt.Fprintf(s.Out, "source %s: %s\n", name, term.Plural(len(skills), "skill"))
 	width := 0
 	for _, sk := range skills {
 		width = max(width, len(sk.Name))
