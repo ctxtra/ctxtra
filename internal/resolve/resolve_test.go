@@ -305,13 +305,12 @@ func TestNotices(t *testing.T) {
 		t.Errorf("a session that doesn't use the source: %v", got)
 	}
 	state.Update(id, url, "branch main", func(e *state.Source) { e.Head = strings.Repeat("b", 40); e.Dismissed = strings.Repeat("b", 40) })
-	want := []string{"team has a newer commit that you didn't accept\nrun `ctxtra source update team` to review it again."}
-	if got := notices(work); !slices.Equal(got, want) {
+	if got := notices(work); len(got) != 0 {
 		t.Errorf("dismissed: %v", got)
 	}
 	// State about another branch of the repository is kept apart.
 	state.Update(id, url, "branch other", func(e *state.Source) { e.Head = strings.Repeat("d", 40); e.Dismissed = "" })
-	if got := notices(work); !slices.Equal(got, want) {
+	if got := notices(work); len(got) != 0 {
 		t.Errorf("state of another branch: %v", got)
 	}
 	// With checks disabled, a commit that an earlier check or fetch found

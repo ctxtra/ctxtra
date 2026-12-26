@@ -7,7 +7,7 @@ exec ctxtra source add --repo $GITSRV/ssssssssssssssssssssssssssssssssssssssssss
 exec sh -c 'cat bindings.yaml >> .config/ctxtra/config.yaml'
 exec ctxtra setup --agent claude-code
 runhook claude-code SessionStart dev/app
-stdout '⚠ ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss:mmmmmmmmmmmmmmmmmmmm needs approval and may need sign-in: run ctxtra mcp login ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss:mmmmmmmmmmmmmmmmmmmm"}$'
+stdout '⚠ ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss:mmmmmmmmmmmmmmmmmmmm needs approval and may need sign-in\\n→ Run `ctxtra` in a terminal for details."}$'
 
 -- bindings.yaml --
 bindings:

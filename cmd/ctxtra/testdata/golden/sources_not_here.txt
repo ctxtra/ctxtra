@@ -8,10 +8,11 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra source add --repo ~/dev/iam-ctx --name iam-dev
 [stdout]
@@ -22,6 +23,7 @@ it has no ctxtra-source.yaml; its files:
   rules.md
 sessions check iam-dev for new commits at most once an hour and tell you when there are some
 bind it, for example: ctxtra binding add iam-dev --source iam-dev --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -106,7 +108,7 @@ session folder: $WORK/notes
     unavailable source iam-dev: ~/dev/iam-ctx is not on this machine
     unavailable source dotfiles: ~/dev/dotfiles is not on this machine
 
-total: 1 files, 0 skills, {size}
+total: 1 file, 0 skills, {size}
 
 $ ctxtra source download
 [stdout]

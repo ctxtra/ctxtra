@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/ctxtra/ctxtra"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
@@ -72,7 +73,7 @@ func (b tuiBackend) InstallSkill(_ context.Context, name string) error {
 	}
 	if _, _, err := installSkill(appSources(), name); err != nil {
 		// The app never tells the user to run a command.
-		return errors.New(withoutCommand(err.Error()))
+		return errors.New(fix.WithoutCommand(err.Error()))
 	}
 	return nil
 }

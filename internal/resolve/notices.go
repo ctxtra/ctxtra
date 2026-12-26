@@ -68,7 +68,7 @@ func RemoteOf(s *config.Source) string {
 
 // updateNotices tells about the repo sources that the session uses: new
 // commits or a moved tag that the last check found, for a source with
-// update checks on, and a commit the user didn't accept.
+// update checks on. A commit the user dismissed is no notice.
 func (r *Result) updateNotices(env *Env) {
 	var st *state.State
 	for _, src := range env.Catalog.Sources() {
@@ -91,9 +91,6 @@ func (r *Result) updateNotices(env *Env) {
 			r.notice(fix.Fix{Kind: fix.Review, Arg: src.Name}, "%s: the tag %s moved to another commit\nrun `ctxtra source update %s` to review it.", src.Name, src.Ref.Name, src.Name)
 		default:
 			r.notice(fix.Fix{Kind: fix.Review, Arg: src.Name}, "%s has new commits on %s\nrun `ctxtra source update %s` to review them.", src.Name, src.Ref.Name, src.Name)
-		}
-		if info.Dismissed != "" && info.Dismissed != e.Commit {
-			r.notice(fix.Fix{Kind: fix.Review, Arg: src.Name}, "%s has a newer commit that you didn't accept\nrun `ctxtra source update %s` to review it again.", src.Name, src.Name)
 		}
 	}
 }

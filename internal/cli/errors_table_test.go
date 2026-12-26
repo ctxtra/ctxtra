@@ -214,7 +214,7 @@ func TestErrorTableReports(t *testing.T) {
 					t.Errorf("unavailable source reported as an error: %v, %s", entry.Errors, answer.SystemMessage)
 				}
 			} else {
-				if !strings.Contains(answer.SystemMessage, strconv.Itoa(len(entry.Errors))+" error") || !strings.Contains(answer.SystemMessage, "ctxtra doctor") {
+				if !strings.Contains(answer.SystemMessage, strconv.Itoa(len(entry.Errors))+" error") || !strings.Contains(answer.SystemMessage, "→ Run `ctxtra` in a terminal") {
 					t.Errorf("session message doesn't report the error: %s", answer.SystemMessage)
 				}
 				for _, want := range r.want {

@@ -38,7 +38,7 @@ runhook claude-code SessionStart notes
 exec ctxtra check-updates
 stdout '^team-ctx: new commits \(checked .*\); run `ctxtra source update team-ctx` to review them$'
 runhook claude-code SessionStart notes
-stdout '\\n\\nℹ team-ctx has new commits on main\\n  run `ctxtra source update team-ctx` to review them.'
+stdout '\\n\\nℹ Updates to review: team-ctx\\n→ Run `ctxtra` in a terminal to review them.'
 stdout 'CTXMARK-OVERVIEW'
 ! stdout 'CTXMARK-NEW'
 exec ctxtra doctor notes

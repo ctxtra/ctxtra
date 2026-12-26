@@ -8,8 +8,8 @@ exec ctxtra setup --agent claude-code
 cp missing.yaml .config/ctxtra/config.yaml
 runhook claude-code SessionStart work
 stdout 'ME_NOTES'
-stdout '1 error \(run ctxtra doctor\)'
-stdout '⚠ ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out"'
+stdout '1 error'
+stdout '⚠ ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out\\n→ Run `ctxtra` in a terminal for details."'
 grep 'binding me: ~/notes/gone.md is not a file' .local/state/ctxtra/log.jsonl
 ! exec ctxtra context explain work
 stdout '~/notes/gone.md is not a file'
@@ -30,7 +30,7 @@ stdout 'binding broken: unknown agent "claude-cod" \(known: claude-code, codex, 
 cp syntax.yaml .config/ctxtra/config.yaml
 runhook claude-code SessionStart work
 ! stdout 'ME_NOTES'
-stdout '"systemMessage":"ctxtra added nothing; 1 error \(run ctxtra doctor\)\\n\\n⚠ ~/.config/ctxtra/config.yaml: line 3: YAML syntax: .*; nothing in the file is used"'
+stdout '"systemMessage":"ctxtra added nothing; 1 error\\n\\n⚠ ~/.config/ctxtra/config.yaml: line 3: YAML syntax: .*; nothing in the file is used\\n→ Run `ctxtra` in a terminal for details."'
 ! exec ctxtra doctor work
 stdout '~/.config/ctxtra/config.yaml: line 3: YAML syntax'
 
@@ -58,11 +58,11 @@ stdout 'binding folder-ex: clients/\*\* is a relative folder'
 # More errors than the message names: the first three, then how many more.
 cp many.yaml .config/ctxtra/config.yaml
 runhook claude-code SessionStart work
-stdout '4 errors \(run ctxtra doctor\)'
+stdout '4 errors'
 stdout 'binding a: ~/notes/a.md is not a file'
 stdout 'binding c: ~/notes/c.md is not a file'
 ! stdout 'binding d:'
-stdout '⚠ 1 more error \(run ctxtra doctor\)"'
+stdout '⚠ 1 more error\\n→ Run `ctxtra` in a terminal for details."'
 
 -- notes/me.md --
 ME_NOTES

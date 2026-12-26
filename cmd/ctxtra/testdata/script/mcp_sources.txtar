@@ -35,7 +35,7 @@ stderr 'needs your terminal'
 ! exists .local/state/ctxtra/mcp/approval/work%3Abuild.json
 exec ctxtra setup --agent claude-code
 runhook claude-code SessionStart dev/app
-stdout 'work:build needs approval: run ctxtra mcp approve work:build'
+stdout 'work:build needs approval'
 
 # A decline is remembered, but does not grant connection permission.
 stdin no.txt

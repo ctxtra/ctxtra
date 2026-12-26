@@ -14,6 +14,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/edit"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/lock"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
@@ -36,7 +37,7 @@ func (b tuiBackend) sourcesData(env *resolve.Env) tui.SourcesData {
 	for _, cs := range env.Catalog.Sources() {
 		src := cs.Source
 		// A name the config can't use is kept as written: escaped.
-		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(withoutCommand(cs.Why))}
+		r := tui.Source{Name: tui.NewLine(src.Name).String(), Dir: src.Dir != "", Why: tui.NewLine(fix.WithoutCommand(cs.Why))}
 		u := env.Config.SourceUses(src.Name)
 		r.Removal = removal(src, u)
 		for _, b := range u.Bindings {
@@ -229,14 +230,14 @@ func (b tuiBackend) SourceSkills(_ context.Context, name string) (*tui.SourceOff
 	}
 	skills, diags, err := sourceSkills(env, name)
 	if err != nil {
-		return nil, errors.New(withoutCommand(err.Error()))
+		return nil, errors.New(fix.WithoutCommand(err.Error()))
 	}
 	out := &tui.SourceOffer{}
 	for _, sk := range skills {
 		out.Skills = append(out.Skills, tui.OfferedSkill{Name: tui.NewLine(sk.Name), Description: tui.NewLine(sk.Description)})
 	}
 	for _, d := range diags {
-		out.Notes = append(out.Notes, tui.OfferNote{Severity: severities[d.Severity], Text: tui.NewLine(withoutCommand(d.Message))})
+		out.Notes = append(out.Notes, tui.OfferNote{Severity: severities[d.Severity], Text: tui.NewLine(fix.WithoutCommand(d.Message))})
 	}
 	return out, nil
 }
@@ -559,7 +560,7 @@ func (b tuiBackend) Download(ctx context.Context, name string) (tui.Line, error)
 			msg = done
 		}
 		msg = strings.TrimPrefix(msg, "ctxtra source download: ")
-		return tui.Line{}, errors.New(withoutCommand(strings.TrimPrefix(msg, name+": ")))
+		return tui.Line{}, errors.New(fix.WithoutCommand(strings.TrimPrefix(msg, name+": ")))
 	}
 	return tui.NewLine(done), nil
 }

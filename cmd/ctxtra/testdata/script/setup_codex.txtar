@@ -3,7 +3,7 @@
 
 exec ctxtra setup --agent codex
 stdout '^ctxtra is set up for Codex:$'
-stdout '^The next time you start Codex, it might ask you to review the newly installed hooks\. Please review them to ensure a smooth integration\.$'
+stdout '^Codex runs the hooks only after you trust them: '
 grep '"statusMessage": "ctxtra: personal instructions"' .codex/hooks.json
 grep '"additionalContextLimit": 250000' .codex/hooks.json
 grep 'other-tool session-start' .codex/hooks.json

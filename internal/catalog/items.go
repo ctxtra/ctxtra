@@ -253,7 +253,10 @@ func (c *Catalog) glob(fsys fs.FS, root, pattern, ref string, kind Kind, live bo
 		if len(t.skipped) > 0 {
 			return nil, t.skipped
 		}
-		full := paths.Tilde(filepath.Join(root, filepath.FromSlash(pattern)))
+		full := ref
+		if live {
+			full = paths.Tilde(filepath.Join(root, filepath.FromSlash(pattern)))
+		}
 		if kind == Skills && t.isDir(pattern) {
 			// A folder without a SKILL.md is the parent of the skill
 			// folders in it.

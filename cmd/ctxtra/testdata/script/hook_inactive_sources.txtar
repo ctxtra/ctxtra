@@ -7,10 +7,10 @@ gitrepo srv/gone
 exec ctxtra setup --agent claude-code
 runhook claude-code SessionStart notes
 stdout 'CTXMARK-ME'
-stdout '3 errors \(run ctxtra doctor\)'
-stdout '⚠ source team: ctxtra.lock has no accepted commit of it; run ctxtra source update team'
-stdout '⚠ source moved: ctxtra.lock has a commit accepted for another branch, tag or rev; run ctxtra source update moved to review it'
-stdout '⚠ source gone: the accepted commit 1111111 is not downloaded on this machine; run ctxtra source download'
+stdout '3 errors'
+stdout '⚠ source team: ctxtra.lock has no accepted commit of it\\n'
+stdout '⚠ source moved: ctxtra.lock has a commit accepted for another branch, tag or rev\\n'
+stdout '⚠ source gone: the accepted commit 1111111 is not downloaded on this machine\\n'
 
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1

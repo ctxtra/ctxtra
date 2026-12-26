@@ -85,21 +85,18 @@ func TestNoNoticesAfterSetup(t *testing.T) {
 	wantNotices(t, "go run")
 }
 
-// Each problem with a setup is one notice, which names the agent in the
+// Each problem with a setup is one notice, which names its agents in the
 // command that repairs it.
 func TestNotices(t *testing.T) {
 	h, bin := noticeHome(t)
 	gone := filepath.Join(h, "gone", "ctxtra")
 	setUp(t, gone, "claude-code")
-	wantNotices(t, "missing binary", "claude-code: the hooks run ~/gone/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code", "claude-code: the ctxtra MCP proxy runs ~/gone/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code")
+	wantNotices(t, "missing binary", "claude-code runs ~/gone/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code")
 
 	other := fakeBin(t, filepath.Join(h, "other", "ctxtra"))
 	setUp(t, other, "claude-code", "codex")
 	wantNotices(t, "other binary",
-		"claude-code: the hooks run ~/other/ctxtra, not this ctxtra (~/bin/ctxtra); to switch, run ctxtra setup --agent claude-code",
-		"claude-code: the ctxtra MCP proxy runs ~/other/ctxtra, not this ctxtra (~/bin/ctxtra); to switch, run ctxtra setup --agent claude-code",
-		"codex: the hooks run ~/other/ctxtra, not this ctxtra (~/bin/ctxtra); to switch, run ctxtra setup --agent codex (Codex will then ask you to trust the hooks again)",
-		"codex: the ctxtra MCP proxy runs ~/other/ctxtra, not this ctxtra (~/bin/ctxtra); to switch, run ctxtra setup --agent codex")
+		"claude-code and codex run ~/other/ctxtra, not this ctxtra (~/bin/ctxtra); to switch, run ctxtra setup --agent claude-code --agent codex (Codex will then ask you to trust the hooks again)")
 
 	setUp(t, bin, "claude-code", "codex", "hermes-agent", "dsh")
 	wantNotices(t, "Hermes not enabled", "hermes-agent: the ctxtra plugin is installed but not enabled; run hermes plugins enable ctxtra")
@@ -231,14 +228,14 @@ func TestSetupRecord(t *testing.T) {
 func TestNoticesFollowCommands(t *testing.T) {
 	h, _ := noticeHome(t)
 	setUp(t, filepath.Join(h, "gone", "ctxtra"), "claude-code")
-	notice := "claude-code: the hooks run ~/gone/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code\n"
+	notice := "claude-code runs ~/gone/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code\n"
 	for _, args := range [][]string{{"version"}, {"help"}, {"--help"}, {"hook", "claude-code", "SessionStart"}, {"nonsense"},
 		{"context", "files", "--help"}, {"source"}, {"completion", "bash"}, {"import"}, {"import", "--start", "codex"}} {
 		if _, _, errOut := run(args...); strings.Contains(errOut, notice) {
 			t.Errorf("%v: %q", args, errOut)
 		}
 	}
-	if code, _, errOut := run("context", "files", h); code != 0 || errOut != notice+"claude-code: the ctxtra MCP proxy runs ~/gone/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code\n" {
+	if code, _, errOut := run("context", "files", h); code != 0 || errOut != notice {
 		t.Errorf("context files: %d %q", code, errOut)
 	}
 	if code, out, errOut := run("doctor", h); code != 1 || !strings.Contains(out, "\n    the hooks run ~/gone/ctxtra, which doesn't exist") || strings.Contains(errOut, notice) {
@@ -364,8 +361,7 @@ func TestMCPNotices(t *testing.T) {
 	wantNotices(t, "set up")
 	other := fakeBin(t, filepath.Join(h, "other", "ctxtra"))
 	running = func() string { return other }
-	wantNotices(t, "another binary", "claude-code: the hooks run ~/bin/ctxtra, not this ctxtra (~/other/ctxtra); to switch, run ctxtra setup --agent claude-code",
-		"claude-code: the ctxtra MCP proxy runs ~/bin/ctxtra, not this ctxtra (~/other/ctxtra); to switch, run ctxtra setup --agent claude-code")
+	wantNotices(t, "another binary", "claude-code runs ~/bin/ctxtra, not this ctxtra (~/other/ctxtra); to switch, run ctxtra setup --agent claude-code")
 	running = func() string { return bin }
 	testenv.Write(t, filepath.Join(h, ".claude.json"), "{}")
 	wantNotices(t, "gone", "claude-code: the ctxtra MCP proxy is gone from ~/.claude.json; if that wasn't on purpose, run ctxtra setup --agent claude-code; if it was, ctxtra setup --remove --agent claude-code stops this notice")

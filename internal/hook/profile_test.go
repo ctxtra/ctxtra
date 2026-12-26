@@ -168,7 +168,7 @@ func TestHookShowingTheActiveProfiles(t *testing.T) {
 			t.Errorf("text: %q", text)
 		}
 		want := `CTXTRA_PROFILES: "on call" is not a valid profile name`
-		if !strings.Contains(msg, "; 1 error (run ctxtra doctor)\nProfiles: iam (from CTXTRA_PROFILES)\n") || !strings.Contains(msg, "\n⚠ "+want) {
+		if !strings.Contains(msg, "; 1 error\nProfiles: iam (from CTXTRA_PROFILES)\n") || !strings.Contains(msg, "\n⚠ "+want) {
 			t.Errorf("message: %q", msg)
 		}
 		if e := lastEntry(t, h); len(e.Errors) != 1 || !strings.HasPrefix(e.Errors[0], want) {
@@ -187,7 +187,7 @@ func TestHookShowingTheActiveProfiles(t *testing.T) {
 		h, dir := profileSession(t)
 		testenv.Write(t, filepath.Join(h, ".local/state/ctxtra/profiles.json"), "iam")
 		text, msg := codexRun(t, dir, "SessionStart", "s1", "startup")
-		if len(rules(text)) != 0 || !strings.HasPrefix(msg, "ctxtra added nothing; 1 error (run ctxtra doctor)\nProfiles: none\n\n⚠ ~/.local/state/ctxtra/profiles.json is not a valid profile selection: ") {
+		if len(rules(text)) != 0 || !strings.HasPrefix(msg, "ctxtra added nothing; 1 error\nProfiles: none\n\n⚠ ~/.local/state/ctxtra/profiles.json is not a valid profile selection: ") {
 			t.Errorf("%q %q", text, msg)
 		}
 	})

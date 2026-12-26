@@ -8,10 +8,11 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra source add --repo https://127.0.0.1:{port}/agent-context --subdir teams/billing
 [stdout]
@@ -41,6 +42,7 @@ sessions check agent-context-billing for new commits at most once an hour and te
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 skills: 1 skill; ctxtra source skills agent-context-billing lists them
 bind it, for example: ctxtra binding add agent-context-billing --source agent-context-billing --skill invoice
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -74,6 +76,7 @@ it has no ctxtra-source.yaml; its files:
 sessions check agent-context-obs for new commits at most once an hour and tell you when there are some
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 bind it, for example: ctxtra binding add agent-context-obs --source agent-context-obs --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -179,6 +182,7 @@ $ ctxtra check-updates
 [stdout]
 agent-context-billing: new commits (checked {time}); run `ctxtra source update agent-context-billing` to review them
 agent-context-obs: no new commits (checked {time})
+or run `ctxtra` in a terminal to review updates
 [state.json]
 {
   "sources": {
@@ -266,8 +270,7 @@ MCP definition agent-context-billing:ledger:
 nothing changed under teams/billing
 accepted agent-context-billing {commit 1:7} (ctxtra.lock updated)
 [stderr]
-Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+Accept? [y/N] claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -315,7 +318,7 @@ sources:
 
 $ runhook claude-code SessionStart notes
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Skills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 skill; 1 error (run ctxtra doctor)\nSkills:\n  agent-context-billing\n  - invoice\n\n⚠ source agent-context-obs: ctxtra.lock has a commit accepted for another branch, tag or rev; run ctxtra source update agent-context-obs to review it"}
+{"hookSpecificOutput":{"additionalContext":"Skills added by ctxtra for this session. Each skill is a folder with a SKILL.md file of instructions for one kind of task. These skills are not installed in your agent: your skill tool and slash commands can't load them. To use one, read its SKILL.md at the location below with your file-reading tool. When a task matches a skill's description, or an instruction names one of these skills, read its SKILL.md before you start and follow it. When a SKILL.md references a relative path, resolve it against the skill's folder (the folder of SKILL.md).\n\n<available_skills>\n  <skill>\n    <name>invoice</name>\n    <description>Invoices.</description>\n    <location>$WORK/.local/share/ctxtra/store/{id agent-context-billing:teams/billing}/{commit 1}/skills/invoice/SKILL.md</location>\n  </skill>\n</available_skills>","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 skill; 1 error\nSkills:\n  agent-context-billing\n  - invoice\n\n⚠ source agent-context-obs: ctxtra.lock has a commit accepted for another branch, tag or rev\n→ Run `ctxtra` in a terminal for details."}
 
 $ ctxtra context files notes
 [exit 1]

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/profile"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/testenv"
@@ -445,7 +446,7 @@ func TestContextProblemsWithoutCommands(t *testing.T) {
 		"remotes changed; it is not read until you run `ctxtra source trust team` again",
 		"repository is untrusted; to read it live, run `ctxtra source trust team`; to read reviewed commits, use a repo source: `ctxtra source add --repo URL`",
 	} {
-		if got := withoutCommand(text); strings.Contains(got, "ctxtra ") {
+		if got := fix.WithoutCommand(text); strings.Contains(got, "ctxtra ") {
 			t.Fatal(got)
 		}
 	}

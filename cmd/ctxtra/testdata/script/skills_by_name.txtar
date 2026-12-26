@@ -90,7 +90,7 @@ stdout '"severity": "error",\s+"message": "source vercel: the accepted commit ha
 ! exec ctxtra source skills nope --json
 stdout '"message": "no source named nope"'
 runhook claude-code SessionStart notes
-stdout 'vercel:deploy: source vercel: the accepted commit has no skill map yet; run `?ctxtra source download`?'
+stdout 'vercel:deploy: source vercel: the accepted commit has no skill map yet'
 stdout '\.claude/skills/deploy/SKILL.md'
 exec ctxtra source download
 runhook claude-code SessionStart notes

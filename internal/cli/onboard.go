@@ -20,12 +20,13 @@ func onboard(stdio IO, agents []string, prompts bool) int {
 		return 1
 	}
 	term.Fprintf(stdio.Out, term.Bold, "Let's get started with ctxtra\n")
-	fmt.Fprintln(stdio.Out, "First, we'll add hooks to your agents' user-level configs so new sessions get your instructions and skills. Each changed file is backed up first.")
-	if code := setupHooks(stdio, setup.Options{Agents: agents, Options: agent.Options{DryRun: true}}); code != 0 {
+	fmt.Fprint(stdio.Out, "ctxtra adds hooks to your agents' configs, so that new sessions get your\ninstructions and skills. It backs up each file before it changes it.\n\n")
+	if code := setupHooks(stdio, setup.Options{Agents: agents, Options: agent.Options{DryRun: true}}, reportPlan); code != 0 {
 		return code
 	}
 	// Share the reader so buffered answers aren't lost between steps.
 	in := bufio.NewReader(stdio.In)
+	fmt.Fprintln(stdio.Out)
 	term.Fprintf(stdio.Err, term.Bold, "Install hooks and continue? [Y/n] ")
 	ok, err := onboardConfirm(in)
 	if err != nil {
@@ -37,7 +38,7 @@ func onboard(stdio IO, agents []string, prompts bool) int {
 		return 0
 	}
 	fmt.Fprintln(stdio.Out)
-	if code := setupHooks(stdio, setup.Options{Agents: agents}); code != 0 {
+	if code := setupHooks(stdio, setup.Options{Agents: agents}, reportResult); code != 0 {
 		return code
 	}
 	if _, _, err := importCandidates(); err != nil {
@@ -46,9 +47,9 @@ func onboard(stdio IO, agents []string, prompts bool) int {
 	}
 	for _, offer := range []struct{ name, title, about string }{
 		{skill.Base, "Your agents can set up ctxtra for you",
-			"ctxtra comes with a skill that makes getting started easy. Your agents can create your bindings, change your config, and bring the instructions you already have into ctxtra."},
+			"With the ctxtra skill, your agents can create bindings, change your config and\nmove the instructions you already have into ctxtra."},
 		{follow, "Work across multiple projects in one session?",
-			"The ctxtra-follow skill helps your agent pick up the instructions and skills you've configured for each project as your work moves between them."},
+			"With the ctxtra-follow skill, an agent whose work moves to another project gets\nyour instructions and skills for that project too."},
 	} {
 		if systemSkillReady(offer.name) {
 			continue
@@ -76,6 +77,8 @@ func onboard(stdio IO, agents []string, prompts bool) int {
 
 func onboardImport(stdio IO, in *bufio.Reader) int {
 	if hasInstructions() {
+		onboardSeparator(stdio.Out)
+		onboardDone(stdio)
 		return 0
 	}
 	files, launchers, err := importCandidates()
@@ -85,7 +88,7 @@ func onboardImport(stdio IO, in *bufio.Reader) int {
 	}
 	onboardSeparator(stdio.Out)
 	if len(files) == 0 {
-		fmt.Fprintln(stdio.Out, "Your agents have no existing instruction files to import. New agent sessions will use ctxtra.")
+		onboardDone(stdio)
 		return 0
 	}
 	term.Fprintf(stdio.Out, term.Bold, "Your agents have instruction files of their own:\n")
@@ -96,15 +99,17 @@ func onboardImport(stdio IO, in *bufio.Reader) int {
 		return 1
 	}
 	if !systemSkillReady(skill.Base) {
-		fmt.Fprintln(stdio.Out, "Agent-assisted import needs the ctxtra skill. To install it later: ctxtra skill install ctxtra")
+		fmt.Fprintln(stdio.Out, "An agent can move them into ctxtra with the ctxtra skill. To install it later: ctxtra skill install ctxtra")
 	}
 	if !systemSkillReady(skill.Base) || len(launchers) == 0 {
-		fmt.Fprintln(stdio.Out, "To bring these into ctxtra later, run ctxtra import native.")
+		fmt.Fprint(stdio.Out, "To move them into ctxtra later, run ctxtra import native.\n\n")
+		onboardDone(stdio)
 		return 0
 	}
-	fmt.Fprint(stdio.Out, `An agent can move them into ctxtra, so that all your agents get them: it merges
-the rules that repeat and shows you the result. ctxtra backs the files up
-first; the agent empties them only if you agree.
+	fmt.Fprint(stdio.Out, `
+An agent can move them into ctxtra, so that all your agents get them. ctxtra
+backs the files up first, and the agent empties them only if you agree.
+
 `)
 	term.Fprintf(stdio.Err, term.Bold, "Start an agent to help with this now? [Y/n] ")
 	ok, err := onboardConfirm(in)
@@ -113,7 +118,8 @@ first; the agent empties them only if you agree.
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(stdio.Out, "Not started. To do it later: ctxtra import native")
+		fmt.Fprint(stdio.Out, "Not started. To do it later: ctxtra import native\n\n")
+		onboardDone(stdio)
 		return 0
 	}
 	chosen := 0
@@ -129,7 +135,8 @@ first; the agent empties them only if you agree.
 				fmt.Fprintf(stdio.Err, "ctxtra onboard: %v\n", err)
 				return 1
 			}
-			fmt.Fprintln(stdio.Out, "Not started. To do it later: ctxtra import native")
+			fmt.Fprint(stdio.Out, "Not started. To do it later: ctxtra import native\n\n")
+			onboardDone(stdio)
 			return 0
 		}
 		if answer = strings.TrimSpace(answer); answer != "" {
@@ -142,6 +149,12 @@ first; the agent empties them only if you agree.
 		}
 	}
 	return runImport(stdio, launchers[chosen].Name(), false, true)
+}
+
+// onboardDone ends an onboarding that starts no agent.
+func onboardDone(stdio IO) {
+	term.Fprintf(stdio.Out, term.Green, "You're set up.\n")
+	fmt.Fprintln(stdio.Out, "Start an agent as usual, or run `ctxtra` to see and change your setup.")
 }
 
 // EOF is not consent, even if it follows an unfinished answer.

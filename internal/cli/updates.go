@@ -77,7 +77,7 @@ func (a *app) checkUpdates(env *resolve.Env) int {
 		return 0
 	}
 	results, werr := update.Run(context.Background(), checks, a.version, nil)
-	n := 0
+	n, review := 0, false
 	if werr != nil {
 		fmt.Fprintf(a.Err, "ctxtra check-updates: can't save the results in %s, so sessions won't show them: %v\n", paths.Tilde(state.Path()), werr)
 		n = 1
@@ -107,6 +107,10 @@ func (a *app) checkUpdates(env *resolve.Env) int {
 			accepted = le.Commit
 		}
 		fmt.Fprintf(a.Out, "%s: %s\n", src.Name, checkStatus(src, accepted, e))
+		review = review || e.New(accepted)
+	}
+	if review {
+		fmt.Fprintln(a.Out, "or run `ctxtra` in a terminal to review updates")
 	}
 	return n
 }

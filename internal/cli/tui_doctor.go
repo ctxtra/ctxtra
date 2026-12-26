@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -51,12 +50,12 @@ func doctorData(rep *doctorReport) tui.DoctorData {
 		if it.Fix.Kind == fix.Review || it.Severity != "error" && !warning && f.Action == tui.FixNone {
 			continue
 		}
-		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(withoutCommand(it.Message)), Fix: f}
+		ti := tui.Issue{Error: it.Severity == "error", Message: tui.NewLine(fix.WithoutCommand(it.Message)), Fix: f}
 		for _, a := range it.Agents {
 			ti.Agents = append(ti.Agents, tui.NewLine(a))
 		}
 		for _, l := range it.Details {
-			ti.Details = append(ti.Details, tui.NewLine(withoutCommand(l)))
+			ti.Details = append(ti.Details, tui.NewLine(fix.WithoutCommand(l)))
 		}
 		d.Issues = append(d.Issues, ti)
 	}
@@ -101,7 +100,7 @@ func (b tuiBackend) RunFix(ctx context.Context, f tui.Fix) (tui.Text, error) {
 	case fix.Setup:
 		return b.SetupAgent(ctx, f.Name)
 	case fix.SetupAll:
-		code = setupHooks(stdio, setup.Options{})
+		code = setupHooks(stdio, setup.Options{}, reportAll)
 	case fix.Download:
 		s := newSources(stdio)
 		s.ctx = ctx
@@ -116,75 +115,12 @@ func (b tuiBackend) RunFix(ctx context.Context, f tui.Fix) (tui.Text, error) {
 	return commandResult(out.String(), code)
 }
 
-// ctxtraCommand is advice to run a ctxtra command that fixes a problem:
-// "run `ctxtra source download`", "ctxtra setup writes it again", "see
-// ctxtra doctor". Commands are lowercase: "the ctxtra MCP proxy" is none.
-var ctxtraCommand = regexp.MustCompile("(?i:\\brun )?`?\\bctxtra (setup|source|skill|mcp|profile|doctor)([ `]|$)")
-
-// clauseSep separates the clauses of a message.
-var clauseSep = regexp.MustCompile(`; |\n|\. `)
-
-// withoutCommand is msg without its advice to run ctxtra commands, for the
-// app: there a key fixes the problem, or nothing does. A clause with a
-// command is left out, but for the step before ", then", "and" or ", or".
-func withoutCommand(msg string) string {
-	if !ctxtraCommand.MatchString(msg) {
-		return msg
-	}
-	var clauses, seps []string
-	last := 0
-	for _, l := range clauseSep.FindAllStringIndex(msg, -1) {
-		clauses, seps = append(clauses, msg[last:l[0]]), append(seps, msg[l[0]:l[1]])
-		last = l[1]
-	}
-	clauses = append(clauses, msg[last:])
-	var b strings.Builder
-	for i, c := range clauses {
-		if at := adviceAt(c); at >= 0 {
-			c = stepBefore(c[:at])
-		}
-		if c == "" {
-			continue
-		}
-		if b.Len() > 0 {
-			b.WriteString(seps[i-1])
-		}
-		b.WriteString(c)
-	}
-	if b.Len() == 0 {
-		return msg
-	}
-	return b.String()
-}
-
-// adviceAt is where clause c advises a ctxtra command, -1 for nowhere: "a
-// hook that doesn't run ctxtra mcp proxy" says what is wrong.
-func adviceAt(c string) int {
-	for _, loc := range ctxtraCommand.FindAllStringIndex(c, -1) {
-		if !strings.HasSuffix(c[:loc[0]], "doesn't ") {
-			return loc[0]
-		}
-	}
-	return -1
-}
-
-// stepBefore is what lead asks to do before a command: "delete it" of
-// "delete it, then "; "" when it asks nothing else.
-func stepBefore(lead string) string {
-	for _, link := range []string{", then ", " and ", ", or ", " with "} {
-		if s, ok := strings.CutSuffix(lead, link); ok {
-			return s
-		}
-	}
-	return ""
-}
-
 // commandResult is what a command printed, and an error when it failed:
 // its last line. Advice to run ctxtra commands is left out.
 func commandResult(out string, code int) (tui.Text, error) {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	for i, l := range lines {
-		lines[i] = withoutCommand(l)
+		lines[i] = fix.WithoutCommand(l)
 	}
 	if code == 0 {
 		return tui.NewText(strings.Join(lines, "\n")), nil
@@ -227,7 +163,7 @@ func failedRuns(dir string, reported map[string]bool) []tui.HookRun {
 		when, _ := time.Parse(time.RFC3339, e.Ts)
 		r := tui.HookRun{When: when, Agent: tui.NewLine(e.Harness), Event: tui.NewLine(e.Event), Folder: tui.NewLine(paths.Tilde(e.Dir))}
 		for _, m := range errs {
-			r.Errors = append(r.Errors, tui.NewLine(withoutCommand(m)))
+			r.Errors = append(r.Errors, tui.NewLine(fix.WithoutCommand(m)))
 		}
 		out = append(out, r)
 	}

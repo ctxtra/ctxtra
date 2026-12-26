@@ -15,14 +15,27 @@ import (
 var binary = setup.Binary
 
 func setupCmd(stdio IO, o setup.Options) int {
-	code := setupHooks(stdio, o)
+	code := setupHooks(stdio, o, reportAll)
 	if code == 0 && !o.Remove && !o.DryRun {
 		nextSteps(stdio)
 	}
 	return code
 }
 
-func setupHooks(stdio IO, o setup.Options) int {
+// setupView is what setupHooks prints.
+type setupView int
+
+const (
+	reportAll setupView = iota
+	// reportPlan leaves out the steps for after the setup: it comes before
+	// onboard's question.
+	reportPlan
+	// reportResult leaves out what the plan showed: the files, and the
+	// warnings about the binary.
+	reportResult
+)
+
+func setupHooks(stdio IO, o setup.Options, view setupView) int {
 	if !o.Remove {
 		bin, warnings, err := binary()
 		if err != nil {
@@ -30,8 +43,10 @@ func setupHooks(stdio IO, o setup.Options) int {
 			return 1
 		}
 		o.Binary = bin
-		for _, w := range warnings {
-			fmt.Fprintln(stdio.Err, "warning:", w)
+		if view != reportResult {
+			for _, w := range warnings {
+				term.Fprintf(stdio.Err, term.Yellow, "warning: %s\n", w)
+			}
 		}
 	}
 	mcp, err := setup.LoadMCP()
@@ -44,13 +59,15 @@ func setupHooks(stdio IO, o setup.Options) int {
 		fmt.Fprintf(stdio.Err, "ctxtra setup: %v\n", err)
 		return 1
 	}
-	setupReport(stdio, o, r)
+	setupReport(stdio, o, r, view != reportResult || len(r.Errors) > 0)
 	for _, w := range r.Warnings {
 		term.Fprintf(stdio.Err, term.Yellow, "warning: %s\n", w)
 	}
-	for _, n := range r.Notes {
-		fmt.Fprintln(stdio.Out)
-		term.Fprintf(stdio.Out, term.Yellow, "%s\n", n)
+	if view != reportPlan {
+		for _, n := range r.Notes {
+			fmt.Fprintln(stdio.Out)
+			term.Fprintf(stdio.Out, term.Yellow, "%s\n", n)
+		}
 	}
 	for _, e := range r.Errors {
 		term.Fprintf(stdio.Err, term.Red, "%s\n", e)
@@ -67,8 +84,8 @@ func setupHooks(stdio IO, o setup.Options) int {
 }
 
 // setupReport says what setup did for the agents without an error, and
-// lists the files it changed, by agent.
-func setupReport(stdio IO, o setup.Options, r setup.Report) {
+// lists the files it changed, by agent, when files is set.
+func setupReport(stdio IO, o setup.Options, r setup.Report, files bool) {
 	var ok []string
 	width := 0
 	for _, a := range r.Agents {
@@ -100,8 +117,16 @@ func setupReport(stdio IO, o setup.Options, r setup.Report) {
 	default:
 		head = "ctxtra is already set up for " + agents + "."
 	}
+	if !files {
+		if s, ok := strings.CutSuffix(head, ":"); ok {
+			head = s + "."
+		}
+	}
 	if head != "" {
 		term.Fprintf(stdio.Out, term.Bold, "%s\n", head)
+	}
+	if !files {
+		return
 	}
 	for _, a := range r.Agents {
 		title := a.Delivery().Title
@@ -129,23 +154,23 @@ const follow = "ctxtra-follow"
 func nextSteps(stdio IO) {
 	var steps [][2]string
 	if !systemSkillReady(skill.Base) {
-		steps = append(steps, [2]string{"ctxtra skill install ctxtra", "let your agents set up and change ctxtra for you"})
+		steps = append(steps, [2]string{"ctxtra skill install ctxtra", "let your agents set up ctxtra for you"})
 	}
 	if !systemSkillReady(follow) {
-		steps = append(steps, [2]string{"ctxtra skill install " + follow, "agents get your bindings for other folders they work in"})
+		steps = append(steps, [2]string{"ctxtra skill install " + follow, "give agents your context for other folders they work in"})
 	}
 	if !hasInstructions() {
 		if files, _, err := importCandidates(); err == nil && len(files) > 0 {
-			steps = append(steps, [2]string{"ctxtra import native", "bring the instruction files your agents have of their own into ctxtra"})
+			steps = append(steps, [2]string{"ctxtra import native", "move your agents' own instruction files into ctxtra"})
 		}
 	}
 	if len(steps) == 0 {
 		return
 	}
 	fmt.Fprintln(stdio.Out)
-	fmt.Fprintln(stdio.Out, "For guided setup, run ctxtra onboard.")
 	term.Fprintf(stdio.Out, term.Bold, "Next:\n")
 	for _, s := range steps {
 		fmt.Fprintf(stdio.Out, "  %-34s %s\n", s[0], s[1])
 	}
+	fmt.Fprintln(stdio.Out, "\nTo be guided through these, run `ctxtra onboard`.")
 }

@@ -33,7 +33,7 @@ stdout 'work:linear'
 stdout 'needs sign-in'
 exec ctxtra setup --agent claude-code
 runhook claude-code SessionStart dev/app
-stdout 'work:linear needs sign-in: run ctxtra mcp login work:linear'
+stdout 'work:linear needs sign-in'
 ! stdout 'run ctxtra mcp login linear'
 
 -- yes.txt --

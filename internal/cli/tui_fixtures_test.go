@@ -19,6 +19,7 @@ import (
 	"github.com/rogpeppe/go-internal/txtar"
 
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/source"
 	"github.com/ctxtra/ctxtra/internal/testenv"
@@ -237,7 +238,7 @@ func compareSource(r tui.Source, i sourceInfo) []string {
 	differ("name", r.Name, i.Name)
 	differ("dir", r.Dir, i.Kind == "dir")
 	differ("location", r.Location.String(), tui.NewLine(i.Location).String())
-	differ("why", r.Why.String(), tui.NewLine(withoutCommand(i.Why)).String())
+	differ("why", r.Why.String(), tui.NewLine(fix.WithoutCommand(i.Why)).String())
 	follows := "live"
 	switch {
 	case i.Branch != "":

@@ -9,6 +9,18 @@
   arrows select a row and the other keys scroll the text. `pgup`, `pgdn`, `home`, `end`, and `space` and `b`
   for paging no longer work.
 - In a review, `D` dismisses the commit instead of `d`, so that a missed `ctrl` in `ctrl+d` doesn't dismiss it.
+- The session message is shorter. One line names all sources with updates to review, errors and servers that need
+  approval or sign-in no longer come with commands, and the last line sends you to the app: run `ctxtra` in a
+  terminal. `ctxtra doctor` still names the command for each.
+- After you decline an update, sessions no longer repeat that you didn't accept it. `ctxtra doctor`,
+  `ctxtra source list` and the app still show it.
+- An error about a file or skill missing in a repo source names it as `SOURCE:PATH`, not by its path in ctxtra's store.
+- When several agents run a missing or another ctxtra, commands print one notice with one command for all of
+  them, not two for each agent.
+- `ctxtra onboard` lists the files it changes once, and ends with what to do next. Setup says that Codex runs the
+  hooks only after you trust them.
+- `ctxtra source add` and `ctxtra check-updates` also point to the app.
+- `ctxtra doctor` no longer has a note about an old `~/.ctxtra` folder.
 
 ## v0.8.6
 

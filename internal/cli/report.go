@@ -678,9 +678,9 @@ func (r report) explain(dir string, asJSON bool) int {
 			fmt.Fprintf(r.Out, "  %s\n", n)
 		}
 	}
-	fmt.Fprintf(r.Out, "\ntotal: %d files, %d skills, %d chars (about %d tokens)", len(res.Files), len(res.Skills), total, total/4)
+	fmt.Fprintf(r.Out, "\ntotal: %s, %s, %d chars (about %d tokens)", term.Plural(len(res.Files), "file"), term.Plural(len(res.Skills), "skill"), total, total/4)
 	if n := len(res.MCPServers); n > 0 {
-		fmt.Fprintf(r.Out, ", %d MCP servers", n)
+		fmt.Fprintf(r.Out, ", %s", term.Plural(n, "MCP server"))
 	}
 	if res.MaxChars > 0 {
 		fmt.Fprintf(r.Out, ", max-ctx-chars %d", res.MaxChars)

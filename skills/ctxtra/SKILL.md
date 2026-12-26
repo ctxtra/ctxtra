@@ -19,7 +19,7 @@ Before writing config, read the installed binary's rules, which change between v
 - `ctxtra help config`: the config format, `location`, sources and trust, updates, limits.
 - `ctxtra help scenarios`: use cases, and what ctxtra protects from.
 - `ctxtra help agents`: what differs between agents: size limits, resumed sessions, subagents.
-- `ctxtra help`, `ctxtra help COMMAND`: the commands and flags; bare `ctxtra` may open an app.
+- `ctxtra help`, `ctxtra help COMMAND`: the commands and flags; bare `ctxtra` opens the app.
 
 Ask the binary about the user's setup instead of guessing:
 
@@ -60,8 +60,8 @@ Read stderr too: notices and warnings don't change the exit code.
 4. **Never answer `ctxtra source update` for the user.** It accepts only in a terminal, and asks
    `Accept? [y/N]` there. Don't pipe input into it (`yes |`, `echo y |`), and don't make it look like a
    terminal (`script`, `expect`). To see what changed yourself, run `ctxtra source update --dry-run`: it
-   fetches and shows the same review, and accepts and dismisses nothing. Ask the user to run
-   `ctxtra source update` in their own terminal, and offer to explain the diff it shows.
+   fetches and shows the same review, and accepts and dismisses nothing. Ask the user to review it in
+   the app (`ctxtra`) or with `ctxtra source update`, and offer to explain it.
 5. **"Not a trusted source; skipped" is the protection working.** It isn't an error to clear. Ask who
    pushes to the repository. If only the user does (dotfiles, their own instruction files),
    `ctxtra source add --dir` fits. If other people do, add it with `ctxtra source add --repo` instead,

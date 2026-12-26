@@ -34,10 +34,8 @@ func TestDoctorEarlierEntry(t *testing.T) {
 	binary = func() (string, []string, error) { return bin, nil, nil }
 	t.Cleanup(func() { binary = setup.Binary })
 	testenv.Config(t, h, "schema: ctxtra/config/v1\n")
-	testenv.Write(t, filepath.Join(h, ".ctxtra", "unused"), "")
 	testenv.Write(t, filepath.Join(h, ".claude", "settings.json"), `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"ctxtra hook claude SessionStart"}]}]}}`)
-	if code, out, _ := run("doctor", h); code != 1 || !strings.Contains(out, "ctxtra setup --agent claude-code") ||
-		!strings.Contains(out, "~/.ctxtra can be deleted once every agent is set up again") {
+	if code, out, _ := run("doctor", h); code != 1 || !strings.Contains(out, "ctxtra setup --agent claude-code") {
 		t.Fatalf("doctor: %d, %s", code, out)
 	}
 	if code, _, errOut := run("setup", "--agent", "claude-code"); code != 0 {

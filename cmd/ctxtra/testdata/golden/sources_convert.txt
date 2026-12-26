@@ -8,6 +8,7 @@ it has no ctxtra-source.yaml; its files:
   work.md
 sessions check dotfiles for new commits at most once an hour and tell you when there are some
 bind it, for example: ctxtra binding add dotfiles --source dotfiles --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -43,6 +44,7 @@ its repository has the remotes 127.0.0.1/dotfiles, which others can push to; to 
 it has no ctxtra-source.yaml; its files:
   work.md
 bind it, for example: ctxtra binding add dotfiles-live --source dotfiles-live --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 
 $ ctxtra source trust dotfiles-live --dry-run
 [stdout]
@@ -85,6 +87,7 @@ it has no ctxtra-source.yaml; its files:
   services-overview.md
 sessions check team-ctx for new commits at most once an hour and tell you when there are some
 bind it, for example: ctxtra binding add team-ctx --source team-ctx --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -140,6 +143,7 @@ it has no ctxtra-source.yaml; its files:
   jira-ticket.md
   services-overview.md
 bind it, for example: ctxtra binding add team-ctx-live --source team-ctx-live --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 
 $ ctxtra source trust team-ctx-live
 [stdout]
@@ -180,6 +184,7 @@ it has no ctxtra-source.yaml; its files:
 sessions check other for new commits at most once an hour and tell you when there are some
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 bind it, for example: ctxtra binding add other --source other --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:

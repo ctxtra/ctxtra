@@ -8,10 +8,11 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra source add --repo https://127.0.0.1:{port}/team-ctx
 [stdout]
@@ -26,6 +27,7 @@ sessions check team-ctx for new commits at most once an hour and tell you when t
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 skills: 1 skill; ctxtra source skills team-ctx lists them
 bind it, for example: ctxtra binding add team-ctx --source team-ctx --skill deploy
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -160,8 +162,7 @@ index 0094382..9285786 100644
 +CTXMARK-NEW
 not accepted; you keep {commit 1:7}
 [stderr]
-Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+Accept? [y/N] claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [state.json]
 {
   "sources": {
@@ -193,8 +194,7 @@ index 0094382..9285786 100644
 +CTXMARK-NEW
 accepted team-ctx {commit 2:7} (ctxtra.lock updated)
 [stderr]
-Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+Accept? [y/N] claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -228,8 +228,7 @@ $ ctxtra-tty source update
 [stdout]
 team-ctx: up to date (main at {commit 2:7})
 [stderr]
-claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [state.json]
 {
   "sources": {
@@ -247,7 +246,7 @@ claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/
 
 $ runhook claude-code SessionStart notes
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ source team-ctx: the accepted commit {commit 2:7} is not downloaded on this machine; run ctxtra source download"}
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nmine","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ source team-ctx: the accepted commit {commit 2:7} is not downloaded on this machine\n→ Run `ctxtra` in a terminal for details."}
 [store]
 (none)
 
@@ -323,8 +322,7 @@ also changed, not used by you:
 Accepting accepts these files too: a file you reference later is used without review. ctxtra source update --full shows them, with content warnings.
 not accepted; you keep {commit 2:7}
 [stderr]
-Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+Accept? [y/N] claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [state.json]
 {
   "sources": {

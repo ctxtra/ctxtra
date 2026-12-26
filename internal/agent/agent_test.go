@@ -45,17 +45,17 @@ func TestSummary(t *testing.T) {
 		"✓ ctxtra added 1 instruction and 2 skills\nInstructions:\n  team\n  - a.md\nSkills:\n  team\n  - deploy\n  - review": {
 			Files: files("a.md"), Skills: skills},
 		"✓ ctxtra added 2 skills\nSkills:\n  team\n  - deploy\n  - review": {Skills: skills},
-		"✓ ctxtra added 1 instruction; 2 errors, dropped b.md, c.md (over max-ctx-chars) (run ctxtra doctor)\nInstructions:\n  team\n  - a.md\n\n⚠ e0\n⚠ e1": {
+		"✓ ctxtra added 1 instruction; 2 errors, dropped b.md, c.md (over max-ctx-chars)\nInstructions:\n  team\n  - a.md\n\n⚠ e0\n⚠ e1\n→ Run `ctxtra` in a terminal for details.": {
 			Files: files("a.md"), Errors: errs(2), Dropped: over(files("b.md", "c.md"), "max-ctx-chars")},
-		"✓ ctxtra added 1 instruction; dropped b.md, c.md, d.md, +1 more (over Claude Code's limit of 360,000 characters), dropped z.md (over max-ctx-chars) (run ctxtra doctor)\nInstructions:\n  team\n  - a.md": {
+		"✓ ctxtra added 1 instruction; dropped b.md, c.md, d.md, +1 more (over Claude Code's limit of 360,000 characters), dropped z.md (over max-ctx-chars)\nInstructions:\n  team\n  - a.md\n\n→ Run `ctxtra` in a terminal for details.": {
 			Files: files("a.md"), Dropped: append(over(files("b.md", "c.md", "d.md", "e.md"), "Claude Code's limit of 360,000 characters"),
 				over(files("z.md"), "max-ctx-chars")...)},
 		// A glob adds a large folder: the message names the bindings.
-		"ctxtra added nothing; 1 error, dropped a.md, b.md of binding big (over max-ctx-chars) (run ctxtra doctor)\n\n⚠ e0": {
+		"ctxtra added nothing; 1 error, dropped a.md, b.md of binding big (over max-ctx-chars)\n\n⚠ e0\n→ Run `ctxtra` in a terminal for details.": {
 			Errors: errs(1), Dropped: origin(over(files("a.md", "b.md"), "max-ctx-chars"), "big")},
-		"ctxtra added nothing; 2 errors (run ctxtra doctor)\n\n⚠ e0\n⚠ e1":                                            {Errors: errs(2)},
-		"ctxtra added nothing; 1 error (run ctxtra doctor)\n\n⚠ e0":                                                   {Errors: errs(1)},
-		"ctxtra added nothing; 5 errors (run ctxtra doctor)\n\n⚠ e0\n⚠ e1\n⚠ e2\n⚠ 2 more errors (run ctxtra doctor)": {Errors: errs(5)},
+		"ctxtra added nothing; 2 errors\n\n⚠ e0\n⚠ e1\n→ Run `ctxtra` in a terminal for details.":                        {Errors: errs(2)},
+		"ctxtra added nothing; 1 error\n\n⚠ e0\n→ Run `ctxtra` in a terminal for details.":                               {Errors: errs(1)},
+		"ctxtra added nothing; 5 errors\n\n⚠ e0\n⚠ e1\n⚠ e2\n⚠ 2 more errors\n→ Run `ctxtra` in a terminal for details.": {Errors: errs(5)},
 		"✓ ctxtra added 1 instruction\nInstructions:\n  team\n  - a.md\n\nℹ team has new commits on main\nℹ n2": {
 			Files: files("a.md"), Notices: []string{"team has new commits on main", "n2"}},
 		// A notice after the skills list doesn't read as one of the skills.
@@ -131,12 +131,12 @@ func TestSummarySameNames(t *testing.T) {
 		return resolve.Hit{Path: "/store/" + strings.ReplaceAll(ref, ":", "/"), Ref: ref}
 	}
 	for want, res := range map[string]*resolve.Result{
-		"✓ ctxtra added 1 instruction; dropped ~/b/style.md, a:style.md, c.md (over max-ctx-chars) (run ctxtra doctor)\nInstructions:\n  local\n  - ~/a/style.md": {
+		"✓ ctxtra added 1 instruction; dropped ~/b/style.md, a:style.md, c.md (over max-ctx-chars)\nInstructions:\n  local\n  - ~/a/style.md\n\n→ Run `ctxtra` in a terminal for details.": {
 			Files: []resolve.Hit{local("a/style.md")}, Dropped: []resolve.Hit{dropped(local("b/style.md")), dropped(pinned("a:style.md")), dropped(local("b/c.md"))}},
-		"ctxtra added nothing; dropped ~/a/style.md, ~/b/style.md (over max-ctx-chars) (run ctxtra doctor)": {
+		"ctxtra added nothing; dropped ~/a/style.md, ~/b/style.md (over max-ctx-chars)\n\n→ Run `ctxtra` in a terminal for details.": {
 			Dropped: []resolve.Hit{dropped(local("a/style.md")), dropped(local("b/style.md"))}},
 		// A line end in a parent folder stays on the line.
-		`ctxtra added nothing; dropped "~/a\nb/style.md", ~/b/style.md (over max-ctx-chars) (run ctxtra doctor)`: {
+		`ctxtra added nothing; dropped "~/a\nb/style.md", ~/b/style.md (over max-ctx-chars)` + "\n\n→ Run `ctxtra` in a terminal for details.": {
 			Dropped: []resolve.Hit{dropped(local("a\nb/style.md")), dropped(local("b/style.md"))}},
 		"✓ ctxtra added 1 instruction\nInstructions:\n  local\n  - \"~/a\\nb/style.md\"": {Files: []resolve.Hit{local("a\nb/style.md")}},
 	} {
@@ -230,7 +230,7 @@ Skills:
   - +1 more
   b
   - t1
-Full list: ctxtra context files
+` + agent.FullList + `
 
 ℹ n`},
 		{"all fit", show(4, 4), `✓ ctxtra added 5 instructions and 5 skills
@@ -284,7 +284,7 @@ Instructions:
 	// Hidden lists still leave the errors and dropped files.
 	hidden := &resolve.Result{Files: res.Files[:1], Skills: res.Skills[:1], Errors: errs(1),
 		Dropped: []resolve.Hit{{Path: "/x/big.md", Over: "max-ctx-chars"}}, Summary: show(0, 0)}
-	if got, want := agent.Summary(hidden), "✓ ctxtra added 1 instruction and 1 skill; 1 error, dropped big.md (over max-ctx-chars) (run ctxtra doctor)\n\n⚠ e0"; got != want {
+	if got, want := agent.Summary(hidden), "✓ ctxtra added 1 instruction and 1 skill; 1 error, dropped big.md (over max-ctx-chars)\n\n⚠ e0\n→ Run `ctxtra` in a terminal for details."; got != want {
 		t.Errorf("hidden: got %q\nwant %q", got, want)
 	}
 }
@@ -307,7 +307,7 @@ bindings:
 		t.Errorf("defaults:\n%s", got)
 	}
 	res = session(t, h, "session-message: {max-skills: 0, max-instructions: 2}\n"+bindings, "")
-	if got, want := agent.Summary(res), "✓ ctxtra added 31 instructions and 1 skill\nInstructions:\n  ctx\n  - f00.md\n  - f01.md\n  - +29 more\nFull list: ctxtra context files"; got != want {
+	if got, want := agent.Summary(res), "✓ ctxtra added 31 instructions and 1 skill\nInstructions:\n  ctx\n  - f00.md\n  - f01.md\n  - +29 more\nFull list: run `ctxtra` in a terminal"; got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
@@ -401,7 +401,7 @@ func TestSummaryMCPList(t *testing.T) {
 	for i := range 31 {
 		res.MCPServers = append(res.MCPServers, resolve.MCPServer{Server: upstream.Server{ID: fmt.Sprintf("server%d", i)}})
 	}
-	if got := agent.Summary(res); !strings.Contains(got, "  - server26\n  - +4 more\nFull MCP list: ctxtra context explain") || strings.Contains(got, "  - server27") {
+	if got := agent.Summary(res); !strings.Contains(got, "  - server26\n  - +4 more\nFull list: run `ctxtra` in a terminal") || strings.Contains(got, "  - server27") {
 		t.Fatalf("unexpected truncation: %q", got)
 	}
 }

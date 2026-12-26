@@ -8,10 +8,11 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra source add --repo $WORK/dev/team-ctx
 [stdout]
@@ -25,6 +26,7 @@ it has no ctxtra-source.yaml; its files:
   tool.sh
 sessions check team-ctx for new commits at most once an hour and tell you when there are some
 bind it, for example: ctxtra binding add team-ctx --source team-ctx --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -176,6 +178,7 @@ it has no ctxtra-source.yaml; its files:
   tool.sh
 update checks are off for quiet-dev (check-updates: false)
 bind it, for example: ctxtra binding add quiet-dev --source quiet-dev --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -262,8 +265,7 @@ index 4663c6a..00d7bdd 100644
 +WIP
 accepted team-ctx {commit 2:7} (ctxtra.lock updated)
 [stderr]
-Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+Accept? [y/N] claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:

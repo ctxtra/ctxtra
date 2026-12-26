@@ -383,6 +383,7 @@ func (s *sources) showOffer(env *resolve.Env, name string) {
 		fmt.Fprintf(s.Out, "skills: %s; ctxtra source skills %s lists them\n", term.Plural(len(skills), "skill"), name)
 	}
 	fmt.Fprintf(s.Out, "bind it, for example: %s\n", example)
+	fmt.Fprintln(s.Out, "or run `ctxtra` in a terminal to see what it offers")
 }
 
 // refName is a ref in messages: a branch by its name.

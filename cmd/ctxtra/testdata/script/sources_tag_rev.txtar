@@ -40,7 +40,7 @@ exec git -C srv/obs tag -f v1.4.0
 exec ctxtra check-updates
 stdout '^obs: the tag moved \(checked .*\); run `ctxtra source update obs` to review it$'
 runhook claude-code SessionStart notes
-stdout 'obs: the tag v1.4.0 moved to another commit\\n  run `ctxtra source update obs` to review it.'
+stdout 'ℹ Updates to review: obs\\n'
 stdout 'CONVENTIONS_V1'
 exec ctxtra source update obs --dry-run
 stdout '^obs: [0-9a-f]{7} -> [0-9a-f]{7} \(v1.4.0, https://'

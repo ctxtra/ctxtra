@@ -239,7 +239,7 @@ and backups in `~/.local/state/ctxtra`, and git clones in `~/.cache/ctxtra`. Abs
 `XDG_STATE_HOME` and `XDG_CACHE_HOME` values replace those parent folders. Relative or empty values use the
 defaults. `ctxtra doctor` shows all four folders. Clearing the cache leaves session content available.
 Deleting the state folder forgets your profile selection, trusted folders, server approvals and sign-ins;
-the session message says what to run again.
+the session message names what needs you, and the app fixes it.
 Codex passes these variables to its MCP proxy; Muse records their values during setup.
 
 Start with your own files:
@@ -302,8 +302,8 @@ ctxtra binding add personal --instruction dotfiles:agents/me.md --skill-dir 'dot
 This accepts whatever is in that folder, including other people's changes pulled into it.
 With no remotes, a dir source needs no trust step. If its remotes change later, ctxtra stops reading it
 until you trust it again. Files outside git and in repositories without remotes need no source.
-The session message, `doctor` and `context explain` give the command to trust the source again.
-When a folder gets its first remote, they also show how to add a repo source for reviewed commits.
+The session message names the source, the app trusts it again, and `doctor` and `context explain` give the command.
+When a folder gets its first remote, the two commands also show how to add a repo source for reviewed commits.
 `ctxtra source trust dotfiles --dry-run` explains the decision without recording trust.
 A symlink is followed only when every link and its destination pass the same trust check.
 Trust records include fetch and push URLs. Files are read and shown by the destination path that passed the check.
@@ -341,7 +341,8 @@ for the source's files that it binds for the first time. A source without a READ
 bind it: `source add` lists its collections and repo sets, and prints a `binding add` line that uses them.
 
 Read the repository before adding it: its first commit is accepted without review.
-Later commits reach sessions only after you review and accept them in your terminal.
+Later commits reach sessions only after you review and accept them, in [the app](#the-app) or with
+`ctxtra source update` in your terminal.
 `--dry-run` shows the review without accepting or dismissing it, and writes only to ctxtra's cache. Accepting covers every file in the commit,
 also files shown only by name. The warnings help you read; they do not prove the text is safe.
 Accepting takes the commit you reviewed, even when a newer one was pushed meanwhile. It fails when the config or
@@ -393,7 +394,7 @@ ctxtra source download
 It downloads exactly the accepted commits and leaves the lock unchanged. Run it too after you delete
 `~/.local/share/ctxtra`; deleting `~/.cache/ctxtra` changes nothing for sessions. Missing local source folders
 are listed as not on this machine, without an error. A source without a matching lock entry is inactive;
-run `ctxtra source update NAME` to review and accept a version.
+review and accept a version in the app, or with `ctxtra source update NAME`.
 
 Sessions check repo sources for new commits, or a moved tag, at most once an hour in the background. The
 app and `ctxtra doctor` in a terminal start the same check.

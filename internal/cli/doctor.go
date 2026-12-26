@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -97,7 +96,7 @@ type doctorReport struct {
 	checks   update.Config
 	runs     []agentRun
 	notFound bool
-	// notes are about the config: MCP entries, secrets, an old folder.
+	// notes are about the config: MCP entries, secrets, missing sources.
 	notes []issue
 	// errors are the sessions' errors and capacity errors, by agent, then
 	// the errors of bindings that apply to no agent here.
@@ -152,9 +151,6 @@ func (r report) doctorData(dir string) *doctorReport {
 				d.notes = append(d.notes, plain("notice", n, fix.Fix{}))
 			}
 		}
-	}
-	if st, err := os.Stat(filepath.Join(paths.Home(), ".ctxtra")); err == nil && st.IsDir() {
-		d.notes = append(d.notes, plain("notice", "~/.ctxtra can be deleted once every agent is set up again with ctxtra setup", fix.Fix{}))
 	}
 	_, statErr := os.Stat(env.Path)
 	d.notFound = statErr != nil

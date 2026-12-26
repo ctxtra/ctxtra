@@ -13,6 +13,7 @@ sessions check team for new commits at most once an hour and tell you when there
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 skills: 1 skill; ctxtra source skills team lists them
 bind it, for example: ctxtra binding add team --source team --skill good
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:

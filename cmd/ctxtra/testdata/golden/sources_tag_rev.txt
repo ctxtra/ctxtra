@@ -8,10 +8,11 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra source add --repo https://127.0.0.1:{port}/obs --tag v1.4.0
 [stdout]
@@ -22,6 +23,7 @@ it has no ctxtra-source.yaml; its files:
 sessions check obs for new commits at most once an hour and tell you when there are some
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 bind it, for example: ctxtra binding add obs --source obs --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -69,6 +71,7 @@ it has no ctxtra-source.yaml; its files:
 sessions check obs-two for new commits at most once an hour and tell you when there are some
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 bind it, for example: ctxtra binding add obs-two --source obs-two --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -140,6 +143,7 @@ $ ctxtra check-updates
 [stdout]
 obs: the tag moved (checked {time}); run `ctxtra source update obs` to review it
 obs-two: the tag has not moved (checked {time})
+or run `ctxtra` in a terminal to review updates
 [state.json]
 {
   "sources": {
@@ -164,7 +168,7 @@ obs-two: the tag has not moved (checked {time})
 
 $ runhook claude-code SessionStart notes
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 1}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md\n\nℹ obs: the tag v1.4.0 moved to another commit\n  run `ctxtra source update obs` to review it."}
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id obs}/{commit 1}/conventions.md (instructions added by ctxtra for every session; binding: obs):\n\nCONVENTIONS_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction\nInstructions:\n  obs\n  - conventions.md\n\nℹ Updates to review: obs\n→ Run `ctxtra` in a terminal to review them."}
 
 $ ctxtra source update obs --dry-run
 [stdout]
@@ -192,8 +196,7 @@ index 30cc2cf..1ad2059 100644
 +CONVENTIONS_V2
 accepted obs {commit 2:7} (ctxtra.lock updated)
 [stderr]
-Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+Accept? [y/N] claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -263,6 +266,7 @@ added source pinned: it stays at this commit until you change rev
 it has no ctxtra-source.yaml; its files:
   conventions.md
 bind it, for example: ctxtra binding add pinned --source pinned --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -294,6 +298,7 @@ added source built: it stays at this commit until you change rev
 it has no ctxtra-source.yaml; its files:
   conventions.md
 bind it, for example: ctxtra binding add built --source built --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:

@@ -8,14 +8,15 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ runhook claude-code SessionStart work
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out"}
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out\n→ Run `ctxtra` in a terminal for details."}
 
 $ ctxtra context explain work
 [exit 1]
@@ -32,7 +33,7 @@ session folder: $WORK/work
 errors:
   ~/.config/ctxtra/config.yaml: line 4: binding me: ~/notes/gone.md is not a file; the entry is left out
 
-total: 1 files, 0 skills, {size}
+total: 1 file, 0 skills, {size}
 
 $ ctxtra doctor work
 [exit 1]
@@ -77,7 +78,7 @@ last hook runs here:
 
 $ runhook claude-code SessionStart work
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 7: binding broken: unknown agent \"claude-cod\" (known: claude-code, codex, pi, opencode, muse, hermes-agent, dsh, cursor, github-copilot, antigravity, devin); binding broken is left out"}
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 1 error\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 7: binding broken: unknown agent \"claude-cod\" (known: claude-code, codex, pi, opencode, muse, hermes-agent, dsh, cursor, github-copilot, antigravity, devin); binding broken is left out\n→ Run `ctxtra` in a terminal for details."}
 
 $ ctxtra doctor work
 [exit 1]
@@ -122,7 +123,7 @@ last hook runs here:
 
 $ runhook claude-code SessionStart work
 [stdout]
-{"systemMessage":"ctxtra added nothing; 1 error (run ctxtra doctor)\n\n⚠ ~/.config/ctxtra/config.yaml: line 3: YAML syntax: did not find expected '-' indicator; nothing in the file is used"}
+{"systemMessage":"ctxtra added nothing; 1 error\n\n⚠ ~/.config/ctxtra/config.yaml: line 3: YAML syntax: did not find expected '-' indicator; nothing in the file is used\n→ Run `ctxtra` in a terminal for details."}
 
 $ ctxtra doctor work
 [exit 1]
@@ -166,7 +167,7 @@ last hook runs here:
 
 $ runhook claude-code SessionStart work
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 2 errors (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 5: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out\n⚠ ~/.config/ctxtra/config.yaml: line 7: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out"}
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 2 errors\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 5: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out\n⚠ ~/.config/ctxtra/config.yaml: line 7: binding twice: 2 bindings are named twice, at lines 5 and 7; none of them is used; binding twice is left out\n→ Run `ctxtra` in a terminal for details."}
 
 $ ctxtra doctor work
 [exit 1]
@@ -212,7 +213,7 @@ last hook runs here:
 
 $ runhook claude-code SessionStart work
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 2 errors (run ctxtra doctor)\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 8: binding folder: work/** is a relative folder; dirs are absolute or start with ~; the entry matches nothing\n⚠ ~/.config/ctxtra/config.yaml: line 11: binding folder-ex: clients/** is a relative folder; dirs are absolute or start with ~; binding folder-ex is left out"}
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/notes/me.md (instructions added by ctxtra for every session; binding: me):\n\nME_NOTES","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 1 instruction; 2 errors\nInstructions:\n  local\n  - ~/notes/me.md\n\n⚠ ~/.config/ctxtra/config.yaml: line 8: binding folder: work/** is a relative folder; dirs are absolute or start with ~; the entry matches nothing\n⚠ ~/.config/ctxtra/config.yaml: line 11: binding folder-ex: clients/** is a relative folder; dirs are absolute or start with ~; binding folder-ex is left out\n→ Run `ctxtra` in a terminal for details."}
 
 $ ctxtra doctor work
 [exit 1]
@@ -262,4 +263,4 @@ last hook runs here:
 
 $ runhook claude-code SessionStart work
 [stdout]
-{"systemMessage":"ctxtra added nothing; 4 errors (run ctxtra doctor)\n\n⚠ ~/.config/ctxtra/config.yaml: line 3: binding a: ~/notes/a.md is not a file; the entry is left out\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding b: ~/notes/b.md is not a file; the entry is left out\n⚠ ~/.config/ctxtra/config.yaml: line 5: binding c: ~/notes/c.md is not a file; the entry is left out\n⚠ 1 more error (run ctxtra doctor)"}
+{"systemMessage":"ctxtra added nothing; 4 errors\n\n⚠ ~/.config/ctxtra/config.yaml: line 3: binding a: ~/notes/a.md is not a file; the entry is left out\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding b: ~/notes/b.md is not a file; the entry is left out\n⚠ ~/.config/ctxtra/config.yaml: line 5: binding c: ~/notes/c.md is not a file; the entry is left out\n⚠ 1 more error\n→ Run `ctxtra` in a terminal for details."}
