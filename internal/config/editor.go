@@ -142,40 +142,55 @@ func (e *Editor) Entry(s Section, name string) (*yaml.Node, error) {
 // section in flow style, or an entry that doesn't start its line, is an
 // error.
 func (e *Editor) Text(s Section, name string) (string, error) {
+	_, sp, lines, err := e.entrySpan(s, name)
+	if err != nil {
+		return "", err
+	}
+	return dedent(lines[sp.head:sp.end], sp.indent), nil
+}
+
+// entrySpan is the entry name of section s, with where it is in lines, the
+// file's lines.
+func (e *Editor) entrySpan(s Section, name string) (n *yaml.Node, sp span, lines []string, err error) {
 	c, i, err := e.find(s, name)
 	switch {
 	case err != nil:
-		return "", err
+		return nil, span{}, nil, err
 	case i < 0:
-		return "", &NotFoundError{s, name}
+		return nil, span{}, nil, &NotFoundError{s, name}
 	}
 	root := e.doc.Root
 	if root.Style&yaml.FlowStyle != 0 || c.Style&yaml.FlowStyle != 0 {
-		return "", fmt.Errorf("%s is written in flow style", s)
+		return nil, span{}, nil, fmt.Errorf("%s is written in flow style", s)
 	}
-	lines := e.lines()
+	lines = e.lines()
 	top, ok := e.entrySpans(lines, root, false, 0, len(lines))
 	at, _, _ := e.section(root, s)
 	if !ok || at < 0 {
-		return "", errors.New("the config's top-level keys can't be told apart")
+		return nil, span{}, nil, errors.New("the config's top-level keys can't be told apart")
 	}
 	end := len(lines)
 	if at+1 < len(top) {
 		end = top[at+1].head
 	}
-	sp, ok := e.entrySpans(lines, c, s.list(), top[at].start+1, end)
+	all, ok := e.entrySpans(lines, c, s.list(), top[at].start+1, end)
 	if !ok {
-		return "", fmt.Errorf("the entries of %s can't be told apart", s)
+		return nil, span{}, nil, fmt.Errorf("the entries of %s can't be told apart", s)
 	}
+	return entryNode(c, s, i), all[i], lines, nil
+}
+
+// dedent joins lines, each without its first n spaces, or those it has.
+func dedent(lines []string, n int) string {
 	var b strings.Builder
-	for _, l := range lines[sp[i].head:sp[i].end] {
-		n := 0
-		for n < sp[i].indent && n < len(l) && l[n] == ' ' {
-			n++
+	for _, l := range lines {
+		i := 0
+		for i < n && i < len(l) && l[i] == ' ' {
+			i++
 		}
-		b.WriteString(l[n:])
+		b.WriteString(l[i:])
 	}
-	return b.String(), nil
+	return b.String()
 }
 
 // Rename gives the entry old of section s the name new. It edits only the

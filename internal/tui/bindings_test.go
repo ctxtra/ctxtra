@@ -19,7 +19,15 @@ type bindingsFake struct {
 	// renamed are the renames, "OLD NEW"; renameErr fails the next one.
 	renamed   []string
 	renameErr error
+	// edited are the edits written, "NAME: BODY"; editErr fails the next
+	// one, and editFresh is the binding that it finds instead.
+	edited    []string
+	editErr   error
+	editFresh *BindingEdit
 }
+
+// goReposBody is what the editor opens for go-repos.
+const goReposBody = "location:\n  repos: [github.com/acme/api]\nmcp-servers: [linear]\n"
 
 // fakeBindings are the previews' bindings: one everywhere, one for Go
 // repositories with a repo set, one with an error that leaves it out, and
@@ -34,6 +42,7 @@ func fakeBindings() BindingsData {
 		{Name: "everywhere", Sources: lines("dotfiles"), YAML: NewText(every), Removal: yaml(every),
 			Files: []BindingItem{{Name: NewLine("global/english.md"), Source: NewLine("dotfiles")}, {Name: NewLine("global/style.md"), Source: NewLine("dotfiles")}}},
 		{Name: "go-repos", Sources: lines("team-ctx"), YAML: NewText(goRepos), Removal: yaml(goRepos),
+			Edit: &BindingEdit{Body: goReposBody, Token: goRepos},
 			Where: []WhereRow{
 				{Key: "repos", Text: NewLine("github.com/acme/api")},
 				{Key: "repos", Text: NewLine("repo set team-ctx:services")},
@@ -84,6 +93,32 @@ func (f *fake) RenameBinding(_ context.Context, name, to string) error {
 	}
 	f.snap.Bindings.Bindings = bs
 	return nil
+}
+
+func (f *fake) EditBinding(_ context.Context, name, body string, _ *BindingEdit) (*BindingEdit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if fresh := f.bind.editFresh; fresh != nil {
+		f.bind.editFresh = nil
+		return fresh, nil
+	}
+	if err := f.bind.editErr; err != nil {
+		f.bind.editErr = nil
+		return nil, err
+	}
+	f.bind.edited = append(f.bind.edited, name+": "+body)
+	return nil, nil
+}
+
+func (f *fake) BindingDiff(old, new string) []DefLine {
+	var out []DefLine
+	for _, l := range NewText(old).Lines() {
+		out = append(out, DefLine{'-', NewLine(l)})
+	}
+	for _, l := range NewText(new).Lines() {
+		out = append(out, DefLine{'+', NewLine(l)})
+	}
+	return out
 }
 
 // onBindings is the shell over f at w×h with Bindings open and the

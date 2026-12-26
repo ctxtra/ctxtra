@@ -125,6 +125,7 @@ func TestTextDialogKeys(t *testing.T) {
 		&trustDialog{view: trust},
 		&removeDialog{removal: removal},
 		&bindingRemoveDialog{removal: BindingRemoval{YAML: text}},
+		&bindingEditDialog{lines: view.Lines},
 		&reviewDialog{state: reviewShown, focus: focusPane, rev: &Review{Files: make([]ReviewFile, 1)}, diffOK: true, diff: diffOf(ls)},
 	} {
 		t.Run(fmt.Sprintf("%T", d), func(t *testing.T) {

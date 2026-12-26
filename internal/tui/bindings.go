@@ -24,6 +24,12 @@ type BindingsBackend interface {
 	// RenameBinding gives binding name the name to. Only the name's text
 	// changes in the config.
 	RenameBinding(ctx context.Context, name, to string) error
+	// EditBinding writes body as the YAML of binding name, as binding add
+	// --replace --file does, when the binding's text is still the one was
+	// has. Otherwise it writes nothing and returns the binding as it is now.
+	EditBinding(ctx context.Context, name, body string, was *BindingEdit) (fresh *BindingEdit, err error)
+	// BindingDiff is the change from the YAML old to new, line by line.
+	BindingDiff(old, new string) []DefLine
 }
 
 // BindingsData is Bindings' part of the snapshot: the config's bindings,
@@ -57,6 +63,9 @@ type Binding struct {
 	Files, Skills, Servers []BindingItem
 	// Removal is what removing it takes out of the config.
 	Removal BindingRemoval
+	// Edit is what the user's editor opens; nil when it can't be edited
+	// here.
+	Edit *BindingEdit
 }
 
 // WhereRow is one entry of a binding's conditions.
@@ -88,8 +97,18 @@ type BindingRemoval struct {
 	Token any
 }
 
+// BindingEdit is a binding as the user edits it.
+type BindingEdit struct {
+	// Body is its YAML without the name, as written: it goes to a file, not
+	// to the screen.
+	Body string
+	// Token is the backend's own, for EditBinding to compare.
+	Token any
+}
+
 // The keys of Bindings.
 var (
+	keyEditBind   = key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit"))
 	keyCardScroll = key.NewBinding(key.WithKeys("ctrl+d", "ctrl+u"), key.WithHelp("^d/^u", "scroll the card"))
 	keyRemoveBind = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "remove"))
 	keyRenameBind = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
@@ -145,6 +164,8 @@ func (s *bindingsScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		s.note, s.failed = msg.note, false
 		s.want = msg.sel
 		return reload, true
+	case bindingEditedMsg:
+		return s.edited(msg)
 	case tea.KeyPressMsg:
 		return s.key(msg)
 	}
@@ -167,6 +188,9 @@ func (s *bindingsScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	switch {
+	case key.Matches(k, keyEditBind) && b.Edit != nil:
+		s.note = ""
+		return editBinding(nil, b.Name, *b.Edit, b.Edit.Body), true
 	case key.Matches(k, keyRemoveBind):
 		s.note = ""
 		return openDialog(&bindingRemoveDialog{a: s.a, name: b.Name, removal: b.Removal}), true
@@ -193,6 +217,9 @@ func (s *bindingsScreen) selectRow(i int) {
 func (s *bindingsScreen) Keys() []key.Binding {
 	ks := []key.Binding{keyMove, keyCardScroll}
 	if b := s.row(); b != nil && b.editable() {
+		if b.Edit != nil {
+			ks = append(ks, keyEditBind)
+		}
 		ks = append(ks, keyRenameBind, keyRemoveBind)
 	}
 	return ks

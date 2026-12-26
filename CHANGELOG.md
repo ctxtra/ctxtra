@@ -9,6 +9,8 @@
   arrows select a row and the other keys scroll the text. `pgup`, `pgdn`, `home`, `end`, and `space` and `b`
   for paging no longer work.
 - In a review, `D` dismisses the commit instead of `d`, so that a missed `ctrl` in `ctrl+d` doesn't dismiss it.
+- On Bindings in the app, `e` opens the selected binding in your editor (`$VISUAL`, `$EDITOR` or `vi`). The app
+  shows your change and writes it, comments included, when you confirm and the binding works.
 - The session message is shorter. One line names all sources with updates to review, errors and servers that need
   approval or sign-in no longer come with commands, and the last line sends you to the app: run `ctxtra` in a
   terminal. `ctxtra doctor` still names the command for each.
