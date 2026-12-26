@@ -65,15 +65,7 @@ func TestCodexUpgradeKeepsTrust(t *testing.T) {
 		s := newSession(t, a)
 		repo := s.Repo("dev/svc", "", nil)
 		files := capacityFiles(s)
-		bin := s.Path("bin/ctxtra")
-		b, err := os.ReadFile(ctxtraBin)
-		if err != nil {
-			t.Fatal(err)
-		}
-		s.Write("bin/ctxtra", string(b))
-		if err := os.Chmod(bin, 0o755); err != nil {
-			t.Fatal(err)
-		}
+		bin := s.CopyBin("bin/ctxtra")
 		ctxtra := func(args ...string) string {
 			t.Helper()
 			cmd := exec.Command(bin, args...)
