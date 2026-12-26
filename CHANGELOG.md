@@ -4,6 +4,11 @@
 
 - The app is no longer marked experimental in `ctxtra --help` and the docs.
 - The MCP proxy logs JSON-RPC internal errors as `error code -32603` when the server handler supplies no code.
+- Every view of the app that scrolls text takes the same keys: the arrows or `j`/`k` for a line, `ctrl+d` and
+  `ctrl+u` for half a page, and `g` and `G` for the top and the end. On Context, Bindings and MCP servers the
+  arrows select a row and the other keys scroll the text. `pgup`, `pgdn`, `home`, `end`, and `space` and `b`
+  for paging no longer work.
+- In a review, `D` dismisses the commit instead of `d`, so that a missed `ctrl` in `ctrl+d` doesn't dismiss it.
 
 ## v0.8.6
 

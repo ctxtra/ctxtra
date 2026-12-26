@@ -1856,6 +1856,11 @@ used doesn't stop the app. The app prints no setup notices when it exits.
 - Keys: arrows or `j` and `k` move, `tab` moves between the menu and the screen, `enter` opens, `esc` goes
   back or closes a dialog without its decision, `?` shows every key, `ctrl+r` reads the state again (one read
   at a time), `q` quits. `ctrl+c` quits also while a text field has the keyboard, where `q` is typed.
+- Scroll keys: every view that scrolls text takes arrows or `j` and `k` for a line, `ctrl+d` and `ctrl+u`
+  for half a page, and `g` and `G` for the top and the end. Where the arrows select a row, on Context,
+  Bindings and MCP servers, they scroll only past the first or last row, if at all, and the other keys scroll
+  the text. Browse's list moves by half a page with `ctrl+d` and `ctrl+u`. A dialog that confirms only once
+  all of its text was shown doesn't count what `G` skipped: its confirm key shows that first.
 - Quitting while the app writes (setting up an agent, running a fix, updating ctxtra, any change a screen makes) waits for
   the write: the app shows what it is finishing, ignores keys, and exits when the writes end, or after 10
   seconds if one is stuck. Keys after a quit start nothing. When the app ends, it cancels background reads
@@ -1920,8 +1925,8 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   entries of the repo sets it links to; and "Context:", what it adds where its conditions hold: the files,
   skills and servers, as doctor resolves each binding alone, from the folder ctxtra started in, each with its
   source, blank for a file on disk or a server of the config. A binding that an error leaves out adds
-  nothing. A file that `max-ctx-chars` leaves out is listed and is an error. `pgup` and `pgdn` scroll the
-  card. `x` opens a dialog with the binding's text; confirming removes it as `binding remove` does, and when
+  nothing. A file that `max-ctx-chars` leaves out is listed and is an error. The card scrolls with the
+  scroll keys but the arrows, which select a binding. `x` opens a dialog with the binding's text; confirming removes it as `binding remove` does, and when
   its text changed meanwhile it removes nothing and shows the new text. `r` opens a field with the name;
   `enter` renames the binding as `binding rename` does, and its error keeps the dialog open. A binding whose text can't be found in the
   config, such as one in a flow-style list, has neither key. The menu counts nothing on Bindings: Doctor
@@ -1932,13 +1937,13 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   whole terminal but a margin. It has a list (Overview, then the files) and a pane that shows the selected
   item: the header, its notes and what the commit changes, or the file's diff. The pane is beside the list
   from 110 columns, below it otherwise. `tab` moves the focus between them, and the focused one is marked:
-  in the list `↑` `↓` select, in the pane they scroll it, as do `pgup` `pgdn` and `g` `G`; `n` `p` select
+  in the list `↑` `↓` select, in the pane they scroll it, as do the other scroll keys; `n` `p` select
   in both. Each scrolls on its own: a file's diff is read when it is shown, and only visible lines are
   drawn. Long lines wrap and keep every character; tabs show as spaces. The fetch runs with a spinner;
   `esc` stops it. A failed fetch shows the error and that git can't ask for passwords here.
 - Accept and dismiss: `a` accepts a complete review only, and only while the config and the lock entry are
   as the review read them; otherwise it writes nothing and says to review again. After an accept the store
-  is cleaned as after `source update`. `d` is offered only where `source update` records a dismissal; it
+  is cleaned as after `source update`. `D` is offered only where `source update` records a dismissal; it
   dismisses nothing when the lock entry changed or a check found a newer commit since the review, and says
   so. A file whose diff can't be read keeps the review from being accepted or dismissed until it is
   fetched again, and neither works while the shown file's diff is still read. The review's fetch is recorded as an update check.
@@ -2064,8 +2069,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   ones. `a` and `p` show the session as another agent or with other profiles, none included. They change only
   this screen, and store nothing. `enter` on an instruction or skill opens its resolved file, SKILL.md for a
   skill, through a background backend read capped at 256 KiB with “… cut” when cut. The wide dialog shows
-  its name, source, binding and full file size in bytes, and keeps every space. Arrows and `j`/`k` scroll;
-  `pgup`/`pgdn` page; `g`/`G` go to the start or end.
+  its name, source, binding and full file size in bytes, and keeps every space.
 - Profiles is hidden from the menu and screen links for this release. Its retained screen lists the profiles
   that bindings name, then stored names that no binding uses, each with a checkbox for
   the selection in `profiles.json` (read from the file also while `CTXTRA_PROFILES` is set), the bindings that

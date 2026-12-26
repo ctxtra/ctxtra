@@ -11,7 +11,7 @@
    Doctor        [1m4 [m      [1m✕[m  [1moncall[m      —        —        —                                                             
    About         [1m↑ [m                                                                                                     
                                                                                                                         
-                         [1mgo-repos[m                                                      lines 1–17 of 28 · pgup pgdn     
+                         [1mgo-repos[m                                                          lines 1–17 of 28 · ^d ^u     
                          [1m! [mMCP server team-ctx:linear isn't served: linear has its tool prefix                          
                                                                                                                         
                          [1mRaw YAML:[m                                                                                      
@@ -30,5 +30,5 @@
                                       github.com/acme/billing-*                                                         
                                       except github.com/acme/billing-sandbox                                            
                                                                                                                         
-                       [1m↑↓[m move    [1mpgup/pgdn[m scroll the card    [1mr[m rename    [1mx[m remove    [1mesc[m menu    [1m?[m keys    [1mq[m quit     
+                       [1m↑↓[m move    [1m^d/^u[m scroll the card    [1mr[m rename    [1mx[m remove    [1mesc[m menu    [1m?[m keys    [1mq[m quit         
                                                                                                                         

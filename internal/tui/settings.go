@@ -1,10 +1,9 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"image/color"
-	"math"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -525,50 +524,20 @@ func (d *settingDialog) View(p theme.Palette, w, h int) []string {
 // textDialog shows text, such as a skill as ctxtra skill show prints it, in
 // a pane that scrolls.
 type textDialog struct {
+	scroll
 	title string
 	lines []string
-	top   int
-	// page is the height of the pane at the last View.
-	page int
 }
-
-var (
-	keyScrollLines = key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑↓", "scroll"))
-	keyScrollPage  = key.NewBinding(key.WithKeys("pgup", "pgdown", "space"), key.WithHelp("pgup/pgdn", "page"))
-	keyScrollEnds  = key.NewBinding(key.WithKeys("home", "end", "g", "G"), key.WithHelp("home/end", "top or end"))
-)
 
 func (d *textDialog) Title() string   { return d.title }
 func (d *textDialog) Width(w int) int { return min(w-8, 100) }
 func (d *textDialog) Keys() []key.Binding {
-	return []key.Binding{keyScrollLines, keyScrollPage, keyScrollEnds}
+	return []key.Binding{keyScrollLines, keyScrollHalf, keyScrollEnds}
 }
 
 func (d *textDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	k, ok := msg.(tea.KeyPressMsg)
-	if !ok {
-		return nil, false
-	}
-	page := max(d.page-1, 1)
-	switch k.String() {
-	case "up", "k":
-		d.top--
-	case "down", "j":
-		d.top++
-	case "pgup":
-		d.top -= page
-	case "pgdown", "space":
-		d.top += page
-	case "home", "g":
-		d.top = 0
-	case "end", "G":
-		d.top = math.MaxInt / 2
-	default:
-		return nil, false
-	}
-	// View keeps top within the text, which it wraps at its width.
-	d.top = max(d.top, 0)
-	return nil, true
+	return nil, ok && d.move(k)
 }
 
 func (d *textDialog) View(p theme.Palette, w, h int) []string {
@@ -582,19 +551,14 @@ func (d *textDialog) View(p theme.Palette, w, h int) []string {
 		wrapped = append(wrapped, strings.Split(ansi.Wrap(l, w, ""), "\n")...)
 	}
 	// Two lines shorter than it could be: the key bar stays in view.
-	d.page = max(h-4, 1)
-	d.top = min(d.top, max(len(wrapped)-d.page, 0))
-	end := min(d.top+d.page, len(wrapped))
+	start, end := d.fit(len(wrapped), max(h-4, 1))
 	out := make([]string, 0, h)
-	for _, l := range wrapped[d.top:end] {
+	for _, l := range wrapped[start:end] {
 		out = append(out, theme.Row(w, bg, theme.Paint(l, p.Text, bg, false)))
 	}
 	for len(out) < d.page {
 		out = append(out, theme.Space(w, bg))
 	}
-	where := "all of it"
-	if len(wrapped) > d.page {
-		where = "lines " + strconv.Itoa(d.top+1) + "–" + strconv.Itoa(end) + " of " + strconv.Itoa(len(wrapped))
-	}
+	where := cmp.Or(d.where("lines"), "all of it")
 	return append(out, theme.Space(w, bg), theme.Row(w, bg, theme.Paint(where, p.Dim, bg, false)))
 }

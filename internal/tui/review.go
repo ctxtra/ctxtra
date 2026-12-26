@@ -145,16 +145,12 @@ const (
 
 // The keys of the review dialog.
 var (
-	keyReviewScroll = key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑↓", "scroll"))
 	keyReviewSelect = key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑↓", "select"))
-	keyReviewPage   = key.NewBinding(key.WithKeys("pgup", "pgdown", "space"), key.WithHelp("pgup/pgdn", "page"))
-	keyReviewTop    = key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/G", "top/end"))
-	keyReviewEnd    = key.NewBinding(key.WithKeys("G", "end"))
 	keyNextFile     = key.NewBinding(key.WithKeys("n"), key.WithHelp("n/p", "next file"))
 	keyPrevFile     = key.NewBinding(key.WithKeys("p"))
 	keyOtherFiles   = key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "unused files"))
 	keyAccept       = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "accept"))
-	keyDismiss      = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "dismiss"))
+	keyDismiss      = key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "dismiss"))
 	keyReviewAgain  = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "review again"))
 )
 
@@ -219,9 +215,9 @@ type reviewDialog struct {
 	// accepted or dismissed until it is fetched again.
 	unread string
 
-	// off is the first row of the pane shown, listOff of the list; page
-	// is the number of rows of the pane at the last draw.
-	off, listOff, page int
+	// scroll is the pane's; listOff is the first row of the list shown.
+	scroll
+	listOff int
 	// wide is set when the terminal has room for the pane beside the
 	// list.
 	wide bool
@@ -254,7 +250,7 @@ func (d *reviewDialog) Keys() []key.Binding {
 	if d.focus == focusFiles {
 		ks = append(ks, keyReviewSelect, key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", strings.ToLower(d.paneName()))))
 	} else {
-		ks = append(ks, keyReviewScroll, keyReviewPage, keyReviewTop, key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "files")))
+		ks = append(ks, keyScrollLines, keyScrollHalf, keyScrollEnds, key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "files")))
 		if len(d.rev.Files) > 0 {
 			ks = append(ks, keyNextFile)
 		}
@@ -498,18 +494,7 @@ func (d *reviewDialog) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return d.choose(d.sel - 1), true
 	case files && key.Matches(k, keyDown), key.Matches(k, keyNextFile):
 		return d.choose(d.sel + 1), true
-	case key.Matches(k, keyUp):
-		d.off--
-	case key.Matches(k, keyDown):
-		d.off++
-	case !files && k.String() == "pgup":
-		d.off -= max(d.page-1, 1)
-	case !files && (k.String() == "pgdown" || k.String() == "space"):
-		d.off += max(d.page-1, 1)
-	case !files && key.Matches(k, keyReviewTop):
-		d.off = 0
-	case !files && key.Matches(k, keyReviewEnd):
-		d.off = 1 << 30
+	case !files && d.move(k):
 	case key.Matches(k, keyOtherFiles) && len(d.rev.Other) > 0:
 		return openDialog(&otherFilesDialog{rev: d.rev}), true
 	case key.Matches(k, keyAccept) && d.canAccept():
@@ -660,17 +645,12 @@ func (d *reviewDialog) paneRows(p theme.Palette, w, h int) ([]string, string) {
 		total = d.diffRows(w)
 		row = func(i int) string { return d.diffRow(p, w, i) }
 	}
-	d.page = h
-	d.off = max(min(d.off, total-h), 0)
+	start, _ := d.fit(total, h)
 	out := make([]string, h)
 	for i := range out {
-		out[i] = row(d.off + i)
+		out[i] = row(start + i)
 	}
-	where := ""
-	if total > h {
-		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, min(d.off+h, total), total), p.Dim, c, false)
-	}
-	return out, where
+	return out, theme.Paint(d.where("rows"), p.Dim, c, false)
 }
 
 // buttons are the dialog's buttons, the accept last, in w cells: Cancel
@@ -699,7 +679,7 @@ func (d *reviewDialog) buttonList(p theme.Palette, c color.Color) []string {
 		if d.state == reviewDismissing {
 			label = "Dismissing…"
 		}
-		bs = append(bs, p.Button("d", label, false, c))
+		bs = append(bs, p.Button("D", label, false, c))
 	}
 	if d.canAccept() || d.state == reviewAccepting {
 		label := fmt.Sprintf("Accept commit · %s", term.Plural(d.rev.Changed, "file"))
@@ -1170,34 +1150,19 @@ func wrapCells(s string, w int) []string {
 // otherFilesDialog lists the changed files that no binding uses, as
 // source update lists them without --full.
 type otherFilesDialog struct {
-	rev       *Review
-	off, page int
+	scroll
+	rev *Review
 }
 
 func (d *otherFilesDialog) Title() string   { return "Files you don't use · " + d.rev.Name }
 func (d *otherFilesDialog) Width(w int) int { return min(w-16, 92) }
 func (d *otherFilesDialog) Keys() []key.Binding {
-	return []key.Binding{keyReviewScroll, keyReviewPage}
+	return []key.Binding{keyScrollLines, keyScrollHalf, keyScrollEnds}
 }
 
 func (d *otherFilesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	k, ok := msg.(tea.KeyPressMsg)
-	if !ok {
-		return nil, false
-	}
-	switch {
-	case key.Matches(k, keyUp):
-		d.off--
-	case key.Matches(k, keyDown):
-		d.off++
-	case k.String() == "pgup":
-		d.off -= max(d.page-1, 1)
-	case k.String() == "pgdown" || k.String() == "space":
-		d.off += max(d.page-1, 1)
-	default:
-		return nil, false
-	}
-	return nil, true
+	return nil, ok && d.move(k)
 }
 
 func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
@@ -1225,19 +1190,13 @@ func (d *otherFilesDialog) View(p theme.Palette, w, h int) []string {
 			lines = append(lines, row{"    ⚠ new executable file", p.Warn, true})
 		}
 	}
-	page := max(h-2, 1)
-	d.page = page
-	d.off = max(min(d.off, len(lines)-page), 0)
-	end := min(d.off+page, len(lines))
+	start, end := d.fit(len(lines), max(h-2, 1))
 	var out []string
-	for _, l := range lines[d.off:end] {
+	for _, l := range lines[start:end] {
 		out = append(out, theme.Row(w, c, theme.Paint(l.s, l.fg, c, l.bold)))
 	}
 	out = append(out, theme.Space(w, c))
-	where := ""
-	if len(lines) > page {
-		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(lines)), p.Dim, c, false)
-	}
+	where := theme.Paint(d.where("rows"), p.Dim, c, false)
 	return append(out, theme.Split(where, p.Button("esc", "Back to the review", false, c), w, c))
 }
 

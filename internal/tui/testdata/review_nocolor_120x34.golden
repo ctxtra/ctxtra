@@ -26,9 +26,9 @@
    │                                                                                                                │   
    │                                                                                                                │   
    │                                                                                                                │   
-   │                                    [esc  Cancel]  [f  Other files]  [d  Dismiss]  [7m a  Accept commit · 8 files [m │   
+   │                                    [esc  Cancel]  [f  Other files]  [D  Dismiss]  [7m a  Accept commit · 8 files [m │   
    │ ────────────────────────────────────────────────────────────────────────────────────────────────────────────── │   
-   │ [1m↑↓[m select   [1mtab[m overview   [1mf[m unused files   [1md[m dismiss   [1ma[m accept   [1mesc[m close                                   │   
+   │ [1m↑↓[m select   [1mtab[m overview   [1mf[m unused files   [1mD[m dismiss   [1ma[m accept   [1mesc[m close                                   │   
    ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   
                                                                                                                         
                                                                                                                         

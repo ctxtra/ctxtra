@@ -20,7 +20,7 @@
           │ [1mrelease-notes[m    Draft release notes from the merged pull requests since the last tag.           │          
           │ [1mscratch[m          no description                                                                  │          
           [7m[m│ ──────────────────────────────────────────────────────────────────────────────────────────────── │  [7m[m        
-          │ [1m↑↓[m scroll   [1mpgup/pgdn[m page   [1mesc[m close                                                           │          
+          │ [1m↑↓[m scroll   [1m^d/^u[m half page   [1mg/G[m top/end   [1mesc[m close                                            │          
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯          
                                                                                                                         
                                                                                                                         

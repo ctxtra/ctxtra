@@ -851,8 +851,7 @@ Context opens as the agent of the latest session in the folder (else the first a
 profiles. Press `a` to see it as another agent and `p` to pick other profiles, or none. This is a preview:
 it stores nothing. Press `enter` on an instruction or skill to read its file (a skill opens SKILL.md).
 The dialog keeps spaces and shows the name, source, binding and full file size in bytes.
-Use arrows or `j`/`k` to scroll, `pgup`/`pgdn` to page,
-and `g`/`G` for the start or end. `esc` closes it. Previews stop at 256 KiB and show “… cut” when cut.
+`esc` closes it. Previews stop at 256 KiB and show “… cut” when cut.
 
 `ctxtra` prints the help instead, as `ctxtra help` does, when stdin or stdout isn't a terminal (as in an agent's
 tool shell), with `--no-input`, or when `TERM` is `dumb`. Agents should run `ctxtra help` for help.
@@ -861,14 +860,20 @@ Keys:
 
 | Key | Does |
 |---|---|
-| `↑` `↓` or `k` `j` | Move in the menu or a list |
+| `↑` `↓` or `k` `j` | Move in the menu or a list; scroll text by a line |
 | `tab` | Move between the menu and the screen |
+| `ctrl+d` `ctrl+u` | Scroll text by half a page down or up |
+| `g` `G` | Go to the top or the end of the text |
 | `enter` | Open |
 | `esc` | Go back; close a dialog without deciding |
 | `?` | Show every key |
 | `ctrl+r` | Read ctxtra's state again |
 | `q` | Quit, once what the app is writing is done |
 | `ctrl+c` | Quit, also while typing in a field |
+
+These keys work in every dialog that scrolls text. On Context, Bindings and MCP servers the arrows select a
+row, and `ctrl+d` `ctrl+u` `g` `G` scroll the text. In Browse's list, `ctrl+d` and `ctrl+u` move the
+selection by half a page. On About, `g` opens GitHub.
 
 MCP servers lists every server with where it comes from, its approval, its sign-in and whether a session
 in this folder gets it. Below the table are the selected server's states in the words of `ctxtra mcp list`.
@@ -931,24 +936,24 @@ binding uses; `ctxtra source update --full NAME` shows them with content warning
 |---|---|
 | `tab` | Move the focus between the list and the pane |
 | `↑` `↓` or `k` `j` | In the list, select an item; in the pane, scroll it |
-| `pgup` `pgdn`, `g` `G` | Scroll the pane by a page; go to its top or end |
+| `ctrl+d` `ctrl+u`, `g` `G` | Scroll the pane by half a page; go to its top or end |
 | `n` `p` | Show the next or previous file |
 | `f` | List the changed files you don't use |
 | `a` | Accept the commit |
-| `d` | Dismiss the commit: you keep the accepted one |
+| `D` | Dismiss the commit: you keep the accepted one |
 | `r` | Review again, when the review can't be decided as it is: see below |
 | `esc` | Close without deciding; while it fetches, stop the fetch |
 
 Git doesn't ask for passwords or passphrases in the app. When a fetch fails, run
 `ctxtra source update --dry-run NAME` in a terminal to see it with its prompts. `a` accepts only a
 complete review, and only while the config and the source's lock entry are as the review read them;
-otherwise nothing is accepted and `r` reviews again. `d` is there only where `source update` records a
+otherwise nothing is accepted and `r` reviews again. `D` is there only where `source update` records a
 dismissal: for an update of a source with an accepted commit. It dismisses nothing when the lock changed
 since the review, or when a check found a newer commit; the app says so. When a file's diff can't be read,
 the review can't be accepted or dismissed until `r` reviews it again.
 
 `t` opens a dialog with the folder and the remotes of its repository. Trusting records exactly those.
-When they don't all fit, `t` shows the rest first. When they changed while the dialog was open, nothing is
+When they don't all fit, `t` shows the rest first, also after `G` skipped some. When they changed while the dialog was open, nothing is
 trusted and the dialog shows the new ones.
 
 ### Bindings in the app
@@ -969,7 +974,7 @@ The card under the list shows the selected binding:
 
 | Key | Does |
 |---|---|
-| `pgup` `pgdn` | Scroll the card |
+| `ctrl+d` `ctrl+u`, `g` `G` | Scroll the card by half a page; go to its top or end |
 | `r` | Rename the selected binding, as `ctxtra binding rename NAME NEW-NAME` does |
 | `x` | Remove the selected binding, as `ctxtra binding remove NAME` does |
 

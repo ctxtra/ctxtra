@@ -690,17 +690,14 @@ type trustDialog struct {
 	// dialog showed them; err is a failed trust.
 	changed bool
 	err     error
-	// off is the first row shown, page the rows at the last draw; seen is
-	// set once the last row was shown.
-	off, page int
-	seen      bool
+	fullScroll
 }
 
 var keyTrustConfirm = key.NewBinding(key.WithKeys("t", "enter"), key.WithHelp("t", "trust"))
 
 func (d *trustDialog) Title() string       { return "Trust " + d.name }
 func (d *trustDialog) Width(w int) int     { return min(w-20, 76) }
-func (d *trustDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll, keyTrustConfirm} }
+func (d *trustDialog) Keys() []key.Binding { return []key.Binding{keyScrollLines, keyTrustConfirm} }
 
 // Busy is set while the trust is written.
 func (d *trustDialog) Busy() bool { return d.busy }
@@ -716,7 +713,7 @@ func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case msg.err != nil:
 			d.err = msg.err
 		case msg.fresh != nil:
-			d.view, d.changed, d.err, d.off, d.seen = msg.fresh, true, nil, 0, false
+			d.view, d.changed, d.err, d.fullScroll = msg.fresh, true, nil, fullScroll{}
 		default:
 			note := "trusted " + d.name + ": " + d.view.Dir.String() + " is read live while its repository has these remotes"
 			return tea.Batch(closeDialog(d), func() tea.Msg { return sourceNoteMsg{note, false} }), true
@@ -727,16 +724,12 @@ func (d *trustDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case d.busy:
 			// The write runs to its end: esc doesn't leave it unseen.
 			return nil, true
-		case key.Matches(msg, keyUp):
-			d.off--
-			return nil, true
-		case key.Matches(msg, keyDown):
-			d.off++
+		case d.move(msg):
 			return nil, true
 		case !key.Matches(msg, keyTrustConfirm):
 			return nil, false
 		case !d.seen:
-			d.off += max(d.page-1, 1)
+			d.rest()
 			return nil, true
 		}
 		d.busy = true
@@ -792,16 +785,9 @@ func (d *trustDialog) View(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, c))
 		para("✕ "+NewLine(d.err.Error()).String(), p.Err)
 	}
-	page := max(h-2, 1)
-	d.page = page
-	d.off = max(min(d.off, len(out)-page), 0)
-	end := min(d.off+page, len(out))
-	d.seen = d.seen || end == len(out)
-	where := ""
-	if len(out) > page {
-		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(out)), p.Dim, c, false)
-	}
-	out = append(out[d.off:end:end], theme.Space(w, c))
+	start, end := d.fit(w, len(out), max(h-2, 1))
+	where := theme.Paint(d.where("rows"), p.Dim, c, false)
+	out = append(out[start:end:end], theme.Space(w, c))
 	label := "Trust"
 	switch {
 	case d.busy:
@@ -835,17 +821,14 @@ type removeDialog struct {
 	// dialog showed it; err is a failed remove.
 	changed bool
 	err     error
-	// off is the first row shown, page the rows at the last draw; seen is
-	// set once the last row was shown.
-	off, page int
-	seen      bool
+	fullScroll
 }
 
 var keyRemoveConfirm = key.NewBinding(key.WithKeys("x", "enter"), key.WithHelp("x", "remove"))
 
 func (d *removeDialog) Title() string       { return "Remove " + d.name }
 func (d *removeDialog) Width(w int) int     { return min(w-20, 76) }
-func (d *removeDialog) Keys() []key.Binding { return []key.Binding{keyReviewScroll, keyRemoveConfirm} }
+func (d *removeDialog) Keys() []key.Binding { return []key.Binding{keyScrollLines, keyRemoveConfirm} }
 
 // Busy is set while the remove is written.
 func (d *removeDialog) Busy() bool { return d.busy }
@@ -861,7 +844,7 @@ func (d *removeDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case msg.err != nil:
 			d.err = msg.err
 		case msg.fresh != nil:
-			d.removal, d.changed, d.err, d.off, d.seen = *msg.fresh, true, nil, 0, false
+			d.removal, d.changed, d.err, d.fullScroll = *msg.fresh, true, nil, fullScroll{}
 		default:
 			note := "removed source " + d.name
 			if len(d.removal.Parts) > 0 {
@@ -875,16 +858,12 @@ func (d *removeDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case d.busy:
 			// The write runs to its end: esc doesn't leave it unseen.
 			return nil, true
-		case key.Matches(msg, keyUp):
-			d.off--
-			return nil, true
-		case key.Matches(msg, keyDown):
-			d.off++
+		case d.move(msg):
 			return nil, true
 		case !key.Matches(msg, keyRemoveConfirm):
 			return nil, false
 		case !d.seen:
-			d.off += max(d.page-1, 1)
+			d.rest()
 			return nil, true
 		}
 		d.busy = true
@@ -961,16 +940,9 @@ func (d *removeDialog) View(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, c))
 		para("✕ "+NewLine(d.err.Error()).String(), p.Err)
 	}
-	page := max(h-2, 1)
-	d.page = page
-	d.off = max(min(d.off, len(out)-page), 0)
-	end := min(d.off+page, len(out))
-	d.seen = d.seen || end == len(out)
-	where := ""
-	if len(out) > page {
-		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(out)), p.Dim, c, false)
-	}
-	out = append(out[d.off:end:end], theme.Space(w, c))
+	start, end := d.fit(w, len(out), max(h-2, 1))
+	where := theme.Paint(d.where("rows"), p.Dim, c, false)
+	out = append(out[start:end:end], theme.Space(w, c))
 	label := "Remove"
 	switch {
 	case d.busy:

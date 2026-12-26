@@ -165,9 +165,9 @@ type mcpScreen struct {
 	// note is what the last action did, or why it failed.
 	note   string
 	failed bool
-	// more is how far the lines below the table are scrolled: down on the
-	// last row scrolls them.
-	more int
+	// more scrolls the lines below the table, also with the arrows past the
+	// last row.
+	more scroll
 	// reading is the number of the approve dialog whose data is being
 	// read, 0 for none.
 	reading, asked int
@@ -271,7 +271,7 @@ func (s *mcpScreen) goTo(msg goToMsg) tea.Cmd {
 	if i < 0 {
 		return nil
 	}
-	s.sel, s.more = i, 0
+	s.sel, s.more.off = i, 0
 	if msg.action == FixNone {
 		return nil
 	}
@@ -285,17 +285,13 @@ func (s *mcpScreen) goTo(msg goToMsg) tea.Cmd {
 
 func (s *mcpScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch {
-	case key.Matches(k, keyUp) && s.more > 0:
-		s.more--
-		return nil, true
-	case key.Matches(k, keyUp):
+	case key.Matches(k, keyUp) && s.more.off == 0:
 		s.sel = max(s.sel-1, 0)
 		return nil, true
-	case key.Matches(k, keyDown) && s.sel >= len(s.data.Servers)-1:
-		s.more++
+	case key.Matches(k, keyDown) && s.sel < len(s.data.Servers)-1:
+		s.sel, s.more.off = s.sel+1, 0
 		return nil, true
-	case key.Matches(k, keyDown):
-		s.sel++
+	case s.more.move(k):
 		return nil, true
 	}
 	r := s.row()
@@ -381,18 +377,17 @@ func (s *mcpScreen) View(p theme.Palette, w, h int) []string {
 	text := func(t string, fg color.Color) string { return theme.Row(w, bg, theme.Paint("  "+t, fg, bg, false)) }
 	if len(s.data.Servers) == 0 {
 		below := s.below(p, w)
-		s.more = max(min(s.more, len(below)-(h-2)), 0)
+		start, _ := s.more.fit(len(below), h-2)
 		out := []string{text("No MCP servers in the config or the manifests of its sources.", p.Sub)}
-		return theme.Block(append(out, below[s.more:]...), w, h, bg)
+		return theme.Block(append(out, below[start:]...), w, h, bg)
 	}
 	below := append([]string{theme.Space(w, bg)}, s.details(p, w)...)
 	below = append(below, s.below(p, w)...)
 	// The table keeps at least three rows; what is below it gives way, and
 	// scrolls.
 	room := max(h-2-min(len(s.data.Servers), 3), 0)
-	s.more = max(min(s.more, len(below)-room), 0)
-	below = below[s.more:]
-	below = below[:min(len(below), room)]
+	start, end := s.more.fit(len(below), room)
+	below = below[start:end]
 	n := max(h-2-len(below), 1)
 	top := min(max(s.sel-n+1, 0), max(len(s.data.Servers)-n, 0))
 	return theme.Block(append(s.table(p, w, top, n), below...), w, h, bg)
@@ -579,12 +574,11 @@ func mcpAttention(s *Snapshot) []Item {
 // approveDialog shows a server's definition, as its change from the
 // approved earlier one when that is known, and approves it on a.
 type approveDialog struct {
+	scroll
 	a    *app
 	ref  string
 	view *MCPApproval
-	// off is the first line shown; page the number shown at the last draw.
-	off, page int
-	busy      bool
+	busy bool
 	// lines are the content drawn at width, kept between draws.
 	lines []string
 	width int
@@ -594,9 +588,7 @@ type approveDialog struct {
 func (d *approveDialog) Title() string   { return "Approve " + short(d.view.ID.String()) }
 func (d *approveDialog) Width(w int) int { return min(w-20, 88) }
 
-var keyMCPScroll = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "scroll"))
-
-func (d *approveDialog) Keys() []key.Binding { return []key.Binding{keyMCPScroll, keyApprove} }
+func (d *approveDialog) Keys() []key.Binding { return []key.Binding{keyScrollLines, keyApprove} }
 
 // Busy is set while the approval is written.
 func (d *approveDialog) Busy() bool { return d.busy }
@@ -609,18 +601,7 @@ func (d *approveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		}
 	case tea.KeyPressMsg:
 		switch {
-		case key.Matches(msg, keyUp):
-			d.off--
-		case key.Matches(msg, keyDown):
-			d.off++
-		case msg.String() == "pgup":
-			d.off -= max(d.page-1, 1)
-		case msg.String() == "pgdown", msg.String() == "space":
-			d.off += max(d.page-1, 1)
-		case msg.String() == "home":
-			d.off = 0
-		case msg.String() == "end":
-			d.off = 1 << 30
+		case d.move(msg):
 		case key.Matches(msg, keyApprove):
 			if d.busy {
 				return nil, true
@@ -644,16 +625,10 @@ func (d *approveDialog) View(p theme.Palette, w, h int) []string {
 		d.lines, d.width, d.text = d.content(p, w), w, p.Text
 	}
 	lines := d.lines
-	page := max(h-2, 1)
-	d.page = page
-	d.off = max(min(d.off, len(lines)-page), 0)
-	end := min(d.off+page, len(lines))
-	out := append([]string(nil), lines[d.off:end]...)
+	start, end := d.fit(len(lines), max(h-2, 1))
+	out := append([]string(nil), lines[start:end]...)
 	out = append(out, theme.Space(w, c))
-	where := ""
-	if len(lines) > page {
-		where = theme.Paint(fmt.Sprintf("lines %d–%d of %d", d.off+1, end, len(lines)), p.Dim, c, false)
-	}
+	where := theme.Paint(d.where("lines"), p.Dim, c, false)
 	bs := p.Button("esc", "Cancel", false, c) + theme.Space(2, c) + p.Button("a", "Approve", true, c)
 	if d.busy {
 		bs = p.Button("a", "Approving…", true, c)

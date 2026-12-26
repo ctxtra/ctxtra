@@ -90,7 +90,7 @@ type BindingRemoval struct {
 
 // The keys of Bindings.
 var (
-	keyCardScroll = key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "scroll the card"))
+	keyCardScroll = key.NewBinding(key.WithKeys("ctrl+d", "ctrl+u"), key.WithHelp("^d/^u", "scroll the card"))
 	keyRemoveBind = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "remove"))
 	keyRenameBind = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
 )
@@ -101,8 +101,8 @@ type bindingsScreen struct {
 	a    *app
 	data BindingsData
 	sel  int
-	// off is the card's first line shown, page its lines at the last draw.
-	off, page int
+	// scroll is the card's.
+	scroll
 	// note is what the last action did, or why it failed.
 	note   string
 	failed bool
@@ -159,11 +159,7 @@ func (s *bindingsScreen) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	case key.Matches(k, keyDown):
 		s.selectRow(s.sel + 1)
 		return nil, true
-	case key.Matches(k, keyPageUp):
-		s.off -= max(s.page-1, 1)
-		return nil, true
-	case key.Matches(k, keyPageDown):
-		s.off += max(s.page-1, 1)
+	case s.move(k):
 		return nil, true
 	}
 	b := s.row()
@@ -277,8 +273,7 @@ func bindingIcon(p theme.Palette, b *Binding) theme.Cell {
 }
 
 // card is the selected binding in full, h lines high with its frame:
-// errors, the YAML, where it applies and what it adds. It scrolls with
-// pgup and pgdn.
+// errors, the YAML, where it applies and what it adds. It scrolls.
 func (s *bindingsScreen) card(p theme.Palette, w, h int) []string {
 	b := s.row()
 	if b == nil {
@@ -286,15 +281,12 @@ func (s *bindingsScreen) card(p theme.Palette, w, h int) []string {
 	}
 	lines := bindingCard(p, b, w-4)
 	// The card's frame takes two lines; its title stays.
-	page := max(h-3, 1)
-	s.page = page
-	s.off = max(min(s.off, len(lines)-1-page), 0)
-	body := lines[1+s.off : min(1+s.off+page, len(lines))]
+	title, body := lines[0], lines[1:]
+	start, end := s.fit(len(body), max(h-3, 1))
+	body = body[start:end]
 	c := p.Raised
-	title := lines[0]
-	if len(lines)-1 > page {
-		where := fmt.Sprintf("lines %d–%d of %d · pgup pgdn", s.off+1, s.off+len(body), len(lines)-1)
-		title = theme.Split(title, theme.Paint(where, p.Dim, c, false), w-4, c)
+	if where := s.where("lines"); where != "" {
+		title = theme.Split(title, theme.Paint(where+" · ^d ^u", p.Dim, c, false), w-4, c)
 	}
 	return p.Card(w, append([]string{title}, body...)...)
 }
@@ -440,16 +432,13 @@ type bindingRemoveDialog struct {
 	// err is a failed remove.
 	changed bool
 	err     error
-	// off is the first row shown, page the rows at the last draw; seen is
-	// set once the last row was shown.
-	off, page int
-	seen      bool
+	fullScroll
 }
 
 func (d *bindingRemoveDialog) Title() string   { return "Remove binding " + d.name }
 func (d *bindingRemoveDialog) Width(w int) int { return min(w-20, 76) }
 func (d *bindingRemoveDialog) Keys() []key.Binding {
-	return []key.Binding{keyReviewScroll, keyRemoveConfirm}
+	return []key.Binding{keyScrollLines, keyRemoveConfirm}
 }
 
 // Busy is set while the remove is written.
@@ -466,7 +455,7 @@ func (d *bindingRemoveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case msg.err != nil:
 			d.err = msg.err
 		case msg.fresh != nil:
-			d.removal, d.changed, d.err, d.off, d.seen = *msg.fresh, true, nil, 0, false
+			d.removal, d.changed, d.err, d.fullScroll = *msg.fresh, true, nil, fullScroll{}
 		default:
 			note := "removed binding " + d.name
 			return tea.Batch(closeDialog(d), func() tea.Msg { return bindingNoteMsg{note: note} }), true
@@ -477,16 +466,12 @@ func (d *bindingRemoveDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 		case d.busy:
 			// The write runs to its end: esc doesn't leave it unseen.
 			return nil, true
-		case key.Matches(msg, keyUp):
-			d.off--
-			return nil, true
-		case key.Matches(msg, keyDown):
-			d.off++
+		case d.move(msg):
 			return nil, true
 		case !key.Matches(msg, keyRemoveConfirm):
 			return nil, false
 		case !d.seen:
-			d.off += max(d.page-1, 1)
+			d.rest()
 			return nil, true
 		}
 		d.busy = true
@@ -524,16 +509,9 @@ func (d *bindingRemoveDialog) View(p theme.Palette, w, h int) []string {
 		out = append(out, theme.Space(w, c))
 		para("✕ "+NewLine(d.err.Error()).String(), p.Err)
 	}
-	page := max(h-2, 1)
-	d.page = page
-	d.off = max(min(d.off, len(out)-page), 0)
-	end := min(d.off+page, len(out))
-	d.seen = d.seen || end == len(out)
-	where := ""
-	if len(out) > page {
-		where = theme.Paint(fmt.Sprintf("rows %d–%d of %d", d.off+1, end, len(out)), p.Dim, c, false)
-	}
-	out = append(out[d.off:end:end], theme.Space(w, c))
+	start, end := d.fit(w, len(out), max(h-2, 1))
+	where := theme.Paint(d.where("rows"), p.Dim, c, false)
+	out = append(out[start:end:end], theme.Space(w, c))
 	label := "Remove"
 	switch {
 	case d.busy:

@@ -1,10 +1,10 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"image/color"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -641,45 +641,22 @@ func wrapText(t Text, w int) []string {
 	return out
 }
 
-// notesDialog shows a release's notes, scrolled with the arrow keys.
+// notesDialog shows a release's notes, in a pane that scrolls.
 type notesDialog struct {
+	scroll
 	release *NewRelease
-	top     int
-	// page is the number of lines the last view showed.
-	page  int
-	notes wrapped
+	notes   wrapped
 }
 
-var (
-	keyNotesPageUp   = key.NewBinding(key.WithKeys("pgup", "b"), key.WithHelp("pgup", "page up"))
-	keyNotesPageDown = key.NewBinding(key.WithKeys("pgdown", "space"), key.WithHelp("pgdn", "page down"))
-	keyNotesScroll   = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "scroll"))
-)
-
-func (d *notesDialog) Title() string       { return "ctxtra " + d.release.Version.String() }
-func (d *notesDialog) Width(w int) int     { return min(w-8, 96) }
-func (d *notesDialog) Keys() []key.Binding { return []key.Binding{keyNotesScroll, keyNotesPageDown} }
+func (d *notesDialog) Title() string   { return "ctxtra " + d.release.Version.String() }
+func (d *notesDialog) Width(w int) int { return min(w-8, 96) }
+func (d *notesDialog) Keys() []key.Binding {
+	return []key.Binding{keyScrollLines, keyScrollHalf, keyScrollEnds}
+}
 
 func (d *notesDialog) Update(msg tea.Msg) (tea.Cmd, bool) {
 	k, ok := msg.(tea.KeyPressMsg)
-	if !ok {
-		return nil, false
-	}
-	page := max(d.page, 1)
-	switch {
-	case key.Matches(k, keyDown):
-		d.top++
-	case key.Matches(k, keyUp):
-		d.top--
-	case key.Matches(k, keyNotesPageDown):
-		d.top += page
-	case key.Matches(k, keyNotesPageUp):
-		d.top -= page
-	default:
-		return nil, false
-	}
-	d.top = max(d.top, 0)
-	return nil, true
+	return nil, ok && d.move(k)
 }
 
 func (d *notesDialog) View(p theme.Palette, w, h int) []string {
@@ -692,17 +669,12 @@ func (d *notesDialog) View(p theme.Palette, w, h int) []string {
 	}
 	lines := d.notes.out
 	// The last line says where the view is.
-	d.page = max(h-1, 1)
-	d.top = min(d.top, max(len(lines)-d.page, 0))
-	end := min(d.top+d.page, len(lines))
+	start, end := d.fit(len(lines), max(h-1, 1))
 	var out []string
-	for _, l := range lines[d.top:end] {
+	for _, l := range lines[start:end] {
 		out = append(out, theme.Row(w, bg, theme.Paint(l, p.Text, bg, false)))
 	}
-	where := "all of the notes"
-	if len(lines) > d.page {
-		where = "lines " + strconv.Itoa(d.top+1) + "–" + strconv.Itoa(end) + " of " + strconv.Itoa(len(lines))
-	}
+	where := cmp.Or(d.where("lines"), "all of the notes")
 	return append(out, theme.Row(w, bg, theme.Paint(where, p.Dim, bg, false)))
 }
 

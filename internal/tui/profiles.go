@@ -79,11 +79,10 @@ type profilesScreen struct {
 	// on are the checked profiles.
 	on  map[string]bool
 	sel int
-	// top is the first line in view; follow brings the selected row into
-	// view at the next View, after the selection moved.
-	top    int
+	scroll
+	// follow brings the selected row into view at the next View, after the
+	// selection moved.
 	follow bool
-	bottom int
 	saving bool
 	// saved is when the last save ended: a snapshot read before it has
 	// the selection from before the save.
@@ -166,18 +165,11 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 		switch {
 		// Past the first or the last row, the arrows scroll the rest of
 		// the screen into view.
-		case key.Matches(msg, keyUp) && s.sel == 0:
-			s.top = max(s.top-1, 0)
-		case key.Matches(msg, keyUp):
+		case key.Matches(msg, keyUp) && s.sel > 0:
 			s.sel, s.follow = s.sel-1, true
-		case key.Matches(msg, keyDown) && s.sel >= len(s.data.Profiles)-1:
-			s.top = min(s.top+1, s.bottom)
-		case key.Matches(msg, keyDown):
+		case key.Matches(msg, keyDown) && s.sel < len(s.data.Profiles)-1:
 			s.sel, s.follow = s.sel+1, true
-		case key.Matches(msg, keyPageUp):
-			s.top = max(s.top-5, 0)
-		case key.Matches(msg, keyPageDown):
-			s.top = min(s.top+5, s.bottom)
+		case s.move(msg):
 		case s.saving && key.Matches(msg, keyToggle, keyNone, keySave):
 			// The checkboxes wait for the save to end.
 		case key.Matches(msg, keyToggle) && len(s.data.Profiles) > 0:
@@ -199,7 +191,7 @@ func (s *profilesScreen) Update(msg tea.Msg) (tea.Cmd, bool) {
 			// saved stays behind.
 			if s.dirty() && !s.saving {
 				s.reset()
-				s.top = 0
+				s.off = 0
 				s.note, s.noteErr = "Your change wasn't saved: the stored selection is as it was.", true
 			}
 			return nil, false
@@ -316,16 +308,10 @@ func (s *profilesScreen) View(p theme.Palette, w, h int) []string {
 
 	if s.follow && selLine >= 0 {
 		s.follow = false
-		if selLine < s.top {
-			s.top = selLine
-		}
-		if selLine >= s.top+h {
-			s.top = selLine - h + 1
-		}
+		s.off = max(min(s.off, selLine), selLine-h+1)
 	}
-	s.bottom = max(len(out)-h, 0)
-	s.top = min(s.top, s.bottom)
-	return theme.Block(out[s.top:], w, h, bg)
+	start, end := s.fit(len(out), h)
+	return theme.Block(out[start:end], w, h, bg)
 }
 
 // orNone is s, or "none" for nothing.

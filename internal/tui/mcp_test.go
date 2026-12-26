@@ -437,8 +437,8 @@ func TestMCPScrollBelow(t *testing.T) {
 	for range 60 {
 		press(m, kUp)
 	}
-	if r := m.screens[MCP].(*mcpScreen); r.sel != 0 || r.more != 0 {
-		t.Errorf("up doesn't come back: row %d, scrolled %d", r.sel, r.more)
+	if r := m.screens[MCP].(*mcpScreen); r.sel != 0 || r.more.off != 0 {
+		t.Errorf("up doesn't come back: row %d, scrolled %d", r.sel, r.more.off)
 	}
 }
 
