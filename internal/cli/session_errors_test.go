@@ -57,7 +57,7 @@ bindings:
 			t.Errorf("line %d: want %q in\n%s", i, want, answer.SystemMessage)
 		}
 	}
-	for i, end := range []string{"…; the entry is left out", "… run ctxtra source trust team; to read reviewed commits, use a repo source: ctxtra source add --repo ~/a\\u001b[2Jb c", "…; the entry matches nothing"} {
+	for i, end := range []string{"…; the entry is left out", ", which others can push to", "…; the entry matches nothing"} {
 		if i < len(named) && !strings.HasSuffix(named[i], end) {
 			t.Errorf("line %d: want it to end with %q: %q", i, end, named[i])
 		}
@@ -89,6 +89,7 @@ func TestSessionMessageLongBindingName(t *testing.T) {
 		t.Fatalf("%v: %s", err, out.String())
 	}
 	_, line, _ := strings.Cut(answer.SystemMessage, "\n\n")
+	line, _ = strings.CutSuffix(line, "\n→ Run `ctxtra` in a terminal for details.")
 	if !strings.HasPrefix(line, "⚠ ~/.config/ctxtra/config.yaml: line 3: binding bbb") || !strings.HasSuffix(line, "b…; the binding is left out") ||
 		utf8.RuneCountInString(line) != 2+240 {
 		t.Errorf("want one cut line of 240 characters: %d %q", utf8.RuneCountInString(line), line)

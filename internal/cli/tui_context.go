@@ -11,6 +11,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/profile"
 	"github.com/ctxtra/ctxtra/internal/resolve"
@@ -123,14 +124,14 @@ func contextView(env *resolve.Env, dir, agentName string, active profile.Active)
 	}
 
 	for _, e := range errorTexts(all.Errors) {
-		v.Problems = append(v.Problems, tui.NewLine(withoutCommand(e)))
+		v.Problems = append(v.Problems, tui.NewLine(fix.WithoutCommand(e)))
 	}
 	for _, c := range all.MCPConflicts {
 		v.Problems = append(v.Problems, tui.NewLine(c.Notice()))
 	}
 	for _, t := range all.Trace {
 		for _, u := range t.Unavailable {
-			v.Problems = append(v.Problems, tui.NewLine(fmt.Sprintf("binding %s: source %s can't be used here: %s", t.Origin, u, withoutCommand(env.Catalog.Source(u).Why))))
+			v.Problems = append(v.Problems, tui.NewLine(fmt.Sprintf("binding %s: source %s can't be used here: %s", t.Origin, u, fix.WithoutCommand(env.Catalog.Source(u).Why))))
 		}
 	}
 

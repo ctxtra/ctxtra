@@ -44,7 +44,7 @@ var (
 var events = []hookjson.Event{{Name: "SessionStart", Matcher: "startup|clear|compact"}, {Name: "SubagentStart"}}
 
 // trustNote says that Codex runs the hooks only once the user trusts them.
-const trustNote = "The next time you start Codex, it might ask you to review the newly installed hooks. Please review them to ensure a smooth integration."
+const trustNote = "Codex runs the hooks only after you trust them: start Codex and approve them when it asks, or in /hooks."
 
 // contextLimit is the hooks' additionalContextLimit, in tokens: Codex counts
 // 4 bytes as a token, so 250,000 tokens are 1,000,000 bytes.

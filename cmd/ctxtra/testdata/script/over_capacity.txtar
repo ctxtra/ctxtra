@@ -10,7 +10,7 @@ cp config.yaml .config/ctxtra/config.yaml
 runhook claude-code SessionStart dev/app
 stdout 'CTXMARK-me'
 ! stdout 'CTXMARK-big'
-stdout '1 error, dropped a.md, b.md, c.md of binding big \(over max-ctx-chars\) \(run ctxtra doctor\)'
+stdout '1 error, dropped a.md, b.md, c.md of binding big \(over max-ctx-chars\)'
 grep '"error\w*":.*the text is over max-ctx-chars; 3 files of bindings big are left out' .local/state/ctxtra/log.jsonl
 
 ! exec ctxtra context explain dev/app

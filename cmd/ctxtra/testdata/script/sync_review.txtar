@@ -26,12 +26,11 @@ stdout '^Accepting accepts these files too'
 ! stdout 'warning:'
 stdout 'not accepted; you keep [0-9a-f]{7}'
 
-# The dismissed commit shows in doctor and at session start.
+# The dismissed commit shows in doctor, not at session start.
 exec ctxtra doctor dev/billing
 stdout 'source team-ctx: .*, last fetched \d{4}-\d\d-\d\d \d\d:\d\d, [0-9a-f]{7} not accepted \(dismissed\)'
 runhook claude-code SessionStart dev/billing
-stdout '\\n\\nℹ team-ctx has a newer commit that you didn''t accept\\n  run `ctxtra source update team-ctx` to review it again.'
-! stdout 'ℹ.*[0-9a-f]{7}'
+! stdout 'ℹ'
 
 # --full shows every changed file.
 stdin no.txt

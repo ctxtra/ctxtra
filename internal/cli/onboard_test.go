@@ -223,7 +223,7 @@ func TestOnboardStepSeparators(t *testing.T) {
 		t.Fatal(errOut)
 	}
 	steps := strings.Split(out, "\n------------------------------------------------------------\n\n")
-	if len(steps) != 4 || !strings.Contains(steps[0], "ctxtra is set up") || !strings.HasPrefix(steps[1], "Your agents can set up") || !strings.HasPrefix(steps[2], "Work across multiple projects") || !strings.HasPrefix(steps[3], "Your agents have no existing") {
+	if len(steps) != 4 || !strings.Contains(steps[0], "ctxtra is set up") || !strings.HasPrefix(steps[1], "Your agents can set up") || !strings.HasPrefix(steps[2], "Work across multiple projects") || !strings.HasPrefix(steps[3], "You're set up.") || strings.Count(out, "~/.claude/settings.json") != 1 {
 		t.Fatalf("step boundaries:\n%s", out)
 	}
 }

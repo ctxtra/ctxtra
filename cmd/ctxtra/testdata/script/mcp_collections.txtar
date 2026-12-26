@@ -18,8 +18,8 @@ stdout 'accepted iam-team'
 # Not approved yet: an error in the session message, the log, explain,
 # doctor and mcp status, which exit 1.
 runhook claude-code SessionStart dev/app
-stdout '1 error \(run ctxtra doctor\)'
-stdout 'iam-team:deploy needs approval: run ctxtra mcp approve iam-team:deploy'
+stdout '1 error'
+stdout 'iam-team:deploy needs approval'
 grep 'binding iam: MCP server iam-team:deploy: it isn''t approved on this machine; run `ctxtra mcp approve iam-team:deploy`; it is left out' .local/state/ctxtra/log.jsonl
 ! exec ctxtra context explain dev/app
 stdout 'skip     mcp iam-team:deploy \(not approved; run ctxtra mcp approve iam-team:deploy\)'
@@ -50,7 +50,7 @@ stdout 'iam-team:deploy changed its operational definition'
 mcp dev/app
 ! stdout 'deploy__'
 runhook claude-code SessionStart dev/app
-stdout '1 error \(run ctxtra doctor\)'
+stdout '1 error'
 ! exec ctxtra context explain dev/app
 stdout 'MCP server iam-team:deploy: its definition changed since it was approved on this machine; run `ctxtra mcp approve iam-team:deploy`'
 ! exec ctxtra doctor dev/app

@@ -8,7 +8,7 @@ stdout CTXMARK-LIVE
 exec git -C dotfiles remote add origin git@github.com:me/dotfiles.git
 runhook claude-code SessionStart notes
 ! stdout CTXMARK-LIVE
-stdout '⚠ source dotfiles: .*remotes github.com/me/dotfiles.*ctxtra source trust dotfiles.*ctxtra source add --repo ~/dotfiles'
+stdout '⚠ source dotfiles: .*remotes github.com/me/dotfiles, which others can push to\\n'
 ! exec ctxtra doctor notes
 stdout 'remotes github.com/me/dotfiles.*ctxtra source trust dotfiles.*ctxtra source add --repo ~/dotfiles'
 ! exec ctxtra context explain notes
@@ -27,7 +27,7 @@ stdout CTXMARK-LIVE
 exec git -C dotfiles remote set-url origin git@github.com:other/dotfiles.git
 runhook claude-code SessionStart notes
 ! stdout CTXMARK-LIVE
-stdout 'remotes of ~/dotfiles changed.*github.com/other/dotfiles.*ctxtra source trust dotfiles'
+stdout 'remotes of ~/dotfiles changed.*github.com/other/dotfiles\)\\n'
 ! exec ctxtra doctor notes
 stdout 'remotes of ~/dotfiles changed.*ctxtra source trust dotfiles'
 ! exec ctxtra context explain notes
@@ -40,7 +40,7 @@ stdout CTXMARK-LIVE
 exec git -C dotfiles remote set-url --add origin git@github.com:third/dotfiles.git
 runhook claude-code SessionStart notes
 ! stdout CTXMARK-LIVE
-stdout 'remotes of ~/dotfiles changed.*github.com/third/dotfiles.*ctxtra source trust dotfiles'
+stdout 'remotes of ~/dotfiles changed.*github.com/third/dotfiles\)\\n'
 exec ctxtra source trust dotfiles
 runhook claude-code SessionStart notes
 stdout CTXMARK-LIVE
@@ -49,7 +49,7 @@ stdout CTXMARK-LIVE
 exec git -C dotfiles remote set-url --add --push origin git@github.com:push/dotfiles.git
 runhook claude-code SessionStart notes
 ! stdout CTXMARK-LIVE
-stdout 'remotes of ~/dotfiles changed.*github.com/push/dotfiles.*ctxtra source trust dotfiles'
+stdout 'remotes of ~/dotfiles changed.*github.com/push/dotfiles.*\)\\n'
 ! exec ctxtra doctor notes
 stdout 'remotes of ~/dotfiles changed.*github.com/push/dotfiles.*ctxtra source trust dotfiles'
 ! exec ctxtra context explain notes
@@ -61,7 +61,7 @@ stdout CTXMARK-LIVE
 exec git -C dotfiles remote set-url --add --push origin git@github.com:push-two/dotfiles.git
 runhook claude-code SessionStart notes
 ! stdout CTXMARK-LIVE
-stdout 'remotes of ~/dotfiles changed.*github.com/push-two/dotfiles.*ctxtra source trust dotfiles'
+stdout 'remotes of ~/dotfiles changed.*github.com/push-two/dotfiles.*\)\\n'
 ! exec ctxtra doctor notes
 stdout 'remotes of ~/dotfiles changed.*github.com/push-two/dotfiles.*ctxtra source trust dotfiles'
 ! exec ctxtra context explain notes
@@ -74,7 +74,7 @@ stdout CTXMARK-LIVE
 exec git -C dotfiles remote set-url --push origin git@github.com:push-new/dotfiles.git 'git@github.com:push/dotfiles.git'
 runhook claude-code SessionStart notes
 ! stdout CTXMARK-LIVE
-stdout 'remotes of ~/dotfiles changed.*github.com/push-new/dotfiles.*ctxtra source trust dotfiles'
+stdout 'remotes of ~/dotfiles changed.*github.com/push-new/dotfiles.*\)\\n'
 ! exec ctxtra doctor notes
 stdout 'remotes of ~/dotfiles changed.*github.com/push-new/dotfiles.*ctxtra source trust dotfiles'
 ! exec ctxtra context explain notes
@@ -86,7 +86,7 @@ stdout CTXMARK-LIVE
 exec git -C dotfiles remote set-url --delete --push origin 'git@github.com:push-new/dotfiles.git'
 runhook claude-code SessionStart notes
 ! stdout CTXMARK-LIVE
-stdout 'remotes of ~/dotfiles changed.*ctxtra source trust dotfiles'
+stdout 'remotes of ~/dotfiles changed.*\)\\n'
 ! exec ctxtra doctor notes
 stdout 'remotes of ~/dotfiles changed.*ctxtra source trust dotfiles'
 ! exec ctxtra context explain notes

@@ -8,6 +8,7 @@ import (
 
 	"github.com/ctxtra/ctxtra/internal/agent"
 	"github.com/ctxtra/ctxtra/internal/agent/registry"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/setup"
 	"github.com/ctxtra/ctxtra/internal/tui"
 )
@@ -48,7 +49,7 @@ func agentsData(rep *doctorReport) tui.AgentsData {
 			ag.State, ag.Note = tui.AgentPluginOff, tui.NewLine("enable ctxtra's plugin: run "+off)
 		case len(h.notices) > 0:
 			// Setup repairs what its checks find.
-			ag.State, ag.Note, ag.Repair = tui.AgentBroken, tui.NewLine(withoutCommand(h.notices[0])), h.repairable()
+			ag.State, ag.Note, ag.Repair = tui.AgentBroken, tui.NewLine(fix.WithoutCommand(h.notices[0])), h.repairable()
 		default:
 			ag.State = tui.AgentSetUp
 			// Set up, but the agent doesn't run the hooks yet: Codex asks
@@ -82,7 +83,7 @@ func pluginOff(a agent.Agent, notices []string) string {
 // NAME.
 func (b tuiBackend) SetupAgent(_ context.Context, name string) (tui.Text, error) {
 	var out bytes.Buffer
-	code := setupHooks(IO{In: strings.NewReader(""), Out: &out, Err: &out}, setup.Options{Agents: []string{name}})
+	code := setupHooks(IO{In: strings.NewReader(""), Out: &out, Err: &out}, setup.Options{Agents: []string{name}}, reportAll)
 	text, err := commandResult(out.String(), code)
 	if err != nil {
 		// The row names the agent: the command's name adds nothing.

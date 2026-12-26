@@ -12,6 +12,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/config"
 	"github.com/ctxtra/ctxtra/internal/edit"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/paths"
 	"github.com/ctxtra/ctxtra/internal/resolve"
 	"github.com/ctxtra/ctxtra/internal/tui"
@@ -68,7 +69,7 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 			errs = append(errs, fmt.Sprintf("%s is left out: over %s", fileName(h), h.Over))
 		}
 		for _, e := range errs {
-			l := tui.NewLine(withoutCommand(e))
+			l := tui.NewLine(fix.WithoutCommand(e))
 			if !slices.Contains(r.Errors, l) {
 				r.Errors = append(r.Errors, l)
 			}

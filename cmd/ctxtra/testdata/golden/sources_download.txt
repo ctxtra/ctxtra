@@ -8,10 +8,11 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra source add --repo https://127.0.0.1:{port}/team --tag v1 --name tagged
 [stdout]
@@ -23,6 +24,7 @@ it has no ctxtra-source.yaml; its files:
 sessions check tagged for new commits at most once an hour and tell you when there are some
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 bind it, for example: ctxtra binding add tagged --source tagged --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -55,6 +57,7 @@ it has no ctxtra-source.yaml; its files:
 sessions check team-billing for new commits at most once an hour and tell you when there are some
 checks use your git credentials; credential helpers or hardware keys may ask for approval or a touch. To turn checks off, set check-updates: false on this source
 bind it, for example: ctxtra binding add team-billing --source team-billing --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -111,7 +114,7 @@ $ runhook claude-code SessionStart notes
 
 $ runhook claude-code SessionStart notes
 [stdout]
-{"systemMessage":"ctxtra added nothing; 2 errors (run ctxtra doctor)\n\n⚠ source tagged: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download\n⚠ source team-billing: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download"}
+{"systemMessage":"ctxtra added nothing; 2 errors\n\n⚠ source tagged: the accepted commit {commit 1:7} is not downloaded on this machine\n⚠ source team-billing: the accepted commit {commit 1:7} is not downloaded on this machine\n→ Run `ctxtra` in a terminal for details."}
 [state.json]
 (none)
 [store]
@@ -135,7 +138,7 @@ $ runhook claude-code SessionStart notes
 
 $ runhook claude-code SessionStart notes
 [stdout]
-{"systemMessage":"ctxtra added nothing; 2 errors (run ctxtra doctor)\n\n⚠ source tagged: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download\n⚠ source team-billing: the accepted commit {commit 1:7} is not downloaded on this machine; run ctxtra source download"}
+{"systemMessage":"ctxtra added nothing; 2 errors\n\n⚠ source tagged: the accepted commit {commit 1:7} is not downloaded on this machine\n⚠ source team-billing: the accepted commit {commit 1:7} is not downloaded on this machine\n→ Run `ctxtra` in a terminal for details."}
 [store]
 (none)
 
@@ -195,8 +198,7 @@ index 0303a1d..663d9cf 100644
 +BILLING_V2
 not accepted; you keep {commit 1:7}
 [stderr]
-Accept? [y/N] claude-code: the hooks run $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
-claude-code: the ctxtra MCP proxy runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
+Accept? [y/N] claude-code runs $BINDIR/ctxtra, not this ctxtra ($BINDIR/ctxtra-tty); to switch, run ctxtra setup --agent claude-code
 [state.json]
 {
   "sources": {
@@ -224,4 +226,4 @@ team-billing: {commit 1:7} is downloaded
 
 $ runhook claude-code SessionStart notes
 [stdout]
-{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id tagged}/{commit 1}/top.md (instructions added by ctxtra for every session; binding: team):\n\nTOP_V1\n\nContents of $WORK/.local/share/ctxtra/store/{id team-billing:teams/billing}/{commit 1}/billing.md (instructions added by ctxtra for every session; binding: team):\n\nBILLING_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  tagged\n  - top.md\n  team-billing\n  - billing.md\n\nℹ team-billing has a newer commit that you didn't accept\n  run `ctxtra source update team-billing` to review it again."}
+{"hookSpecificOutput":{"additionalContext":"Contents of $WORK/.local/share/ctxtra/store/{id tagged}/{commit 1}/top.md (instructions added by ctxtra for every session; binding: team):\n\nTOP_V1\n\nContents of $WORK/.local/share/ctxtra/store/{id team-billing:teams/billing}/{commit 1}/billing.md (instructions added by ctxtra for every session; binding: team):\n\nBILLING_V1","hookEventName":"SessionStart"},"systemMessage":"✓ ctxtra added 2 instructions\nInstructions:\n  tagged\n  - top.md\n  team-billing\n  - billing.md"}

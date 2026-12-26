@@ -8,10 +8,11 @@ ctxtra is set up for Claude Code:
                 ~/.claude/skills/ctxtra/hooks/ctxtra.js
                 ~/.claude.json
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra setup --agent codex
 [stdout]
@@ -19,12 +20,13 @@ ctxtra is set up for Codex:
   Codex   ~/.codex/hooks.json
           ~/.codex/config.toml
 
-The next time you start Codex, it might ask you to review the newly installed hooks. Please review them to ensure a smooth integration.
+Codex runs the hooks only after you trust them: start Codex and approve them when it asks, or in /hooks.
 
-For guided setup, run ctxtra onboard.
 Next:
-  ctxtra skill install ctxtra        let your agents set up and change ctxtra for you
-  ctxtra skill install ctxtra-follow agents get your bindings for other folders they work in
+  ctxtra skill install ctxtra        let your agents set up ctxtra for you
+  ctxtra skill install ctxtra-follow give agents your context for other folders they work in
+
+To be guided through these, run `ctxtra onboard`.
 
 $ ctxtra doctor dev/app
 [exit 1]

@@ -89,10 +89,9 @@ func TestWithoutCommand(t *testing.T) {
 			"the ctxtra MCP proxy is gone from ~/.cursor/mcp.json"},
 		{"the ctxtra MCP proxy is missing; run ctxtra setup --agent cursor", "the ctxtra MCP proxy is missing"},
 		{"team: the source has errors; see ctxtra doctor", "team: the source has errors"},
-		{"~/.ctxtra can be deleted once every agent is set up again with ctxtra setup", "~/.ctxtra can be deleted once every agent is set up again"},
 	} {
-		if got := withoutCommand(tc.in); got != tc.want {
-			t.Errorf("withoutCommand(%q)\n= %q\nwant %q", tc.in, got, tc.want)
+		if got := fix.WithoutCommand(tc.in); got != tc.want {
+			t.Errorf("WithoutCommand(%q)\n= %q\nwant %q", tc.in, got, tc.want)
 		}
 	}
 }
@@ -277,7 +276,7 @@ bindings:
 	testenv.Write(t, paths.LogPath(), line(hook.Entry{Ts: "2026-12-07T11:00:00Z", Harness: "claude-code", Event: "SessionStart", Dir: paths.Real(h),
 		Errors: []string{msg}, Error: "can't start the update check: permission denied"}))
 	d = doctor(b)
-	if want := withoutCommand(msg) + " / can't start the update check: permission denied"; len(d.Failed) != 1 || joinErrors(d.Failed[0]) != want {
+	if want := fix.WithoutCommand(msg) + " / can't start the update check: permission denied"; len(d.Failed) != 1 || joinErrors(d.Failed[0]) != want {
 		t.Errorf("failed runs %+v, want one with %q", d.Failed, want)
 	}
 }
@@ -459,22 +458,20 @@ func TestTUIAgentsPluginOff(t *testing.T) {
 }
 
 // Doctor lists only problems: notices without a fix the app runs, such as
-// two skills of the same name or the old ~/.ctxtra folder, are left out,
+// two skills of the same name, are left out,
 // and ctxtra doctor still reports them.
 func TestTUIDoctorLeavesOutNotices(t *testing.T) {
 	h := testenv.Home(t)
 	testenv.Config(t, h, "schema: ctxtra/config/v1\nbindings:\n  - name: local\n    skill-dirs: [~/a, ~/b]\n")
 	testenv.Write(t, filepath.Join(h, "a/SKILL.md"), "---\nname: sample\ndescription: A skill.\n---\nSkill A\n")
 	testenv.Write(t, filepath.Join(h, "b/SKILL.md"), "---\nname: sample\ndescription: A skill.\n---\nSkill B\n")
-	testenv.Write(t, filepath.Join(h, ".ctxtra/old"), "x")
 	var notices []string
 	for _, it := range (report{version: "test"}).doctorData(h).issues() {
 		if it.Severity == "notice" {
 			notices = append(notices, it.Message)
 		}
 	}
-	if !slices.ContainsFunc(notices, func(m string) bool { return strings.Contains(m, "two skills are named sample") }) ||
-		!slices.ContainsFunc(notices, func(m string) bool { return strings.Contains(m, "~/.ctxtra can be deleted") }) {
+	if !slices.ContainsFunc(notices, func(m string) bool { return strings.Contains(m, "two skills are named sample") }) {
 		t.Fatalf("doctor's notices %q: the test doesn't test anything", notices)
 	}
 	if d := doctor(tuiBackend{version: "test", dir: h}); len(d.Issues) != 0 {

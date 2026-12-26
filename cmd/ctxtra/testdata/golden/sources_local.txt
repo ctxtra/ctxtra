@@ -12,6 +12,7 @@ its repository has the remotes github.com/me/dotfiles, which others can push to;
 it has no ctxtra-source.yaml; its files:
   work.md
 bind it, for example: ctxtra binding add dotfiles --source dotfiles --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 
 $ ctxtra source trust dotfiles
 [stdout]
@@ -40,6 +41,7 @@ added source my-notes: dir ~/notes, read live; changes apply to new sessions rig
 it has no ctxtra-source.yaml; its files:
   me.md
 bind it, for example: ctxtra binding add my-notes --source my-notes --instruction PATH
+or run `ctxtra` in a terminal to see what it offers
 
 $ ctxtra source add --dir notes
 [stdout]

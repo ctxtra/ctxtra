@@ -18,7 +18,7 @@ stdout '<location>.*/skills/deploy/SKILL.md</location>'
 exec ctxtra context explain dev/other
 stdout '^- svc: location: no repos entry matches github.com/acme/other'
 stdout '^\+ other: location: repos github.com/acme/other matches github.com/acme/other$'
-stdout '^total: 1 files, 0 skills'
+stdout '^total: 1 file, 0 skills'
 
 exec ctxtra context files dev/other
 stdout '/ctx/other.md'

@@ -20,6 +20,7 @@ import (
 	"github.com/ctxtra/ctxtra/internal/catalog"
 	"github.com/ctxtra/ctxtra/internal/chunk"
 	"github.com/ctxtra/ctxtra/internal/config"
+	"github.com/ctxtra/ctxtra/internal/fix"
 	"github.com/ctxtra/ctxtra/internal/fsutil"
 	"github.com/ctxtra/ctxtra/internal/mcp/creds"
 	"github.com/ctxtra/ctxtra/internal/mcp/upstream"
@@ -324,10 +325,7 @@ func Summary(res *resolve.Result) string {
 	if n := len(res.MCPServers); n > 0 {
 		added = append(added, term.Plural(n, "MCP server"))
 		list, c := mcpList(res.MCPServers, 30)
-		lists = append(lists, list)
-		if c {
-			lists = append(lists, FullMCPList)
-		}
+		lists, cut = append(lists, list), cut || c
 	}
 	if cut {
 		lists = append(lists, FullList)
@@ -346,7 +344,7 @@ func Summary(res *resolve.Result) string {
 		if len(named)-summaryNames == 1 {
 			more = "error"
 		}
-		named = append(named[:summaryNames], fmt.Sprintf("%d more %s (run ctxtra doctor)", len(named)-summaryNames, more))
+		named = append(named[:summaryNames], fmt.Sprintf("%d more %s", len(named)-summaryNames, more))
 	}
 	signIn = append(named, signIn...)
 	if len(added) == 0 && len(issues) == 0 && len(res.Notices) == 0 && len(signIn) == 0 && !res.Profiles.Shown() {
@@ -361,7 +359,7 @@ func Summary(res *resolve.Result) string {
 		s += added[len(added)-1]
 	}
 	if len(issues) > 0 {
-		s += "; " + strings.Join(issues, ", ") + " (run ctxtra doctor)"
+		s += "; " + strings.Join(issues, ", ")
 	}
 	if res.Profiles.Shown() {
 		s += "\nProfiles: " + res.Profiles.String()
@@ -369,18 +367,44 @@ func Summary(res *resolve.Result) string {
 	for _, list := range lists {
 		s += "\n" + list
 	}
+	updates, notices := updatesToReview(res)
+	problems := len(issues) > 0 || len(signIn) > 0
 	// After an empty line, each with its own marker: agents indent the lines
 	// after the first, so a notice right after a list reads as part of it.
-	if len(res.Notices) > 0 || len(signIn) > 0 {
+	if problems || len(res.Notices) > 0 {
 		s += "\n"
-		for _, n := range signIn {
-			s += "\n⚠ " + n
-		}
-		for _, n := range res.Notices {
-			s += "\nℹ " + strings.ReplaceAll(n, "\n", "\n  ")
-		}
+	}
+	for _, n := range signIn {
+		s += "\n⚠ " + n
+	}
+	for _, n := range notices {
+		s += "\nℹ " + strings.ReplaceAll(n, "\n", "\n  ")
+	}
+	if len(updates) > 0 {
+		s += "\nℹ Updates to review: " + Names(updates)
+	}
+	switch {
+	case problems:
+		s += "\n→ Run `ctxtra` in a terminal for details."
+	case len(updates) > 0:
+		s += "\n→ Run `ctxtra` in a terminal to review them."
 	}
 	return s
+}
+
+// updatesToReview are the sources with a commit to review, once each, and
+// the other notices of res.
+func updatesToReview(res *resolve.Result) (sources, others []string) {
+	for _, n := range res.Notices {
+		f := res.NoticeFixes[n]
+		switch {
+		case f.Kind != fix.Review:
+			others = append(others, n)
+		case !slices.Contains(sources, f.Arg):
+			sources = append(sources, f.Arg)
+		}
+	}
+	return sources, others
 }
 
 // profileErrors are the errors of the active profiles: an invalid name in
@@ -397,40 +421,16 @@ func profileErrors(errs []*catalog.Error) []string {
 	return out
 }
 
-// inactiveSources are the sources that can't be read, each with what
-// makes it readable again: source update, source download or source
-// trust. A line that is cut keeps its end from that command on.
+// inactiveSources are the sources that can't be read, each with why.
 func inactiveSources(errs []*catalog.Error) []string {
 	var out []string
 	for _, e := range errs {
 		if e.Err.Mistake != yamlx.Inactive || e.Err.Part.Kind != "source" {
 			continue
 		}
-		text := "source " + e.Err.Part.Name + ": " + e.Err.Msg
-		if utf8.RuneCountInString(displayText(text)) <= maxErrorLine {
-			out = append(out, Diagnostic(text, ""))
-			continue
-		}
-		msg, tail := repair(e.Err.Part.Name, e.Err.Msg)
-		out = append(out, Diagnostic("source "+e.Err.Part.Name+": "+msg, tail))
+		out = append(out, Diagnostic(problem("source "+e.Err.Part.Name+": "+e.Err.Msg)))
 	}
 	return out
-}
-
-// repair splits the message of source name that can't be read at the
-// command that makes it readable again: msg is the text before it, and tail
-// from it to the end, or the command alone when that end is long.
-func repair(name, why string) (msg, tail string) {
-	for _, cmd := range []string{"ctxtra source trust " + name, "ctxtra source update " + name, "ctxtra source download"} {
-		i := strings.Index(why, "run `"+cmd+"`")
-		switch {
-		case i >= 0 && utf8.RuneCountInString(displayText(why[i:])) <= maxErrorLine/2:
-			return strings.TrimSpace(why[:i]), " " + why[i:]
-		case i >= 0 || strings.Contains(why, "`"+cmd+"`"):
-			return why, " (run " + cmd + ")"
-		}
-	}
-	return why, ""
 }
 
 // unreadableSets names the repo sets that can't be read, with their
@@ -493,11 +493,15 @@ func displayText(s string) string {
 	return term.Sanitize(s)
 }
 
+// problem is msg on one line, without the commands that the message's last
+// line replaces.
+func problem(msg string) string { return fix.WithoutCommand(displayText(msg)) }
+
 // errorLine is e as doctor writes it, as an error line of the session
 // message that keeps what e leaves out at its end.
 func errorLine(e *catalog.Error) string {
 	effect := e.Err.Effect()
-	return Diagnostic(strings.TrimSuffix(e.Error(), effect), effect, e.Err.ShortEffect())
+	return Diagnostic(problem(strings.TrimSuffix(e.Error(), effect)), effect, e.Err.ShortEffect())
 }
 
 // otherErrors are the errors that the lines with a command to run don't
@@ -529,15 +533,14 @@ func needSignIn(servers []resolve.MCPServer) (approval, signIn []string) {
 		case m.Unapproved == creds.Declined:
 			continue
 		case m.Unapproved != "" && mayNeedSignIn(m.Server):
-			// mcp login asks for approval first.
-			approval = append(approval, Diagnostic(m.ID, " needs approval and may need sign-in: run ctxtra mcp login "+m.ID))
+			approval = append(approval, Diagnostic(m.ID, " needs approval and may need sign-in"))
 			continue
 		case m.Unapproved != "":
-			approval = append(approval, Diagnostic(m.ID, " needs approval: run ctxtra mcp approve "+m.ID))
+			approval = append(approval, Diagnostic(m.ID, " needs approval"))
 			continue
 		}
 		if st, err := store.State(m.Server); err == nil && st.NeedsLogin {
-			signIn = append(signIn, Diagnostic(m.ID, " needs sign-in: run ctxtra mcp login "+m.ID))
+			signIn = append(signIn, Diagnostic(m.ID, " needs sign-in"))
 		}
 	}
 	return approval, signIn
@@ -556,8 +559,7 @@ func mayNeedSignIn(s upstream.Server) bool {
 const (
 	GroupIndent = "  "
 	EntryPrefix = "  - "
-	FullList    = "Full list: ctxtra context files"
-	FullMCPList = "Full MCP list: ctxtra context explain"
+	FullList    = "Full list: run `ctxtra` in a terminal"
 )
 
 // fileEntry is a file by its path in its source; outside sources, by its

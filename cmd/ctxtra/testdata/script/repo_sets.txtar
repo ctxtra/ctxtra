@@ -54,9 +54,9 @@ exec ctxtra setup --agent claude-code
 runhook claude-code SessionStart dev/iam-api
 ! stdout 'IAM_TEXT'
 ! stdout 'TEAM_ME'
-stdout '2 errors \(run ctxtra doctor\)'
+stdout '2 errors'
 stdout '\\n⚠ binding iam-repos: repo set iam-team:services can''t be read \(source iam-team has no repo set services\); the entry matches nothing\\n'
-stdout '\\n⚠ binding team-only: repo set !iam-team:contractors can''t be read \(source iam-team has no repo set contractors\); the binding is left out"'
+stdout '\\n⚠ binding team-only: repo set !iam-team:contractors can''t be read \(source iam-team has no repo set contractors\); the binding is left out\\n→ Run `ctxtra` in a terminal for details."'
 ! exec ctxtra doctor dev/iam-api
 stdout 'binding iam-repos: .*repo-sets iam-team:services can''t be read: source iam-team has no repo set services; the entry matches nothing'
 ! exec ctxtra context explain dev/iam-api

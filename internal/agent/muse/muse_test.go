@@ -55,7 +55,7 @@ func TestLongPathsKeepErrors(t *testing.T) {
 		h.Over = ""
 		res.Files = append(res.Files, h)
 	}
-	if got := clip(agent.Summary(res)); !strings.Contains(got, "1 error (run ctxtra doctor)") || !strings.Contains(got, "\n\n⚠ p\nℹ source needs checking") {
+	if got := clip(agent.Summary(res)); !strings.Contains(got, "1 error") || !strings.Contains(got, "\n\n⚠ p\nℹ source needs checking") {
 		t.Errorf("long list: %q", got)
 	}
 	res.Dropped = []resolve.Hit{long(20), long(21), long(22)}
@@ -103,8 +103,8 @@ func TestManyLongGroups(t *testing.T) {
 		}
 		got := clip(agent.Summary(res))
 		b, _ := jsonorder.Marshal(got)
-		if len(b)-2 > maxSummary || strings.HasSuffix(got, "…") || !strings.Contains(got, "; 1 error (run ctxtra doctor)\n") ||
-			!strings.HasSuffix(got, "\n"+agent.FullList+"\n\n⚠ p\nℹ team has new commits on main") {
+		if len(b)-2 > maxSummary || strings.HasSuffix(got, "…") || !strings.Contains(got, "; 1 error\n") ||
+			!strings.HasSuffix(got, "\n"+agent.FullList+"\n\n⚠ p\nℹ team has new commits on main\n→ Run `ctxtra` in a terminal for details.") {
 			t.Fatalf("%+v: lost summary information (%d JSON bytes): %q", s, len(b)-2, got)
 		}
 		// Every entry is still counted, in its list.
@@ -183,7 +183,7 @@ func TestLongMCPSummary(t *testing.T) {
 		if chunkLen := lenMustJSON(t, got); chunkLen > maxSummary {
 			t.Fatalf("summary exceeds cap: %d", chunkLen)
 		}
-		if !strings.HasPrefix(got, "✓ ctxtra added 20 MCP servers\nMCP servers:") || !strings.Contains(got, agent.FullMCPList) || !strings.HasSuffix(got, "\n\nℹ check source") || !strings.Contains(got, " more") {
+		if !strings.HasPrefix(got, "✓ ctxtra added 20 MCP servers\nMCP servers:") || !strings.Contains(got, agent.FullList) || !strings.HasSuffix(got, "\n\nℹ check source") || !strings.Contains(got, " more") {
 			t.Fatalf("lost MCP summary information: %q", got)
 		}
 		shown, omitted := 0, 0

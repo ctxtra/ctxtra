@@ -137,10 +137,6 @@ const maxSummary = 2000
 // longest name first, counted in one line at the end of their list. Only
 // then it cuts the end. A line after the lists tells where to see them all.
 func clip(summary string) string {
-	fullList := agent.FullList
-	if strings.Contains(summary, "\nMCP servers:\n") {
-		fullList = agent.FullMCPList
-	}
 	for chunk.JSON.Len(summary) > maxSummary {
 		lines := strings.Split(summary, "\n")
 		next, ok := omitEntry(lines)
@@ -150,8 +146,8 @@ func clip(summary string) string {
 		if !ok {
 			break
 		}
-		if !slices.Contains(next, fullList) {
-			next = slices.Insert(next, listsEnd(next), fullList)
+		if !slices.Contains(next, agent.FullList) {
+			next = slices.Insert(next, listsEnd(next), agent.FullList)
 		}
 		summary = strings.Join(next, "\n")
 	}

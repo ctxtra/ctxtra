@@ -7,7 +7,7 @@ exec ctxtra setup --agent claude-code
 # its line.
 runhook claude-code SessionStart notes
 stdout 'CTXMARK-PERSONAL'
-stdout '"systemMessage":"✓ ctxtra added 2 instructions; 1 error \(run ctxtra doctor\)\\nInstructions:\\n  local\\n  - ~/ctx/me.md\\n  - ~/ctx/notes.md\\n\\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding me: ~/ctx/gone.md is not a file; the entry is left out"'
+stdout '"systemMessage":"✓ ctxtra added 2 instructions; 1 error\\nInstructions:\\n  local\\n  - ~/ctx/me.md\\n  - ~/ctx/notes.md\\n\\n⚠ ~/.config/ctxtra/config.yaml: line 4: binding me: ~/ctx/gone.md is not a file; the entry is left out\\n→ Run `ctxtra` in a terminal for details."'
 ! stderr .
 
 # Outside git, repos don't match; global and dirs do.
@@ -42,7 +42,7 @@ stdout '^\{\}$'
 stdout 'claude-code: .*MISSING'
 ! stderr .
 ! exec ctxtra context files
-stderr '^claude-code: the hooks run ~/bin/ctxtra, which doesn''t exist; run ctxtra setup --agent claude-code$'
+stderr '^claude-code runs ~/bin/ctxtra, which doesn''t exist; run ctxtra setup --agent claude-code$'
 
 -- .config/ctxtra/config.yaml --
 schema: ctxtra/config/v1

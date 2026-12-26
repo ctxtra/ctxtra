@@ -16,6 +16,7 @@ checks use your git credentials; credential helpers or hardware keys may ask for
 collections: team
 skills: 1 skill; ctxtra source skills team-ctx lists them
 bind it, for example: ctxtra binding add team-ctx --source team-ctx --collection team
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:
@@ -701,6 +702,7 @@ checks use your git credentials; credential helpers or hardware keys may ask for
 collections: team
 skills: 1 skill; ctxtra source skills team-ctx lists them
 bind it, for example: ctxtra binding add team-ctx --source team-ctx --collection team
+or run `ctxtra` in a terminal to see what it offers
 [ctxtra.lock]
 schema: ctxtra/lock/v1
 sources:

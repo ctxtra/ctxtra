@@ -34,7 +34,7 @@ Sessions never read the cache. Deleting it changes no session content; the next 
 Deleting data removes downloaded content and installed skills until `ctxtra source download` and
 `ctxtra skill install`. Deleting state removes the stored profile selection, session records, trusted remotes,
 server approvals, sign-ins and secret values, setup records and update results: select profiles, trust folders,
-approve servers and sign in again. The session message says what to run. `CTXTRA_LOG` still overrides the log
+approve servers and sign in again. The session message names what needs the user, and `doctor` the commands. `CTXTRA_LOG` still overrides the log
 file.
 
 ## Config
@@ -176,7 +176,7 @@ With no remote in its repository, it needs no trust record. With remotes, `sourc
 them on this machine. A change to the remotes stops live reading until the user trusts the folder again.
 `source trust --dry-run NAME` previews that consent. It never converts a repo source to a dir source.
 The command says that the folder's files, servers and repo sets apply as they are, without review.
-If a folder gets a remote later, the session message, `doctor` and `context explain` name
+If a folder gets a remote later, the session message names the source, and `doctor` and `context explain` name
 `ctxtra source trust NAME` and the alternative of adding a repo source for reviewed commits.
 If trusted remotes change, those reports say to trust the source again. Every fetch and push URL of every remote counts;
 equivalent SSH and HTTPS addresses count as the same repository.
@@ -263,7 +263,7 @@ Only repo sources have lock entries. Each records what the commit was accepted f
 `branch`, `tag` or `rev`, and `subdir`, then the full commit ID: 40 hex digits, or 64 for a SHA-256
 repository. Entries are sorted by source name, with keys in that order.
 A missing or mismatched entry makes the source inactive: another address, `branch`, `tag`, `rev` or `subdir`
-in the config than the entry has. Sessions report the source and the `ctxtra source update NAME` command that
+in the config than the entry has. Sessions report the source, and `doctor` the `ctxtra source update NAME` command that
 accepts a version. They never guess a commit. Changing a URL's spelling to the same repository does not
 invalidate the lock.
 
@@ -585,23 +585,21 @@ that these patterns weren't found. Read what you accept.
 
 ### Notices
 
-A session that uses a repo source says when the last
-[update check](#update-checks) found new commits, or that a tag moved. It also says when you dismissed a
-commit:
+A session that uses a repo source says when the last [update check](#update-checks) found new commits, or
+that a tag moved. One line names the sources, the first three and how many more:
 
 ```text
-ℹ team-ctx has new commits on main
-  run `ctxtra source update team-ctx` to review them.
-ℹ obs-team: the tag v1.4.0 moved to another commit
-  run `ctxtra source update obs-team` to review it.
-ℹ team-ctx has a newer commit that you didn't accept
-  run `ctxtra source update team-ctx` to review it again.
+ℹ Updates to review: team-ctx, obs-team
+→ Run `ctxtra` in a terminal to review them.
 ```
 
-Claude Code, Codex, Muse and Pi show these notices at session start, after an empty line, each with `ℹ` and
-the command to run on its own line. Notices name no commit IDs; `doctor` does. `context files` and
-`doctor` show the notices too, with the command on the same line. With `check-updates: false`, there is no notice about new
-commits: run `ctxtra source update` when you want to look.
+Claude Code, Codex, Muse and Pi show the notices at session start, after an empty line, each with `ℹ`. The
+last line sends the user to [the app](#the-app), for updates and for errors. It names no screen and no key.
+`context files`, `context explain` and `doctor` show a line for each source instead, with its
+`ctxtra source update NAME` command. With `check-updates: false`, there is no notice about new commits: run
+`ctxtra source update` when you want to look.
+
+A commit you dismissed is no notice. `doctor`, `source list` and the app show it with its source.
 
 When a new commit doesn't continue the accepted one, `source update` warns: the branch was force-pushed.
 Accepting it is still your choice.
@@ -681,8 +679,8 @@ The notices go only to you, never to the model, in the agents that show a messag
 ```text
 ℹ ctxtra update v0.3.0 is available - https://github.com/ctxtra/ctxtra/releases
   run `brew upgrade atelpis/tap/ctxtra` to update.
-ℹ team-ctx has new commits on main
-  run `ctxtra source update team-ctx` to review them.
+ℹ Updates to review: team-ctx
+→ Run `ctxtra` in a terminal to review them.
 ```
 
 - The release notice comes first. It compares with the version of the ctxtra that runs, so it goes away
@@ -1444,7 +1442,7 @@ The session summary counts the selected MCP servers in its first
 line, for example `✓ ctxtra added 10 instructions, 2 skills and 1 MCP server`.
 An `MCP servers:` list follows the instructions and skills. It isn't grouped: a server from a source has an
 identity of the form `SOURCE:NAME`, a server of the config just its name. It shows up to 30 identities in binding
-order, then `+N more` and `Full MCP list: ctxtra context explain`.
+order, then `+N more`. A line after the lists that leave out entries says that the app has them all.
 The count includes servers awaiting sign-in or approval, and excludes suppressed identities.
 With no selected servers, the summary stays unchanged. The hook reads only local state.
 
@@ -1452,17 +1450,19 @@ The session summary names each bound server whose state file says it needs sign-
 the [notices](#notices):
 
 ```text
-⚠ linear_work needs sign-in: run ctxtra mcp login linear_work
+⚠ linear_work needs sign-in
+→ Run `ctxtra` in a terminal for details.
 ```
 
 The hook reads only the state files: no key, no keychain, no network. A server that no session has tried yet
 has no state, and no line. A server that needs approval has its approval line instead. For a remote server, or
-one with `secret-env`, that line also says it may need sign-in, since only a request tells whether it uses OAuth,
-and names `ctxtra mcp login`, which asks for approval first. Deleting the state folder removes both approval and
+one with `secret-env`, that line also says it may need sign-in, since only a request tells whether it uses OAuth.
+Deleting the state folder removes both approval and
 sign-in:
 
 ```text
-⚠ iam-team:jira needs approval and may need sign-in: run ctxtra mcp login iam-team:jira
+⚠ iam-team:jira needs approval and may need sign-in
+→ Run `ctxtra` in a terminal for details.
 ```
 
 The proxy records, per session folder, what the last session started there got from each bound server: its
@@ -1753,7 +1753,9 @@ When the ctxtra skill is installed and enabled and an installed agent can be sta
 start one and lets the user choose among available agents. Import uses the same backups,
 prompt and launcher as `ctxtra import native --start AGENT`. Declining a step leaves it unchanged.
 Declining hook installation stops onboarding before any changes. Horizontal rules separate
-the remaining steps from the preceding output. EOF never accepts a question. Rerunning
+the remaining steps from the preceding output. The list of files is shown once, before the question, and what to do
+in Codex once, after the setup. Unless it starts an agent, onboarding ends by saying that ctxtra is set up and that
+`ctxtra` opens the app. EOF never accepts a question. Rerunning
 onboarding skips skills that are already installed and enabled.
 
 Onboarding requires terminal input and output and rejects `--no-input` before making changes.
@@ -1763,15 +1765,16 @@ non-interactive and prints pending commands plus a pointer to guided onboarding.
 ### Setup notices
 
 After every command that runs, but `hook`, `setup`, `onboard`, `doctor`, `source validate`, `check-updates`, `help`, `version` and `completion`, ctxtra
-prints a line on stderr for each setup that needs you, with the command that repairs it. `--help`, usage
+prints a line on stderr for each setup that needs you, with the command that repairs it. Agents whose hooks or MCP
+entries run the same missing or other binary share one line and one command. `--help`, usage
 errors, a command run with `--dry-run` and a `source` command that fails print none: they change nothing,
 and the notices would. The lines never change the exit code; `doctor`
 shows the same lines under each agent instead:
 
 | When | Notice |
 |---|---|
-| The binary in the setup is gone | `claude-code: the hooks run ~/Downloads/ctxtra-0.3/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code` |
-| The setup runs another binary | `claude-code: the hooks run /usr/local/bin/ctxtra, not this ctxtra (/opt/homebrew/bin/ctxtra); to switch, run ctxtra setup --agent claude-code` |
+| The binary in the setup is gone | `claude-code runs ~/Downloads/ctxtra-0.3/ctxtra, which doesn't exist; run ctxtra setup --agent claude-code` |
+| The setup runs another binary | `claude-code and pi run /usr/local/bin/ctxtra, not this ctxtra (/opt/homebrew/bin/ctxtra); to switch, run ctxtra setup --agent claude-code --agent pi` |
 | An earlier release set it up | `claude-code: 80 hooks in ~/.claude/settings.json are from an earlier ctxtra; run ctxtra setup --agent claude-code`, `cursor: sessionStart hook 0:0 in ~/.cursor/hooks.json is from an earlier ctxtra; run ctxtra setup --agent cursor`, `pi: the ctxtra MCP proxy entry is from an earlier ctxtra; run ctxtra setup --agent pi` |
 | Part of the setup is missing | `claude-code: SessionStart has 3 of the 40 ctxtra hooks; run ctxtra setup --agent claude-code`, `dsh: the patch row that loads ctxtra's plugin is missing; run ctxtra setup --agent dsh`, `claude-code: ctxtra's plugin, which offers the skills as slash commands, is missing from ~/.claude/skills/ctxtra; run ctxtra setup --agent claude-code` |
 | The Hermes plugin isn't enabled | `hermes-agent: the ctxtra plugin is installed but not enabled; run hermes plugins enable ctxtra` |
@@ -1784,7 +1787,7 @@ position (group:handler). `doctor` adds how many each event has, for example
 
 A new agent is told about once: ctxtra then adds it to `detected` in `~/.local/state/ctxtra/setup.json`, unless a setup
 is running or the file can't be written, and then tells again next time. `doctor` still lists it as not set
-up. Each command names its agent, so a repair doesn't set up agents you left out, and a command that changes
+up. Each command names its agents, so a repair doesn't set up agents you left out, and a command that changes
 Codex's hooks says that Codex will ask to trust them. The binary isn't compared when this ctxtra runs from a
 temporary folder (`go run`). Apart from that record, the notices only read files: regular files of at most
 16 MiB, so a FIFO or a huge file in place of a config is one line that it can't be checked, never a command
@@ -1804,10 +1807,10 @@ setup can't write it, setup fails with exit code 1, and the config changes it ma
 
 Every mistake is an error, reported in the session message where available, the log, `context explain`
 and `doctor`. Doctor exits 1. The session message counts the errors and names the first three, each on a line
-that starts with ⚠: first those with a command that fixes them (a profile, a source that can't be read, a repo set,
-a server to approve), then the others as `doctor` writes them, with their file and line. A last line says how many
-more errors `doctor` shows. Each line is one line of at most 240 characters, with control characters escaped. A longer
-line is cut before its end, which keeps the command to run or what is left out; a name too long to repeat there is
+that starts with ⚠: first those about a profile, a source that can't be read, a repo set or a server to approve,
+then the others as `doctor` writes them, with their file and line. Another line counts the rest, and a last one sends
+the user to the app. The lines name no commands; `doctor` does. Each is one line of at most 240 characters, with
+control characters escaped. A longer line is cut before its end, which says what is left out; a name too long to repeat there is
 left out of it ("the binding is left out"). `doctor` and the log have the whole text. A bad entry leaves out the smallest usable part:
 
 | Error | Left out |

@@ -3,6 +3,7 @@ package agent
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/ctxtra/ctxtra/internal/paths"
 )
@@ -10,6 +11,13 @@ import (
 // MaxConfig bounds what Check and Status read of an agent's file, so a huge
 // file can't exhaust a command.
 const MaxConfig = 16 << 20
+
+// The ends of BinaryNotices after the binary, before the command that
+// repairs the setup.
+const (
+	binaryGone  = ", which doesn't exist; "
+	binaryOther = "; to switch, "
+)
 
 // Repair is the command that sets up agent again, in a notice.
 func Repair(agent string) string { return "run ctxtra setup --agent " + agent }
@@ -23,14 +31,33 @@ func BinaryNotices(what string, bins []string, bin, repair string) []string {
 	for _, b := range bins {
 		switch st, err := os.Stat(b); {
 		case err != nil:
-			out = append(out, fmt.Sprintf("%s %s, which doesn't exist; %s", what, paths.Tilde(b), repair))
+			out = append(out, fmt.Sprintf("%s %s"+binaryGone+"%s", what, paths.Tilde(b), repair))
 		case st.IsDir() || st.Mode()&0o111 == 0:
 			out = append(out, fmt.Sprintf("%s %s, which isn't an executable file; %s", what, paths.Tilde(b), repair))
 		case bin != "" && paths.Real(b) != paths.Real(bin):
-			out = append(out, fmt.Sprintf("%s %s, not this ctxtra (%s); to switch, %s", what, paths.Tilde(b), paths.Tilde(bin), repair))
+			out = append(out, fmt.Sprintf("%s %s, not this ctxtra (%s)"+binaryOther+"%s", what, paths.Tilde(b), paths.Tilde(bin), repair))
 		}
 	}
 	return out
+}
+
+// SharedCause is the cause in a notice of BinaryNotices, which the notices
+// of several agents can share: the notice without what runs the binary and
+// the repair, such as "/old/ctxtra, which doesn't exist; ". ok is false for
+// other notices.
+func SharedCause(notice string) (cause string, ok bool) {
+	for _, what := range []string{" run ", " runs "} {
+		_, rest, found := strings.Cut(notice, what)
+		if !found {
+			continue
+		}
+		for _, end := range []string{binaryGone, binaryOther} {
+			if c, _, found := strings.Cut(rest, end); found {
+				return c + end, true
+			}
+		}
+	}
+	return "", false
 }
 
 // GoneNotice is Check's notice about a setup that setup.json lists, but

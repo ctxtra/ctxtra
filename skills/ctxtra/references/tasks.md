@@ -4,7 +4,7 @@ The rules and warnings in the ctxtra skill's `SKILL.md` apply to every step.
 
 ## First setup
 
-For a user who wants to walk through setup in their own terminal, suggest `ctxtra onboard`.
+For a user who wants to walk through setup in their own terminal, suggest `ctxtra onboard`. Later, suggest the app: `ctxtra`.
 It sets up hooks, offers the bundled skills, then offers to start an installed agent to help
 import existing instructions. When you perform setup for the user, use the steps below.
 

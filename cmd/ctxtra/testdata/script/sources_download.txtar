@@ -24,8 +24,8 @@ exec git -C srv/team tag -f v1
 rm .local/share/ctxtra .local/state/ctxtra .cache/ctxtra
 runhook claude-code SessionStart notes
 ! stdout 'TOP_V|BILLING_V'
-stdout 'tagged: the accepted commit [0-9a-f]{7} is not downloaded on this machine; run `?ctxtra source download`?'
-stdout 'team-billing: the accepted commit [0-9a-f]{7} is not downloaded on this machine; run `?ctxtra source download`?'
+stdout 'tagged: the accepted commit [0-9a-f]{7} is not downloaded on this machine\\n'
+stdout 'team-billing: the accepted commit [0-9a-f]{7} is not downloaded on this machine\\n'
 exec ctxtra source download
 stdout '^tagged: downloaded [0-9a-f]{7} \(the commit in ctxtra.lock\)$'
 stdout '^team-billing: downloaded [0-9a-f]{7} \(the commit in ctxtra.lock\)$'
@@ -45,7 +45,7 @@ stdout 'TOP_V1'
 rm .local/share/ctxtra
 runhook claude-code SessionStart notes
 ! stdout 'TOP_V1'
-stdout 'run `?ctxtra source download'
+stdout 'is not downloaded on this machine\\n'
 ! exec ctxtra doctor notes
 stdout 'source tagged: .*INACTIVE: the accepted commit [0-9a-f]{7} is not downloaded on this machine; run `?ctxtra source download`?'
 # source update puts the accepted commit back too, before its review.

@@ -82,7 +82,7 @@ func TestOutputPerAgent(t *testing.T) {
 	// A broken config adds nothing, tells the user, and still answers with
 	// valid JSON.
 	testenv.Config(t, h, "schema: [")
-	if m := run("codex", "SessionStart", input); len(m) != 1 || !strings.Contains(m["systemMessage"].(string), "1 error (run ctxtra doctor)") {
+	if m := run("codex", "SessionStart", input); len(m) != 1 || !strings.Contains(m["systemMessage"].(string), "1 error") {
 		t.Errorf("broken config: %v", m)
 	}
 	// Malformed input adds nothing, even with a working config.

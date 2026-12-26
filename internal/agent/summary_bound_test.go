@@ -64,7 +64,14 @@ func TestSummaryErrorLinesAreBounded(t *testing.T) {
 		if !ok {
 			continue
 		}
-		for _, l := range strings.Split(lines, "\n") {
+		lines, ok = strings.CutSuffix(lines, "→ Run `ctxtra` in a terminal for details.")
+		if !ok {
+			t.Fatalf("no last line that names the app: %q", lines)
+		}
+		for _, l := range strings.Split(strings.TrimSuffix(lines, "\n"), "\n") {
+			if l == "" {
+				continue
+			}
 			l, ok := strings.CutPrefix(l, "⚠ ")
 			if !ok {
 				t.Fatalf("not an error line: %q", l)
