@@ -221,3 +221,46 @@ func TestTUIRenameBinding(t *testing.T) {
 		t.Errorf("config after the rename:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// An edit is written as typed; one with a mistake, a missing file or a
+// binding that changed meanwhile writes nothing.
+func TestTUIEditBinding(t *testing.T) {
+	h := testenv.Home(t)
+	testenv.Write(t, filepath.Join(h, "me.md"), "me")
+	const text = "schema: ctxtra/config/v1\ncheck-releases: false\nbindings:\n  # mine\n  - name: me   # first\n    instructions: [~/me.md]\n  - name: other\n    instructions: [~/me.md]\n"
+	testenv.Config(t, h, text)
+	b, cfg := tuiBackend{}, paths.ConfigPath()
+	was := bindingRow(t, "me").Edit
+	if was == nil || was.Body != "instructions: [~/me.md]\n" {
+		t.Fatalf("edit: %+v", was)
+	}
+	for body, want := range map[string]string{
+		"":                                       "empty",
+		"instructions: [~/me.md\n":               "line",
+		"instructions: [~/missing.md]\n":         "missing.md",
+		"instructions: [~/me.md]\nagents: [x]\n": "agent",
+		"instruction: [~/me.md]\n":               "instruction",
+	} {
+		if fresh, err := b.EditBinding(t.Context(), "me", body, was); fresh != nil || err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: fresh %v, error %v, want %q", body, fresh, err, want)
+		}
+	}
+	if got := string(mustRead(t, cfg)); got != text {
+		t.Fatalf("a refused edit changed the config:\n%s", got)
+	}
+
+	changed := strings.Replace(text, "first\n", "first\n    agents: [codex]\n", 1)
+	testenv.Write(t, cfg, changed)
+	const body = "# Only here.\nagents: [ cursor ]\ninstructions: [~/me.md]\n"
+	fresh, err := b.EditBinding(t.Context(), "me", body, was)
+	if err != nil || fresh == nil || fresh.Body != "agents: [codex]\ninstructions: [~/me.md]\n" || string(mustRead(t, cfg)) != changed {
+		t.Fatalf("edit of a changed binding: %v, fresh %+v", err, fresh)
+	}
+	if fresh, err := b.EditBinding(t.Context(), "me", body, fresh); err != nil || fresh != nil {
+		t.Fatalf("edit: %v, fresh %+v", err, fresh)
+	}
+	want := strings.Replace(text, "    instructions: [~/me.md]\n", "    # Only here.\n    agents: [ cursor ]\n    instructions: [~/me.md]\n", 1)
+	if got := string(mustRead(t, cfg)); got != want {
+		t.Errorf("config after the edit:\n%s\nwant:\n%s", got, want)
+	}
+}

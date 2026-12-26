@@ -9,6 +9,8 @@
   arrows select a row and the other keys scroll the text. `pgup`, `pgdn`, `home`, `end`, and `space` and `b`
   for paging no longer work.
 - In a review, `D` dismisses the commit instead of `d`, so that a missed `ctrl` in `ctrl+d` doesn't dismiss it.
+- On Bindings in the app, `e` opens the selected binding in your editor (`$VISUAL`, `$EDITOR` or `vi`). The app
+  shows your change and writes it, comments included, when you confirm and the binding works.
 
 ## v0.8.6
 

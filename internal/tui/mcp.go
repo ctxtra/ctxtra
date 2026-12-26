@@ -665,21 +665,7 @@ func (d *approveDialog) content(p theme.Palette, w int) []string {
 	if !v.Known {
 		para("The earlier approved definition isn't known: this is the whole definition.", p.Warn)
 	}
-	for _, l := range v.Lines {
-		bg, fg, mark := p.Sunken, p.Sub, "  "
-		switch l.Op {
-		case '+':
-			bg, fg, mark = p.AddBg, p.Ok, "+ "
-		case '-':
-			bg, fg, mark = p.DelBg, p.Err, "- "
-		}
-		for i, part := range cut(l.Text.String(), w-3) {
-			if i > 0 {
-				mark = "  "
-			}
-			out = append(out, theme.Row(w, bg, theme.Space(1, bg), theme.Paint(mark+part, fg, bg, false)))
-		}
-	}
+	out = append(out, defLines(p, w, v.Lines)...)
 	what := "new host: "
 	if !v.Known {
 		what = "host: "
@@ -695,6 +681,27 @@ func (d *approveDialog) content(p theme.Palette, w int) []string {
 	out = append(out, theme.Space(w, c))
 	para("Approving connects to nothing and starts no command. A new address may ask you to sign in again.", p.Dim)
 	para("Accepting the commit, this approval and the sign-in are separate decisions.", p.Dim)
+	return out
+}
+
+// defLines draws the lines of a change, w cells wide.
+func defLines(p theme.Palette, w int, lines []DefLine) []string {
+	var out []string
+	for _, l := range lines {
+		bg, fg, mark := p.Sunken, p.Sub, "  "
+		switch l.Op {
+		case '+':
+			bg, fg, mark = p.AddBg, p.Ok, "+ "
+		case '-':
+			bg, fg, mark = p.DelBg, p.Err, "- "
+		}
+		for i, part := range cut(l.Text.String(), w-3) {
+			if i > 0 {
+				mark = "  "
+			}
+			out = append(out, theme.Row(w, bg, theme.Space(1, bg), theme.Paint(mark+part, fg, bg, false)))
+		}
+	}
 	return out
 }
 

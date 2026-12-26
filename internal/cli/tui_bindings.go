@@ -41,6 +41,9 @@ func (b tuiBackend) bindingsData(env *resolve.Env) tui.BindingsData {
 			r.NoYAML = tui.NewLine(err.Error())
 		default:
 			r.YAML, r.Removal = tui.NewText(text), tui.BindingRemoval{YAML: tui.NewText(text), Token: text}
+			if body, err := ed.BindingBody(cb.Name); err == nil {
+				r.Edit = &tui.BindingEdit{Body: body, Token: text}
+			}
 		}
 		var errs []string
 		for _, e := range cb.Errs {
@@ -160,8 +163,8 @@ func whereRows(env *resolve.Env, b *config.Binding) []tui.WhereRow {
 	return out
 }
 
-// errBindingChanged stops a remove whose binding changed since the app
-// showed it.
+// errBindingChanged stops a remove or an edit whose binding changed since
+// the app showed it.
 var errBindingChanged = errors.New("the binding changed")
 
 // RemoveBinding removes binding name, as binding remove does, when its
@@ -193,4 +196,47 @@ func (b tuiBackend) RenameBinding(_ context.Context, name, to string) error {
 	var out bytes.Buffer
 	s := newSources(IO{In: strings.NewReader(""), Out: &out, Err: &out})
 	return s.write(func(tx *edit.Tx) error { return renameBinding(tx.Config, name, to) })
+}
+
+// EditBinding writes body as the YAML of binding name, with the checks of
+// binding add --replace, when its text under the config's lock is still the
+// one was has; otherwise it writes nothing and returns the binding as it is
+// now.
+func (b tuiBackend) EditBinding(_ context.Context, name, body string, was *tui.BindingEdit) (*tui.BindingEdit, error) {
+	var out bytes.Buffer
+	s := newSources(IO{In: strings.NewReader(""), Out: &out, Err: &out})
+	var fresh *tui.BindingEdit
+	err := s.write(func(tx *edit.Tx) error {
+		text, err := tx.Config.Text(config.Bindings, name)
+		if err != nil {
+			return err
+		}
+		if text != was.Token {
+			now, err := tx.Config.BindingBody(name)
+			if err != nil {
+				return err
+			}
+			fresh = &tui.BindingEdit{Body: now, Token: text}
+			return errBindingChanged
+		}
+		if err := tx.Config.ReplaceBindingBody(name, body); err != nil {
+			return err
+		}
+		_, _, err = checkBinding(s.file, tx.Config.Bytes(), name)
+		return err
+	})
+	if fresh != nil {
+		return fresh, nil
+	}
+	return nil, err
+}
+
+// BindingDiff is the change from the YAML old to new, line by line.
+func (b tuiBackend) BindingDiff(old, new string) []tui.DefLine {
+	split := func(s string) []string { return tui.NewText(s).Lines() }
+	var out []tui.DefLine
+	for _, l := range definitionDiffLines(split(old), split(new)) {
+		out = append(out, tui.DefLine{Op: l.op, Text: tui.NewLine(l.text)})
+	}
+	return out
 }
