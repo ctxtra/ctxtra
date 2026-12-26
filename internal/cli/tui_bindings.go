@@ -233,7 +233,10 @@ func (b tuiBackend) EditBinding(_ context.Context, name, body string, was *tui.B
 
 // BindingDiff is the change from the YAML old to new, line by line.
 func (b tuiBackend) BindingDiff(old, new string) []tui.DefLine {
-	split := func(s string) []string { return tui.NewText(s).Lines() }
+	// The text as it is, not as it is shown: a tab isn't spaces.
+	split := func(s string) []string {
+		return strings.Split(strings.TrimRight(strings.ReplaceAll(s, "\r\n", "\n"), "\n"), "\n")
+	}
 	var out []tui.DefLine
 	for _, l := range definitionDiffLines(split(old), split(new)) {
 		out = append(out, tui.DefLine{Op: l.op, Text: tui.NewLine(l.text)})

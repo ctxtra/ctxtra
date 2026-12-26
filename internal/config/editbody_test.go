@@ -52,15 +52,11 @@ func TestReplaceBindingBody(t *testing.T) {
 		{"only a comment", "go", "# New.\nlocation: {dirs: [~/go]}   # folders\n\ninstructions:\n  - ~/a.md # first\n", "# Where.", "# New."},
 		{"no last line break, CRLF", "go", "agents: [codex]\r\ninstructions: [~/x.md]", goOld, "    agents: [codex]\n    instructions: [~/x.md]\n"},
 		{"indented", "go", "  # c\n  instructions: [~/x.md]\n", goOld, "    # c\n    instructions: [~/x.md]\n"},
-		{"flow map", "go", "{instructions: [~/x.md]}\n", "  - name: go   # the name\n" + goOld, "  - name: go # the name\n    instructions: [~/x.md]\n"},
 		{"name not first", "late", "instructions: [~/x.md]\n", lateOld, "  -   name: late\n      instructions: [~/x.md]\n"},
 		{"flow binding", "flow", "instructions: [~/x.md] # c\n", "  - {name: flow, instructions: [~/c.md]}\n", "  - name: flow\n    instructions: [~/x.md] # c\n"},
 		{"block text", "tail", "instructions:\n  - |-\n    ~/x.md\n", "    instructions: [~/d.md]\n", "    instructions:\n      - |-\n        ~/x.md\n"},
 	} {
 		for _, eol := range []string{"\n", "\r\n"} {
-			if eol == "\r\n" && tc.name == "flow map" {
-				continue
-			}
 			t.Run(tc.name, func(t *testing.T) {
 				e, err := NewEditor([]byte(strings.ReplaceAll(bodyConfig, "\n", eol)))
 				if err != nil {
@@ -82,6 +78,7 @@ func TestReplaceBindingBodyRefuses(t *testing.T) {
 	for body, want := range map[string]string{
 		"":                             "the entry is empty",
 		"name: x\nagents: [codex]\n":   "not as a name key",
+		"{agents: [codex]} # keep\n":   "block style",
 		"- a\n":                        "must be a map",
 		"instructions: [~/a.md\n":      "line",
 		"agents: [a]\nagents: [b]\n":   "agents",
@@ -93,6 +90,30 @@ func TestReplaceBindingBodyRefuses(t *testing.T) {
 		}
 		if e.Changed() {
 			t.Errorf("%q changed the config", body)
+		}
+	}
+}
+
+// A name that isn't whole on a line of its own is taken out of the YAML.
+func TestBindingBodyOddNames(t *testing.T) {
+	for _, binding := range []string{
+		"  - instructions: [~/me.md]\u0085    name: me\n",
+		"  - name: \"m\\\n      e\"\n    instructions: [~/me.md]\n",
+		"  - name: |-\n      me\n    instructions: [~/me.md]\n",
+		"  - ? name\n    : me\n    instructions: [~/me.md]\n",
+	} {
+		e, err := NewEditor([]byte("schema: ctxtra/config/v1\nbindings:\n" + binding))
+		if err != nil {
+			t.Fatalf("%q: %v", binding, err)
+		}
+		if got, err := e.BindingBody("me"); err != nil || got != "instructions: [~/me.md]\n" {
+			t.Errorf("%q: body %q, %v", binding, got, err)
+			continue
+		}
+		if err := e.ReplaceBindingBody("me", "agents: [codex]\n"); err != nil {
+			t.Errorf("%q: %v", binding, err)
+		} else if got := string(e.Bytes()); !strings.HasSuffix(got, "bindings:\n  - name: me\n    agents: [codex]\n") {
+			t.Errorf("%q: config\n%s", binding, got)
 		}
 	}
 }

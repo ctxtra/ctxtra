@@ -264,3 +264,14 @@ func TestTUIEditBinding(t *testing.T) {
 		t.Errorf("config after the edit:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// A tab that became spaces is a change, though they look the same.
+func TestTUIBindingDiff(t *testing.T) {
+	var got []string
+	for _, l := range (tuiBackend{}).BindingDiff("a: 1\nb: [\"x\ty\"]\n", "a: 1\r\nb: [\"x   y\"]") {
+		got = append(got, string(l.Op)+l.Text.String())
+	}
+	if want := []string{" a: 1", `-b: ["x\u0009y"]`, `+b: ["x   y"]`}; !slices.Equal(got, want) {
+		t.Errorf("diff %q, want %q", got, want)
+	}
+}

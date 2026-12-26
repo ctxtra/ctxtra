@@ -1934,7 +1934,7 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   change, and `enter` writes it with the checks of `binding add --replace --file`: an error writes nothing and
   stays in the dialog, where `e` opens the editor again with the user's text. The text is written as typed,
   comments included, under the binding's name line; the comments above the binding stay. YAML that doesn't
-  fit there, such as a flow map, is formatted anew. When the binding's text changed meanwhile, nothing is
+  fit there, such as a flow map, is an error. When the binding's text changed meanwhile, nothing is
   written, and the dialog says so and shows the change from the binding as it is now. An unchanged file and
   an editor that fails write nothing. A binding whose text can't be found in the
   config, such as one in a flow-style list, has none of these keys. The menu counts nothing on Bindings: Doctor
