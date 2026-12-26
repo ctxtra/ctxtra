@@ -975,14 +975,22 @@ The card under the list shows the selected binding:
 | Key | Does |
 |---|---|
 | `ctrl+d` `ctrl+u`, `g` `G` | Scroll the card by half a page; go to its top or end |
+| `e` | Edit the selected binding in your editor |
 | `r` | Rename the selected binding, as `ctxtra binding rename NAME NEW-NAME` does |
 | `x` | Remove the selected binding, as `ctxtra binding remove NAME` does |
+
+`e` opens the binding's YAML, without its name, in the editor that `$VISUAL` or `$EDITOR` names, or in `vi`
+when neither is set. An editor with its own window must wait until you close the file, such as
+`EDITOR="code --wait"`. When you save and close it, the app shows your change. `enter` writes it as you typed
+it, with your comments, and `esc` drops it. A binding with a mistake, or one that names a missing file, isn't
+written: the app shows the error, and `e` opens your text again. If the binding changed in the config
+meanwhile, nothing is written until you check the new change and press `enter` again.
 
 `r` asks for the new name and changes only the name in the config; the rest of the file stays as written.
 `x` first shows the binding that goes. Nothing changes until you press `x` again. If the binding changed
 meanwhile, it removes nothing and shows it as it is now. The binding's sources and files stay. A binding
 whose text the app can't find in the config, such as one in a list written in flow style (`[...]`), can't
-be renamed or removed in the app.
+be edited, renamed or removed in the app.
 
 ### Browse in the app
 

@@ -1928,8 +1928,16 @@ used doesn't stop the app. The app prints no setup notices when it exits.
   nothing. A file that `max-ctx-chars` leaves out is listed and is an error. The card scrolls with the
   scroll keys but the arrows, which select a binding. `x` opens a dialog with the binding's text; confirming removes it as `binding remove` does, and when
   its text changed meanwhile it removes nothing and shows the new text. `r` opens a field with the name;
-  `enter` renames the binding as `binding rename` does, and its error keeps the dialog open. A binding whose text can't be found in the
-  config, such as one in a flow-style list, has neither key. The menu counts nothing on Bindings: Doctor
+  `enter` renames the binding as `binding rename` does, and its error keeps the dialog open. `e` opens the binding's
+  YAML without its name, alone in a temporary file, in `$VISUAL`, else `$EDITOR`, else `vi`, and hands it the
+  terminal. A shell reads the variable, so it can have arguments. When the editor ends, a dialog shows the
+  change, and `enter` writes it with the checks of `binding add --replace --file`: an error writes nothing and
+  stays in the dialog, where `e` opens the editor again with the user's text. The text is written as typed,
+  comments included, under the binding's name line; the comments above the binding stay. YAML that doesn't
+  fit there, such as a flow map, is an error. When the binding's text changed meanwhile, nothing is
+  written, and the dialog says so and shows the change from the binding as it is now. An unchanged file and
+  an editor that fails write nothing. A binding whose text can't be found in the
+  config, such as one in a flow-style list, has none of these keys. The menu counts nothing on Bindings: Doctor
   counts the errors.
 - Review: the review of `source update` as data, the same items: the header and its notes, what the
   commit changes besides files, the files the bindings use with their warnings, the diff of the selected
