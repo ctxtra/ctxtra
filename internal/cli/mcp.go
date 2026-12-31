@@ -175,14 +175,81 @@ URL, command or definition flags with --use.`,
 }
 
 func mcpAdd(stdio IO, name, url string, command []string, o mcpAddOptions) int {
-	s := newSources(stdio)
-	fail := func(err error) int { return s.fail("mcp add", err) }
-	if err := config.CheckServerName(name); err != nil {
-		return fail(err)
+	m := &mcpAddition{sources: newSources(stdio), name: name, opts: o}
+	if err := m.run(url, command); err != nil {
+		return m.fail("mcp add", err)
 	}
-	if o.clientSecret && o.clientID == "" {
-		return fail(errors.New("--client-secret needs --client-id"))
+	return 0
+}
+
+// mcpAddition is one run of mcp add.
+type mcpAddition struct {
+	*sources
+	name  string
+	opts  mcpAddOptions
+	entry *yaml.Node // the server's definition for the config
+
+	server  upstream.Server // as sessions would load it from the config
+	changed bool            // the config didn't have the entry yet
+
+	store      *creds.Store
+	existing   *creds.Record // the credentials that agent sessions share already, or nil
+	generation int64         // of the credentials that the next write expects
+	secrets    secretValues
+	filled     bool             // secrets adds values that existing lacks
+	challenge  *oauth.Challenge // set when the server needs a sign-in
+}
+
+// run asks for everything and checks it before the first write.
+func (m *mcpAddition) run(url string, command []string) error {
+	if err := config.CheckServerName(m.name); err != nil {
+		return err
 	}
+	if m.opts.clientSecret && m.opts.clientID == "" {
+		return errors.New("--client-secret needs --client-id")
+	}
+	var err error
+	if m.entry, err = mcpEntry(url, command, m.opts); err != nil {
+		return err
+	}
+	if err := m.preview(); err != nil {
+		return err
+	}
+	if !m.changed {
+		fmt.Fprintf(m.Out, "the MCP server %s is in the config already\n", m.name)
+		return nil
+	}
+	if m.opts.dryRun {
+		fmt.Fprintf(m.Out, "would add the MCP server %s to %s: %s\n", m.name, paths.Tilde(m.file), describeServer(m.server))
+		fmt.Fprintln(m.Out, "nothing changed (--dry-run)")
+		return nil
+	}
+	if err := m.loadCredentials(); err != nil {
+		return err
+	}
+	if err := m.askSecrets(); err != nil {
+		return err
+	}
+	ctx, stop := signalContext()
+	defer stop()
+	if err := m.detectSignIn(ctx); err != nil {
+		return err
+	}
+	if err := m.save(); err != nil {
+		return err
+	}
+	m.printAdded()
+	signedIn := m.signIn(ctx)
+	if m.server.Local() || !m.opts.noLogin && signedIn {
+		m.printServerTools()
+	}
+	m.printNext()
+	return nil
+}
+
+// mcpEntry is the config entry of the server that the arguments and flags
+// of mcp add define.
+func mcpEntry(url string, command []string, o mcpAddOptions) (*yaml.Node, error) {
 	n := &yaml.Node{Kind: yaml.MappingNode}
 	add := func(key string, v *yaml.Node) { n.Content = append(n.Content, yamlx.Text(key), v) }
 	if url != "" {
@@ -201,7 +268,7 @@ func mcpAdd(stdio IO, name, url string, command []string, o mcpAddOptions) int {
 		for _, kv := range m.values {
 			k, v, ok := strings.Cut(kv, "=")
 			if !ok || k == "" {
-				return fail(fmt.Errorf("--%s %q: expected NAME=VALUE", m.flag, kv))
+				return nil, fmt.Errorf("--%s %q: expected NAME=VALUE", m.flag, kv)
 			}
 			node.Content = append(node.Content, yamlx.Text(k), yamlx.Text(v))
 		}
@@ -221,143 +288,176 @@ func mcpAdd(stdio IO, name, url string, command []string, o mcpAddOptions) int {
 	if o.notes != "" {
 		add("notes", yamlx.Text(o.notes))
 	}
-	var added upstream.Server
-	var changed bool
-	change := func(ed *config.Editor) error {
-		ok, err := ed.Add(config.MCPServers, name, n, config.Place{})
-		if err != nil {
-			return err
-		}
-		changed = ok
-		env := resolve.LoadData(s.file, ed.Bytes(), registry.Names())
-		srv := env.Config.MCPServer(name)
-		if srv == nil || srv.Broken() {
-			var problems []string
-			if srv != nil {
-				for _, e := range srv.Errs {
-					problems = append(problems, e.Error())
-				}
-			}
-			return fmt.Errorf("the server would be left out; nothing changed:\n  %s", strings.Join(problems, "\n  "))
-		}
-		found, _ := env.Catalog.Server(name)
-		added = found.Server
-		return nil
-	}
-	data, err := readConfig(s.file)
-	if err == nil {
-		var ed *config.Editor
-		if ed, err = config.NewEditor(data); err == nil {
-			err = change(ed)
-		}
-	}
+	return n, nil
+}
+
+// apply adds the entry to ed, and sets changed and server from the result.
+// It refuses a server that sessions would leave out.
+func (m *mcpAddition) apply(ed *config.Editor) error {
+	changed, err := ed.Add(config.MCPServers, m.name, m.entry, config.Place{})
 	if err != nil {
-		return fail(err)
-	}
-	if !changed {
-		fmt.Fprintf(s.Out, "the MCP server %s is in the config already\n", name)
-		return 0
-	}
-	if o.dryRun {
-		fmt.Fprintf(s.Out, "would add the MCP server %s to %s: %s\n", name, paths.Tilde(s.file), describeServer(added))
-		fmt.Fprintln(s.Out, "nothing changed (--dry-run)")
-		return 0
-	}
-	store := openStore()
-	existing, generation, err := store.Binding(added)
-	if err != nil {
-		return fail(err)
-	}
-	reuse := existing != nil
-	if reuse && (o.clientSecret || o.signIn.callbackPort != 0) {
-		return fail(fmt.Errorf("%s already has credentials shared by agent sessions; add does not replace secrets or callback settings. Add without --client-secret and --callback-port, then use ctxtra mcp login %s to change them", name, name))
-	}
-	var secrets secretValues
-	filled := false
-	if reuse {
-		// Values for secret names the shared record lacks are added; the
-		// generation guard makes sure no other write came in between.
-		if env, headers := existing.MissingSecrets(added); len(env)+len(headers) > 0 {
-			if secrets, err = askSecrets(stdio, o.noInput, name, env, headers, false); err != nil {
-				return fail(err)
-			}
-			maps.Copy(secrets.env, existing.Secrets.Env)
-			maps.Copy(secrets.headers, existing.Secrets.Headers)
-			filled = true
-		}
-	} else {
-		secrets, err = askSecrets(stdio, o.noInput, name, added.SecretEnv, added.SecretHeaders, o.clientSecret)
-		if err != nil {
-			return fail(err)
-		}
-	}
-	ctx, stop := signalContext()
-	defer stop()
-	// A remote server that answers a request without a token with 401
-	// uses OAuth: sign in now, in the terminal, or later with login.
-	var ch *oauth.Challenge
-	if !reuse && !added.Local() && !o.noLogin {
-		if ch, err = detectOAuth(ctx, added, secrets.headers); err != nil {
-			return fail(fmt.Errorf("can't reach %s: %w; to add it anyway, add --no-login", name, err))
-		}
-		if ch != nil && !o.interactive {
-			return fail(fmt.Errorf("%w; nothing changed: add --no-login, and run ctxtra mcp login %s in your terminal later", errNeedsTerminal, name))
-		}
-	}
-	// Validate shared credentials before writing config, then save settings
-	// only after that write succeeds, keeping both locks until completion.
-	commit := func(write func() error) error {
-		guard := creds.WriteGuard{ExpectedGeneration: &generation, CreateOnly: !reuse}
-		if secrets.empty() && o.signIn.callbackPort == 0 {
-			_, err := store.CommitSettings(added, guard, nil, write)
-			return err
-		}
-		r, err := storeSecretsAfter(s.Err, store, added, secrets, o.signIn.callbackPort, guard, write)
-		if err == nil {
-			generation = r.Generation
-		}
 		return err
 	}
-	if err := s.writeCommit(func(tx *edit.Tx) error { return change(tx.Config) }, commit); err != nil {
-		return fail(err)
-	}
-	fmt.Fprintf(s.Out, "added the MCP server %s to %s: %s\n", name, paths.Tilde(s.file), describeServer(added))
-	switch {
-	case filled:
-		fmt.Fprintf(s.Out, "reusing the existing shared credentials of %s; stored the values of its new secret names, without changing other values or the authorization\n", name)
-	case reuse:
-		if existing.Token.Access == "" && len(existing.Secrets.Env) == 0 && len(existing.Secrets.Headers) == 0 {
-			fmt.Fprintf(s.Out, "retained the shared registration of %s; no access token or secret values are stored. Run ctxtra mcp login %s if sign-in is needed.\n", name, name)
-		} else {
-			fmt.Fprintf(s.Out, "reusing the existing shared credentials of %s; no secret values or authorization changed. Run ctxtra mcp login %s to change them.\n", name, name)
+	m.changed = changed
+	env := resolve.LoadData(m.file, ed.Bytes(), registry.Names())
+	srv := env.Config.MCPServer(m.name)
+	if srv == nil || srv.Broken() {
+		var problems []string
+		if srv != nil {
+			for _, e := range srv.Errs {
+				problems = append(problems, e.Error())
+			}
 		}
-	case !secrets.empty():
-		fmt.Fprintf(s.Out, "stored its secret values, encrypted, in %s\n", paths.Tilde(store.Dir))
+		return fmt.Errorf("the server would be left out; nothing changed:\n  %s", strings.Join(problems, "\n  "))
 	}
-	signedIn := ch == nil
-	if ch != nil {
-		o.signIn.clientSecret = secrets.clientSecret
-		o.signIn.expectedGeneration = &generation
-		o.signIn.createOnly = secrets.empty() && o.signIn.callbackPort == 0
-		if err := signInTo(ctx, stdio, store, added, ch, o.signIn); err != nil {
-			fmt.Fprintf(s.Err, "ctxtra mcp add: the sign-in failed: %v\nThe server is added; sign in with ctxtra mcp login %s\n", err, name)
-		} else {
-			signedIn = true
-		}
+	found, _ := env.Catalog.Server(m.name)
+	m.server = found.Server
+	return nil
+}
+
+// preview applies the entry to the config in memory only.
+func (m *mcpAddition) preview() error {
+	data, err := readConfig(m.file)
+	if err != nil {
+		return err
 	}
-	if added.Local() || !o.noLogin && signedIn {
-		wd, _ := os.Getwd()
-		if tools, err := serverTools(added, wd, false); err != nil {
-			fmt.Fprintf(s.Err, "warning: couldn't list its tools: %v; check it with ctxtra mcp show %s\n", err, name)
-		} else {
-			printTools(s.Out, tools)
-		}
+	ed, err := config.NewEditor(data)
+	if err != nil {
+		return err
 	}
-	fmt.Fprintf(s.Out, "\nNext: bind it to folders, for example ctxtra binding add %s --dir '~/dev/**' --mcp-server %s\n", name, name)
+	return m.apply(ed)
+}
+
+// loadCredentials finds the credentials that agent sessions share for the
+// server already. It refuses flags that would replace them.
+func (m *mcpAddition) loadCredentials() error {
+	m.store = openStore()
+	var err error
+	if m.existing, m.generation, err = m.store.Binding(m.server); err != nil {
+		return err
+	}
+	if m.existing != nil && (m.opts.clientSecret || m.opts.signIn.callbackPort != 0) {
+		return fmt.Errorf("%s already has credentials shared by agent sessions; add does not replace secrets or callback settings. Add without --client-secret and --callback-port, then use ctxtra mcp login %s to change them", m.name, m.name)
+	}
+	return nil
+}
+
+// askSecrets asks for the secret values that aren't stored yet, and stores
+// none of them.
+func (m *mcpAddition) askSecrets() error {
+	var err error
+	if m.existing == nil {
+		m.secrets, err = askSecrets(m.IO, m.opts.noInput, m.name, m.server.SecretEnv, m.server.SecretHeaders, m.opts.clientSecret)
+		return err
+	}
+	// Values for secret names the shared record lacks are added; the
+	// generation guard makes sure no other write came in between.
+	env, headers := m.existing.MissingSecrets(m.server)
+	if len(env)+len(headers) == 0 {
+		return nil
+	}
+	if m.secrets, err = askSecrets(m.IO, m.opts.noInput, m.name, env, headers, false); err != nil {
+		return err
+	}
+	maps.Copy(m.secrets.env, m.existing.Secrets.Env)
+	maps.Copy(m.secrets.headers, m.existing.Secrets.Headers)
+	m.filled = true
+	return nil
+}
+
+// detectSignIn sets challenge when a new remote server uses OAuth: it
+// answers a request without a token with 401. The sign-in is then now, in
+// the terminal, or later with login.
+func (m *mcpAddition) detectSignIn(ctx context.Context) error {
+	if m.existing != nil || m.server.Local() || m.opts.noLogin {
+		return nil
+	}
+	ch, err := detectOAuth(ctx, m.server, m.secrets.headers)
+	if err != nil {
+		return fmt.Errorf("can't reach %s: %w; to add it anyway, add --no-login", m.name, err)
+	}
+	if ch != nil && !m.opts.interactive {
+		return fmt.Errorf("%w; nothing changed: add --no-login, and run ctxtra mcp login %s in your terminal later", errNeedsTerminal, m.name)
+	}
+	m.challenge = ch
+	return nil
+}
+
+// save writes the config and the credentials together. It applies the entry
+// again, to the config as it is under the lock.
+func (m *mcpAddition) save() error {
+	return m.writeCommit(func(tx *edit.Tx) error { return m.apply(tx.Config) }, m.commit)
+}
+
+// commit validates shared credentials before write writes the config, then
+// saves settings only after that write succeeds, keeping both locks until
+// completion.
+func (m *mcpAddition) commit(write func() error) error {
+	guard := creds.WriteGuard{ExpectedGeneration: &m.generation, CreateOnly: m.existing == nil}
+	if m.storesNothing() {
+		_, err := m.store.CommitSettings(m.server, guard, nil, write)
+		return err
+	}
+	r, err := storeSecretsAfter(m.Err, m.store, m.server, m.secrets, m.opts.signIn.callbackPort, guard, write)
+	if err == nil {
+		m.generation = r.Generation
+	}
+	return err
+}
+
+// storesNothing reports that add has no secret values or callback port to
+// store.
+func (m *mcpAddition) storesNothing() bool {
+	return m.secrets.empty() && m.opts.signIn.callbackPort == 0
+}
+
+// printAdded says what was added, and what happened to its credentials.
+func (m *mcpAddition) printAdded() {
+	fmt.Fprintf(m.Out, "added the MCP server %s to %s: %s\n", m.name, paths.Tilde(m.file), describeServer(m.server))
+	switch r := m.existing; {
+	case m.filled:
+		fmt.Fprintf(m.Out, "reusing the existing shared credentials of %s; stored the values of its new secret names, without changing other values or the authorization\n", m.name)
+	case r != nil && r.Token.Access == "" && len(r.Secrets.Env) == 0 && len(r.Secrets.Headers) == 0:
+		fmt.Fprintf(m.Out, "retained the shared registration of %s; no access token or secret values are stored. Run ctxtra mcp login %s if sign-in is needed.\n", m.name, m.name)
+	case r != nil:
+		fmt.Fprintf(m.Out, "reusing the existing shared credentials of %s; no secret values or authorization changed. Run ctxtra mcp login %s to change them.\n", m.name, m.name)
+	case !m.secrets.empty():
+		fmt.Fprintf(m.Out, "stored its secret values, encrypted, in %s\n", paths.Tilde(m.store.Dir))
+	}
+}
+
+// signIn signs in when the server asked for it, and reports whether the
+// server can be used now. The added server stays when the sign-in fails.
+func (m *mcpAddition) signIn(ctx context.Context) bool {
+	if m.challenge == nil {
+		return true
+	}
+	o := m.opts.signIn
+	o.clientSecret = m.secrets.clientSecret
+	o.expectedGeneration = &m.generation
+	o.createOnly = m.storesNothing()
+	if err := signInTo(ctx, m.IO, m.store, m.server, m.challenge, o); err != nil {
+		fmt.Fprintf(m.Err, "ctxtra mcp add: the sign-in failed: %v\nThe server is added; sign in with ctxtra mcp login %s\n", err, m.name)
+		return false
+	}
+	return true
+}
+
+func (m *mcpAddition) printServerTools() {
+	wd, _ := os.Getwd()
+	tools, err := serverTools(m.server, wd, false)
+	if err != nil {
+		fmt.Fprintf(m.Err, "warning: couldn't list its tools: %v; check it with ctxtra mcp show %s\n", err, m.name)
+		return
+	}
+	printTools(m.Out, tools)
+}
+
+func (m *mcpAddition) printNext() {
+	fmt.Fprintf(m.Out, "\nNext: bind it to folders, for example ctxtra binding add %s --dir '~/dev/**' --mcp-server %s\n", m.name, m.name)
 	if stale := agentsNeedingSetup(); len(stale) > 0 {
-		fmt.Fprintf(s.Out, "and run ctxtra setup: ctxtra's MCP proxy in %s needs it\n", strings.Join(stale, ", "))
+		fmt.Fprintf(m.Out, "and run ctxtra setup: ctxtra's MCP proxy in %s needs it\n", strings.Join(stale, ", "))
 	}
-	return 0
 }
 
 // mcpUse writes only a name: approval and credentials still belong to
