@@ -195,150 +195,221 @@ func (s *sources) add(o addOptions) error {
 // Nothing is written until the whole repository is fetched and its commit
 // is within the limits.
 func (s *sources) addRepo(o addOptions) error {
-	written, remote := o.repo, o.repo
-	ref := config.Ref{Kind: config.Branch, Name: o.branch}
-	switch {
-	case o.tag != "":
-		ref = config.Ref{Kind: config.Tag, Name: o.tag}
-	case o.rev != "":
-		ref = config.Ref{Kind: config.Rev, Name: o.rev}
-	}
-	subdir := config.CleanSubdir(o.subdir)
-	if err := source.CheckSubdir(subdir); err != nil || strings.HasPrefix(subdir, "../") || subdir == ".." {
-		return fmt.Errorf("subdir %s must be a folder inside the repository, relative to its root", o.subdir)
-	}
-	if isLocal(o.repo) {
-		wd, _ := os.Getwd()
-		c, err := source.InspectClone(s.ctx, paths.Resolve(wd, o.repo))
-		if err != nil {
-			return err
-		}
-		if ref.Name == "" {
-			if c.Current == "" {
-				return fmt.Errorf("%s has no branch checked out; choose the branch to follow with --branch", paths.Tilde(c.Top))
-			}
-			ref.Name = c.Current
-		}
-		written, remote = paths.Tilde(c.Top), c.Top
-	} else if err := source.CheckURL(o.repo); err != nil {
+	a, err := s.newRepoAddition(o)
+	if err != nil {
 		return err
-	}
-	switch ref.Kind {
-	case config.Branch:
-		if ref.Name != "" {
-			if err := source.CheckBranch(ref.Name); err != nil {
-				return err
-			}
-		}
-	case config.Tag:
-		if err := source.CheckTag(ref.Name); err != nil {
-			return err
-		}
 	}
 	env, err := s.load()
 	if err != nil {
 		return err
 	}
-	r := source.Open(remote)
-	started := time.Now()
-	commit := ""
-	switch {
-	case ref.Name == "" && o.dryRun:
-		ref.Name = "its default branch"
-	case ref.Name == "":
-		if ref.Name, err = r.DefaultBranch(s.ctx); err != nil {
-			return err
-		}
-	case ref.Kind == config.Rev && !o.dryRun:
-		// Any revision, written as its full ID: fetched now, into the cache only.
-		if commit, err = r.ResolveRev(s.ctx, ref.Name); err != nil {
-			return err
-		}
-		ref.Name = commit
+	a.repo = source.Open(a.remote)
+	a.started = time.Now()
+	if err := a.resolveRef(); err != nil {
+		return err
 	}
-	id := config.RepoID(written)
-	for _, src := range env.Config.Sources {
-		if src.Repo != "" && config.RepoID(src.Repo) == id && src.Ref == ref && config.CleanSubdir(src.Subdir) == subdir {
-			what := written + ", " + ref.String()
-			if subdir != "" {
-				what += ", subdir " + subdir
-			}
-			fmt.Fprintf(s.Out, "%s, is the source %s already\n", what, src.Name)
-			return nil
-		}
+	if a.exists(env) {
+		return nil
 	}
-	name, err := sourceName(env, o, written, subdir)
-	if err != nil {
+	if a.name, err = sourceName(env, o, a.written, a.subdir); err != nil {
 		return err
 	}
 	if o.dryRun {
 		fmt.Fprintf(s.Out, "would add source %s: %s, at the commit fetched then (not fetched now)\nnothing changed (--dry-run)\n",
-			name, describeEntry(&config.Source{Repo: written, Ref: ref, Subdir: subdir}))
+			a.name, describeEntry(a.source()))
 		return nil
 	}
-	switch ref.Kind {
-	case config.Branch:
-		commit, err = r.FetchBranch(s.ctx, ref.Name)
-	case config.Tag:
-		commit, err = r.FetchTag(s.ctx, ref.Name)
-	}
+	snap, err := a.fetch()
 	if err != nil {
 		return err
 	}
-	if err := r.Validate(s.ctx, commit); err != nil {
-		return err
-	}
-	snap, err := r.Snapshot(s.ctx, commit, subdir)
+	added, err := a.save()
 	if err != nil {
 		return err
 	}
-	if _, err := r.Materialize(s.ctx, commit, subdir); err != nil {
-		return err
+	if !added {
+		fmt.Fprintf(s.Out, "the source %s is in the config already\n", a.name)
+		return nil
 	}
-	fmt.Fprintf(s.Out, "fetched %s: %s at %s (%s)\n", name, refName(ref), source.Short(commit), written)
-	kv := [][2]string{{"repo", written}, {string(ref.Kind), ref.Name}}
-	if subdir != "" {
-		kv = append(kv, [2]string{"subdir", subdir})
+	if a.ref.Kind != config.Rev {
+		s.checked(a.source(), a.commit, "", a.started)
 	}
-	checks := o.checkUpdates && ref.Kind != config.Rev
-	if !checks && ref.Kind != config.Rev {
-		kv = append(kv, [2]string{"check-updates", "false"})
+	a.printAdded(snap)
+	return nil
+}
+
+// repoAddition is one run of source add for a git repository.
+type repoAddition struct {
+	*sources
+	opts    addOptions
+	written string // the repository as the config names it
+	remote  string // the repository as git opens it
+	ref     config.Ref
+	subdir  string
+
+	repo    *source.Repo
+	started time.Time // when the first contact with the repository began
+	name    string    // of the source
+	commit  string    // the accepted commit
+}
+
+// newRepoAddition checks the flags, without contacting a remote.
+func (s *sources) newRepoAddition(o addOptions) (*repoAddition, error) {
+	a := &repoAddition{sources: s, opts: o, written: o.repo, remote: o.repo,
+		ref: config.Ref{Kind: config.Branch, Name: o.branch}, subdir: config.CleanSubdir(o.subdir)}
+	switch {
+	case o.tag != "":
+		a.ref = config.Ref{Kind: config.Tag, Name: o.tag}
+	case o.rev != "":
+		a.ref = config.Ref{Kind: config.Rev, Name: o.rev}
 	}
-	entry := &lock.Entry{Name: name, Repo: written, Ref: ref, Subdir: subdir, Commit: commit}
-	var added bool
-	err = s.write(func(tx *edit.Tx) error {
-		n := node(kv...)
-		if kv[len(kv)-1][0] == "check-updates" {
-			n.Content[len(n.Content)-1] = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: "false"}
+	if err := source.CheckSubdir(a.subdir); err != nil || strings.HasPrefix(a.subdir, "../") || a.subdir == ".." {
+		return nil, fmt.Errorf("subdir %s must be a folder inside the repository, relative to its root", o.subdir)
+	}
+	if isLocal(o.repo) {
+		if err := a.useClone(); err != nil {
+			return nil, err
 		}
-		added, err = tx.Config.Add(config.Sources, name, n, config.Place{})
+	} else if err := source.CheckURL(o.repo); err != nil {
+		return nil, err
+	}
+	switch a.ref.Kind {
+	case config.Branch:
+		if a.ref.Name != "" {
+			if err := source.CheckBranch(a.ref.Name); err != nil {
+				return nil, err
+			}
+		}
+	case config.Tag:
+		if err := source.CheckTag(a.ref.Name); err != nil {
+			return nil, err
+		}
+	}
+	return a, nil
+}
+
+// useClone reads the repository from a clone on this machine, at its
+// checked-out branch unless a flag names another ref.
+func (a *repoAddition) useClone() error {
+	wd, _ := os.Getwd()
+	c, err := source.InspectClone(a.ctx, paths.Resolve(wd, a.opts.repo))
+	if err != nil {
+		return err
+	}
+	if a.ref.Name == "" {
+		if c.Current == "" {
+			return fmt.Errorf("%s has no branch checked out; choose the branch to follow with --branch", paths.Tilde(c.Top))
+		}
+		a.ref.Name = c.Current
+	}
+	a.written, a.remote = paths.Tilde(c.Top), c.Top
+	return nil
+}
+
+// resolveRef finds the default branch when no flag names a ref, and the
+// full ID of a revision. A dry run contacts no remote, so it does neither.
+func (a *repoAddition) resolveRef() error {
+	var err error
+	switch {
+	case a.ref.Name == "" && a.opts.dryRun:
+		a.ref.Name = "its default branch"
+	case a.ref.Name == "":
+		a.ref.Name, err = a.repo.DefaultBranch(a.ctx)
+	case a.ref.Kind == config.Rev && !a.opts.dryRun:
+		// Any revision, written as its full ID: fetched now, into the cache only.
+		a.commit, err = a.repo.ResolveRev(a.ctx, a.ref.Name)
+		a.ref.Name = a.commit
+	}
+	return err
+}
+
+// exists reports whether the config has the same repository, ref and
+// subdir as a source, and names that source.
+func (a *repoAddition) exists(env *resolve.Env) bool {
+	id := config.RepoID(a.written)
+	for _, src := range env.Config.Sources {
+		if src.Repo != "" && config.RepoID(src.Repo) == id && src.Ref == a.ref && config.CleanSubdir(src.Subdir) == a.subdir {
+			what := a.written + ", " + a.ref.String()
+			if a.subdir != "" {
+				what += ", subdir " + a.subdir
+			}
+			fmt.Fprintf(a.Out, "%s, is the source %s already\n", what, src.Name)
+			return true
+		}
+	}
+	return false
+}
+
+// fetch fetches the commit of ref, checks it against the limits and puts
+// its files in the store.
+func (a *repoAddition) fetch() (*source.Snapshot, error) {
+	var err error
+	switch a.ref.Kind {
+	case config.Branch:
+		a.commit, err = a.repo.FetchBranch(a.ctx, a.ref.Name)
+	case config.Tag:
+		a.commit, err = a.repo.FetchTag(a.ctx, a.ref.Name)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := a.repo.Validate(a.ctx, a.commit); err != nil {
+		return nil, err
+	}
+	snap, err := a.repo.Snapshot(a.ctx, a.commit, a.subdir)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := a.repo.Materialize(a.ctx, a.commit, a.subdir); err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(a.Out, "fetched %s: %s at %s (%s)\n", a.name, refName(a.ref), source.Short(a.commit), a.written)
+	return snap, nil
+}
+
+// save writes the source to the config and its commit to the lock. added
+// is false when the config got the same source meanwhile.
+func (a *repoAddition) save() (added bool, err error) {
+	entry := &lock.Entry{Name: a.name, Repo: a.written, Ref: a.ref, Subdir: a.subdir, Commit: a.commit}
+	err = a.write(func(tx *edit.Tx) error {
+		added, err = tx.Config.Add(config.Sources, a.name, a.entry(), config.Place{})
 		if added {
 			tx.SetLockEntry(entry)
 		}
 		return err
 	})
-	if err != nil {
-		return err
+	return added, err
+}
+
+// entry is the source's definition for the config.
+func (a *repoAddition) entry() *yaml.Node {
+	kv := [][2]string{{"repo", a.written}, {string(a.ref.Kind), a.ref.Name}}
+	if a.subdir != "" {
+		kv = append(kv, [2]string{"subdir", a.subdir})
 	}
-	if !added {
-		fmt.Fprintf(s.Out, "the source %s is in the config already\n", name)
-		return nil
+	n := node(kv...)
+	if !a.opts.checkUpdates && a.ref.Kind != config.Rev {
+		n.Content = append(n.Content, yamlx.Text("check-updates"), &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: "false"})
 	}
-	src := &config.Source{Name: name, Repo: written, Ref: ref, Subdir: subdir}
-	if ref.Kind != config.Rev {
-		s.checked(src, commit, "", started)
-	}
-	fmt.Fprintf(s.Out, "added source %s: %s\n", name, keepsNote(ref, name))
+	return n
+}
+
+func (a *repoAddition) source() *config.Source {
+	return &config.Source{Name: a.name, Repo: a.written, Ref: a.ref, Subdir: a.subdir}
+}
+
+// printAdded says how the new source changes and what it offers.
+func (a *repoAddition) printAdded(snap *source.Snapshot) {
+	fmt.Fprintf(a.Out, "added source %s: %s\n", a.name, keepsNote(a.ref, a.name))
 	after := loadEnv()
-	s.mcpDefinitionWarnings(name, nil, after.Catalog.WithFiles(name, snap, reviewTop(name)))
-	s.showExecutables(snap)
-	s.checkAdded(after, name, snap)
-	s.listFiles(snap)
-	if ref.Kind != config.Rev {
-		s.checkHint(name, checks, !isLocal(o.repo))
+	a.mcpDefinitionWarnings(a.name, nil, after.Catalog.WithFiles(a.name, snap, reviewTop(a.name)))
+	a.showExecutables(snap)
+	a.checkAdded(after, a.name, snap)
+	a.listFiles(snap)
+	if a.ref.Kind != config.Rev {
+		a.checkHint(a.name, a.opts.checkUpdates, !isLocal(a.opts.repo))
 	}
-	s.showOffer(after, name)
-	return nil
+	a.showOffer(after, a.name)
 }
 
 // showOffer prints what the new source name offers to bindings: its
