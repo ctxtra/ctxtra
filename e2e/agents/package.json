@@ -2,12 +2,12 @@
   "private": true,
   "description": "Agent versions the e2e tests run against. Install with `npm ci --ignore-scripts` in this folder.",
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.353",
+    "@anthropic-ai/claude-code": "2.1.358",
     "@deepseek-ai/dsh": "0.2.1-rc.5",
-    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.12.0",
     "@github/copilot": "1.0.129",
-    "@openai/codex": "0.179.0",
-    "@opencode/cli": "2.6.6"
+    "@openai/codex": "0.180.0",
+    "@opencode/cli": "2.6.7"
   },
   "overrides": {
     "@modelcontextprotocol/client": "2.3.0",
